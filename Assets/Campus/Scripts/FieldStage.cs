@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 
 namespace HasuCampus
 {
@@ -17,18 +19,18 @@ namespace HasuCampus
         const float PlaybackSpeed = 5f;
         const float Reach = 3f;
 
-        // Same key-down path in the walk and the play-mode test, as for the virtual stick.
-        public Func<KeyCode, bool> KeyDown = Input.GetKeyDown;
-
-        Transform player;
-        GameObject panels, screen;
-        AnimationClip open, close;
+        public string Prompt => Current == Set.Opening ? "Close curtain  (E)" :
+            Current == Set.Closed ? "Open curtain  (E)" : "Restore opening set  (E)";
+        GameObject screen;
+        PlayableGraph graph;
+        AnimationPlayableOutput output;
+        AnimationClipPlayable open, close;
         BoxCollider barrier;
         Collider[] platforms;
         Material scenery, velvet;
         Mesh stageMesh, screenMesh, padMesh;
 
-        public static IEnumerator Load(Transform player, Action<FieldStage> ready)
+        public static IEnumerator Load(Action<FieldStage> ready)
         {
             if (!BundleStore.Has(Curtain) || !BundleStore.Has(Flowers))
             {
@@ -52,14 +54,11 @@ namespace HasuCampus
             }
 
             var stage = new GameObject("Bloom Garden Party").AddComponent<FieldStage>();
-            stage.player = player;
-            stage.open = open;
-            stage.close = close;
-            stage.Build(prefab, gerberas, shader);
+            stage.Build(prefab, gerberas, shader, open, close);
             ready(stage);
         }
 
-        void Build(GameObject curtain, GameObject flowers, Shader shader)
+        void Build(GameObject curtain, GameObject flowers, Shader shader, AnimationClip opening, AnimationClip closing)
         {
             // Ground_outfield_track_inside, Unity (mirrored x). The straights are 27.9 m apart.
             var centre = new Vector3(163.845f, -16.6248f, 29.236f);
@@ -79,8 +78,8 @@ namespace HasuCampus
             Attach(screen, screenMesh);
 
             // Fit the hall's curved panels to the 14 m opening. Preserve the rig's hierarchy and
-            // sample its generic clips directly. Stage 22 has no controller on Curtain_anm.
-            panels = Instantiate(curtain, transform, false);
+            // bind its generic clips to an Animator as in Stage 22, without a controller.
+            var panels = Instantiate(curtain, transform, false);
             panels.transform.localScale = new Vector3(1.31f, 1.5f, 0.21f);
             panels.transform.localPosition = new Vector3(0, -0.035f, -0.19f);
             foreach (var r in panels.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -88,7 +87,17 @@ namespace HasuCampus
                 r.sharedMaterial = velvet;
                 r.updateWhenOffscreen = true;
             }
-            open.SampleAnimation(panels, open.length);
+            var animator = panels.AddComponent<Animator>();
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            graph = PlayableGraph.Create("Field curtain");
+            graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            output = AnimationPlayableOutput.Create(graph, "Curtain", animator);
+            open = AnimationClipPlayable.Create(graph, opening);
+            close = AnimationClipPlayable.Create(graph, closing);
+            output.SetSourcePlayable(open);
+            graph.Play();
+            open.SetTime(opening.length);
+            graph.Evaluate(0);
             barrier = gameObject.AddComponent<BoxCollider>();
             barrier.center = new Vector3(0, 4, 0.08f);
             barrier.size = new Vector3(14, 8, 0.86f);
@@ -102,23 +111,18 @@ namespace HasuCampus
 
         // Measure from the actual decks (including the round ends), not a radius around centre
         // stage. Don't close across the player or leave her behind a solid set on the stairs.
-        public bool InReach
+        public bool InReach(Vector3 at)
         {
-            get
-            {
-                if (!player) return false;
-                var at = player.position;
-                var local = transform.InverseTransformPoint(at);
-                if (local.z < 1 || local.z > 16 + Reach || Mathf.Abs(local.x) > 17 + Reach) return false;
-                foreach (var deck in platforms)
-                    if ((at - deck.ClosestPoint(at)).sqrMagnitude <= Reach * Reach) return true;
-                return false;
-            }
+            var local = transform.InverseTransformPoint(at);
+            if (local.z < 1 || local.z > 16 + Reach || Mathf.Abs(local.x) > 17 + Reach) return false;
+            foreach (var deck in platforms)
+                if ((at - deck.ClosestPoint(at)).sqrMagnitude <= Reach * Reach) return true;
+            return false;
         }
 
-        void Update()
+        public void Cycle()
         {
-            if (Moving || !KeyDown(KeyCode.E) || !InReach) return;
+            if (Moving) return;
             if (Current == Set.Open)
             {
                 barrier.enabled = true;
@@ -133,12 +137,16 @@ namespace HasuCampus
             Moving = true;
             barrier.enabled = true;
             var clip = closing ? close : open;
-            for (float t = 0; t < clip.length; t += Time.deltaTime * PlaybackSpeed)
+            output.SetSourcePlayable(clip);
+            float end = clip.GetAnimationClip().length;
+            for (float t = 0; t < end; t += Time.deltaTime * PlaybackSpeed)
             {
-                clip.SampleAnimation(panels, t);
+                clip.SetTime(t);
+                graph.Evaluate(0);
                 yield return null;
             }
-            clip.SampleAnimation(panels, clip.length);
+            clip.SetTime(end);
+            graph.Evaluate(0);
             // Remove the opening panel only once it is fully hidden.
             if (closing) screen.SetActive(false);
             barrier.enabled = closing;
@@ -146,16 +154,9 @@ namespace HasuCampus
             Moving = false;
         }
 
-        void OnGUI()
-        {
-            if (Moving || Event.current.type != EventType.Repaint || !InReach) return;
-            string action = Current == Set.Opening ? "Close curtain" :
-                Current == Set.Closed ? "Open curtain" : "Restore opening set";
-            GUI.Box(new Rect(Screen.width / 2f - 96, Screen.height - 64, 192, 30), "E   " + action);
-        }
-
         void OnDestroy()
         {
+            if (graph.IsValid()) graph.Destroy();
             Destroy(stageMesh);
             Destroy(screenMesh);
             Destroy(padMesh);

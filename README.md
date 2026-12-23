@@ -35,7 +35,8 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 2. **MagicaCloth 2** (Asset Store, paid; the game's cloth): import your own copy so it lands in `Assets/MagicaCloth2/`
    (git-ignored, never commit it). Without it the costumes load with their cloth as missing scripts.
 3. From this repo's root, with hasu-web-reader's dump (`data-inspect/ios-full`) and bundle index (`.inspect-tmp/ios_index.jsonl`):
-   - `uv run tools/make_manifest.py`: which bundles to load → `campus_manifest.json`
+   - `uv run tools/make_manifest.py` lists which bundles to load in `campus_manifest.json`. Run it again if you set
+     up before M14 so the walk can find the curtain and flowers.
    - `uv run --with numpy --with brotli python -I tools/make_collision.py`: the campus's collision
      mesh from our stage 38 export → `Local/campus_collision.bin` (the game's own meshes are unreadable to scripts)
    - `uv run --with pillow --with fonttools --with brotli python -I tools/make_ui_assets.py`: the
@@ -46,6 +47,11 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 **Controls**: WASD or the arrow keys (keys run, Shift walks), drag with a mouse button to turn the view, the wheel zooms.
 Near a member, **E** (or the Talk button) talks to her; Space, Enter or a click for her next line, Esc or Bye to close.
 **M** (or a click on the minimap) opens the whole map; **C** (or Characters) picks who you walk as.
+
+**Bloom Garden Party** is on the running track opposite the gym, on the left of the full map. Walk up to a runway
+or onto the red deck. Press **E** or click the prompt to close the curtain, again to reveal the gold staircase, and
+once more to restore the floral opening. The short steps beside each round end lead onto the deck. Come back in
+front of the curtain to change sets. This stage is [an approved addition from the film](docs/data-not-from-the-dump.md).
 
 ## What's in it (2026-12-22)
 
@@ -107,6 +113,10 @@ Unity or headless Chrome, across every session and agent), then runs this projec
       -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
 
 (Absolute paths: Unity resolves a relative `-testResults` inside the project.)
+
+`CampusFieldStageTest` approaches on foot, sends E through the HUD, checks the curtain bones, the screen and the
+barrier, then climbs onto the runway and up to the landing. Its views are `out/unity_stage_*.png`. Omit
+`-testFilter CampusWalkTest` above to run all the play-mode tests together.
 
 `CampusFaceTest` checks the faces and helper
 bones: what bound per member, the blink's times, Kaho's face open, half-closed and closed, her run's @a at 1.5 s with the

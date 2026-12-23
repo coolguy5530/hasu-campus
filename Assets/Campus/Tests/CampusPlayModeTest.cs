@@ -40,12 +40,7 @@ public abstract class CampusPlayModeTest
         Time.timeScale = 1;
         Time.captureFramerate = 0;
         var boot = Object.FindObjectOfType<CampusBootstrap>();
-        if (boot != null)
-        {
-            foreach (var m in boot.Members) if (m != null) Object.Destroy(m.gameObject);
-            if (boot.Player != null) Object.Destroy(boot.Player.gameObject);
-            Object.Destroy(boot.gameObject);
-        }
+        if (boot != null) Object.Destroy(boot.gameObject);
         if (Camera.main != null) Object.Destroy(Camera.main.gameObject);
         for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
         {
@@ -53,6 +48,5 @@ public abstract class CampusPlayModeTest
             if (scene.path.StartsWith("Assets/school-resources")) yield return SceneManager.UnloadSceneAsync(scene);
         }
         for (int i = 0; i < 5; i++) yield return null;
-        LogAssert.ignoreFailingMessages = false;
     }
 }

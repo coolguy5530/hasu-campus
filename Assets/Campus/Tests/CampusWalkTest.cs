@@ -1,4 +1,5 @@
 using System.Collections;
+using System.IO;
 using System.Linq;
 using HasuCampus;
 using NUnit.Framework;
@@ -11,11 +12,26 @@ using UnityEngine.TestTools;
 ///   Unity -batchmode -projectPath unity/CampusWalk -runTests -testPlatform PlayMode -testFilter CampusWalkTest \
 ///     -testResults out/results.xml -logFile out/unity.log
 /// </summary>
-public class CampusWalkTest : CampusPlayModeTest
+public class CampusWalkTest
 {
     static void Log(string s) => Debug.Log("CAMPUS " + s);
 
-    static void Shot(Camera cam, string name) => CampusPlayModeTest.Shot(cam, name, 1280, 720);
+    static void Shot(Camera cam, string name)
+    {
+        var rt = new RenderTexture(1280, 720, 24);
+        cam.targetTexture = rt;
+        cam.Render();
+        RenderTexture.active = rt;
+        var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+        tex.Apply();
+        RenderTexture.active = null;
+        cam.targetTexture = null;
+        Directory.CreateDirectory(BundleStore.OutDir);
+        var path = Path.Combine(BundleStore.OutDir, name + ".png");
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        Log("wrote " + path);
+    }
 
     static IEnumerator Hold(Vector2 stick, bool run, float seconds, CampusMember p, string label)
     {

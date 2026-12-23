@@ -20,6 +20,7 @@ namespace HasuCampus
     public class CampusHud : MonoBehaviour
     {
         public CampusBootstrap boot;
+        public System.Func<KeyCode, bool> KeyDown = Input.GetKeyDown;
         public PanelSettings Panel { get; private set; }
         public UIDocument Document { get; private set; }
 
@@ -110,13 +111,13 @@ namespace HasuCampus
             if (ui.fontAsset != null) root.style.unityFontDefinition = ui;
             root.style.color = Color.white;
 
-            // the talk prompt, bottom right (CampusGame.tsx)
+            // One prompt for E, bottom right. Talking takes priority.
             prompt = Pill(gradient, Color.white);
             prompt.style.position = Position.Absolute;
             prompt.style.right = 48;
             prompt.style.bottom = 56;
             promptLabel = Text("", 30, prompt);
-            prompt.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); boot.StartTalk(); });
+            prompt.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); Interact(); });
             prompt.style.display = DisplayStyle.None;
             root.Add(prompt);
 
@@ -248,13 +249,26 @@ namespace HasuCampus
                 else if (Talking) boot.EndTalk();
             }
             else if (Talking && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) Next();
-            else if (!Talking && !MenuOpen && !fullMap && Input.GetKeyDown(KeyCode.E)) boot.StartTalk();
+            else if (KeyDown(KeyCode.E)) Interact();
             else if (!MenuOpen && Input.GetKeyDown(KeyCode.M)) ToggleMap();
 
-            var near = Talking || MenuOpen || fullMap || boot.Busy ? null : boot.Near;
-            prompt.style.display = near != null ? DisplayStyle.Flex : DisplayStyle.None;
+            var near = CanInteract ? boot.Near : null;
+            bool stage = near == null && CanUseStage;
+            prompt.style.display = near != null || stage ? DisplayStyle.Flex : DisplayStyle.None;
             if (near != null) promptLabel.text = $"Talk to {near.data.name}  (E)";
+            else if (stage) promptLabel.text = boot.Stage.Prompt;
             UpdateMap();
+        }
+
+        bool CanInteract => !Talking && !MenuOpen && !fullMap && !boot.Busy && boot.Player != null;
+        bool CanUseStage => CanInteract && boot.Stage != null && !boot.Stage.Moving &&
+            boot.Stage.InReach(boot.Player.transform.position);
+
+        void Interact()
+        {
+            if (!CanInteract) return;
+            if (boot.Near != null) boot.StartTalk();
+            else if (CanUseStage) boot.Stage.Cycle();
         }
 
         // ------------------------------------------------------------------ talk

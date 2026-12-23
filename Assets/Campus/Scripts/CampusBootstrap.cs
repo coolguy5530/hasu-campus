@@ -32,6 +32,7 @@ namespace HasuCampus
         public readonly List<CampusMember> Members = new List<CampusMember>();
         public FollowCamera Follow { get; private set; }
         public CampusHud Hud { get; private set; }
+        public FieldStage Stage { get; private set; }
         public CampusTalks Talks { get; private set; }
         public CampusMap Map { get; private set; }
 
@@ -98,6 +99,7 @@ namespace HasuCampus
             if (CampusColliders.Load(out var report) == null) { Fail(report); yield break; }
             Debug.Log("[campus] " + report);
             StandInSky(scene);
+            yield return FieldStage.Load(stageOnField => Stage = stageOnField);
             Talks = CampusTalks.For(PlayerCid);
             // everyone's spot, before anyone's collider stands in it
             foreach (var m in Talks.members) spots[m.cid] = OpenSpot(m.at);

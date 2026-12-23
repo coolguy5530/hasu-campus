@@ -29,9 +29,9 @@ public class CampusFieldStageTest : CampusPlayModeTest
 
     IEnumerator PressE()
     {
-        stage.KeyDown = key => key == KeyCode.E;
+        boot.Hud.KeyDown = key => key == KeyCode.E;
         yield return null;
-        stage.KeyDown = key => false;
+        boot.Hud.KeyDown = key => false;
     }
 
     IEnumerator WaitFor(FieldStage.Set expected)
@@ -74,13 +74,17 @@ public class CampusFieldStageTest : CampusPlayModeTest
         Assert.IsTrue(Physics.Raycast(start + Vector3.up, Vector3.down, out var hit, 2));
         Assert.AreEqual(start.y, hit.point.y, 0.05f);
         boot.Player.PlaceAt(hit.point, boot.Follow.yaw + 180);
-        Assert.IsFalse(stage.InReach);
+        Assert.IsFalse(stage.InReach(hit.point));
         yield return PressE();
         Assert.IsFalse(stage.Moving);
         Assert.AreEqual(FieldStage.Set.Opening, stage.Current);
 
         yield return WalkTo(5.8f, 13.6f);
-        Assert.IsTrue(stage.InReach);
+        Assert.IsTrue(stage.InReach(boot.Player.transform.position));
+        boot.Hud.ToggleMenu();
+        yield return PressE();
+        Assert.IsFalse(stage.Moving, "the menu blocks E");
+        boot.Hud.ToggleMenu();
         Assert.IsTrue(Blocked());
         Front("opening");
         Picture("field", new Vector3(-18, 17, 24), new Vector3(0, 2, 4));
