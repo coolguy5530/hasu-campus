@@ -17,11 +17,12 @@ namespace HasuCampus
     /// camera, Shift walks (keys run), a mouse drag turns the view, the wheel zooms.
     ///
     /// Places (M3): the campus or one of the members' rooms (CampusRooms), one at a time: going into a room unloads the
-    /// campus's scene and the bundles only it uses (and frees the members), and coming out unloads the room. P opens the
-    /// list of places (for now: the way in from the campus, a door or marker, is still to be settled). In her own room
-    /// she can open her wardrobe by it (E): every exported costume of hers (public/data/live_costumes.json, named as the
-    /// character viewer's Outfit list names them), and she walks on in the one picked. F opens it anywhere in her room
-    /// while the rooms without a named wardrobe have none.
+    /// campus's scene and the bundles only it uses (and frees the members), and coming out unloads the room. The way in
+    /// (the user's pick, 2026-12-23; not from the game, docs/data-not-from-the-dump.md): a marker on the floor just
+    /// inside the main gate, where you start; by it, E takes her into her own room. The room's door, on its left wall,
+    /// takes her back to the marker. P opens the list of every place. In her own room she can open her wardrobe by it
+    /// (E): every exported costume of hers (hasu-web-reader's public/data/live_costumes.json, named as the character
+    /// viewer's Outfit list names them), and she walks on in the one picked. F opens it anywhere in her room.
     ///
     /// Space: the browser's stage space is glTF's (x mirrored), so a point (x, y, z) there is (−x, y, z) here and a
     /// facing of `yaw` degrees there is −yaw here.
@@ -70,6 +71,14 @@ namespace HasuCampus
         /// <summary>Her wardrobe's bounds, in her own room where it has one.</summary>
         public Bounds? WardrobeBounds { get; private set; }
         /// <summary>Whether she's near enough her wardrobe to open it.</summary>
+        /// <summary>The room of the member she is, if she has one.</summary>
+        public CampusRooms.Room MyRoom => CampusRooms.All.FirstOrDefault(r => r.cid == PlayerCid);
+        /// <summary>Where the marker into her room stands on the campus.</summary>
+        public Vector3 MarkerAt => markerAt;
+        /// <summary>Whether she's by the marker (on the campus, with a room of her own) or by a room's door.</summary>
+        public bool AtMarker => Place == Campus && MyRoom != null && Flat(Player.transform.position, markerAt) < MarkerReach;
+        public bool AtDoor => Place != Campus && Flat(Player.transform.position, RoomDoor) < DoorReach;
+        static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
         public bool AtWardrobe => WardrobeBounds is Bounds w && Mathf.Sqrt(w.SqrDistance(new Vector3(Player.transform.position.x, w.center.y, Player.transform.position.z))) < WardrobeReach;
 
         /// <summary>Movement asked for by a test instead of the keys (x right, y forward, 0-1), and whether it runs.</summary>
@@ -103,8 +112,21 @@ namespace HasuCampus
         const string Campus = "38";
         /// <summary>How near her wardrobe she opens it (m, from its footprint).</summary>
         const float WardrobeReach = 0.8f;
+        /// <summary>
+        /// The way into her room: a marker near here (the open floor nearest it), just inside the main gate beside where
+        /// you start, and how near it she goes in (m). Composed, not the game's (docs/data-not-from-the-dump.md).
+        /// </summary>
+        static readonly Vector3 MarkerNear = new Vector3(-5.5f, -1.22f, 28.5f);
+        const float MarkerReach = 0.9f;
+        /// <summary>
+        /// The rooms' door (all eleven share one shell): in the left wall (x 1.64), its opening z 0 to 1 m, onto a short
+        /// passage (our exports' room/back_wall); how near its middle she goes out (m).
+        /// </summary>
+        public static readonly Vector3 RoomDoor = new Vector3(1.4f, 0f, 0.5f);
+        const float DoorReach = 0.8f;
 
-        GameObject campusCollider, roomCollider;
+        GameObject campusCollider, roomCollider, marker;
+        Vector3 markerAt;
         Vector3 returnAt;
         float returnYaw;
         JObject catalog;
@@ -147,6 +169,8 @@ namespace HasuCampus
             Follow.yaw = startYaw;
             Map = CampusMap.Render(new[] { me });
             Menu = new CampusMenu(cam);
+            markerAt = OpenSpot(MarkerNear);
+            marker = Keep(MakeMarker(markerAt));
 
             MakeSlots();
             state = State.Ready;
@@ -235,6 +259,7 @@ namespace HasuCampus
             yield return LoadPlace(id);
             if (state == State.Failed) { moving = false; yield break; }
             Follow.castMask = id == Campus ? ~(1 << CampusColliders.CameraLayer) : 1 << CampusColliders.CameraLayer;
+            marker.SetActive(id == Campus);
             if (id == Campus) { Player.PlaceAt(returnAt, returnYaw); Follow.yaw = returnYaw; }
             else { Player.PlaceAt(Floor(Vector3.zero), 0); Follow.yaw = 180; Follow.pitch = 10; }
             var room = CampusRooms.Of(id);
@@ -244,6 +269,42 @@ namespace HasuCampus
             moving = false;
             Debug.Log($"[campus] at {(room != null ? room.ja : "the campus")} after {Time.realtimeSinceStartup - t0:F1} s: " +
                 $"{BundleStore.LoadedCount} bundles loaded{(WardrobeBounds is Bounds w ? $", wardrobe at {w.center:F2}" : "")}");
+        }
+
+        /// <summary>
+        /// The marker into her room: a flat disc on the floor in the site's pink (docs/ui.md), 0.9 m across. Composed, not
+        /// the game's: stage 38 has no dorm and no door to one.
+        /// </summary>
+        static GameObject MakeMarker(Vector3 at)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = "Room marker";
+            Destroy(go.GetComponent<Collider>());
+            go.transform.position = at + Vector3.up * 0.01f;
+            go.transform.localScale = new Vector3(0.9f, 0.01f, 0.9f);
+            var m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            m.SetColor("_BaseColor", new Color(1f, 0.31f, 0.63f));
+            go.GetComponent<Renderer>().sharedMaterial = m;
+            return go;
+        }
+
+        /// <summary>
+        /// What E does by the marker, a room's door or her wardrobe (true if it did something): into her room, back to the
+        /// campus by the marker, or her outfits.
+        /// </summary>
+        public bool Use()
+        {
+            if (Busy || state != State.Ready) return false;
+            if (AtMarker) { StartCoroutine(GoTo(MyRoom.id)); return true; }
+            if (AtDoor)
+            {
+                if (Place != Campus) { returnAt = markerAt; returnYaw = startYaw; }
+                StartCoroutine(GoTo(Campus));
+                return true;
+            }
+            var room = CampusRooms.Of(Place);
+            if (AtWardrobe && room != null && room.cid == PlayerCid) { ShowWardrobe(); return true; }
+            return false;
         }
 
         /// <summary>Her wardrobe, in her own room where it has one.</summary>
@@ -595,7 +656,7 @@ namespace HasuCampus
             if (state != State.Ready || Player == null) return;
             var room = CampusRooms.Of(Place);
             bool mine = room != null && room.cid == PlayerCid;
-            Menu.Hint(!Menu.Open && AtWardrobe ? "E   Wardrobe" : null);
+            Menu.Hint(Menu.Open ? null : AtMarker ? $"E   {MyRoom.en}" : AtDoor ? "E   Back to the campus" : AtWardrobe ? "E   Wardrobe" : null);
             if (Menu.Open)
             {
                 Menu.Keys();
@@ -604,7 +665,8 @@ namespace HasuCampus
             }
             bool free = Talking == null && !Hud.MenuOpen && !Hud.MapOpen;
             if (free && Input.GetKeyDown(KeyCode.P)) { ShowPlaces(); return; }
-            if (free && mine && (Input.GetKeyDown(KeyCode.E) && AtWardrobe || Input.GetKeyDown(KeyCode.F))) { ShowWardrobe(); return; }
+            if (free && Input.GetKeyDown(KeyCode.E) && Use()) return;
+            if (free && mine && Input.GetKeyDown(KeyCode.F)) { ShowWardrobe(); return; }
             // who's near enough to talk to, a few times a second (as the browser's onTick)
             nearCheck -= Time.deltaTime;
             if (nearCheck <= 0)
@@ -654,6 +716,7 @@ namespace HasuCampus
         {
             if (Player != null) Destroy(Player.gameObject);
             foreach (var s in Slots) if (s.member != null) Destroy(s.member.gameObject);
+            if (marker != null) Destroy(marker);
             foreach (var c in new[] { campusCollider, roomCollider })
                 if (c != null)
                 {

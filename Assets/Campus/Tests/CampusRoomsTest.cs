@@ -132,6 +132,16 @@ public class CampusRoomsTest
             Vector3 V(Vector3 p) => still.WorldToViewportPoint(p);
             Log($"top {room.id}: viewport of (0,0,0) {V(Vector3.zero):F3}, (1,0,0) {V(Vector3.right):F3}, (0,0,1) {V(Vector3.forward):F3}");
             yield return ShotWithUI(cam, $"room_{room.id}_her");
+            // its wardrobe (named, or a spot picked with the user), whoever she is
+            var w = CampusRooms.Wardrobe(room, boot.PlaceScene);
+            Log($"wardrobe {room.id}: {(w is Bounds b ? $"{b.center:F2} size {b.size:F2}" : "none")}");
+            if (new[] { "12", "27", "28", "29", "32", "34" }.Contains(room.id)) Assert.IsTrue(w.HasValue, $"room {room.id} has no wardrobe");
+            // the door on the left wall, from the room's middle
+            still.orthographic = false;
+            still.fieldOfView = 60;
+            still.farClipPlane = 50;
+            still.transform.SetPositionAndRotation(new Vector3(-0.8f, 1.3f, 0.5f), Quaternion.Euler(5, 90, 0));
+            Shot(still, $"room_{room.id}_door");
         }
 
         // her own room: to her clothes on the back wall (behind her as she comes in)
@@ -172,11 +182,30 @@ public class CampusRoomsTest
         Log($"her z after running at the front wall: {boot.Player.transform.position.z:F2} (the wall, drawn from inside only, at 1.8)");
         Assert.Less(boot.Player.transform.position.z, 1.8f, "she went through the room's front wall");
 
-        // back out
+        // back out through the door, to the marker by the gate
+        boot.Player.PlaceAt(CampusBootstrap.RoomDoor + Vector3.left * 0.3f, 90);
+        boot.Follow.yaw = 90;
+        for (int i = 0; i < 10; i++) yield return null;
+        Log($"by the door at {boot.Player.transform.position:F2}: {boot.AtDoor}");
+        Assert.IsTrue(boot.AtDoor, "she isn't by the door");
+        yield return ShotWithUI(cam, "door_hint");
+        Assert.IsTrue(boot.Use(), "the door didn't take her out");
+        yield return null;
+        yield return Wait(boot);
+        Assert.AreEqual("38", boot.Place);
+        var p = boot.Player.transform.position;
+        Log($"back on the campus at {p:F2}, the marker at {boot.MarkerAt:F2} (her start {onCampus:F2}), {BundleStore.LoadedCount} bundles loaded");
+        Assert.IsTrue(boot.AtMarker, "she isn't back by the marker");
+        for (int i = 0; i < 20; i++) yield return null;
+        yield return ShotWithUI(cam, "campus_marker");
+        // and in again by the marker
+        Assert.IsTrue(boot.Use(), "the marker didn't take her in");
+        yield return null;
+        yield return Wait(boot);
+        Assert.AreEqual("32", boot.Place, "the marker didn't take her to her own room");
         yield return boot.GoTo("38");
         yield return Wait(boot);
         Assert.AreEqual("38", boot.Place);
-        Log($"back on the campus at {boot.Player.transform.position:F2} (left at {onCampus:F2}), {BundleStore.LoadedCount} bundles loaded");
         for (int i = 0; i < 20; i++) yield return null;
         yield return ShotWithUI(cam, "campus_again");
         CampusBootstrap.VirtualStick = null;

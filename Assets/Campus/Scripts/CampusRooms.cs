@@ -11,7 +11,10 @@ namespace HasuCampus
     /// member at the origin facing it.
     ///
     /// The wardrobe: only Megumi's room (12, `cloth_stand`, a clothes stand) and Izumi's (32, `cloth`, the clothes
-    /// hanging on her back wall) name their clothes; the others have no wardrobe until one is picked by eye (ask).
+    /// hanging on her back wall) name their clothes. In Ginko's, Hime's and Kosuzu's the clothes are part of larger
+    /// meshes, so their wardrobe is a spot by them; Ceras's room shows no clothes, so hers is a spot left of her bed.
+    /// Those four were picked by eye with the user (2026-12-23; docs/data-not-from-the-dump.md). The other five
+    /// rooms have none yet.
     /// </summary>
     public static class CampusRooms
     {
@@ -21,11 +24,13 @@ namespace HasuCampus
             public int cid;
             /// <summary>The scene object that is her wardrobe (the outermost of that name), or null where none is named.</summary>
             public string wardrobe;
+            /// <summary>Else a spot picked by eye (x, z in the room's space), or null.</summary>
+            public Vector2? spot;
             public string Stage => $"3d_stage_{id}";
         }
 
-        static Room R(string id, int cid, string ja, string en, string wardrobe = null) =>
-            new Room { id = id, cid = cid, ja = ja, en = en, wardrobe = wardrobe };
+        static Room R(string id, int cid, string ja, string en, string wardrobe = null, Vector2? spot = null) =>
+            new Room { id = id, cid = cid, ja = ja, en = en, wardrobe = wardrobe, spot = spot };
 
         public static readonly Room[] All =
         {
@@ -35,18 +40,19 @@ namespace HasuCampus
             R("11", 1021, "梢自室", "Kozue's room"),
             R("12", 1023, "慈自室", "Megumi's room", "cloth_stand"),
             R("15", 1033, "瑠璃乃自室", "Rurino's room"),
-            R("27", 1041, "吟子自室", "Ginko's room"),
-            R("28", 1043, "姫芽自室", "Hime's room"),
-            R("29", 1042, "小鈴自室", "Kosuzu's room"),
+            R("27", 1041, "吟子自室", "Ginko's room", spot: new Vector2(-0.9f, -0.95f)), // the furisode on its kimono stand
+            R("28", 1043, "姫芽自室", "Hime's room", spot: new Vector2(-1.0f, -1.2f)), // the lilac clothes hanging by her lamp
+            R("29", 1042, "小鈴自室", "Kosuzu's room", spot: new Vector2(-0.5f, -1.25f)), // the rail of clothes behind the sofa
             R("32", 1051, "泉自室", "Izumi's room", "cloth"),
-            R("34", 1052, "セラス自室", "Ceras's room"),
+            R("34", 1052, "セラス自室", "Ceras's room", spot: new Vector2(-1.6f, -0.6f)), // left of her bed
         };
 
         public static Room Of(string id) => All.FirstOrDefault(r => r.id == id);
 
-        /// <summary>The bounds of a room's wardrobe in the loaded scene (its renderers'), or null.</summary>
+        /// <summary>The bounds of a room's wardrobe in the loaded scene (its renderers', or 0.4 m round its spot), or null.</summary>
         public static Bounds? Wardrobe(Room room, Scene scene)
         {
+            if (room?.spot is Vector2 p) return new Bounds(new Vector3(p.x, 0.8f, p.y), new Vector3(0.4f, 1.6f, 0.4f));
             if (room?.wardrobe == null || !scene.IsValid()) return null;
             var node = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true))
                 .Where(t => t.name == room.wardrobe)

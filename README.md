@@ -100,13 +100,19 @@ the arrow keys and Enter, or a click; Esc closes it.
   inside, so a room has a second, one-sided collider that stops the camera only at faces looking at it, leaving it
   outside the front wall as the stream's camera is.
 - Her wardrobe in her own room: Megumi's clothes stand (12, `cloth_stand`) and Izumi's clothes on her wall (32,
-  `cloth`), the only rooms that name their clothes; within 0.8 m of it, E opens every exported costume of hers
-  (`public/data/live_costumes.json`, named as the character viewer's Outfit list names them), and she walks on in
+  `cloth`) are named in their scenes (the others below); within 0.8 m of it, E opens every exported costume of hers
+  (hasu-web-reader's `public/data/live_costumes.json`, named as the character viewer's Outfit list names them), and she walks on in
   the one picked (the gaits are humanoid, so they play on any costume; their speeds are measured again on the new
   body), the old costume's bundles unloaded.
 
-Not yet: the way into a room from the campus (stage 38 has no dorm: a door or marker, composed, to be settled with the
-user; the places list stands in), the other nine rooms' wardrobe spots (to be picked with the user), touch controls,
+- The way in (the user's pick, 2026-12-23; composed, `docs/data-not-from-the-dump.md`): a pink marker on the floor just
+  inside the main gate, beside where you start; by it, E takes her into her own room. The room's door, in its left wall,
+  takes her back to the marker. P lists every place.
+- Wardrobes in six rooms: Megumi's and Izumi's named in their scenes; Ginko's, Hime's and Kosuzu's a spot by the clothes
+  their rooms show, and Ceras's a spot left of her bed, picked by eye with the user (2026-12-23).
+
+Not yet: the wardrobes of Kaho, Sayaka, Tsuzuri, Kozue and Rurino (their rooms didn't draw from a Claude session: picked
+after a Terminal.app run), touch controls,
 the show's lighting (its timeline's own tracks don't load). The message window can't set the game's line spacing (−26:
 UI Toolkit 2022 has no line height), so two-line lines sit a little further apart (#16). The sky dome draws with URP's
 Unlit and its own texture for now: its Shader Graph has no variant for this
