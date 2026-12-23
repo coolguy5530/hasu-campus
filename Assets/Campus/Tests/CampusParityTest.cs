@@ -201,6 +201,10 @@ public class CampusParityTest
     {
         Time.captureFramerate = 0;
         CampusBootstrap.VirtualStick = null;
+        // her and the members stop now: Destroy waits for the frame's end, and an animating costume's standing motion
+        // fires its Dispatch event (every 0.33 s; the game's receiver loads missing), logged as an error the test body's
+        // ignoreFailingMessages no longer covers, which failed a teardown now and then (#24)
+        foreach (var m in Object.FindObjectsOfType<CampusMember>()) m.gameObject.SetActive(false);
         var boot = Object.FindObjectOfType<CampusBootstrap>();
         if (boot != null) Object.Destroy(boot.gameObject);
         if (Camera.main != null) Object.Destroy(Camera.main.gameObject);
