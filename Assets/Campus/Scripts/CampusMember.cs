@@ -62,6 +62,8 @@ namespace HasuCampus
         public double clock;
         /// <summary>Whether the helper bones are driven (off: as the prefab has them, for pictures without them).</summary>
         public bool helperBones = true;
+        /// <summary>Posed by Hold.</summary>
+        bool held;
 
         /// <summary>A stride's hips travel in the Animator's space: where it starts (from the motion's frame 0), along it, and its speed.</summary>
         struct Travel
@@ -180,7 +182,7 @@ namespace HasuCampus
 
         void Update()
         {
-            if (!graph.IsValid()) return;
+            if (!graph.IsValid() || held) return;
             float dt = Time.deltaTime;
             float yaw = transform.eulerAngles.y;
             transform.rotation = Quaternion.Euler(0, yaw + Mathf.DeltaAngle(yaw, wantYaw) * Mathf.Min(1, TurnRate * dt), 0);
@@ -241,13 +243,14 @@ namespace HasuCampus
         }
 
         /// <summary>
-        /// Pose her in the walk's or run's @a alone at time t (s into the clip), with no breathing; with Time.timeScale 0
-        /// she holds it (a test's still pose).
+        /// Pose her in the walk's or run's @a alone at time t (s into the clip), with no breathing, and keep her there:
+        /// the blend and the strides' wrap stand still while she's held. With Time.timeScale 0 the clip does too (a
+        /// test's still pose).
         /// </summary>
         public void Hold(bool running, double t)
         {
+            held = true;
             weights = running ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0);
-            wantSpeed = running ? RunSpeed : WalkSpeed;
             if (walkP.IsValid()) walkP.SetTime(running ? walk.from : t);
             if (runP.IsValid()) runP.SetTime(running ? t : run.from);
             ApplyWeights();

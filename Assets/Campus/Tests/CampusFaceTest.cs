@@ -38,6 +38,9 @@ public class CampusFaceTest
         Directory.CreateDirectory(BundleStore.OutDir);
         var path = Path.Combine(BundleStore.OutDir, name + ".png");
         File.WriteAllBytes(path, tex.EncodeToPNG());
+        rt.Release();
+        Object.Destroy(rt);
+        Object.Destroy(tex);
         Log("wrote " + path);
     }
 

@@ -60,10 +60,10 @@ namespace HasuCampus
             // SubBonesCreator finds the bones among the costume's transforms by the costume prefix (KahDeA_) and the rule's name
             var all = new Dictionary<string, Transform>();
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) all.TryAdd(t.name, t);
-            var roll = all.Keys.FirstOrDefault(n => n.EndsWith("_LArmRoll"));
+            var roll = all.Keys.FirstOrDefault(n => n.EndsWith("_LArmRoll", System.StringComparison.Ordinal));
             if (roll == null) return null;
             string prefix = roll.Substring(0, roll.Length - "LArmRoll".Length);
-            string Bare(string n) => n.StartsWith(prefix) ? n.Substring(prefix.Length) : n;
+            string Bare(string n) => n.StartsWith(prefix, System.StringComparison.Ordinal) ? n.Substring(prefix.Length) : n;
             var meta = new Dictionary<string, SubBoneMetaData>();
             foreach (var d in ctl.Data ?? new SubBoneMetaData[0])
                 if (d?.Outputs != null && d.Outputs.Length > 0) meta.TryAdd(Bare(d.Outputs[0]), d);

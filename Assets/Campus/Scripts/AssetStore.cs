@@ -9,9 +9,8 @@ namespace HasuCampus
     /// </summary>
     public static class AssetStore
     {
-        /// <summary>HASU_ASSET_STORE, else ~/github/hasu-web-reader/public/assets (where tools/make_manifest.py finds the main checkout).</summary>
+        /// <summary>HASU_ASSET_STORE, else the hasu-web-reader checkout's public/assets (HasuPaths.Checkout, as tools/make_manifest.py finds it).</summary>
         public static string Root =>
-            Environment.GetEnvironmentVariable("HASU_ASSET_STORE")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "github", "hasu-web-reader", "public", "assets");
+            Environment.GetEnvironmentVariable("HASU_ASSET_STORE") ?? Path.Combine(HasuPaths.Checkout, "public", "assets");
     }
 }
