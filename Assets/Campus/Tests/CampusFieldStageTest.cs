@@ -29,9 +29,9 @@ public class CampusFieldStageTest : CampusPlayModeTest
 
     IEnumerator PressE()
     {
-        boot.Hud.KeyDown = key => key == KeyCode.E;
+        boot.KeyDown = key => key == KeyCode.E;
         yield return null;
-        boot.Hud.KeyDown = key => false;
+        boot.KeyDown = key => false;
     }
 
     IEnumerator WaitFor(FieldStage.Set expected)

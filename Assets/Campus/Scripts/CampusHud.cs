@@ -20,7 +20,6 @@ namespace HasuCampus
     public class CampusHud : MonoBehaviour
     {
         public CampusBootstrap boot;
-        public System.Func<KeyCode, bool> KeyDown = Input.GetKeyDown;
         public PanelSettings Panel { get; private set; }
         public UIDocument Document { get; private set; }
 
@@ -111,13 +110,13 @@ namespace HasuCampus
             if (ui.fontAsset != null) root.style.unityFontDefinition = ui;
             root.style.color = Color.white;
 
-            // One prompt for E, bottom right. Talking takes priority.
+            // the talk prompt, bottom right (CampusGame.tsx)
             prompt = Pill(gradient, Color.white);
             prompt.style.position = Position.Absolute;
             prompt.style.right = 48;
             prompt.style.bottom = 56;
             promptLabel = Text("", 30, prompt);
-            prompt.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); Interact(); });
+            prompt.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); boot.StartTalk(); });
             prompt.style.display = DisplayStyle.None;
             root.Add(prompt);
 
@@ -241,6 +240,8 @@ namespace HasuCampus
             if (failed) loadingLabel.text = "Couldn't load the campus.";
             if (boot.state != CampusBootstrap.State.Ready) return;
             if (map == null && boot.Map != null) SetMap(boot.Map);
+            // (the places and the wardrobe, CampusMenu, take the keys while open)
+            if (boot.Menu != null && boot.Menu.Open) { prompt.style.display = DisplayStyle.None; UpdateMap(); return; }
             if (Input.GetKeyDown(KeyCode.C)) ToggleMenu();
             else if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -249,26 +250,13 @@ namespace HasuCampus
                 else if (Talking) boot.EndTalk();
             }
             else if (Talking && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) Next();
-            else if (KeyDown(KeyCode.E)) Interact();
-            else if (!MenuOpen && Input.GetKeyDown(KeyCode.M)) ToggleMap();
+            else if (!Talking && !MenuOpen && !fullMap && Input.GetKeyDown(KeyCode.E)) boot.StartTalk();
+            else if (!MenuOpen && OnCampus && Input.GetKeyDown(KeyCode.M)) ToggleMap();
 
-            var near = CanInteract ? boot.Near : null;
-            bool stage = near == null && CanUseStage;
-            prompt.style.display = near != null || stage ? DisplayStyle.Flex : DisplayStyle.None;
+            var near = Talking || MenuOpen || fullMap || boot.Busy ? null : boot.Near;
+            prompt.style.display = near != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (near != null) promptLabel.text = $"Talk to {near.data.name}  (E)";
-            else if (stage) promptLabel.text = boot.Stage.Prompt;
             UpdateMap();
-        }
-
-        bool CanInteract => !Talking && !MenuOpen && !fullMap && !boot.Busy && boot.Player != null;
-        bool CanUseStage => CanInteract && boot.Stage != null && !boot.Stage.Moving &&
-            boot.Stage.InReach(boot.Player.transform.position);
-
-        void Interact()
-        {
-            if (!CanInteract) return;
-            if (boot.Near != null) boot.StartTalk();
-            else if (CanUseStage) boot.Stage.Cycle();
         }
 
         // ------------------------------------------------------------------ talk
@@ -341,10 +329,15 @@ namespace HasuCampus
             mapLayer.pickingMode = fullMap ? PickingMode.Position : PickingMode.Ignore;
         }
 
+        /// <summary>Whether she's on the campus (the map is the campus's: in a room there's none).</summary>
+        bool OnCampus => boot.Place == CampusBootstrap.Campus;
+
         void UpdateMap()
         {
             var me = boot.Player;
             if (map == null || me == null) return;
+            mapLayer.style.display = OnCampus ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!OnCampus) return;
             var panel = root.layout;
             float size = fullMap ? Mathf.Min(panel.width, panel.height) * 0.86f : MapSize;
             if (float.IsNaN(size) || size <= 0) size = MapSize;
