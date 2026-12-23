@@ -11,10 +11,10 @@ namespace HasuCampus
     /// member at the origin facing it.
     ///
     /// The wardrobe: only Megumi's room (12, `cloth_stand`, a clothes stand) and Izumi's (32, `cloth`, the clothes
-    /// hanging on her back wall) name their clothes. In Ginko's, Hime's and Kosuzu's the clothes are part of larger
-    /// meshes, so their wardrobe is a spot by them; Ceras's room shows no clothes, so hers is a spot left of her bed.
-    /// Those four were picked by eye with the user (2026-12-23; docs/data-not-from-the-dump.md). The other five
-    /// rooms have none yet.
+    /// hanging on her back wall) name their clothes. In Ginko's, Hime's, Kosuzu's, Tsuzuri's (a clothes rack), Kozue's
+    /// (a chest of drawers) and Rurino's (a wardrobe) the clothes or their furniture are part of larger meshes, so their
+    /// wardrobe is a spot by them; Ceras's, Kaho's and Sayaka's rooms show no clothes, so theirs are spots by their bed or
+    /// shelves. All nine were picked by eye with the user (2026-12-23; docs/data-not-from-the-dump.md).
     /// </summary>
     public static class CampusRooms
     {
@@ -34,15 +34,15 @@ namespace HasuCampus
 
         public static readonly Room[] All =
         {
-            R("06", 1031, "花帆自室", "Kaho's room"),
-            R("09", 1032, "さやか自室", "Sayaka's room"),
-            R("10", 1022, "綴理自室", "Tsuzuri's room"),
-            R("11", 1021, "梢自室", "Kozue's room"),
+            R("06", 1031, "花帆自室", "Kaho's room", spot: new Vector2(-1.32f, -0.32f)), // by her white shelves
+            R("09", 1032, "さやか自室", "Sayaka's room", spot: new Vector2(0.98f, -1.22f)), // by the white open shelves
+            R("10", 1022, "綴理自室", "Tsuzuri's room", spot: new Vector2(-0.61f, -1.22f)), // the black clothes rack
+            R("11", 1021, "梢自室", "Kozue's room", spot: new Vector2(-1.10f, -0.95f)), // the chest of drawers by her bed (its front: the chair and the bed fill the floor before it)
             R("12", 1023, "慈自室", "Megumi's room", "cloth_stand"),
-            R("15", 1033, "瑠璃乃自室", "Rurino's room"),
+            R("15", 1033, "瑠璃乃自室", "Rurino's room", spot: new Vector2(-1.14f, 1.02f)), // the purple wardrobe
             R("27", 1041, "吟子自室", "Ginko's room", spot: new Vector2(-0.9f, -0.95f)), // the furisode on its kimono stand
             R("28", 1043, "姫芽自室", "Hime's room", spot: new Vector2(-1.0f, -1.2f)), // the lilac clothes hanging by her lamp
-            R("29", 1042, "小鈴自室", "Kosuzu's room", spot: new Vector2(-0.5f, -1.25f)), // the rail of clothes behind the sofa
+            R("29", 1042, "小鈴自室", "Kosuzu's room", spot: new Vector2(-0.5f, -0.85f)), // the rail of clothes behind the sofa (reached from in front of it)
             R("32", 1051, "泉自室", "Izumi's room", "cloth"),
             R("34", 1052, "セラス自室", "Ceras's room", spot: new Vector2(-1.6f, -0.6f)), // left of her bed
         };

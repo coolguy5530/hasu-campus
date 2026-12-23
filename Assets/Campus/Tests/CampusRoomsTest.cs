@@ -21,6 +21,26 @@ public class CampusRoomsTest
 
     static void Log(string s) => Debug.Log("ROOMS " + s);
 
+    /// <summary>
+    /// Open floor (not furniture) where she can stand and open the wardrobe (within its reach, 0.8 m of its footprint): a point whose
+    /// floor is level and which has room for her (CampusBootstrap.OpenSpot's test), searched in rings round it; or null.
+    /// </summary>
+    static Vector3? StandingRoom(Bounds w)
+    {
+        for (float r = 0.25f; r <= 1.0f; r += 0.125f)
+            for (int k = 0; k < 24; k++)
+            {
+                float a = k * Mathf.PI / 12;
+                var q = new Vector3(w.center.x + r * Mathf.Cos(a), 0, w.center.z + r * Mathf.Sin(a));
+                if (Mathf.Sqrt(w.SqrDistance(new Vector3(q.x, w.center.y, q.z))) >= 0.8f) continue;
+                // (the floor, a rug or the tatami: not the top of the bed or a shelf)
+                if (!Physics.Raycast(q + Vector3.up * 0.45f, Vector3.down, out var hit, 1.35f, ~0, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.7f || hit.point.y > 0.15f) continue;
+                var f = hit.point;
+                if (!Physics.CheckCapsule(f + Vector3.up * 0.55f, f + Vector3.up * 1.5f, 0.25f, ~0, QueryTriggerInteraction.Ignore)) return f;
+            }
+        return null;
+    }
+
     static void Write(RenderTexture rt, string name)
     {
         RenderTexture.active = rt;
@@ -135,7 +155,10 @@ public class CampusRoomsTest
             // its wardrobe (named, or a spot picked with the user), whoever she is
             var w = CampusRooms.Wardrobe(room, boot.PlaceScene);
             Log($"wardrobe {room.id}: {(w is Bounds b ? $"{b.center:F2} size {b.size:F2}" : "none")}");
-            if (new[] { "12", "27", "28", "29", "32", "34" }.Contains(room.id)) Assert.IsTrue(w.HasValue, $"room {room.id} has no wardrobe");
+            Assert.IsTrue(w.HasValue, $"room {room.id} has no wardrobe");
+            var stand = StandingRoom(w.Value);
+            Log($"wardrobe {room.id}: open floor within reach at {(stand is Vector3 q ? q.ToString("F2") : "none")}");
+            Assert.IsTrue(stand.HasValue, $"nowhere to stand by room {room.id}'s wardrobe");
             // the door on the left wall, from the room's middle
             still.orthographic = false;
             still.fieldOfView = 60;

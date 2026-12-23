@@ -13,7 +13,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | --- | --- | --- | --- |
 | M1 | v1: the campus at night, walking and running, the members you meet, their story lines, minimap | in beta (2026-12-22, `agents/campus-walk`) | PR hasu-web-reader#418 |
 | M2 | Play as anyone: a character menu; talks become real exchanges between you and her | in progress (pair talks done 2026-12-22; Unity character menu done 2026-12-23; the browser's menu left) | #9 |
-| M3 | Rooms and wardrobe: each member's room to walk into; her wardrobe opens the costume changer | in progress (Unity, 2026-12-23): rooms, the way in and out, wardrobes in 6 of 11; Kaho's, Sayaka's, Tsuzuri's, Kozue's and Rurino's spots after a Terminal.app run | #10 |
+| M3 | Rooms and wardrobe: each member's room to walk into; her wardrobe opens the costume changer | done in Unity (2026-12-23): rooms, the way in and out, a wardrobe in all 11; the browser's rooms not started | #10 |
 | M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | planned **(ask: door table)** | #4 |
 | M5 | Lines with their motions and expressions | planned | #3 |
 | M6 | A living campus: members walking on a day's schedule | idea **(ask: schedule)** | #5 |
@@ -87,8 +87,9 @@ In Unity (2026-12-23, the user's picks; `docs/data-not-from-the-dump.md`): a pin
 main gate takes her into her own room (E), and the room's door, in the shared shell's left wall, takes her back to the
 marker; P lists every place. Wardrobes: Megumi's and Izumi's named; Ginko's (the furisode stand), Hime's (the lilac
 clothes by her lamp) and Kosuzu's (the rail behind the sofa) spots by clothes that are part of larger meshes; Ceras's a
-spot left of her bed (no clothes in her room). Kaho's, Sayaka's, Tsuzuri's, Kozue's and Rurino's rooms didn't draw from a
-Claude session, so theirs wait for the user's Terminal.app run **(ask)**.
+spot left of her bed (no clothes in her room). After the user's Terminal.app run drew the other five rooms: Tsuzuri's
+(her clothes rack), Kozue's (the chest of drawers by her bed) and Rurino's (the purple wardrobe), and Kaho's and Sayaka's
+by their white shelves (no clothes in view), #21.
 
 ## M4: more places and seasons (#4)
 
