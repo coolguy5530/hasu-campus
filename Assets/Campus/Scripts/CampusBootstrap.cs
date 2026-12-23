@@ -83,7 +83,7 @@ namespace HasuCampus
         public bool AtDoor => Place != Campus && Flat(Player.transform.position, RoomDoor) < DoorReach;
         static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
         /// <summary>Whether she's near enough her wardrobe to open it.</summary>
-        public bool AtWardrobe => WardrobeBounds is Bounds w && Mathf.Sqrt(w.SqrDistance(new Vector3(Player.transform.position.x, w.center.y, Player.transform.position.z))) < WardrobeReach;
+        public bool AtWardrobe => WardrobeBounds is Bounds w && CampusRooms.Reaches(CampusRooms.Of(Place), w, Player.transform.position);
 
         /// <summary>Movement asked for by a test instead of the keys (x right, y forward, 0-1), and whether it runs.</summary>
         public static Vector2? VirtualStick;
@@ -115,8 +115,6 @@ namespace HasuCampus
 
         /// <summary>The campus's place id (stage 38).</summary>
         public const string Campus = "38";
-        /// <summary>How near her wardrobe she opens it (m, from its footprint).</summary>
-        const float WardrobeReach = 0.8f;
         /// <summary>
         /// The way into her room: a marker near here (the open floor nearest it), just inside the main gate beside where
         /// you start, and how near it she goes in (m). Composed, not the game's (docs/data-not-from-the-dump.md).
@@ -155,9 +153,9 @@ namespace HasuCampus
             breathing = CampusMember.Clip(standing, "m_breathing@l");
             var walkClip = CampusMember.Clip(walkB, CampusMember.Walk.clip);
             var runClip = CampusMember.Clip(runB, CampusMember.Run.clip);
-            if (idles[Standing] == null || walkClip == null) { Fail("the standing motion or the walk didn't load"); yield break; }
-            walkStride = new CampusMember.Stride { clip = walkClip, from = CampusMember.Walk.from, to = CampusMember.Walk.to };
-            runStride = runClip ? new CampusMember.Stride { clip = runClip, from = CampusMember.Run.from, to = CampusMember.Run.to } : (CampusMember.Stride?)null;
+            if (idles[Standing] == null || walkClip == null) { Fail("the standing motion or the walk didn't load (run tools/make_manifest.py again?)"); yield break; }
+            walkStride = CampusMember.StrideOf(walkClip, CampusMember.Walk);
+            runStride = runClip ? CampusMember.StrideOf(runClip, CampusMember.Run) : (CampusMember.Stride?)null;
 
             // her
             GameObject me = null;
@@ -794,9 +792,7 @@ namespace HasuCampus
             {
                 push = Vector2.ClampMagnitude(push, 1);
                 Player.wantYaw = Follow.yaw + Mathf.Atan2(push.x, push.y) * Mathf.Rad2Deg;
-                float walk = Player.WalkSpeed > 0 ? Player.WalkSpeed : 0.70f;
-                float run = Player.RunSpeed > 0 ? Player.RunSpeed : 1.6f;
-                Player.wantSpeed = runs && Player.HasRun ? run : walk * push.magnitude;
+                Player.wantSpeed = runs && Player.HasRun ? Player.RunSpeed : Player.WalkSpeed * push.magnitude;
             }
             else Player.wantSpeed = 0;
         }
