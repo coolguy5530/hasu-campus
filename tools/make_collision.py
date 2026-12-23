@@ -29,7 +29,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 LOCAL = HERE.parent / "Local"
-# our stage exports in the hasu-web-reader checkout's asset store (HASU_ASSET_STORE, else HASU_WEB_READER's, as make_manifest.py)
+# our stage exports in the asset store: HASU_ASSET_STORE, else the hasu-web-reader checkout's (HASU_WEB_READER)
 STORE = Path(os.environ.get("HASU_ASSET_STORE", Path(os.environ.get("HASU_WEB_READER", Path.home() / "github" / "hasu-web-reader")) / "public" / "assets"))
 STAGES = STORE / "live" / "stage"
 PLACES = ["38", "06", "09", "10", "11", "12", "15", "27", "28", "29", "32", "34"]  # the campus, then make_manifest.py ROOMS

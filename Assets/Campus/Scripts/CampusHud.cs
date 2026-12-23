@@ -240,6 +240,8 @@ namespace HasuCampus
             if (failed) loadingLabel.text = "Couldn't load the campus.";
             if (boot.state != CampusBootstrap.State.Ready) return;
             if (map == null && boot.Map != null) SetMap(boot.Map);
+            // (the places and the wardrobe, CampusMenu, take the keys while open)
+            if (boot.Menu != null && boot.Menu.Open) { prompt.style.display = DisplayStyle.None; UpdateMap(); return; }
             if (Input.GetKeyDown(KeyCode.C)) ToggleMenu();
             else if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -328,7 +330,7 @@ namespace HasuCampus
         }
 
         /// <summary>Whether she's on the campus (the map is the campus's: in a room there's none).</summary>
-        bool OnCampus => boot.Place == "38";
+        bool OnCampus => boot.Place == CampusBootstrap.Campus;
 
         void UpdateMap()
         {

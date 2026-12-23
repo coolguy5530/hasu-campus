@@ -206,7 +206,7 @@ namespace HasuCampus
             Wrap(walkP, walk);
             if (runP.IsValid()) Wrap(runP, run);
             // on at the strides' own speed: each one's travel per stride, at the shared stride rate, by its weight
-            if (body != null && body.enabled && !held)
+            if (body != null && body.enabled)
             {
                 float speed = (float)(rate * (weights.y * walkTravel.along.magnitude + weights.z * runTravel.along.magnitude));
                 fall = body.isGrounded ? 0.5f : fall + Gravity * dt;

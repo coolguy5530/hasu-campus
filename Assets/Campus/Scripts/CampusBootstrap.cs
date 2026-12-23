@@ -70,7 +70,6 @@ namespace HasuCampus
         public Scene PlaceScene { get; private set; }
         /// <summary>Her wardrobe's bounds, in her own room where it has one.</summary>
         public Bounds? WardrobeBounds { get; private set; }
-        /// <summary>Whether she's near enough her wardrobe to open it.</summary>
         /// <summary>The room of the member she is, if she has one.</summary>
         public CampusRooms.Room MyRoom => CampusRooms.All.FirstOrDefault(r => r.cid == PlayerCid);
         /// <summary>Where the marker into her room stands on the campus.</summary>
@@ -79,6 +78,7 @@ namespace HasuCampus
         public bool AtMarker => Place == Campus && MyRoom != null && Flat(Player.transform.position, markerAt) < MarkerReach;
         public bool AtDoor => Place != Campus && Flat(Player.transform.position, RoomDoor) < DoorReach;
         static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+        /// <summary>Whether she's near enough her wardrobe to open it.</summary>
         public bool AtWardrobe => WardrobeBounds is Bounds w && Mathf.Sqrt(w.SqrDistance(new Vector3(Player.transform.position.x, w.center.y, Player.transform.position.z))) < WardrobeReach;
 
         /// <summary>Movement asked for by a test instead of the keys (x right, y forward, 0-1), and whether it runs.</summary>
@@ -109,7 +109,8 @@ namespace HasuCampus
         bool switching, moving;
         float nearCheck;
 
-        const string Campus = "38";
+        /// <summary>The campus's place id (stage 38).</summary>
+        public const string Campus = "38";
         /// <summary>How near her wardrobe she opens it (m, from its footprint).</summary>
         const float WardrobeReach = 0.8f;
         /// <summary>
@@ -298,7 +299,8 @@ namespace HasuCampus
             if (AtMarker) { StartCoroutine(GoTo(MyRoom.id)); return true; }
             if (AtDoor)
             {
-                if (Place != Campus) { returnAt = markerAt; returnYaw = startYaw; }
+                returnAt = markerAt;
+                returnYaw = startYaw;
                 StartCoroutine(GoTo(Campus));
                 return true;
             }
@@ -369,11 +371,25 @@ namespace HasuCampus
             moving = true;
             GameObject go = null;
             yield return Spawn(costume, g => go = g);
-            if (go == null) { Debug.LogWarning($"[campus] {costume} didn't load"); moving = false; yield break; }
+            if (go == null) { Debug.LogWarning($"[campus] {costume} didn't load"); BundleStore.Release(costume); moving = false; yield break; }
             var old = Player;
             var was = playerCostume;
-            playerCostume = costume;
-            MakePlayer(go, old.transform.position, old.transform.eulerAngles.y);
+            try
+            {
+                playerCostume = costume;
+                MakePlayer(go, old.transform.position, old.transform.eulerAngles.y);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[campus] {costume} can't be set up ({e.Message}); keeping {was}");
+                playerCostume = was;
+                Player = old;
+                Follow.target = old.transform;
+                Destroy(go);
+                StartCoroutine(ReleaseLater(costume));
+                moving = false;
+                yield break;
+            }
             var m = Player;
             Destroy(old.gameObject);
             yield return null;
@@ -436,6 +452,13 @@ namespace HasuCampus
             // (a change of who you walk as under way: whether she's still someone to meet is known after it)
             while (switching) yield return null;
             s.building = false;
+            if (go != null && (moving || Place != Campus))
+            {
+                // (she went into a room meanwhile: the members went with the campus)
+                Destroy(go);
+                StartCoroutine(ReleaseLater(costume));
+                yield break;
+            }
             if (go == null)
             {
                 Debug.LogWarning($"[campus] {s.data.name}: {costume} didn't load; not tried again");
@@ -548,7 +571,7 @@ namespace HasuCampus
         /// <summary>Walk as another member (a character id): she takes your place; whoever you were goes back to her spot.</summary>
         public void WalkAs(int cid)
         {
-            if (state != State.Ready || switching || cid == PlayerCid || Talks.Of(cid) == null) return;
+            if (state != State.Ready || Busy || cid == PlayerCid || Talks.Of(cid) == null) return;
             StartCoroutine(SwitchTo(cid));
         }
 
@@ -716,11 +739,15 @@ namespace HasuCampus
         {
             if (Player != null) Destroy(Player.gameObject);
             foreach (var s in Slots) if (s.member != null) Destroy(s.member.gameObject);
-            if (marker != null) Destroy(marker);
+            if (marker != null)
+            {
+                Destroy(marker.GetComponent<Renderer>().sharedMaterial);
+                Destroy(marker);
+            }
             foreach (var c in new[] { campusCollider, roomCollider })
                 if (c != null)
                 {
-                    foreach (var mc in c.GetComponentsInChildren<MeshCollider>()) Destroy(mc.sharedMesh);
+                    foreach (var mc in c.GetComponentsInChildren<MeshCollider>(true)) Destroy(mc.sharedMesh);
                     Destroy(c);
                 }
             Menu?.Destroy();

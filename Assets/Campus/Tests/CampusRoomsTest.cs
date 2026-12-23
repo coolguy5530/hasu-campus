@@ -12,8 +12,8 @@ using UnityEngine.TestTools;
 /// campus and back, with pictures of each (from the stream camera's side, from straight above for picking the wardrobe
 /// spots, and her in it); then in her own room (32) she walks to her clothes, opens the wardrobe, puts on another outfit
 /// and walks and runs in it.
-///   node unity/CampusWalk/tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusRoomsTest \
-///     -testResults unity/CampusWalk/out/rooms.xml -logFile unity/CampusWalk/out/rooms.log
+///   node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusRoomsTest \
+///     -testResults "$PWD/out/rooms.xml" -logFile "$PWD/out/rooms.log"
 /// </summary>
 public class CampusRoomsTest
 {

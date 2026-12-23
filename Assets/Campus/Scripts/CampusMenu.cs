@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -113,7 +114,8 @@ namespace HasuCampus
         /// <summary>Show a list: its title, its items (the one that's on marked and picked first).</summary>
         public void Show(string heading, IList<Item> items)
         {
-            foreach (Transform c in content) UnityEngine.Object.Destroy(c.gameObject);
+            // (detached first: Destroy waits for the frame's end, and the new rows are laid out now)
+            foreach (var c in content.Cast<Transform>().ToList()) { c.SetParent(null, false); UnityEngine.Object.Destroy(c.gameObject); }
             rows.Clear();
             title.text = heading;
             selected = 0;
