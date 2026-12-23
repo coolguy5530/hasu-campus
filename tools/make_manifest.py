@@ -66,6 +66,8 @@ def main():
     cids = [1031] + [n["cid"] for n in npcs["npcs"]]
     wanted = [("3d_stage_38", STAGE)] + [(costume(c), costume(c)) for c in dict.fromkeys(cids)]
     wanted += [(m, m) for m in dict.fromkeys(MOTIONS + [n["idle"] for n in npcs["npcs"]])]
+    # The field stage borrows the skinned panels and both sub-clips from one FBX. No second venue scene.
+    wanted += [(asset, asset) for asset in ("__curtain_anm.fbx", "ppadv089_flower")]
     groups = []
     for name, container in wanted:
         main_file = by_container.get(container)
