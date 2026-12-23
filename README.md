@@ -35,16 +35,26 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 2. **MagicaCloth 2** (Asset Store, paid; the game's cloth): import your own copy so it lands in `Assets/MagicaCloth2/`
    (git-ignored, never commit it). Without it the costumes load with their cloth as missing scripts.
 3. From this repo's root, with hasu-web-reader's dump (`data-inspect/ios-full`) and bundle index (`.inspect-tmp/ios_index.jsonl`):
-   - `uv run tools/make_manifest.py`: which bundles to load → `campus_manifest.json`
-   - `uv run --with numpy --with brotli python -I tools/make_collision.py`: the campus's collision
-     mesh from our stage 38 export → `Local/campus_collision.bin` (the game's own meshes are unreadable to scripts)
+   - `uv run tools/make_manifest.py`: which bundles to load → `campus_manifest.json` (stage 38, the
+     eleven rooms, every exported costume of the members: 486 assets, 7 MB)
+   - `uv run --with numpy --with brotli python -I tools/make_collision.py`: each place's collision
+     mesh from our exports of stage 38 and the rooms → `Local/collision_NN.bin` (the game's own meshes are unreadable to
+     scripts)
+   - `uv run --with pillow --with fonttools --with brotli python -I tools/make_ui_assets.py`: the
+     story's face icons as PNGs → `Local/charaicon/` (the store's are WebP, which Unity can't decode), and Klee One as
+     a TTF → `Local/fonts/` (the store's is woff2, which Unity's FreeType can't open)
 4. Open this folder in Unity, open `Assets/Campus/Campus.unity` (or menu **Campus ▸ Make the scene**), press Play.
 
 **Controls**: WASD or the arrow keys (keys run, Shift walks), drag with a mouse button to turn the view, the wheel zooms.
+Near a member, **E** (or the Talk button) talks to her; Space, Enter or a click for her next line, Esc or Bye to close.
+**M** (or a click on the minimap) opens the whole map; **C** (or Characters) picks who you walk as. **P**: the places
+(the campus and the rooms). In her own room, E by her wardrobe (or F anywhere in it, for now): her outfits. In a list,
+the arrow keys and Enter, or a click; Esc closes it.
 
 ## What's in it (2026-12-22)
 
-- Stage 38 as the game ships it (its own shaders), on a collision mesh made from our export, two-sided.
+- Stage 38 as the game ships it (its own shaders, the sky's included), drawn with the game's Fes×LIVE URP settings
+  ("Renderer settings" below), on a collision mesh made from our export, two-sided.
 - Kaho (`playerCostume` on the Campus object) walking and running on story motions' own loops (`CampusMember`, since
   2026-12-23): Kaho's 歩く (`mot_00_40420@l`, 105-ep12-part13, 2.73 s) and 走る (`mot_00_01280@l`, 1.53 s), two gait
   cycles each, which walk and run in place and close without a seam. Each is sampled once: its hips travel (none on
@@ -57,7 +67,21 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   feet as its travel was taken out evenly, and the run went 1.53 m/s. The game's MagicaCloth on her uniform; a
   CharacterController (0.3 m steps) and a follow camera.
 - The Buds' other members standing in their uniforms and standing motions at the browser's spots
-  (`public/data/campus/npcs.json`), each on the nearest open floor.
+  (`data/campus/npcs.json`), each on the nearest open floor, built when you come within 48 m of her spot and
+  freed (her costume's bundles unloaded) past 70 m, one at a time (`campusStage.ts` NEAR and FAR; 32 and 48 m on
+  phones).
+- Talking (`CampusHud`, `CampusTalks`): within 2.4 m of a member, Talk; she turns to you and the camera looks at her
+  over your shoulder (`TALK_VIEW`), and her next talk (kept in PlayerPrefs) shows in the story's message window:
+  `[name]` over the line, white Klee One with a thin black outline, the reader's English under it, then "Read this
+  scene" (the reader on the site at that line) and Bye. Walking as someone with a `data/campus/npcs-<cid>.json`,
+  the talks come from it (exchanges between the two of you, each line's speaker named); else from `npcs.json`.
+- The font: Klee One SemiBold, the game's (the store's `story/novel/KleeOne-SemiBold-message.woff2` as a TTF in
+  `Local/fonts/`, opened at run time as a dynamic SDF font with UI Toolkit's `FontAsset.CreateFontAsset(path, …)`;
+  never in the project); a Japanese system font (Hiragino) without it.
+- The minimap (`CampusMap`): the campus drawn once from straight above (orthographic, the gate at the bottom, the
+  browser's square), 90 m round her, her arrow, the members as the story's face icons in their colours.
+- A character menu: walk as any of The Buds' eight in her series-1006 uniform; she takes your place, and whoever you
+  were goes back to her spot.
 
 - Faces, blink, helper bones and face bones (2026-12-22), the game's scripts that load missing here, ported from the
   browser's ports and run after the pose, before MagicaCloth (`CampusMember.LateUpdate`):
@@ -76,13 +100,110 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
     open, on expressions that allow blinking. A live costume's own `AutoBlink` has no timer (it blinks only on a
     stream's switch packets).
 
-Not yet: talking, the minimap, building members near you only, the show's lighting (its timeline's own tracks don't
-load). The sky dome draws with URP's Unlit and its own texture for now: its Shader Graph has no variant for this
-project's renderer settings.
+- The members' rooms (M3, `CampusRooms`): the eleven With×MEETS rooms (livelocations 06 花帆 … 34 セラス), each its
+  own place: going in unloads stage 38's scene and the bundles only it uses (and frees the members), coming out
+  unloads the room and puts her back where she left the campus. In a room she starts where the member stands in its
+  streams (the origin, facing the stream's camera), the camera on that side: the rooms are closed boxes drawn from
+  inside, so a room has a second, one-sided collider that stops the camera only at faces looking at it, leaving it
+  outside the front wall as the stream's camera is.
+- Her wardrobe in her own room: Megumi's clothes stand (12, `cloth_stand`) and Izumi's clothes on her wall (32,
+  `cloth`) are named in their scenes (the others below); within 0.8 m of it, E opens every exported costume of hers
+  (hasu-web-reader's `public/data/live_costumes.json`, named as the character viewer's Outfit list names them), and she walks on in
+  the one picked (the gaits are humanoid, so they play on any costume; their speeds are measured again on the new
+  body), the old costume's bundles unloaded.
+
+- The way in (the user's pick, 2026-12-23; composed, `docs/data-not-from-the-dump.md`): a pink marker on the floor just
+  inside the main gate, beside where you start; by it, E takes her into her own room. The room's door, in its left wall,
+  takes her back to the marker. P lists every place.
+- Wardrobes in six rooms: Megumi's and Izumi's named in their scenes; Ginko's, Hime's and Kosuzu's a spot by the clothes
+  their rooms show, and Ceras's a spot left of her bed, picked by eye with the user (2026-12-23).
+
+Not yet: the wardrobes of Kaho, Sayaka, Tsuzuri, Kozue and Rurino (their rooms didn't draw from a Claude session: picked
+after a Terminal.app run), touch controls,
+the show's lighting (its timeline's own tracks don't load). The message window can't set the game's line spacing (−26:
+UI Toolkit 2022 has no line height), so two-line lines sit a little further apart (#16).
+
+## Renderer settings: the game's Fes×LIVE pipeline
+
+The game draws stage 38 with its Fes×LIVE URP asset, `InspixLiveURPAsset`, so this project's asset and renderer
+(`Assets/ProbeURP.asset`, `Assets/ProbeRenderer.asset`) are set to it and its renderer: `Assets/Campus/Editor/GameUrp.cs`
+(menu **Campus ▸ Match the game's URP**, or `node tools/run_unity.mjs -quit -executeMethod HasuCampus.GameUrp.Apply`)
+sets them and the global settings' rendering layers, and Unity writes the files, the derived `m_Prefilter*` fields
+included. Why that asset (5.1.0 `dump.cs` and
+`libil2cpp.so`):
+
+- Stage 38 is the venue of one live, 105期 Fes×LIVE 〜The Buds after Snowmelt〜 (2025-12-28, `liveType` 1 in
+  hasu-web-reader's `public/data/live_index.json`). The game loads a stage only in the live scene: every call of
+  `LiveLocationsRecord.GetStageAssetAddress` is in `LiveSceneControllerLogic` (`FindLocationPaths`, `Initialize`,
+  `LoadLocationAssets`), apart from `TimelineUtility.GetStageSceneName`, which only builds a name.
+- `LiveSceneControllerLogic.<Initialize>d__12.MoveNext` (RVA 0x4F6ECD4) calls
+  `InLiveSettingChanger.SwitchToLiveSceneSetting(param.InGameOption.schoolLive)` (0x4F5B8E0). That sets 30 fps and calls
+  `ApplyURPSetting` with `"InspixLiveURPAsset"` when `schoolLive` is `SchoolLive.Fes` (1), else `"WithLiveURPAsset"`
+  (string literals 8616 and 14804). `ApplyURPSetting` (0x4F5B994) `Resources.Load`s it into
+  `QualitySettings.renderPipeline` (into `GraphicsSettings.renderPipelineAsset` if the quality level has none), and
+  `OnDestroy` puts the old one back. Nothing else in the game sets a pipeline asset: both setters are called only there.
+- `CameraManager.SetRenderPipelineDefault` (0x4F4E590) sets each live camera's renderer index to −1, the asset's
+  default: renderer 0, `FesLiveURPData`.
+
+`UniversalRP-HighQuality` (`globalgamemanagers.assets`, the asset `GraphicsSettings` and every quality level name) is
+what the game draws with outside lives, not what's on screen with stage 38.
+
+The assets are decoded from the APK's `assets/bin/Data/data.unity3d`. It has no type trees, so the fields are read in
+`dump.cs` order, and every object reads to its last byte. `InspixLiveURPAsset` is `resources.assets` path id 100552;
+its renderers are `FesLiveURPData` (100551) and `InspixLiveURPData_UI` (100553, the UI layer only). Compared with
+`UniversalRP-HighQuality`, it has:
+- depth and opaque textures on
+- 3 shadow cascades over 20 m (split 1/3, border 0.0714), and no soft shadows
+- additional lights per vertex (at most 2 per object), with no shadows
+- dynamic batching on; mixed lighting and terrain holes off
+
+Everything else is the same: HDR, MSAA 2×, the main light per pixel with 2048 shadows, light cookies, the SRP batcher,
+light layers off. `FesLiveURPData`'s own settings are here too: forward, no depth priming, depth copied after opaques,
+no transparent shadow receiving, and the default stencil state's pass operation Keep, as in all four of the game's
+renderers. The global settings are the game's (`UniversalRenderPipelineGlobalSettings`, `globalgamemanagers.assets`
+path id 8464): 8 rendering layers, `Light Layer default` and `Light Layer 1`–`7`.
+
+What still differs from the game's renderer:
+- **SH**: `m_ShEvalMode` is PerVertex here. The game's is Auto, which URP resolves to PerVertex where
+  `SHADER_API_MOBILE` is defined (the game's iOS and Android builds) and to PerPixel on a Mac
+  (`PlatformAutoDetect.ShAutoDetect`).
+- **Renderer features**: `FesLiveURPData` has nine, all the game's own scripts (assembly `Core`), and none of them is
+  here:
+  - Four `Inspix.RenderPipeline.CustomRenderObjects`, which are URP's RenderObjects settings plus render-target,
+    keyword and raster options. `Avatar` draws layer 21 (`InspixLiveAvatar`) after opaques with the passes
+    `UniversalForward`, `Outline` and `SRPDefaultUnlit`. `AvatarStencil` and `AvatarOutlineStencil` (layer 21) and
+    `StageStencil` (layer 25, `IgnoreBeamDecal`) write stencil 1 and 2 with raster and blend off.
+  - Four `Inspix.RenderPipeline.LowResolutionRenderFeature`: `IgnoreAvatarDecal`, `AvatarOnlyDecal`,
+    `IgnoreStageDecal` and `LowResolutionTransparent`. These draw the passes `BeamDecal`, `AvatarMaskedRender`,
+    `MirrorBall`, `BeamCylinder` and `LensFlare` at a reduced resolution.
+  - One `Inspix.PostProcessing.InspixPostFXRendererFeature`, `NewInspixBloomRenderPassFeature`: the bloom.
+
+  This project has one URP RenderObjects instead, `Outline`. It draws the `Outline` pass on every layer after opaques.
+  The game draws that pass only on layer 21, together with `UniversalForward` and `SRPDefaultUnlit`, and adds the
+  stencil writes.
+- **Layer masks**: the game's renderer draws layers 0, 5, 22 and 25 as opaque (0x2400021) and 0, 1, 5, 21, 22, 25 and
+  26 as transparent (0x6600023). It leaves opaque layer 21 to its `Avatar` pass. Here both masks are every layer,
+  since those passes aren't here.
+- **Light layers**: off in both the game's asset and here. The 8 layer names come from the global settings, not from
+  the asset.
+- **Post-processing**: the game's bloom feature (above) isn't here.
+
+**The sky**: `Sky_Moon/sky` (material `Sc_bg036_sky`) has the game's Unlit Shader Graph,
+`Shader Graphs/RS_SkyDomeRepeat_MultiTex`; its material bundle ships one pass-0 variant, with no keywords. Sometimes
+that shader can't be drawn here: it isn't supported, or one of its variants falls back to Unity's error shader (the log
+says so when it's first drawn). Then `CampusBootstrap` gives the sky a stand-in, URP's Unlit with its own texture, and
+logs a warning. A run from a Claude session sees this, because the Metal compiler can't write its cache there
+(`monolithic_metal.pcm: Operation not permitted`).
 
 ## Checking it
 
-`Assets/Campus/Tests/CampusWalkTest.cs` drives her with a scripted stick and writes pictures to `out/`. Run Unity
+`Assets/Campus/Tests/CampusWalkTest.cs` drives her with a scripted stick and writes pictures to `out/`;
+`CampusParityTest.cs` checks the minimap, a talk with Ginko (the prompt, her turning, the window, the camera back),
+the character menu and walking as Sayaka, and members freed far away. With `CAMPUS_HUD_SHOTS=1` its pictures include
+the HUD (its panel drawn into a texture): run that from Terminal.app, as the HUD's shaders (UI Toolkit's, the SDF text)
+can't compile in a Claude session, and drawing them uncompiled crashed Metal.
+`CampusRoomsTest.cs` plays Izumi into every room and back (a wide view, a view from straight above and her in each),
+then in her own room to her clothes, the wardrobe's list, another outfit, walking and running in it. Run Unity
 through `tools/run_unity.mjs`: it waits for the Mac's heavy lock (`scripts/heavy_lock.mjs`: one heavy job at a time,
 Unity or headless Chrome, across every session and agent), then runs this project in batch mode:
 
@@ -90,6 +211,11 @@ Unity or headless Chrome, across every session and agent), then runs this projec
       -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
 
 (Absolute paths: Unity resolves a relative `-testResults` inside the project.)
+
+It also checks the sky. The test fails if stage 38 has no sky dome, if the sky fell back to its stand-in, if more than
+0.2% of any of its pictures is the error shader's magenta, or if one colour covers more than 95% of one (nothing
+drawn). The sky is in `unity_ginko` and `unity_run_side`. When the run's own log shows that the Metal compiler couldn't write its cache, the test is
+inconclusive instead. From a Claude session it stays inconclusive until one run from Terminal.app has warmed the cache.
 
 `CampusFaceTest` checks the faces and helper
 bones: what bound per member, the blink's times, Kaho's face open, half-closed and closed, her run's @a at 1.5 s with the

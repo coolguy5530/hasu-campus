@@ -12,8 +12,8 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | # | Milestone | Status | Issue |
 | --- | --- | --- | --- |
 | M1 | v1: the campus at night, walking and running, the members you meet, their story lines, minimap | in beta (2026-12-22, `agents/campus-walk`) | PR hasu-web-reader#418 |
-| M2 | Play as anyone: a character menu; talks become real exchanges between you and her | in progress (2026-12-22: pair talks done on `campus-pair-talks`; character menu left) | #9 |
-| M3 | Rooms and wardrobe: each member's room to walk into; her wardrobe opens the costume changer | planned **(ask: wardrobe spots)** | #10 |
+| M2 | Play as anyone: a character menu; talks become real exchanges between you and her | in progress (pair talks done 2026-12-22; Unity character menu done 2026-12-23; the browser's menu left) | #9 |
+| M3 | Rooms and wardrobe: each member's room to walk into; her wardrobe opens the costume changer | in progress (Unity, 2026-12-23): rooms, the way in and out, wardrobes in 6 of 11; Kaho's, Sayaka's, Tsuzuri's, Kozue's and Rurino's spots after a Terminal.app run | #10 |
 | M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | planned **(ask: door table)** | #4 |
 | M5 | Lines with their motions and expressions | planned | #3 |
 | M6 | A living campus: members walking on a day's schedule | idea **(ask: schedule)** | #5 |
@@ -22,7 +22,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M10 | Minigames from the story: brewing tea, fishing, carrying boxes, rafting, where the story has them | idea **(ask: each game's rules)** | #12 |
 | M11 | The rhythm game on a stage, the live behind the notes (flagship) | idea **(ask)**; charts to decode first | #13 |
 | M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | idea | #15 |
-| M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | started 2026-12-22 (this repo); 2026-12-23: walk and run on the story's own loops (no seam, run 2.87 m/s) | #14 |
+| M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23) | #14 |
 
 ## Who's on what (2026-12-22)
 
@@ -33,13 +33,13 @@ name), Unity agents each with their own copy of the project, Unity runs queued o
 
 | Workstream | Milestone | Who | Branch (base) | Status |
 | --- | --- | --- | --- | --- |
-| Faces, blink, helper bones and face bones ported to C# | M12 (groundwork for M5, M13) | Claude sub-session | `campus-unity-face` (here) | draft #1 (moved from hasu-web-reader#431): done, tests pass; 2 browser bugs found (hasu-web-reader#427, hasu-web-reader#428) |
-| Talking, minimap, members built near you, a character menu | M1 parity, M2 UI | Claude sub-session | `campus-unity-parity` (still in hasu-web-reader; moves here when done) | draft PR hasu-web-reader#430: done, test passes; HUD pictures need one Terminal.app run |
-| Members' rooms and the wardrobe's costume list | M3 | Claude sub-session | `campus-unity-rooms` (still in hasu-web-reader; moves here when done) | draft PR hasu-web-reader#433 |
+| Faces, blink, helper bones and face bones ported to C# | M12 (groundwork for M5, M13) | Claude sub-session | `campus-unity-face` (here) | merged (#1, 2026-12-23), with story mode's blink in place of the browser's old schedule; 2 browser bugs found (hasu-web-reader#427, hasu-web-reader#428) |
+| Talking, minimap, members built near you, a character menu | M1 parity, M2 UI | Claude sub-session | `campus-unity-parity` (here) | moved here from hasu-web-reader#430 (2026-12-23); its tests pass; HUD pictures need one Terminal.app run |
+| Members' rooms and the wardrobe's costume list | M3 | Claude sub-session | `campus-unity-rooms` (here) | moved here from hasu-web-reader#433 (2026-12-23), on `main` after parity; with the user's picks: the marker at the gate, the door back, four wardrobe spots; its tests pass |
 | Decode the rhythm-game charts | M11 step 1 | Antigravity agent | `rhythm-charts` (`main`) | draft PR hasu-web-reader#424: all 617 charts decode, 74 live performances aligned (median 4.6 ms); uploaded live/charts to the bucket without asking; the user kept it (2026-12-22) |
 | Per-character talks (real exchanges per pair), browser and data | M2 data | Antigravity agent | `campus-pair-talks` (hasu-web-reader `agents/campus-walk`) | merged (hasu-web-reader#426, 2026-12-22): 8 per-player files, school scenes only (the user's pick), 1,109 talks; the generator and data now live here (`tools/`, `data/campus/`) |
 | The game's own blink rules in the site's viewers (story mode's blink off a stream, the stream's switches in the choreo viewer) | M5 groundwork | Claude sub-session | hasu-web-reader `agents/game-blink` | started 2026-12-22; the Unity port follows it |
-| The game's sky shader in Unity (renderer settings) | M12 | Antigravity agent | `campus-unity-sky` (here) | draft #2 (moved from hasu-web-reader#429): the game's URP settings matched, its own sky draws, 0 fallbacks |
+| The game's sky shader in Unity (renderer settings) | M12 | Antigravity agent | `campus-unity-sky` (here) | draft #2 (moved from hasu-web-reader#429), reviewed 2026-12-23: matches `InspixLiveURPAsset`, the pipeline the game shows stage 38 with (README, "Renderer settings"); the sky has the game's shader, with the stand-in as a fallback; `CampusWalkTest` checks it: passes with the Metal cache warm (2026-12-23), inconclusive while a run can't write that cache |
 
 ## Game-dev skills (2026-12-22)
 
@@ -82,6 +82,13 @@ dorm, so the way in is a marker, composed) takes you into hers or anyone's; in y
 changer: the character viewer's Outfit list (`public/data/live_costumes.json`, every exported costume of hers), and you
 walk on in what you picked (the walk and run play on any costume: all share the humanoid bones). Where the wardrobe is:
 only Megumi's (12, `cloth_stand`) and Izumi's (32) rooms name their clothes; the rest picked by eye per room **(ask)**.
+
+In Unity (2026-12-23, the user's picks; `docs/data-not-from-the-dump.md`): a pink marker on the floor just inside the
+main gate takes her into her own room (E), and the room's door, in the shared shell's left wall, takes her back to the
+marker; P lists every place. Wardrobes: Megumi's and Izumi's named; Ginko's (the furisode stand), Hime's (the lilac
+clothes by her lamp) and Kosuzu's (the rail behind the sofa) spots by clothes that are part of larger meshes; Ceras's a
+spot left of her bed (no clothes in her room). Kaho's, Sayaka's, Tsuzuri's, Kozue's and Rurino's rooms didn't draw from a
+Claude session, so theirs wait for the user's Terminal.app run **(ask)**.
 
 ## M4: more places and seasons (#4)
 
@@ -150,6 +157,12 @@ they're ported to C# from the browser's ports. Where Unity helps most: M6 (NavMe
 and physics), and the game's own shading and cloth. Renders from a Claude session need the user to warm the Metal
 cache once from Terminal.app. The browser stays the version a shared link opens.
 
+Talking, the minimap, members built near you and a character menu (M1 parity, M2's UI) arrived 2026-12-23, moved here
+from hasu-web-reader#430: `CampusHud` (UI Toolkit: the message window in Klee One, the minimap, the menu), `CampusTalks`
+(this repo's `data/campus/`, with the per-player talks), `CampusMap`; members are built within 48 m and freed past 70 m
+(`campusStage.ts` NEAR and FAR). A load whose coroutine stopped (a test's teardown) used to block every later load of
+its bundle; `BundleStore` now keeps the request itself.
+
 **Gaits** (2026-12-23, the user: the walk hiccuped back to its start, looked like stumbling, and was too slow). The
 gait windows didn't carry over after all: the walk-out and run-out strides (`gait.ts`) don't close, so each loop
 jumped at its seam (recorded in headless Unity: the run's pose moved 9 times a normal frame's there, the walk's 4
@@ -212,5 +225,8 @@ Kaho walks and runs on stage 38 in Unity, the members stand at the browser's spo
   travel is sampled by evaluating the graph, taken back out each frame and used as her speed: 0.70 m/s walking (the
   browser measured 0.70) and 1.53 m/s running on Kaho, hips within 0.06–0.11 m.
 - A 0.45 m step (the browser's) let her climb onto the 0.5 m hedge: 0.3 m.
-- The sky dome's Shader Graph has no variant for our renderer settings (magenta): URP Unlit with its own texture for
-  now; matching the game's URP settings is a follow-up.
+- The sky dome's Shader Graph drew magenta, so it got URP Unlit with its own texture. #2 matches the game's URP asset
+  for stage 38 (`InspixLiveURPAsset`, the Fes×LIVE one) and gives the sky its own shader back. The stand-in stays, used
+  only when that shader can't be drawn, which is what a run from a Claude session sees: there the Metal compiler can't
+  write its cache (`monolithic_metal.pcm: Operation not permitted`), so every shader not compiled yet, URP's own too,
+  draws magenta.
