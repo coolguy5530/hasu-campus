@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The collision meshes for Unity, one per place: unity/CampusWalk/Local/collision_NN.bin (git-ignored: game geometry).
+"""The collision meshes for Unity, one per place: Local/collision_NN.bin (git-ignored: game geometry).
 
 The places' meshes come out of the game's bundles unreadable to scripts (91 of stage 38's, 2026-12-22: Unity keeps them
 on the GPU only, and the scenes have no colliders), so each collision mesh comes from our own export of the same scene,
@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import re
 import struct
 import sys
@@ -28,7 +29,9 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 LOCAL = HERE.parent / "Local"
-STAGES = Path.home() / "github" / "hasu-web-reader" / "public" / "assets" / "live" / "stage"
+# our stage exports in the hasu-web-reader checkout's asset store (HASU_ASSET_STORE, else HASU_WEB_READER's, as make_manifest.py)
+STORE = Path(os.environ.get("HASU_ASSET_STORE", Path(os.environ.get("HASU_WEB_READER", Path.home() / "github" / "hasu-web-reader")) / "public" / "assets"))
+STAGES = STORE / "live" / "stage"
 PLACES = ["38", "06", "09", "10", "11", "12", "15", "27", "28", "29", "32", "34"]  # the campus, then make_manifest.py ROOMS
 SKIP = re.compile(r"fixture|movingspot|beam|effect|skyeffect|flare|laser|outfield_base|audience|mob_", re.I)
 CT = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}

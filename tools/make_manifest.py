@@ -5,9 +5,9 @@ Unity loads the game's own iOS asset bundles at run time from the local dump (da
 never from the project. This lists, for each asset the campus needs, its bundle and every bundle it depends on (from
 .inspect-tmp/ios_index.jsonl in the main checkout): stage 38, the members' With×MEETS rooms (ROOMS, as
 src/characters/room.ts; CampusRooms.cs), every exported costume of the members who have a room or are on the campus
-(public/data/live_costumes.json, the wardrobe's list; their winter uniforms with loafers, series 1006, are the campus's,
+(hasu-web-reader's public/data/live_costumes.json, the wardrobe's list; their winter uniforms with loafers, series 1006, are the campus's,
 as the browser's campusCostume), the story motions for standing, walking and running, and each member's standing motion
-from public/data/campus/npcs.json. The 2-byte prefix the game adds is stripped when Unity loads them.
+from this repo's data/campus/npcs.json. The 2-byte prefix the game adds is stripped when Unity loads them.
 
 Usage: uv run tools/make_manifest.py
 """
@@ -69,7 +69,7 @@ def main():
 
     npcs = json.loads((campus_data() / "npcs.json").read_text(encoding="utf-8"))
     cids = [1031] + [n["cid"] for n in npcs["npcs"]]
-    catalog = json.loads((REPO / "public" / "data" / "live_costumes.json").read_text(encoding="utf-8"))
+    catalog = json.loads((MAIN / "public" / "data" / "live_costumes.json").read_text(encoding="utf-8"))
     wears = set(cids) | set(ROOMS.values())
     wardrobe = [c["id"] for c in catalog["costumes"] if c["exported"] and c["characterId"] in wears]
     wanted = [(f"3d_stage_{n}", SCENE.format(n)) for n in ["38", *ROOMS]]
