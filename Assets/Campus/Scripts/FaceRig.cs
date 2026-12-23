@@ -198,30 +198,62 @@ namespace HasuCampus
             }
         }
 
-        /// <summary>
-        /// The browser's deterministic auto blink (face.ts blinkAt): one blink somewhere in each 4 s slot, 0.1 s closing
-        /// and 0.1 s opening (the game's AutoBlink tween, CloseFadeTime_s / OpenFadeTime_s), placed by a hash of the
-        /// slot and the seed (the character id). Its hash here is unsigned, as blinkAt means it to be: the browser's is a
-        /// signed int32 and misses the blinks whose hash comes out negative (#427), so the two agree once that's fixed.
-        /// </summary>
-        public static float BlinkAt(int seed, double t)
+        /// <summary>A character's Tecotec.EmotionData BlinkData (the browser's faceTiming.ts BlinkTiming), in seconds.</summary>
+        public struct BlinkTiming
         {
-            uint mix = unchecked((uint)((long)seed * 0x9e3779b1L));
-            double Hash(int n)
+            public double BlinkInterval, CloseTime, CloseStayTime, OpenFadeTime;
+        }
+
+        /// <summary>
+        /// Each character's EmotionData (3d/emotions/emotion_&lt;name&gt;.json), as the browser's storyWardrobe.ts
+        /// EMOTION_DATA and storyBlink.ts LIVE_ONLY name them.
+        /// </summary>
+        static readonly Dictionary<int, string> EmotionData = new Dictionary<int, string>
+        {
+            [1021] = "emotion_kozue", [1022] = "emotion_tuzuri", [1023] = "emotion_megumi",
+            [1031] = "emotion_kaho", [1032] = "emotion_sayaka", [1033] = "emotion_rurino",
+            [1041] = "emotion_ginko", [1042] = "emotion_kosuzu", [1043] = "emotion_hime",
+            [1051] = "emotion_izumi", [1052] = "emotion_ceras",
+            [9007] = "emotion_sachi", [9011] = "emotion_hiromi", [9012] = "emotion_maika", [9013] = "emotion_aoi",
+        };
+
+        /// <summary>A character's blink timing from the local store, or null (logged) without one: her eyes stay open.</summary>
+        public static BlinkTiming? LoadBlinkTiming(int cid)
+        {
+            if (!EmotionData.TryGetValue(cid, out var name)) return null;
+            var file = Path.Combine(AssetStore.Root, "3d", "emotions", name + ".json");
+            try
             {
-                uint x = unchecked((uint)(n ^ (int)mix) * 0x85ebca6bu) ^ ((uint)n >> 13);
-                x = unchecked((x ^ (x >> 16)) * 0xc2b2ae35u);
-                return (x ^ (x >> 16)) / 4294967296.0;
+                var b = JObject.Parse(File.ReadAllText(file))["BlinkData"];
+                return new BlinkTiming
+                {
+                    BlinkInterval = (double)b["BlinkInterval"], CloseTime = (double)b["CloseTime"],
+                    CloseStayTime = (double)b["CloseStayTime"], OpenFadeTime = (double)b["OpenFadeTime"],
+                };
             }
-            const double Slot = 4;
-            int i = (int)Math.Floor(t / Slot);
-            for (int j = i; j >= i - 1; j--)
+            catch (Exception e)
             {
-                double start = j * Slot + Hash(j) * (Slot - 0.3);
-                double d = t - start;
-                if (d >= 0 && d < 0.2) return (float)(d < 0.1 ? d / 0.1 : 1 - (d - 0.1) / 0.1);
+                Debug.LogWarning($"[campus] {cid}: blink data {file} unreadable ({e.Message}); no blink");
+                return null;
             }
-            return 0;
+        }
+
+        /// <summary>
+        /// How the game blinks a character away from a live stream (the browser's faceTiming.ts storyBlinkAt, story mode's
+        /// EmotionHandler.ManagedUpdate), at time t on a clock that starts when she appears: every BlinkInterval seconds
+        /// the eyelids close linearly over CloseTime, stay shut for CloseStayTime and snap open on the first frame of
+        /// OpenFadeTime. 0 = open, 1 = shut. A live costume's AutoBlink has no timer of its own (it blinks only on a
+        /// stream's switch packets), so off a stream this is the game's rule. The game's timer also stands still while her
+        /// expression doesn't allow blinking or is fading; here the phase runs on, as in the browser.
+        /// </summary>
+        public static float StoryBlinkAt(BlinkTiming b, double t)
+        {
+            double period = b.BlinkInterval + b.CloseTime + b.CloseStayTime + b.OpenFadeTime;
+            if (!(period > 0) || t < 0) return 0;
+            double d = t % period - b.BlinkInterval;
+            if (d < 0) return 0;
+            if (d < b.CloseTime) return (float)(d / b.CloseTime);
+            return d < b.CloseTime + b.CloseStayTime ? 1 : 0;
         }
     }
 }

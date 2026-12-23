@@ -23,7 +23,7 @@ namespace HasuCampus
     /// The costume prefab's Animator (with the avatar) is on a child of the prefab's root; this sits on the root.
     ///
     /// After the pose, each frame: the game's helper bones (SubBones), the face rig's copy of the body (FaceBones) and
-    /// her face (FaceRig: the normal expression with the auto blink), in that order, all before MagicaCloth (which runs
+    /// her face (FaceRig: the normal expression with story mode's blink), in that order, all before MagicaCloth (which runs
     /// after every LateUpdate). They stand in for the game's own scripts, which the prefab loads without.
     /// </summary>
     public class CampusMember : MonoBehaviour
@@ -86,6 +86,9 @@ namespace HasuCampus
         SubBones subBones;
         FaceBones faceBones;
         FaceRig face;
+        FaceRig.BlinkTiming? blinkTiming;
+        /// <summary>Her story-mode blink at her clock's time t (0 open, 1 shut; 0 without blink data).</summary>
+        public float BlinkAt(double t) => blinkTiming is FaceRig.BlinkTiming b ? FaceRig.StoryBlinkAt(b, t) : 0;
 
         /// <summary>
         /// Set her up in a costume (3d_costume_…): her standing motion's @l (and the breathing layer) and, for someone who
@@ -101,6 +104,7 @@ namespace HasuCampus
             subBones = SubBones.Create(gameObject);
             faceBones = FaceBones.Create(gameObject, animator);
             face = FaceRig.Load(costume, gameObject);
+            blinkTiming = face == null ? null : FaceRig.LoadBlinkTiming(Cid);
             Debug.Log($"[campus] {name}: {subBones?.Report ?? "no helper bones"}; face {(face == null ? "none" : $"{face.Character}, {face.Found} of {face.Named} shapes on the meshes")}");
             animator.applyRootMotion = false;
             animator.runtimeAnimatorController = null; // the graph drives it
@@ -223,7 +227,7 @@ namespace HasuCampus
             if (face != null)
             {
                 int slot = face.SlotOf(expression ?? "expression_normal");
-                face.Apply(slot, slot, 1, FaceRig.RestMouth, FaceRig.BlinkAt(Cid, clock));
+                face.Apply(slot, slot, 1, FaceRig.RestMouth, BlinkAt(clock));
             }
         }
 

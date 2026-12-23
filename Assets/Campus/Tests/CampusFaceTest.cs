@@ -11,11 +11,11 @@ using UnityEngine.TestTools;
 
 /// <summary>
 /// The game's faces, blink, helper bones and face bones on the campus (CampusMember: FaceRig, SubBones, FaceBones):
-/// what bound and was found per member, the blink's times (to compare with the browser's blinkAt), pictures of Kaho's
-/// face open and mid-blink, and of her run with the helper bones driven and as the prefab has them (elbows, knees,
+/// what bound and was found per member, the blink's times (story mode's, as the browser's storyBlinkAt), pictures of
+/// Kaho's face open, half-closed and shut, and of her run with the helper bones driven and as the prefab has them (elbows, knees,
 /// shoulders), and every helper bone's local transform in that pose (out/unity_subbones.json, for the browser's).
-///   node unity/CampusWalk/tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusFaceTest \
-///     -testResults out/results.xml -logFile unity/CampusWalk/out/unity.log
+///   node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusFaceTest \
+///     -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
 /// </summary>
 public class CampusFaceTest
 {
@@ -75,16 +75,17 @@ public class CampusFaceTest
         Assert.IsNotNull(p.SubBones, "no helper bones on her");
         Assert.IsNotNull(p.Face, "no face on her");
 
-        // the blink's times (face.ts blinkAt's once its hash is unsigned, #427)
-        foreach (int seed in new[] { 1031, 1032 })
+        // the blink's times (story mode's, the browser's storyBlinkAt on her EmotionData: every 5 s for Kaho)
+        foreach (var m in new[] { p }.Concat(boot.Members))
         {
             var starts = Enumerable.Range(0, 20000).Select(i => i / 1000.0)
-                .Where(t => FaceRig.BlinkAt(seed, t) > 0 && FaceRig.BlinkAt(seed, t - 0.001) == 0).Select(t => t.ToString("F3", CultureInfo.InvariantCulture));
-            Log($"blinks for {seed} in 0-20 s start at {string.Join(", ", starts)}; at 0.05 s into the first: " +
-                FaceRig.BlinkAt(seed, double.Parse(starts.First(), CultureInfo.InvariantCulture) + 0.05).ToString("F4", CultureInfo.InvariantCulture));
+                .Where(t => m.BlinkAt(t) > 0 && m.BlinkAt(t - 0.001) == 0).Select(t => t.ToString("F3", CultureInfo.InvariantCulture)).ToList();
+            Log($"blinks for {m.Cid} in 0-20 s start at {string.Join(", ", starts)}" + (starts.Count == 0 ? "" : "; at 0.05 s into the first: " +
+                m.BlinkAt(double.Parse(starts[0], CultureInfo.InvariantCulture) + 0.05).ToString("F4", CultureInfo.InvariantCulture)));
         }
+        Assert.Greater(p.BlinkAt(5.15), 0.9f, "she doesn't blink at 5.15 s (Kaho: every 5 s, shut from 5.1 s)");
 
-        // her face, standing: open, then mid-blink (the blink at its peak, 0.1 s into one)
+        // her face, standing: open, then half-closed, then shut (the blink held shut, 0.1-0.2 s into one)
         yield return Frames(45);
         boot.Follow.enabled = false;
         var cam = Camera.main;
@@ -93,13 +94,13 @@ public class CampusFaceTest
         var head = p.Animator.GetBoneTransform(HumanBodyBones.Head);
         var eyes = head.position + Vector3.up * 0.07f;
         Aim(cam, eyes, eyes + p.transform.forward * 0.55f + p.transform.right * 0.12f, 30f);
-        double peak = Enumerable.Range(0, 8000).Select(i => i / 1000.0).OrderByDescending(t => FaceRig.BlinkAt(p.Cid, t)).First();
-        double open = peak + 1.0;
-        foreach (var (t, label) in new[] { (open, "open"), (peak - 0.05, "half"), (peak, "blink") })
+        double start = Enumerable.Range(0, 10000).Select(i => i / 1000.0).First(t => p.BlinkAt(t) > 0) - 0.001;
+        double open = start + 1.0;
+        foreach (var (t, label) in new[] { (open, "open"), (start + 0.05, "half"), (start + 0.15, "blink") })
         {
             p.clock = t;
             yield return Frames(2);
-            Log($"face {label}: clock {t:F3}, blink {FaceRig.BlinkAt(p.Cid, t):F2}");
+            Log($"face {label}: clock {t:F3}, blink {p.BlinkAt(t):F2}");
             Shot(cam, "unity_face_" + label);
         }
         p.clock = open; // her eyes open for the rest

@@ -58,11 +58,15 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
     `BonePairDefinitionMaster` and their types from dump.cs. The prefab's own serialized data binds to them: the face
     rig's bones, the 42 helper rules and their rest pose (on all eight uniforms it equals the bones' rest: 0.000°, 0.00 mm).
   - `SubBones` (`src/engine/subBoneController.ts`), `FaceBones` (`faceBonesCopier.ts`), `FaceRig` (`src/live/face.ts`:
-    the normal expression and the auto blink), its data read at run time from the local store
+    the normal expression), its data read at run time from the local store
     (`live/face/<costume>_face.json`, `AssetStore`); every shape it names is on the meshes (63 to 140 per member).
   - The helpers call Unity's own `Quaternion.SlerpUnclamped`, as the game's `TwistSubBone` does: for the rolls'
-    negative magnifications it isn't a slerp, so the browser's rolls differ (#428). The blink is the browser's with its
-    hash unsigned (#427).
+    negative magnifications it isn't a slerp, so the browser's rolls differ (#428).
+  - The blink is the game's rule off a stream, as the browser has it since hasu-web-reader#460 (`storyBlink.ts`): story
+    mode's, on each member's EmotionData (`3d/emotions/emotion_<name>.json`, from the local store): every
+    `BlinkInterval` s (5 s for Kaho, 6 s Sayaka, 7 s Kozue, 8 s Tsuzuri), the eyelids close linearly, stay shut and snap
+    open, on expressions that allow blinking. A live costume's own `AutoBlink` has no timer (it blinks only on a
+    stream's switch packets).
 
 Not yet: talking, the minimap, building members near you only, the show's lighting (its timeline's own tracks don't
 load). The sky dome draws with URP's Unlit and its own texture for now: its Shader Graph has no variant for this
