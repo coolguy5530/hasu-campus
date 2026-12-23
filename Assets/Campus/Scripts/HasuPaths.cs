@@ -11,23 +11,18 @@ namespace HasuCampus
     /// </summary>
     public static class HasuPaths
     {
+        /// <summary>This project's folder, read once on the main thread at start (Application.dataPath can't be read off it).</summary>
+        static string project = Directory.GetCurrentDirectory();
+
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Init() => project = Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, ".."));
+
         public static string Checkout =>
             Environment.GetEnvironmentVariable("HASU_WEB_READER")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "github", "hasu-web-reader");
 
-        public static string CampusData
-        {
-            get
-            {
-                foreach (var d in new[]
-                {
-                    Environment.GetEnvironmentVariable("HASU_CAMPUS_DATA"),
-                    Path.Combine(UnityEngine.Application.dataPath, "..", "data", "campus"),
-                    Path.Combine(Checkout, "public", "data", "campus"),
-                })
-                    if (!string.IsNullOrEmpty(d) && File.Exists(Path.Combine(d, "npcs.json"))) return d;
-                return Path.Combine(UnityEngine.Application.dataPath, "..", "data", "campus");
-            }
-        }
+        /// <summary>HASU_CAMPUS_DATA, else this repo's data/campus (editor runs: a player build has no project folder).</summary>
+        public static string CampusData =>
+            Environment.GetEnvironmentVariable("HASU_CAMPUS_DATA") ?? Path.Combine(project, "data", "campus");
     }
 }

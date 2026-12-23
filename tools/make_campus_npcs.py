@@ -24,11 +24,11 @@ line number for the reader's `?line=` link, and the motion the story gives the s
 else the one she's in).
 
 Where in a zone she stands is the campus walk's own (SPOTS, picked on the walkable floor of stage 38: a row in
-docs/data-not-from-the-dump.md); she stands in her most common standing motion at that zone's places (not seated,
+hasu-web-reader's docs/data-not-from-the-dump.md); she stands in her most common standing motion at that zone's places (not seated,
 walking or running), else the story's 通常立ち.
 
-Usage: uv run tools/make_campus_npcs.py [--site]   (--site also copies them into hasu-web-reader's public/data/campus/,
-which the browser campus walk loads: then a PR there)
+Usage: HASU_WEB_READER=<an up-to-date hasu-web-reader worktree> uv run tools/make_campus_npcs.py [--site <that worktree>]
+(--site also copies them into the worktree's public/data/campus/, which the browser campus walk loads: then a PR there)
 """
 
 from __future__ import annotations
@@ -41,12 +41,15 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-# what it reads comes from a hasu-web-reader checkout (HASU_WEB_READER, else ~/github/hasu-web-reader): the story's
-# compiled scenarios and index, the story sets' list, the asset store (The Buds' index, the motions' names)
-HASU = Path(os.environ.get("HASU_WEB_READER", Path.home() / "github" / "hasu-web-reader"))
+MAIN = Path.home() / "github" / "hasu-web-reader"
+# the story's compiled scenarios and index and the story sets' list come from a hasu-web-reader checkout: point
+# HASU_WEB_READER at an up-to-date one (a worktree off origin/main: the main checkout can lag behind); the asset store
+# (The Buds' index, the motions' names) is the main checkout's (worktrees have none: HASU_ASSET_STORE overrides)
+HASU = Path(os.environ.get("HASU_WEB_READER", MAIN))
 DATA = HASU / "public" / "data"
-STORE = HASU / "public" / "assets"
+STORE = Path(os.environ.get("HASU_ASSET_STORE", MAIN / "public" / "assets"))
 OUT = REPO / "data" / "campus"
+WRITTEN: list[Path] = []
 LIVE = "fes-20251228"
 EN_ORDER = ["en_curated", "en_riimuda", "en_idolst", "en_hasuko"]
 SET = re.compile(r"ppadv(1[0-9]{2}|2[0-9]{2})_")
@@ -89,7 +92,7 @@ ZONES = [
 MAX_PER_ZONE = 2
 # School scenes, by the story's own place names (the user's pick for the per-player talks, 2026-12-22: school scenes
 # only, her own spot's places first): a 2D background whose note names a school place (not the dorm), or a 3D set in
-# the story sets' "School" or "Club" groups (src/characters/storySets.ts, scripts/make_story_sets.py).
+# the story sets' "School" or "Club" groups (hasu-web-reader's src/characters/storySets.ts, scripts/make_story_sets.py).
 SCHOOL_NOTE = re.compile(r"学校|学院|部室|校門|正門|校舎|中庭|教室|廊下|屋上|グラウンド|校庭|体育館|音楽堂|図書室|食堂|レッスンルーム|倉庫|物置")
 # notes that name somewhere else with the same words (checked against every note the scripts use, 2026-12-22): the dorm,
 # off campus (学校外), other schools (瑞河女子, 長町高校, a 高校's gate), members' homes and villas, a hospital, the market's
@@ -267,6 +270,7 @@ def main():
     out = {"live": LIVE, "zones": zones_out, "parts": part_list, "npcs": npcs}
     path = dest / "npcs.json"
     path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    WRITTEN.append(path)
     print(f"{path.relative_to(REPO)}: {len(npcs)} members, {sum(len(n['talks']) for n in npcs)} talks, {path.stat().st_size / 1e3:.0f} kB")
 
     def is_school(place: str | None) -> bool:
@@ -307,24 +311,39 @@ def main():
                  "zones": zones_out, "parts": p_part_list, "npcs": p_npcs}
         p_path = dest / f"npcs-{pcid}.json"
         p_path.write_text(json.dumps(p_out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        WRITTEN.append(p_path)
         few = [f"{n['name']} {len(n['talks'])}" for n in p_npcs if n["cid"] != pcid and len(n["talks"]) < MAX_TALKS]
         print(f"{p_path.relative_to(REPO)} ({pname}): {sum(len(n['talks']) for n in p_npcs)} talks ({zone_hits} at her spot), "
               f"{len(p_part_list)} parts, {p_path.stat().st_size / 1e3:.0f} kB" + (f"; under {MAX_TALKS}: {', '.join(few)}" if few else ""))
 
 
-def publish_to_site():
-    """Copy the files into the hasu-web-reader checkout's public/data/campus/, which the browser campus walk loads: then
-    a PR there (the browser version ships with the site)."""
+def publish_to_site(site_checkout: Path):
+    """Copy this run's files into a hasu-web-reader worktree's public/data/campus/ (the browser campus walk loads
+    them), removing the npcs*.json files there this run didn't write; then a PR in that worktree. Never the main
+    checkout (hasu-web-reader's CLAUDE.md: don't edit it)."""
     import shutil
-    site = DATA / "campus"
-    site.mkdir(exist_ok=True)
-    for f in sorted(OUT.glob("npcs*.json")):
+    import subprocess
+    root = site_checkout.resolve()
+    main_checkout = subprocess.run(["git", "-C", str(root), "worktree", "list", "--porcelain"], capture_output=True,
+                                   text=True, check=True).stdout.splitlines()[0].removeprefix("worktree ")
+    if Path(main_checkout).resolve() == root:
+        raise SystemExit(f"--site {root} is hasu-web-reader's main checkout: give a worktree of it")
+    site = root / "public" / "data" / "campus"
+    site.mkdir(parents=True, exist_ok=True)
+    names = {f.name for f in WRITTEN}
+    for f in WRITTEN:
         shutil.copy2(f, site / f.name)
-    print(f"copied {len(list(OUT.glob('npcs*.json')))} files to {site}")
+    stale = [f for f in site.glob("npcs*.json") if f.name not in names]
+    for f in stale:
+        f.unlink()
+    print(f"copied {len(WRITTEN)} files to {site}" + (f", removed {len(stale)} the generator no longer makes" if stale else ""))
 
 
 if __name__ == "__main__":
     import sys
     main()
     if "--site" in sys.argv:
-        publish_to_site()
+        i = sys.argv.index("--site")
+        if i + 1 >= len(sys.argv):
+            raise SystemExit("--site <a hasu-web-reader worktree>")
+        publish_to_site(Path(sys.argv[i + 1]))

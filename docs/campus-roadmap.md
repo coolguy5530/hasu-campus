@@ -1,12 +1,13 @@
 # Campus walk: roadmap
 
-(Moved here from hasu-web-reader's docs/campus-roadmap.md on 2026-12-22, with the campus issues: hasu-web-reader's
-old numbers 406–420 and 449 are this repo's 3–16. `hasu-web-reader#N` is an issue or PR in the site's repo.)
+(Moved here from hasu-web-reader's docs/campus-roadmap.md on 2026-12-22, with the campus issues, renumbered:
+hasu-web-reader 406→#3, 407→#4, 408→#5, 409→#6, 410→#7, 411→#8, 413→#9, 414→#10, 415→#11, 416→#12, 417→#13, 419→#14,
+420→#15, 449→#16. `hasu-web-reader#N` is an issue or PR in the site's repo; `docs/…` paths without a repo are the site's.)
 
 The campus walk's milestones and where each stands (the user asked for one place to track them, 2026-12-22). How it
-works is in `docs/campus.md`; every milestone has a GitHub issue in the **Campus walk** milestone. Update a row's
+works is in hasu-web-reader's `docs/campus.md`; every milestone has a GitHub issue in the **Campus walk** milestone. Update a row's
 status in the same change that moves it. **(ask)**: needs the user's go-ahead first (a new row in
-`docs/data-not-from-the-dump.md`, or a bucket write).
+hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 
 | # | Milestone | Status | Issue |
 | --- | --- | --- | --- |
@@ -21,7 +22,7 @@ status in the same change that moves it. **(ask)**: needs the user's go-ahead fi
 | M10 | Minigames from the story: brewing tea, fishing, carrying boxes, rafting, where the story has them | idea **(ask: each game's rules)** | #12 |
 | M11 | The rhythm game on a stage, the live behind the notes (flagship) | idea **(ask)**; charts to decode first | #13 |
 | M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | idea | #15 |
-| M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | started 2026-12-22, in its own repo this repo, [coolguy5530/hasu-campus](https://github.com/coolguy5530/hasu-campus) | #14 |
+| M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | started 2026-12-22 (this repo) | #14 |
 
 ## Who's on what (2026-12-22)
 
@@ -115,7 +116,7 @@ December night of the 105th; so quests want M4's daytime sets, and the cast in t
 
 Taken off the milestones on 2026-12-22 (the user: not a priority); the scope stays here and on #8.
 
-`docs/campus.md`, "Driving": no drivable vehicle in the dump (buses and the shinkansen only as window views; stage 02's
+hasu-web-reader's `docs/campus.md`, "Driving": no drivable vehicle in the dump (buses and the shinkansen only as window views; stage 02's
 shinkansen on rails; a raft). A car or bike from outside the game is the user's call; the rest is a library's ray-cast
 vehicle on the same floor mesh, a chase camera and a seated story motion for the driver.
 
@@ -133,7 +134,7 @@ scenes. The story shows these happening but has no rules for them: each game's r
 
 Asked 2026-12-22 as the flagship: walk onto a stage (the gate's The Buds stage, the music halls' stages with M4) and
 play the game's own rhythm game to a song, its Fes×LIVE performance or an MV behind the notes. First the charts: they're
-in the dump as rhythm-game `.bytes`, still scrambled after the AES step (`docs/game-data.md`, "resource_type 192"), so
+in the dump as rhythm-game `.bytes`, still scrambled after the AES step (hasu-web-reader's `docs/game-data.md`, "resource_type 192"), so
 decoding them from the game's code (`dump.cs`) comes before anything. Then the game's own note look, judgement windows
 and options (its UI prefabs, `RhythmGameOptionSlider`), the song from the lives' `audio.m4a` (or the game's song files),
 the performance by the choreo viewer's engine, and touch latency measured on phones.
