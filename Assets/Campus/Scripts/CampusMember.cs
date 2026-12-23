@@ -45,14 +45,14 @@ namespace HasuCampus
         public static Stride StrideOf(AnimationClip clip, (string motion, string clip, double from, double to) spec) =>
             new Stride { clip = clip, from = spec.from, to = spec.to > 0 ? spec.to : clip.length };
         const float BreathingWeight = 0.5f; // costumePreview.ts BREATHING
-        const float BlendTime = 0.3f; // s from one gait to another, linearly (an exponential blend moved 43% in the first frame)
+        const float BlendTime = 0.4f; // s from one gait to another, linearly (an exponential blend moved 43% in the first frame)
         const float TurnRate = 10f; // rad/s, as member.ts
         const float Gravity = 9.8f;
 
         /// <summary>Where she's heading (degrees about y) and how fast (m/s; 0 stands), set each frame by whoever moves her.</summary>
         public float wantYaw;
         public float wantSpeed;
-        /// <summary>The speeds her walk and run carry her at: each stride's hips travel and planted foot's slide, on her body (m/s).</summary>
+        /// <summary>The speeds her walk and run carry her at: each stride's hips travel forward and planted foot's slide, on her body (m/s).</summary>
         public float WalkSpeed => walkGait.speed;
         public float RunSpeed => runGait.speed;
         public bool HasRun => runP.IsValid();
@@ -72,16 +72,22 @@ namespace HasuCampus
         bool held;
 
         /// <summary>
-        /// A stride, sampled: its hips travel in the Animator's space (where it starts, across and forward of her, and
-        /// along it), the speed it carries her at, its gait cycles and where the first begins (a share of the stride).
+        /// A stride, sampled: its hips' sway across and forward of her in the Animator's space (the hips less their
+        /// straight line from the stride's start to its end, at even shares of it), the speed it carries her at, its
+        /// gait cycles and where the first begins (a share of the stride).
         /// </summary>
         struct Gait
         {
-            public Vector3 start, along;
+            public Vector3[] sway;
             public float speed;
             public int cycles;
             public double first;
-            public Vector3 At(double f) => start + along * (float)f;
+            public Vector3 SwayAt(double f)
+            {
+                double x = f * (sway.Length - 1);
+                int k = Mathf.Clamp((int)x, 0, sway.Length - 2);
+                return Vector3.Lerp(sway[k], sway[k + 1], (float)(x - k));
+            }
         }
 
         Animator animator;
@@ -93,6 +99,8 @@ namespace HasuCampus
         AnimationClipPlayable idleP, walkP, runP, breathP;
         Stride walk, run;
         Gait walkGait, runGait;
+        /// <summary>Where standing has her hips, across and forward (its first frame).</summary>
+        Vector3 idleHips;
         Vector3 weights = new Vector3(1, 0, 0); // idle, walk, run
         /// <summary>Gait cycles gone by, and each stride's share at it.</summary>
         double cycle, walkAt, runAt;
@@ -152,6 +160,10 @@ namespace HasuCampus
             }
             var output = AnimationPlayableOutput.Create(graph, "pose", animator);
             output.SetSourcePlayable(layers);
+            for (int i = 0; i < 3; i++) mixer.SetInputWeight(i, i == 0 ? 1 : 0);
+            if (breathP.IsValid()) layers.SetInputWeight(1, 0);
+            graph.Evaluate(0);
+            idleHips = Vector3.Scale(animator.transform.InverseTransformPoint(animator.GetBoneTransform(HumanBodyBones.Hips).position), new Vector3(1, 0, 1));
             // each stride sampled with it alone; their times are set every frame from then on
             if (walkP.IsValid()) { walkGait = Sample(walkP, 1, walk); walkP.SetSpeed(0); }
             if (runP.IsValid()) { runGait = Sample(runP, 2, run); runP.SetSpeed(0); }
@@ -163,8 +175,8 @@ namespace HasuCampus
 
         /// <summary>
         /// A stride sampled: the graph evaluated with it alone, 120 times a second along it. Its speed is the hips' travel
-        /// over it and how fast the planted foot (the lower) slides back meanwhile, the median; its cycles are the times
-        /// the left foot passes the right going forward.
+        /// forward over it and how fast the planted foot (the lower) slides back meanwhile, the median; its cycles are the
+        /// times the left foot passes the right going forward (after being 2 cm behind it, so feet side by side don't count).
         /// </summary>
         Gait Sample(AnimationClipPlayable p, int input, Stride s)
         {
@@ -192,20 +204,27 @@ namespace HasuCampus
             var slides = new List<float>();
             int cycles = 0;
             double first = 0;
+            bool behind = false;
             for (int k = 0; k < n; k++)
             {
                 bool left = lp[k].y < rp[k].y;
                 if ((left ? lp[k].y : rp[k].y) < floor + 0.03f)
                     slides.Add(-((left ? lp[k + 1].z - lp[k].z : rp[k + 1].z - rp[k].z) * n / (float)s.Length));
                 float d0 = lp[k].z - rp[k].z, d1 = lp[k + 1].z - rp[k + 1].z;
-                if (d0 <= 0 && d1 > 0 && cycles++ == 0) first = (k + d0 / (d0 - d1)) / n;
+                if (d0 < -0.02f) behind = true;
+                if (behind && d0 <= 0 && d1 > 0)
+                {
+                    if (cycles++ == 0) first = (k + d0 / (d0 - d1)) / n;
+                    behind = false;
+                }
             }
             slides.Sort();
             float slide = slides.Count > 0 ? Mathf.Max(0, slides[slides.Count / 2]) : 0;
             var gait = new Gait
             {
-                // (the stride's start goes over her: a loop can stand metres out all along, the walk's 4.2 m ahead)
-                start = Vector3.Scale(hp[0], flat), along = along, speed = along.magnitude / (float)s.Length + slide,
+                // (round her: a loop can stand metres out all along, the walk's 4.2 m ahead)
+                sway = Enumerable.Range(0, n + 1).Select(k => Vector3.Scale(hp[k] - hp[0], flat) - along * k / n).ToArray(),
+                speed = Mathf.Max(0, along.z / (float)s.Length + slide),
                 cycles = Mathf.Max(1, cycles), first = first,
             };
             Debug.Log($"[campus] {name} {s.clip.name} {s.from:F2}-{s.to:F2}: hips from {hp[0]:F2} to {hp[n]:F2}, " +
@@ -235,7 +254,8 @@ namespace HasuCampus
                 if (wantSpeed <= ws || !runP.IsValid() || rs <= ws) target = new Vector3(Mathf.Max(0, 1 - wantSpeed / ws), Mathf.Min(1, wantSpeed / ws), 0);
                 else { float f = Mathf.Min(1, (wantSpeed - ws) / (rs - ws)); target = new Vector3(0, 1 - f, f); }
             }
-            weights = Vector3.MoveTowards(weights, target, dt / BlendTime);
+            // (one pure gait to another is √2 apart in weights: each such change takes BlendTime)
+            weights = Vector3.MoveTowards(weights, target, Mathf.Sqrt(2) * dt / BlendTime);
             ApplyWeights();
             if (!walkP.IsValid()) return;
             // the strides in step: one count of cycles, at the rate of each gait's cycles by its share of the two
@@ -285,19 +305,28 @@ namespace HasuCampus
             }
         }
 
+        /// <summary>
+        /// Her hips over her as the poses sway them: the costume set back by where the blended pose put them, less
+        /// standing's hips and the strides' sway at their times, by their weights (standing alone is left as it is).
+        /// Read off the pose, not added up from each stride's: the humanoid blend doesn't carry hips metres apart (the
+        /// walk's 4.2 m) along a straight line, and her hips went 0.48 m ahead of her as she broke into a run.
+        /// </summary>
         void KeepOverFeet()
         {
-            var offset = Vector3.zero;
-            if (weights.y > 0) offset += weights.y * walkGait.At(walkAt);
-            if (runP.IsValid() && weights.z > 0) offset += weights.z * runGait.At(runAt);
+            animator.transform.localPosition = animatorRest;
+            if (weights.x >= 0.999f) return;
+            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            var offset = Vector3.Scale(animator.transform.InverseTransformPoint(hips.position), new Vector3(1, 0, 1)) - weights.x * idleHips;
+            if (weights.y > 0) offset -= weights.y * walkGait.SwayAt(walkAt);
+            if (runP.IsValid() && weights.z > 0) offset -= weights.z * runGait.SwayAt(runAt);
             // (the offset is in the Animator's space; its local position is in its parent's)
             animator.transform.localPosition = animatorRest - animator.transform.localRotation * offset;
         }
 
         /// <summary>
         /// Pose her in a clip alone at time t (s), with no breathing and her hips over where she stands, and keep her
-        /// there: the blend and the strides stand still while she's held (a test's still pose, e.g. the run-out's @a,
-        /// which the browser's pictures use).
+        /// there for good: a test's still pose (e.g. the run-out's @a, which the browser's pictures use). The clip takes
+        /// the run's place in the graph, so she doesn't walk or run after it.
         /// </summary>
         public void Hold(AnimationClip clip, double t)
         {

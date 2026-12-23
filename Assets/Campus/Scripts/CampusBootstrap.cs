@@ -61,7 +61,7 @@ namespace HasuCampus
             var breathing = CampusMember.Clip(standing, "m_breathing@l");
             var walkClip = CampusMember.Clip(walkB, CampusMember.Walk.clip);
             var runClip = CampusMember.Clip(runB, CampusMember.Run.clip);
-            if (idle == null || walkClip == null) { Fail("the standing motion or the walk didn't load"); yield break; }
+            if (idle == null || walkClip == null) { Fail("the standing motion or the walk didn't load (run tools/make_manifest.py again?)"); yield break; }
 
             // her
             GameObject me = null;
@@ -197,9 +197,7 @@ namespace HasuCampus
             {
                 push = Vector2.ClampMagnitude(push, 1);
                 Player.wantYaw = Follow.yaw + Mathf.Atan2(push.x, push.y) * Mathf.Rad2Deg;
-                float walk = Player.WalkSpeed > 0 ? Player.WalkSpeed : 0.57f;
-                float run = Player.RunSpeed > 0 ? Player.RunSpeed : 2.87f;
-                Player.wantSpeed = runs && Player.HasRun ? run : walk * push.magnitude;
+                Player.wantSpeed = runs && Player.HasRun ? Player.RunSpeed : Player.WalkSpeed * push.magnitude;
             }
             else Player.wantSpeed = 0;
         }
