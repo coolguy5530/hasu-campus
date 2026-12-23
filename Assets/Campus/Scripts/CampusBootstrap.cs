@@ -417,6 +417,13 @@ namespace HasuCampus
             else Player.wantSpeed = 0;
         }
 
+        /// <summary>Everything it made goes with it: her and the members.</summary>
+        void OnDestroy()
+        {
+            if (Player != null) Destroy(Player.gameObject);
+            foreach (var s in Slots) if (s.member != null) Destroy(s.member.gameObject);
+        }
+
         void Fail(string why)
         {
             state = State.Failed;

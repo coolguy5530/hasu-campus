@@ -22,7 +22,11 @@ namespace HasuCampus
         static readonly Dictionary<string, AssetBundle> Loaded = new Dictionary<string, AssetBundle>();
         /// <summary>How many LoadGroup calls not yet released use each bundle file.</summary>
         static readonly Dictionary<string, int> Users = new Dictionary<string, int>();
-        static readonly HashSet<string> Loading = new HashSet<string>();
+        /// <summary>
+        /// Loads under way. The request, not the coroutine that started it, says when one's done: a coroutine stopped
+        /// mid-load (its object destroyed, as a test's teardown does) leaves its load to finish, and the next caller takes it.
+        /// </summary>
+        static readonly Dictionary<string, AssetBundleCreateRequest> Pending = new Dictionary<string, AssetBundleCreateRequest>();
 
         /// <summary>The manifest's path: HASU_CAMPUS_MANIFEST, else campus_manifest.json beside Assets/.</summary>
         public static string ManifestPath =>
@@ -53,13 +57,11 @@ namespace HasuCampus
             foreach (var f in g.files)
             {
                 Users[f] = Users.TryGetValue(f, out var n) ? n + 1 : 1;
-                // (another load of it under way: Unity refuses a second copy of a bundle, so wait for that one)
-                while (Loading.Contains(f)) yield return null;
                 if (Loaded.ContainsKey(f)) continue;
-                Loading.Add(f);
-                var req = AssetBundle.LoadFromFileAsync(f, 0, PrefixOf(f));
-                yield return req;
-                Loading.Remove(f);
+                // (one load per file: Unity refuses a second copy of a bundle, so a load under way is waited for)
+                if (!Pending.TryGetValue(f, out var req)) Pending[f] = req = AssetBundle.LoadFromFileAsync(f, 0, PrefixOf(f));
+                while (!req.isDone) yield return null;
+                if (!Pending.Remove(f)) continue; // (another caller took it)
                 if (req.assetBundle == null) Debug.LogWarning($"[campus] bundle failed: {f}");
                 else Loaded[f] = req.assetBundle;
             }

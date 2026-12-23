@@ -4,6 +4,7 @@ using System.Linq;
 using HasuCampus;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 /// <summary>
@@ -187,5 +188,22 @@ public class CampusParityTest
         yield return Frames(20);
         Shot(cam, "unity_hime");
         CampusBootstrap.VirtualStick = null;
+    }
+
+    /// <summary>Take down what the test built, so the next test starts from nothing (as CampusFaceTest does).</summary>
+    [UnityTearDown]
+    public IEnumerator TearDown()
+    {
+        Time.captureFramerate = 0;
+        CampusBootstrap.VirtualStick = null;
+        var boot = Object.FindObjectOfType<CampusBootstrap>();
+        if (boot != null) Object.Destroy(boot.gameObject);
+        if (Camera.main != null) Object.Destroy(Camera.main.gameObject);
+        for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
+        {
+            var scene = SceneManager.GetSceneAt(i);
+            if (scene.path.StartsWith("Assets/school-resources")) yield return SceneManager.UnloadSceneAsync(scene);
+        }
+        for (int i = 0; i < 5; i++) yield return null;
     }
 }
