@@ -26,23 +26,35 @@ namespace HasuCampus
             public string wardrobe;
             /// <summary>Else a spot picked by eye (x, z in the room's space), or null.</summary>
             public Vector2? spot;
+            /// <summary>
+            /// How near the wardrobe's footprint she opens it (m): Reach, or more where furniture fills the floor before it
+            /// (the nearest floor she can walk to is further off).
+            /// </summary>
+            public float reach = Reach;
             public string Stage => $"3d_stage_{id}";
         }
 
-        static Room R(string id, int cid, string ja, string en, string wardrobe = null, Vector2? spot = null) =>
-            new Room { id = id, cid = cid, ja = ja, en = en, wardrobe = wardrobe, spot = spot };
+        /// <summary>How near a wardrobe's footprint she opens it (m), unless its room says more.</summary>
+        public const float Reach = 0.8f;
+
+        static Room R(string id, int cid, string ja, string en, string wardrobe = null, Vector2? spot = null, float reach = Reach) =>
+            new Room { id = id, cid = cid, ja = ja, en = en, wardrobe = wardrobe, spot = spot, reach = reach };
+
+        /// <summary>Whether a point (her position) is near enough a room's wardrobe (bounds w) to open it: from its footprint.</summary>
+        public static bool Reaches(Room room, Bounds w, Vector3 p) =>
+            Mathf.Sqrt(w.SqrDistance(new Vector3(p.x, w.center.y, p.z))) < (room?.reach ?? Reach);
 
         public static readonly Room[] All =
         {
             R("06", 1031, "花帆自室", "Kaho's room", spot: new Vector2(-1.32f, -0.32f)), // by her white shelves
             R("09", 1032, "さやか自室", "Sayaka's room", spot: new Vector2(0.98f, -1.22f)), // by the white open shelves
             R("10", 1022, "綴理自室", "Tsuzuri's room", spot: new Vector2(-0.61f, -1.22f)), // the black clothes rack
-            R("11", 1021, "梢自室", "Kozue's room", spot: new Vector2(-1.10f, -0.95f)), // the chest of drawers by her bed (its front: the chair and the bed fill the floor before it)
+            R("11", 1021, "梢自室", "Kozue's room", spot: new Vector2(-1.08f, -1.16f), reach: 1.1f), // the chest of drawers by her bed (a chair and the bed's foot before it)
             R("12", 1023, "慈自室", "Megumi's room", "cloth_stand"),
             R("15", 1033, "瑠璃乃自室", "Rurino's room", spot: new Vector2(-1.14f, 1.02f)), // the purple wardrobe
             R("27", 1041, "吟子自室", "Ginko's room", spot: new Vector2(-0.9f, -0.95f)), // the furisode on its kimono stand
             R("28", 1043, "姫芽自室", "Hime's room", spot: new Vector2(-1.0f, -1.2f)), // the lilac clothes hanging by her lamp
-            R("29", 1042, "小鈴自室", "Kosuzu's room", spot: new Vector2(-0.5f, -0.85f)), // the rail of clothes behind the sofa (reached from in front of it)
+            R("29", 1042, "小鈴自室", "Kosuzu's room", spot: new Vector2(-0.5f, -1.25f), reach: 1.2f), // the rail of clothes behind the sofa (the sofa before it)
             R("32", 1051, "泉自室", "Izumi's room", "cloth"),
             R("34", 1052, "セラス自室", "Ceras's room", spot: new Vector2(-1.6f, -0.6f)), // left of her bed
         };
