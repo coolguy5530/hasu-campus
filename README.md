@@ -1,18 +1,24 @@
-# Campus walk in Unity (M12)
+# Hasunosora campus walk in Unity
 
-The campus walk (`docs/campus.md`, `docs/campus-roadmap.md` M12) as a Unity 2022.3.62f2 project. It loads the game's
-own iOS asset bundles at run time from the local dump: no game data is in this folder or in git.
+The [Hasunosora Archive](https://github.com/coolguy5530/hasu-web-reader)'s campus walk as a Unity 2022.3.62f2 project
+(its `docs/campus.md`, and `docs/campus-roadmap.md` M12, which tracks this repo's work). It loads the game's own iOS
+asset bundles at run time from a local dump: no game data is in this repo or in git.
+
+It works next to a checkout of hasu-web-reader (`HASU_WEB_READER`, default `~/github/hasu-web-reader`), which holds the
+game dump, the bundle index, the asset store, the Mac's heavy-job lock and the campus walk's data (`public/data/campus/`;
+`HASU_CAMPUS_DATA` points elsewhere, e.g. a worktree, while that's on a branch there). Moved here from hasu-web-reader's
+`unity/CampusWalk` on 2026-12-22, with its history.
 
 ## Setting up
 
 1. Unity **2022.3.62f2** (the version that loads the game's bundles; `.inspect-tmp/unity-2022.3.62f2/` has one).
 2. **MagicaCloth 2** (Asset Store, paid; the game's cloth): import your own copy so it lands in `Assets/MagicaCloth2/`
    (git-ignored, never commit it). Without it the costumes load with their cloth as missing scripts.
-3. From the repo root, with the main checkout's dump (`data-inspect/ios-full`) and bundle index (`.inspect-tmp/ios_index.jsonl`):
-   - `uv run unity/CampusWalk/tools/make_manifest.py`: which bundles to load → `campus_manifest.json`
-   - `uv run --with numpy --with brotli python -I unity/CampusWalk/tools/make_collision.py`: the campus's collision
+3. From this repo's root, with hasu-web-reader's dump (`data-inspect/ios-full`) and bundle index (`.inspect-tmp/ios_index.jsonl`):
+   - `uv run tools/make_manifest.py`: which bundles to load → `campus_manifest.json`
+   - `uv run --with numpy --with brotli python -I tools/make_collision.py`: the campus's collision
      mesh from our stage 38 export → `Local/campus_collision.bin` (the game's own meshes are unreadable to scripts)
-4. Open `unity/CampusWalk` in Unity, open `Assets/Campus/Campus.unity` (or menu **Campus ▸ Make the scene**), press Play.
+4. Open this folder in Unity, open `Assets/Campus/Campus.unity` (or menu **Campus ▸ Make the scene**), press Play.
 
 **Controls**: WASD or the arrow keys (keys run, Shift walks), drag with a mouse button to turn the view, the wheel zooms.
 
@@ -38,8 +44,10 @@ project's renderer settings.
 through `tools/run_unity.mjs`: it waits for the Mac's heavy lock (`scripts/heavy_lock.mjs`: one heavy job at a time,
 Unity or headless Chrome, across every session and agent), then runs this project in batch mode:
 
-    node unity/CampusWalk/tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusWalkTest \
-      -testResults unity/CampusWalk/out/results.xml -logFile unity/CampusWalk/out/unity.log
+    node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusWalkTest \
+      -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
+
+(Absolute paths: Unity resolves a relative `-testResults` inside the project.)
 
 A Unity project opens in one process at a time: working in another worktree, give it its own copy (its `Library/`
 can be copied from here with `rsync -a` to skip the first import, and `Assets/MagicaCloth2/` copied too).

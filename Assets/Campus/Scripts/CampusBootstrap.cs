@@ -11,7 +11,7 @@ namespace HasuCampus
     /// <summary>
     /// The campus walk in Unity (docs/campus-roadmap.md M12): stage 38 as the game ships it, the member you walk (Kaho
     /// in her winter uniform with loafers by default), and The Buds' members standing where the browser's version puts
-    /// them (public/data/campus/npcs.json). WASD or the arrow keys move her relative to the camera, Shift walks (keys
+    /// them (hasu-web-reader's public/data/campus/npcs.json, HasuPaths). WASD or the arrow keys move her relative to the camera, Shift walks (keys
     /// run), a mouse drag turns the view, the wheel zooms.
     ///
     /// Space: the browser's stage space is glTF's (x mirrored), so a point (x, y, z) there is (−x, y, z) here and a
@@ -90,7 +90,7 @@ namespace HasuCampus
         /// <summary>The browser's members (npcs.json): each in her uniform, in her standing motion, at her spot.</summary>
         IEnumerator SpawnMembers(AnimationClip breathing)
         {
-            var file = Path.Combine(Application.dataPath, "..", "..", "..", "public", "data", "campus", "npcs.json");
+            var file = Path.Combine(HasuPaths.CampusData, "npcs.json");
             if (!File.Exists(file)) { Debug.LogWarning($"[campus] no {file}"); yield break; }
             var data = JObject.Parse(File.ReadAllText(file));
             int me = int.Parse(playerCostume.Substring("3d_costume_1006".Length, 4));

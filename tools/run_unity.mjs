@@ -1,16 +1,19 @@
 #!/usr/bin/env node
-// Runs Unity 2022.3.62f2 in batch mode on a campus walk project once the Mac's heavy lock is ours (scripts/heavy_lock.mjs:
+// Runs Unity 2022.3.62f2 in batch mode on this project once the Mac's heavy lock is ours (hasu-web-reader's scripts/heavy_lock.mjs:
 // one heavy job at a time across every session and agent; Unity counts, as Chrome does). Arguments go to Unity as they
 // are; -projectPath defaults to this project. Exits with Unity's code.
-//   node unity/CampusWalk/tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusWalkTest \
-//     -testResults unity/CampusWalk/out/results.xml -logFile unity/CampusWalk/out/unity.log
+//   node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusWalkTest \
+//     -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
 // A Unity project opens in one process at a time: an agent on its own worktree runs its own copy.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { holdHeavyLock } from "../../../scripts/heavy_lock.mjs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+// the Mac's heavy lock lives in the hasu-web-reader checkout (HASU_WEB_READER, else ~/github/hasu-web-reader)
+const hasu = process.env.HASU_WEB_READER ?? resolve(homedir(), "github/hasu-web-reader");
+const { holdHeavyLock } = await import(pathToFileURL(resolve(hasu, "scripts/heavy_lock.mjs")).href);
 
 const here = dirname(fileURLToPath(import.meta.url));
 const project = resolve(here, "..");

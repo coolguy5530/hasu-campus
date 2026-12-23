@@ -1,23 +1,34 @@
 #!/usr/bin/env python3
-"""The campus walk's Unity bundle manifest: unity/CampusWalk/campus_manifest.json (git-ignored: it names local files).
+"""The campus walk's Unity bundle manifest: campus_manifest.json (git-ignored: it names local files).
 
 Unity loads the game's own iOS asset bundles at run time from the local dump (data-inspect/ios-full, docs/game-data.md),
 never from the project. This lists, for each asset the campus needs, its bundle and every bundle it depends on (from
 .inspect-tmp/ios_index.jsonl in the main checkout): stage 38, The Buds' members' winter uniforms with loafers (series
 1006, as the browser's campusCostume), the story motions for standing, walking and running, and each member's standing
-motion from public/data/campus/npcs.json. The 2-byte prefix the game adds is stripped when Unity loads them.
+motion from hasu-web-reader's public/data/campus/npcs.json. The 2-byte prefix the game adds is stripped when Unity loads them.
 
-Usage: uv run unity/CampusWalk/tools/make_manifest.py
+Usage: uv run tools/make_manifest.py
 """
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent
-REPO = PROJECT.parent.parent
-MAIN = Path.home() / "github" / "hasu-web-reader"  # the main checkout: the dump and the bundle index live there only
+# the hasu-web-reader main checkout: the dump, the bundle index and the asset store live there only
+MAIN = Path(os.environ.get("HASU_WEB_READER", Path.home() / "github" / "hasu-web-reader"))
+
+
+def campus_data() -> Path:
+    """The campus walk's data (npcs.json): HASU_CAMPUS_DATA, else the main checkout's, else the campus-walk worktree's
+    (it's on hasu-web-reader's branch agents/campus-walk until that merges)."""
+    for d in [os.environ.get("HASU_CAMPUS_DATA"), MAIN / "public" / "data" / "campus",
+              MAIN / ".claude" / "worktrees" / "campus-walk" / "public" / "data" / "campus"]:
+        if d and (Path(d) / "npcs.json").exists():
+            return Path(d)
+    raise SystemExit("no campus data (npcs.json): set HASU_CAMPUS_DATA")
 INDEX = MAIN / ".inspect-tmp" / "ios_index.jsonl"
 
 STAGE = "Assets/school-resources/AssetBundles/Live/3d/Scenes/3d_stage_38.unity"
@@ -53,7 +64,7 @@ def main():
                     todo.append(t)
         return out
 
-    npcs = json.loads((REPO / "public" / "data" / "campus" / "npcs.json").read_text(encoding="utf-8"))
+    npcs = json.loads((campus_data() / "npcs.json").read_text(encoding="utf-8"))
     cids = [1031] + [n["cid"] for n in npcs["npcs"]]
     wanted = [("3d_stage_38", STAGE)] + [(costume(c), costume(c)) for c in dict.fromkeys(cids)]
     wanted += [(m, m) for m in dict.fromkeys(MOTIONS + [n["idle"] for n in npcs["npcs"]])]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The campus's collision mesh for Unity: unity/CampusWalk/Local/campus_collision.bin (git-ignored: game geometry).
+"""The campus's collision mesh for Unity: Local/campus_collision.bin (git-ignored: game geometry).
 
 Stage 38's meshes come out of the game's bundles unreadable to scripts (91 of them, 2026-12-22: Unity keeps them on the
 GPU only, and the scene has no colliders), so the collision comes from our own export of the same scene,
@@ -11,7 +11,7 @@ objects aren't in the export.
 Format (little-endian): uint32 vertex count, uint32 index count, float32 xyz per vertex (glTF space: Unity mirrors x
 and turns the triangles round), uint32 per index.
 
-Usage: uv run --with numpy unity/CampusWalk/tools/make_collision.py
+Usage: uv run --with numpy --with brotli python -I tools/make_collision.py
 """
 from __future__ import annotations
 
