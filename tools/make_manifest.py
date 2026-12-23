@@ -22,10 +22,8 @@ MAIN = Path(os.environ.get("HASU_WEB_READER", Path.home() / "github" / "hasu-web
 
 
 def campus_data() -> Path:
-    """The campus walk's data (npcs.json): HASU_CAMPUS_DATA, else the main checkout's, else the campus-walk worktree's
-    (it's on hasu-web-reader's branch agents/campus-walk until that merges)."""
-    for d in [os.environ.get("HASU_CAMPUS_DATA"), MAIN / "public" / "data" / "campus",
-              MAIN / ".claude" / "worktrees" / "campus-walk" / "public" / "data" / "campus"]:
+    """The campus walk's data (npcs.json): HASU_CAMPUS_DATA, else this repo's data/campus (tools/make_campus_npcs.py)."""
+    for d in [os.environ.get("HASU_CAMPUS_DATA"), PROJECT / "data" / "campus", MAIN / "public" / "data" / "campus"]:
         if d and (Path(d) / "npcs.json").exists():
             return Path(d)
     raise SystemExit("no campus data (npcs.json): set HASU_CAMPUS_DATA")
