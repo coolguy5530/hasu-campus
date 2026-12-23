@@ -45,11 +45,16 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 ## What's in it (2026-12-22)
 
 - Stage 38 as the game ships it (its own shaders), on a collision mesh made from our export, two-sided.
-- Kaho (`playerCostume` on the Campus object) walking and running on one stride each of the story's walk-out and
-  run-out motions, looped (`CampusMember`): the clips bake their travel into the body, so each stride's hips travel is
-  sampled once, taken back out every frame and used as her speed (0.70 m/s walking, 1.53 m/s running on Kaho), the
-  hips within 0.06–0.11 m of her; the game's MagicaCloth on her uniform; a CharacterController (0.3 m steps) and a
-  follow camera.
+- Kaho (`playerCostume` on the Campus object) walking and running on story motions' own loops (`CampusMember`, since
+  2026-12-23): Kaho's 歩く (`mot_00_40420@l`, 105-ep12-part13, 2.73 s) and 走る (`mot_00_01280@l`, 1.53 s), two gait
+  cycles each, which walk and run in place and close without a seam. Each is sampled once: its hips travel (none on
+  these) is taken back out every frame, and how fast her planted foot slides back is her speed (0.58 m/s walking,
+  2.87 m/s running on Kaho); the hips stay within 0.01 m (walking) and 0.09 m (running) of her. The walk and run keep
+  in step by their cycles, and she blends between standing, walking and running linearly over 0.3 s. Before, the gaits
+  were one stride each cut from the walk-out and run-out motions (the browser's `gait.ts`): their ends didn't meet,
+  so each loop jumped back at its seam (the run's by 9 times a normal frame's pose change), the walk surged over her
+  feet as its travel was taken out evenly, and the run went 1.53 m/s. The game's MagicaCloth on her uniform; a
+  CharacterController (0.3 m steps) and a follow camera.
 - The Buds' other members standing in their uniforms and standing motions at the browser's spots
   (`public/data/campus/npcs.json`), each on the nearest open floor.
 
@@ -98,7 +103,11 @@ socket is in `$TMPDIR` under one name for every Unity from this install, so a co
 session's Unity had started, in that session's sandbox, and fail to write this project's `Library` ("Access … denied").
 
 A Unity project opens in one process at a time: working in another worktree, give it its own copy (its `Library/`
-can be copied from here with `rsync -a` to skip the first import, and `Assets/MagicaCloth2/` copied too).
+can be copied from here with `rsync -a` to skip the first import, and `Assets/MagicaCloth2/` copied too). If a batch
+compile then fails with "Cannot open … `Library/Bee/artifacts/…/HasuCampus.dll` for writing … denied", delete the
+copied `HasuCampus.*` there: files the editor wrote (with `com.apple.provenance`) could be read but not rewritten by
+the batch run's compiler (2026-12-23).
 
-It prints `CAMPUS` lines: how far she went, the gaits' speeds, how far her hips get ahead of her, where the hedge
-stopped her. Renders from a Claude session need the Metal shader cache warmed once (memory `unity-oracle`).
+It prints `CAMPUS` lines: how far she went, the gaits' speeds, how far her hips get ahead of her, how far her pose
+moves per frame (a seam or a hard blend shows as a maximum well over the median), where the hedge stopped her.
+Renders from a Claude session need the Metal shader cache warmed once (memory `unity-oracle`).

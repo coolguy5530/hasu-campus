@@ -4,7 +4,7 @@
 Unity loads the game's own iOS asset bundles at run time from the local dump (data-inspect/ios-full, docs/game-data.md),
 never from the project. This lists, for each asset the campus needs, its bundle and every bundle it depends on (from
 .inspect-tmp/ios_index.jsonl in the main checkout): stage 38, The Buds' members' winter uniforms with loafers (series
-1006, as the browser's campusCostume), the story motions for standing, walking and running, and each member's standing
+1006, as the browser's campusCostume), the story motions for standing, walking and running (and the run-out CampusFaceTest holds), and each member's standing
 motion from this repo's data/campus/npcs.json. The 2-byte prefix the game adds is stripped when Unity loads them.
 
 Usage: uv run tools/make_manifest.py
@@ -30,7 +30,9 @@ def campus_data() -> Path:
 INDEX = MAIN / ".inspect-tmp" / "ios_index.jsonl"
 
 STAGE = "Assets/school-resources/AssetBundles/Live/3d/Scenes/3d_stage_38.unity"
-MOTIONS = ["mot_00_00010", "mot_00_40004", "mot_00_40002"]  # standing (通常立ち), the walk and the run (gait.ts)
+# standing (通常立ち), the walk (Kaho's 歩く loop) and the run (走る loop), and the run-out (前に走り出る) CampusFaceTest
+# holds for its comparison with the browser
+MOTIONS = ["mot_00_00010", "mot_00_40420", "mot_00_01280", "mot_00_40002"]
 
 
 def costume(cid: int) -> str:

@@ -69,8 +69,8 @@ namespace HasuCampus
             if (me == null) { Fail($"{playerCostume} didn't load"); yield break; }
             Player = me.AddComponent<CampusMember>();
             Player.Init(playerCostume, idle, breathing,
-                new CampusMember.Stride { clip = walkClip, from = CampusMember.Walk.from, to = CampusMember.Walk.to },
-                runClip ? new CampusMember.Stride { clip = runClip, from = CampusMember.Run.from, to = CampusMember.Run.to } : (CampusMember.Stride?)null,
+                CampusMember.StrideOf(walkClip, CampusMember.Walk),
+                runClip ? CampusMember.StrideOf(runClip, CampusMember.Run) : (CampusMember.Stride?)null,
                 moves: true);
             Player.PlaceAt(Floor(start), startYaw);
             var cam = Camera.main != null ? Camera.main : new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
@@ -197,8 +197,8 @@ namespace HasuCampus
             {
                 push = Vector2.ClampMagnitude(push, 1);
                 Player.wantYaw = Follow.yaw + Mathf.Atan2(push.x, push.y) * Mathf.Rad2Deg;
-                float walk = Player.WalkSpeed > 0 ? Player.WalkSpeed : 0.70f;
-                float run = Player.RunSpeed > 0 ? Player.RunSpeed : 1.6f;
+                float walk = Player.WalkSpeed > 0 ? Player.WalkSpeed : 0.57f;
+                float run = Player.RunSpeed > 0 ? Player.RunSpeed : 2.87f;
                 Player.wantSpeed = runs && Player.HasRun ? run : walk * push.magnitude;
             }
             else Player.wantSpeed = 0;
