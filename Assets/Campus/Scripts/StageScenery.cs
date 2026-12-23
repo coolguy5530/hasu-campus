@@ -18,12 +18,36 @@ namespace HasuCampus
         readonly GameObject flowers;
         readonly StageMesh m = new StageMesh();
         public readonly List<Collider> Platforms = new List<Collider>();
-        public readonly Mesh Pad = StageMesh.RoundDeck(PadRadius, Height, Gold, Red);
+        public readonly Mesh Pad;
+        public Texture2D Palette() => m.Palette();
 
         public StageScenery(Transform root, GameObject flowers)
         {
             this.root = root;
             this.flowers = flowers;
+            Pad = m.RoundDeck(PadRadius, Height, Gold, Red);
+        }
+
+        // The hall's bare FBX has the seam at u = 0.5. The shading travels with its UVs.
+        public static Texture2D Folds()
+        {
+            const int width = 512, height = 128;
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color32[width * height];
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                float v = y / (float)height;
+                float seam = Abs((x + 0.5f) / width - 0.5f);
+                float wave = seam * 109 + 0.5f * Sin(seam * 56 + v * 3);
+                float light = 0.5f + 0.36f * Cos(wave) + 0.14f * Cos(2 * wave + 1.1f);
+                var cloth = Color.Lerp(new Color(0.34f, 0.01f, 0.11f), new Color(0.87f, 0.07f, 0.27f), light);
+                cloth += new Color(0.25f, 0.1f, 0.05f) * Pow(1 - v, 4);
+                pixels[y * width + x] = seam < 0.004f || y < 3 ? new Color(1, 0.76f, 0.3f) : cloth;
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(true, true);
+            return texture;
         }
 
         public Mesh Build(Material material)
@@ -37,6 +61,10 @@ namespace HasuCampus
                 Garland(new Vector3(side * 1.55f, 0, 6.6f), new Vector3(side * 10.05f, 0, 6.6f));
                 Garland(new Vector3(side * 13.15f, 0, 6.6f), new Vector3(side * 17, 0, 6.6f));
                 Wing(side);
+                Frame(side);
+                // Continue the brass runway outlines around the apron.
+                m.Rod(new Vector3(side * 1.52f, 0.02f, 4.6f), new Vector3(side * 10.08f, 0.02f, 4.6f), 0.027f, Gold);
+                m.Rod(new Vector3(side * 13.12f, 0.02f, 4.6f), new Vector3(side * 17, 0.02f, 2.6f), 0.027f, Gold);
             }
             Staircase();
             Windows();
@@ -142,7 +170,7 @@ namespace HasuCampus
         // A separate mesh sits behind the travelling curtain and hides the staircase.
         public Mesh Opening()
         {
-            var panel = new StageMesh();
+            var panel = m;
             panel.Panel(0, 0, -0.41f, 14.5f, 8.5f, 0xe66c94, 0xfff3d0);
             var centre = new Vector3(0, 4.05f, -0.32f);
             Emblem(panel, centre, 1.68f);
@@ -164,8 +192,8 @@ namespace HasuCampus
         {
             const float z = -8;
             float bottom = Steps * Rise;
-            m.Box(new Vector3(0, 4, z - 0.12f), new Vector3(14.4f, 11, 0.24f), Wine);
-            Solid(new Vector3(0, 4, z - 0.12f), new Vector3(14.4f, 11, 0.24f));
+            var wall = Solid(new Vector3(0, 3.55f, z - 0.12f), new Vector3(14.4f, 9.8f, 0.24f));
+            m.Box(wall.center, wall.size, Wine);
             for (int i = 0; i < 8; i++)
             {
                 float x = (i - 3.5f) * 1.76f;
@@ -188,7 +216,7 @@ namespace HasuCampus
                     stem = next;
                 }
             }
-            Emblem(m, new Vector3(0, 7.73f, z + 0.2f), 1.23f);
+            Emblem(m, new Vector3(0, 7.51f, z + 0.2f), 0.92f);
         }
 
         static void Emblem(StageMesh mesh, Vector3 p, float r)
@@ -222,24 +250,24 @@ namespace HasuCampus
         {
             // Red wing walls, fluted gold trim and flower-filled niches.
             float x = 12 * sign;
-            var centre = new Vector3(x, 2.9f, -0.18f);
+            var centre = new Vector3(x, 2.9f, 0.52f);
             var size = new Vector3(10, 5.8f, 0.52f);
             m.Box(centre, size, Wine);
             Solid(centre, size);
-            m.Panel(x, 0, 0.09f, 10, 5.8f, 0x9a0524, Red);
-            m.Panel(x, 0, 0.12f, 10, 0.14f, Gold);
+            m.Panel(x, 0, 0.79f, 10, 5.8f, 0x9a0524, Red);
+            m.Panel(x, 0, 0.82f, 10, 0.14f, Gold);
             for (int i = 0; i < 2; i++)
             {
                 float u = sign * (9.72f + 4.75f * i);
-                var at = new Vector3(u, 4.1f, 0.14f);
+                var at = new Vector3(u, 4.1f, 0.84f);
                 m.Rosette(at, 1.15f, Gold);
-                m.Panel(u, 0.1f, 0.15f, 2.3f, 4, Gold);
-                m.Panel(u, 0.16f, 0.17f, 2.09f, 3.98f, Leaf);
+                m.Panel(u, 0.1f, 0.85f, 2.3f, 4, Gold);
+                m.Panel(u, 0.16f, 0.87f, 2.09f, 3.98f, Leaf);
                 for (int j = 0; j < 13; j++)
                 for (int k = -2; k <= 2; k++)
                 {
                     if (j == 12 && Abs(k) == 2) continue;
-                    var p = new Vector3(u + 0.4f * k, 0.36f + j * 0.365f, 0.23f);
+                    var p = new Vector3(u + 0.4f * k, 0.36f + j * 0.365f, 0.93f);
                     Bloom(m, p, j * 5 + k + 3, 0.245f);
                 }
             }
@@ -247,21 +275,52 @@ namespace HasuCampus
             {
                 float u = sign * (7.5f + i * 4.6f);
                 float h = i == 0 ? 7.05f : 5.9f;
-                m.Box(new Vector3(u, h / 2, 0.26f), new Vector3(0.78f, h, 0.48f), Red);
+                m.Box(new Vector3(u, h / 2, 0.96f), new Vector3(0.78f, h, 0.48f), Red);
                 for (int s = -1; s <= 1; s += 2)
-                    m.Rod(new Vector3(u + s * 0.38f, 0, 0.5f), new Vector3(u + s * 0.38f, h, 0.5f), 0.055f, Gold);
-                m.Box(new Vector3(u, 1.75f, 0.26f), new Vector3(0.88f, 0.21f, 0.58f), Gold);
-                Garland(new Vector3(u, h - 0.95f, 0.54f), new Vector3(u, h, 0.54f));
-                Emblem(m, new Vector3(u, h, 0.56f), 0.54f);
+                    m.Rod(new Vector3(u + s * 0.38f, 0, 1.2f), new Vector3(u + s * 0.38f, h, 1.2f), 0.055f, Gold);
+                m.Box(new Vector3(u, 1.75f, 0.96f), new Vector3(0.88f, 0.21f, 0.58f), Gold);
+                Garland(new Vector3(u, h - 0.95f, 1.24f), new Vector3(u, h, 1.24f));
+                Emblem(m, new Vector3(u, h, 1.26f), 0.54f);
             }
             for (int i = 0; i < 24; i++)
             {
                 Vector3 Rim(float t) => new Vector3(sign * (7 + t * 10),
-                    5.8f + 1.2f * (1 - t) + 0.24f * Sin(t * 4 * PI), 0.15f);
+                    5.8f + 1.2f * (1 - t) + 0.24f * Sin(t * 4 * PI), 0.85f);
                 var a = Rim(i / 24f);
                 var b = Rim((i + 1) / 24f);
                 m.Quad(a, b, new Vector3(b.x, 5.64f, b.z), new Vector3(a.x, 5.64f, a.z), Red);
                 m.Rod(a, b, 0.09f, Gold);
+            }
+        }
+
+        void Frame(int s)
+        {
+            // Mask the space between the front pillars and the garden windows, even when
+            // viewed from the landing. The gold-edged legs taper towards the foot of the stairs.
+            var wall = Solid(new Vector3(s * 7.1f, 3.4f, -4), new Vector3(0.2f, 9.4f, 8.1f));
+            m.Box(wall.center, wall.size, Wine);
+            var foot = new Vector3(s * 6.9f, 0, 0.76f);
+            var head = new Vector3(s * 4.85f, 6.68f, 0.76f);
+            m.Quad(foot, foot + right * (s * 0.44f), new Vector3(s * 7.34f, head.y, head.z), head, Wine, Red);
+            m.Rod(foot, head, 0.046f, Gold);
+            for (int i = 1; i < 5; i++)
+                m.Rod(foot + right * (s * i * 0.08f), head + right * (s * i * 0.45f), 0.075f, Wine);
+
+            // Housing for the rail, with the banks of lights visible above the wings.
+            const int Steel = 0x343344;
+            m.Box(new Vector3(s * 8, 8.08f, 0.35f), new Vector3(10, 1.04f, 0.76f), 0x241e30);
+            m.Panel(s * 9.2f, 5.6f, 0.71f, 7.6f, 2.05f, Wine, 0x301731);
+            for (int i = 0; i < 16; i++)
+            {
+                float x = s * (3.05f + i * 0.62f);
+                var a = new Vector3(x, 7.69f, 0.76f);
+                var b = new Vector3(x + s * 0.62f, 8.52f, 0.76f);
+                m.Rod(a, b, 0.032f, Steel);
+                m.Rod(a + up * 0.83f, b - up * 0.83f, 0.032f, Steel);
+                if (i % 3 == 0)
+                    for (int j = 0; j < 4; j++)
+                        m.Rosette((a + b) / 2 + new Vector3(j % 2 * 0.22f - 0.11f, j / 2 * 0.22f - 0.11f, 0.05f),
+                            0.092f, 0xfff7cf);
             }
         }
 

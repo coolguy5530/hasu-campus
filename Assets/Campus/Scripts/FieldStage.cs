@@ -19,8 +19,8 @@ namespace HasuCampus
         const float PlaybackSpeed = 5f;
         const float Reach = 3f;
 
-        public string Prompt => Current == Set.Opening ? "Close curtain  (E)" :
-            Current == Set.Closed ? "Open curtain  (E)" : "Restore opening set  (E)";
+        public string Prompt => Current == Set.Opening ? "E   Close curtain" :
+            Current == Set.Closed ? "E   Open curtain" : "E   Restore opening set";
         GameObject screen;
         PlayableGraph graph;
         AnimationPlayableOutput output;
@@ -28,9 +28,16 @@ namespace HasuCampus
         BoxCollider barrier;
         Collider[] platforms;
         Material scenery, velvet;
+        Texture2D colours, folds;
         Mesh stageMesh, screenMesh, padMesh;
 
-        public static IEnumerator Load(Action<FieldStage> ready)
+        public static void Release()
+        {
+            BundleStore.Release(Curtain);
+            BundleStore.Release(Flowers);
+        }
+
+        public static IEnumerator Load(Set initial, Action<FieldStage> ready)
         {
             if (!BundleStore.Has(Curtain) || !BundleStore.Has(Flowers))
             {
@@ -40,20 +47,22 @@ namespace HasuCampus
             AssetBundle rig = null, flowers = null;
             yield return BundleStore.LoadGroup(Curtain, b => rig = b);
             yield return BundleStore.LoadGroup(Flowers, b => flowers = b);
-            if (!rig || !flowers) yield break;
+            if (!rig || !flowers) { Release(); yield break; }
             var prefab = rig.LoadAsset<GameObject>(Curtain);
             var clips = rig.LoadAssetWithSubAssets<AnimationClip>(Curtain);
             var open = clips.FirstOrDefault(c => c.name == "Open");
             var close = clips.FirstOrDefault(c => c.name == "Close");
             var gerberas = flowers.LoadAsset<GameObject>(Flowers);
-            var shader = Resources.Load<Shader>("FieldStage");
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
             if (!prefab || !gerberas || !open || !close || !shader)
             {
                 Debug.LogError("[campus] Missing field stage curtain, clips, flowers or shader");
+                Release();
                 yield break;
             }
 
             var stage = new GameObject("Bloom Garden Party").AddComponent<FieldStage>();
+            stage.Current = initial;
             stage.Build(prefab, gerberas, shader, open, close);
             ready(stage);
         }
@@ -66,7 +75,10 @@ namespace HasuCampus
             transform.position = centre - transform.forward * 4.5f - transform.right * 2f + Vector3.up * DeckHeight;
             scenery = new Material(shader);
             velvet = new Material(shader);
-            velvet.SetFloat("_Curtain", 1);
+            scenery.SetFloat("_Cull", 0);
+            velvet.SetFloat("_Cull", 0);
+            folds = StageScenery.Folds();
+            velvet.SetTexture("_BaseMap", folds);
             var set = new StageScenery(transform, flowers);
             padMesh = set.Pad;
             stageMesh = set.Build(scenery);
@@ -76,12 +88,15 @@ namespace HasuCampus
             screen.transform.SetParent(transform, false);
             screenMesh = set.Opening();
             Attach(screen, screenMesh);
+            colours = set.Palette();
+            scenery.SetTexture("_BaseMap", colours);
+            screen.SetActive(Current == Set.Opening);
 
             // Fit the hall's curved panels to the 14 m opening. Preserve the rig's hierarchy and
             // bind its generic clips to an Animator as in Stage 22, without a controller.
             var panels = Instantiate(curtain, transform, false);
-            panels.transform.localScale = new Vector3(1.31f, 1.5f, 0.21f);
-            panels.transform.localPosition = new Vector3(0, -0.035f, -0.19f);
+            panels.transform.localScale = new Vector3(1.31f, 1.5f, 0.085f);
+            panels.transform.localPosition = new Vector3(0, -0.035f, 0.3f);
             foreach (var r in panels.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 r.sharedMaterial = velvet;
@@ -96,11 +111,12 @@ namespace HasuCampus
             close = AnimationClipPlayable.Create(graph, closing);
             output.SetSourcePlayable(open);
             graph.Play();
-            open.SetTime(opening.length);
+            open.SetTime(Current == Set.Closed ? 0 : opening.length);
             graph.Evaluate(0);
             barrier = gameObject.AddComponent<BoxCollider>();
-            barrier.center = new Vector3(0, 4, 0.08f);
-            barrier.size = new Vector3(14, 8, 0.86f);
+            barrier.center = new Vector3(0, 4, 0.12f);
+            barrier.size = new Vector3(14, 8, 1.1f);
+            barrier.enabled = Current != Set.Open;
         }
 
         void Attach(GameObject go, Mesh mesh)
@@ -162,6 +178,8 @@ namespace HasuCampus
             Destroy(padMesh);
             Destroy(scenery);
             Destroy(velvet);
+            Destroy(colours);
+            Destroy(folds);
         }
     }
 }

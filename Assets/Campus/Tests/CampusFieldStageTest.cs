@@ -50,7 +50,7 @@ public class CampusFieldStageTest : CampusPlayModeTest
         Shot(cam, "unity_stage_" + name, 1600, 900);
     }
 
-    void Front(string name) => Picture(name, new Vector3(0, 6.5f, 28), new Vector3(0, 3.5f, 1));
+    void Front(string name) => Picture(name, new Vector3(0, 6.5f, 33), new Vector3(0, 3.5f, 2));
 
     bool Blocked() => Physics.Raycast(stage.transform.TransformPoint(new Vector3(0, 1, 1.5f)),
         -stage.transform.forward, 2);
@@ -87,7 +87,7 @@ public class CampusFieldStageTest : CampusPlayModeTest
         boot.Hud.ToggleMenu();
         Assert.IsTrue(Blocked());
         Front("opening");
-        Picture("field", new Vector3(-18, 17, 24), new Vector3(0, 2, 4));
+        Picture("field", new Vector3(-21, 19, 28), new Vector3(0, 2, 4));
         var panel = stage.transform.Find("Floral opening").gameObject;
         var joint = stage.GetComponentInChildren<SkinnedMeshRenderer>().bones[0];
         var opened = joint.position;
@@ -124,5 +124,14 @@ public class CampusFieldStageTest : CampusPlayModeTest
         Assert.AreEqual(3.24f, Local.y, 0.1f, "top of the gold flight");
         yield return PressE();
         Assert.AreEqual(FieldStage.Set.Open, stage.Current, "player would be trapped behind the screen");
+        // The places menu can take her away while she's on the stairs. She needs a way out on return.
+        yield return boot.GoTo("06");
+        Assert.AreEqual("06", boot.Place);
+        Assert.IsNull(boot.Stage);
+        yield return boot.GoTo(CampusBootstrap.Campus);
+        stage = boot.Stage;
+        Assert.IsNotNull(stage);
+        Assert.AreEqual(FieldStage.Set.Open, stage.Current);
+        Assert.IsFalse(Blocked());
     }
 }

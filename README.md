@@ -35,7 +35,8 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 2. **MagicaCloth 2** (Asset Store, paid; the game's cloth): import your own copy so it lands in `Assets/MagicaCloth2/`
    (git-ignored, never commit it). Without it the costumes load with their cloth as missing scripts.
 3. From this repo's root, with hasu-web-reader's dump (`data-inspect/ios-full`) and bundle index (`.inspect-tmp/ios_index.jsonl`):
-   - `uv run tools/make_manifest.py` lists which bundles to load in `campus_manifest.json`. Run it again if you set
+   - `uv run tools/make_manifest.py` lists the bundles in `campus_manifest.json` for stage 38, eleven rooms,
+     the members' exported costumes, motions and the field stage (488 groups, 7 MB). Run it again if you set
      up before M14 so the walk can find the curtain and flowers.
    - `uv run --with numpy --with brotli python -I tools/make_collision.py`: each place's collision
      mesh from our exports of stage 38 and the rooms → `Local/collision_NN.bin` (the game's own meshes are unreadable to
@@ -211,8 +212,8 @@ Unity or headless Chrome, across every session and agent), then runs this projec
 
 (Absolute paths: Unity resolves a relative `-testResults` inside the project.)
 
-`CampusFieldStageTest` approaches on foot, sends E through the walk’s interaction handler, checks the curtain bones, the screen and the
-barrier, then climbs onto the runway and up to the landing. Its views are `out/unity_stage_*.png`. Omit
+`CampusFieldStageTest` approaches on foot, sends E through the walk’s interaction handler, checks the curtain,
+screen and barrier, climbs to the landing and visits a room. Its views are `out/unity_stage_*.png`. Omit
 `-testFilter CampusWalkTest` above to run all the play-mode tests together.
 
 `CampusWalkTest` also checks the sky. The test fails if stage 38 has no sky dome, if the sky fell back to its stand-in, if more than

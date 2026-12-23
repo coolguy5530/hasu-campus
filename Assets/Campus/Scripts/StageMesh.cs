@@ -5,12 +5,14 @@ using static UnityEngine.Mathf;
 
 namespace HasuCampus
 {
-    /// <summary>Batch the stage's solid colours, piping and floral ornaments into vertex-coloured
-    /// geometry. Coordinates are local metres. The scenery shader draws both sides.</summary>
+    /// <summary>Batch the stage's panels, piping and flowers. All three meshes share one URP
+    /// Unlit material. Each row of its texture is a pair of colours for a gradient.</summary>
     sealed class StageMesh
     {
         readonly List<Vector3> points = new List<Vector3>();
-        readonly List<Color32> colours = new List<Color32>();
+        readonly List<Vector2> uv = new List<Vector2>();
+        const int Rows = 64;
+        readonly Dictionary<(int, int), int> rows = new Dictionary<(int, int), int>();
         readonly List<int> triangles = new List<int>();
 
         public Mesh Finish(string name)
@@ -18,16 +20,39 @@ namespace HasuCampus
             var mesh = new Mesh { name = name };
             if (points.Count > ushort.MaxValue) mesh.indexFormat = IndexFormat.UInt32;
             mesh.SetVertices(points);
-            mesh.SetColors(colours);
+            mesh.SetUVs(0, uv);
             mesh.SetTriangles(triangles, 0);
-            mesh.RecalculateNormals();
+            points.Clear();
+            uv.Clear();
+            triangles.Clear();
             return mesh;
         }
 
-        void Vertex(Vector3 p, int rgb)
+        public Texture2D Palette()
         {
+            var tex = new Texture2D(2, Rows, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            Color32 Colour(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+            foreach (var entry in rows)
+            {
+                var (a, b) = entry.Key;
+                tex.SetPixel(0, entry.Value, Colour(a));
+                tex.SetPixel(1, entry.Value, b < 0 ? (Color)Colour(a) * 0.67f : Colour(b));
+            }
+            tex.Apply(false, true);
+            return tex;
+        }
+
+        void Vertex(Vector3 p, int rgb, float shade = 0, int to = -1)
+        {
+            var pair = (rgb, to);
+            if (!rows.TryGetValue(pair, out int row))
+            {
+                row = rows.Count;
+                if (row >= Rows) throw new System.InvalidOperationException("Field stage palette is full");
+                rows.Add(pair, row);
+            }
             points.Add(p);
-            colours.Add(new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255));
+            uv.Add(new Vector2(0.25f + shade * 0.5f, (row + 0.5f) / Rows));
         }
 
         void Triangle(int a, int b, int c)
@@ -41,10 +66,12 @@ namespace HasuCampus
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int colour, int to = -1)
         {
             int i = points.Count;
-            Vertex(a, colour);
-            Vertex(b, colour);
-            Vertex(c, to < 0 ? colour : to);
-            Vertex(d, to < 0 ? colour : to);
+            var normal = Vector3.Cross(b - a, d - a).normalized;
+            float shade = to < 0 ? 0.6f * Abs(normal.x) + 0.2f * Abs(normal.z) : 0;
+            Vertex(a, colour, shade, to);
+            Vertex(b, colour, shade, to);
+            Vertex(c, colour, to < 0 ? shade : 1, to);
+            Vertex(d, colour, to < 0 ? shade : 1, to);
             Triangle(i, i + 1, i + 2);
             Triangle(i, i + 2, i + 3);
         }
@@ -82,8 +109,9 @@ namespace HasuCampus
             {
                 float t = k * 2 * PI / sides;
                 var offset = radius * (u * Cos(t) + v * Sin(t));
-                Vertex(a + offset, colour);
-                Vertex(b + offset, colour);
+                float shade = 0.5f - 0.5f * Cos(t);
+                Vertex(a + offset, colour, shade);
+                Vertex(b + offset, colour, shade);
                 int i = first + k * 2, j = first + (k + 1) % sides * 2;
                 Triangle(i, j, j + 1);
                 Triangle(i, j + 1, i + 1);
@@ -101,32 +129,31 @@ namespace HasuCampus
             {
                 float t = k * 2 * PI / n;
                 float r = petals > 0 && k % 2 == 0 ? radius * 0.58f : radius;
-                Vertex(p + new Vector3(Cos(t), Sin(t) * height, 0) * r, colour);
+                Vertex(p + new Vector3(Cos(t), Sin(t) * height, 0) * r, colour, 0.48f - 0.34f * Sin(t));
                 Triangle(first, first + 1 + k, first + 1 + (k + 1) % n);
             }
         }
 
         // The three round runway ends share one convex collision mesh and render mesh.
-        public static Mesh RoundDeck(float radius, float height, int gold, int red)
+        public Mesh RoundDeck(float radius, float height, int gold, int red)
         {
             const int count = 48;
-            var m = new StageMesh();
-            m.Vertex(Vector3.zero, red);
+            Vertex(Vector3.zero, red);
             for (int k = 0; k < count; k++)
             {
                 float t = k * 2 * PI / count;
                 var p = new Vector3(Cos(t), 0, Sin(t)) * radius;
-                m.Vertex(p, red);
-                m.Triangle(0, 1 + (k + 1) % count, 1 + k);
+                Vertex(p, red, 0.34f);
+                Triangle(0, 1 + (k + 1) % count, 1 + k);
             }
             for (int k = 0; k < count; k++)
             {
-                var a = m.points[1 + k];
-                var b = m.points[1 + (k + 1) % count];
+                var a = points[1 + k];
+                var b = points[1 + (k + 1) % count];
                 var down = Vector3.down * height;
-                m.Quad(a, b, b + down, a + down, gold, 0x9e5826);
+                Quad(a, b, b + down, a + down, gold, 0x9e5826);
             }
-            return m.Finish("Round runway end");
+            return Finish("Round runway end");
         }
     }
 }
