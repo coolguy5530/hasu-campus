@@ -248,10 +248,10 @@ namespace HasuCampus
                 else if (Talking) boot.EndTalk();
             }
             else if (Talking && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) Next();
-            else if (!Talking && !MenuOpen && Input.GetKeyDown(KeyCode.E)) boot.StartTalk();
+            else if (!Talking && !MenuOpen && !fullMap && Input.GetKeyDown(KeyCode.E)) boot.StartTalk();
             else if (!MenuOpen && Input.GetKeyDown(KeyCode.M)) ToggleMap();
 
-            var near = Talking || MenuOpen || boot.Busy ? null : boot.Near;
+            var near = Talking || MenuOpen || fullMap || boot.Busy ? null : boot.Near;
             prompt.style.display = near != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (near != null) promptLabel.text = $"Talk to {near.data.name}  (E)";
             UpdateMap();

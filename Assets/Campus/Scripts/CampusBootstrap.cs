@@ -42,6 +42,8 @@ namespace HasuCampus
             public Vector3 spot;
             public CampusMember member;
             public bool building;
+            /// <summary>Her costume didn't load or set up: she isn't tried again.</summary>
+            public bool failed;
         }
         /// <summary>Everyone but you.</summary>
         public readonly List<Slot> Slots = new List<Slot>();
@@ -168,7 +170,7 @@ namespace HasuCampus
                     var p = Player.transform.position;
                     foreach (var s in Slots)
                         if (s.member != null && s != Talking && Vector3.Distance(s.spot, p) > FarM) Free(s);
-                    var next = Slots.Where(s => s.member == null && !s.building && Vector3.Distance(s.spot, p) < NearM)
+                    var next = Slots.Where(s => s.member == null && !s.building && !s.failed && Vector3.Distance(s.spot, p) < NearM)
                         .OrderBy(s => Vector3.Distance(s.spot, p)).FirstOrDefault();
                     if (next != null) yield return Build(next);
                 }
@@ -194,7 +196,13 @@ namespace HasuCampus
             // (a change of who you walk as under way: whether she's still someone to meet is known after it)
             while (switching) yield return null;
             s.building = false;
-            if (go == null) yield break;
+            if (go == null)
+            {
+                Debug.LogWarning($"[campus] {s.data.name}: {costume} didn't load; not tried again");
+                s.failed = true;
+                BundleStore.Release(costume);
+                yield break;
+            }
             if (!Slots.Contains(s))
             {
                 // (she's who you walk as now)
@@ -203,7 +211,18 @@ namespace HasuCampus
                 yield break;
             }
             var m = go.AddComponent<CampusMember>();
-            m.Init(costume, clip, breathing, null, null, moves: false);
+            try
+            {
+                m.Init(costume, clip, breathing, null, null, moves: false);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[campus] {s.data.name}: {costume} can't be set up ({e.Message}); not tried again");
+                s.failed = true;
+                Destroy(go);
+                StartCoroutine(ReleaseLater(costume));
+                yield break;
+            }
             m.PlaceAt(s.spot, s.data.yaw);
             go.name = s.data.name;
             s.member = m;
@@ -311,10 +330,21 @@ namespace HasuCampus
                 Fail($"neither {CostumeOf(cid)} nor {old} loaded");
                 yield break;
             }
-            Talks = CampusTalks.For(PlayerCid);
-            MakePlayer(me, at, yaw);
-            MakeSlots();
-            switching = false;
+            try
+            {
+                Talks = CampusTalks.For(PlayerCid);
+                MakePlayer(me, at, yaw);
+                MakeSlots();
+            }
+            catch (System.Exception e)
+            {
+                Fail($"walking as {playerCostume} failed: {e.Message}");
+                yield break;
+            }
+            finally
+            {
+                switching = false;
+            }
             Debug.Log($"[campus] walking as {Player.name}; talks from {Talks.source}");
         }
 

@@ -12,8 +12,8 @@ using UnityEngine.TestTools;
 /// prompt, her turning to you, the message window, its last line's buttons, the camera back after), the character
 /// menu and walking as Sayaka, and members built near you and freed far away (at Hime's 2nd music hall). Pictures of
 /// each in out/, with the HUD drawn over them (its panel into a texture) when CAMPUS_HUD_SHOTS=1 (from Terminal.app).
-///   [CAMPUS_HUD_SHOTS=1] node unity/CampusWalk/tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusParityTest \
-///     -testResults out/results.xml -logFile unity/CampusWalk/out/unity.log
+///   [CAMPUS_HUD_SHOTS=1] node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusParityTest \
+///     -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
 /// </summary>
 public class CampusParityTest
 {
@@ -99,7 +99,12 @@ public class CampusParityTest
     {
         LogAssert.ignoreFailingMessages = true;
         Time.captureFramerate = 30;
-        foreach (var cid in new[] { 1031, 1041, 1043 }) PlayerPrefs.DeleteKey($"campus.talk.{cid}");
+        // (where each talk is up to: npcs.json's, and the per-player files' for walking as Kaho or Sayaka)
+        foreach (var cid in new[] { 1031, 1041, 1043 })
+        {
+            PlayerPrefs.DeleteKey($"campus.talk.{cid}");
+            foreach (var me in new[] { 1031, 1032 }) PlayerPrefs.DeleteKey($"campus.talk.{me}.{cid}");
+        }
         var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
         camGo.AddComponent<Camera>();
         var boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
