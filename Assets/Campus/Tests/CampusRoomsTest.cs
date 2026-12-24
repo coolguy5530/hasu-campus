@@ -131,6 +131,7 @@ public class CampusRoomsTest
     [UnityTearDown]
     public IEnumerator TearDown()
     {
+        ClipRecorder.EndAll();
         CampusBootstrap.VirtualStick = null;
         foreach (var b in Object.FindObjectsOfType<CampusBootstrap>()) Object.Destroy(b.gameObject);
         foreach (var c in Object.FindObjectsOfType<Camera>()) Object.Destroy(c.gameObject);

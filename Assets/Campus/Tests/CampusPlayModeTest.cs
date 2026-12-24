@@ -42,6 +42,7 @@ public abstract class CampusPlayModeTest
     [UnityTearDown]
     public IEnumerator TearDown()
     {
+        ClipRecorder.EndAll();
         CampusBootstrap.VirtualStick = null;
         CampusBootstrap.VirtualRun = false;
         Time.timeScale = 1;

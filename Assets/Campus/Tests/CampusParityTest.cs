@@ -19,8 +19,6 @@ public class CampusParityTest
 {
     const int W = 1280, H = 720;
     static RenderTexture ui;
-    /// <summary>Whether the pictures include the HUD (CampusPictures.HudShots).</summary>
-    static bool HudShots => CampusPictures.HudShots;
 
     static void Log(string s) => Debug.Log("CAMPUS " + s);
 
@@ -34,7 +32,7 @@ public class CampusParityTest
         cam.targetTexture = was;
         var scene = CampusPictures.Read(rt, W, H);
         rt.Release();
-        if (HudShots) CampusPictures.DrawHud(scene, ui);
+        if (CampusPictures.HudShots) CampusPictures.DrawHud(scene, ui);
         Save(scene, name);
     }
 
@@ -86,7 +84,7 @@ public class CampusParityTest
         CampusBootstrap.VirtualStick = Vector2.zero;
         yield return null;
         ui = new RenderTexture(W, H, 24);
-        if (HudShots) boot.Hud.Panel.targetTexture = ui;
+        if (CampusPictures.HudShots) boot.Hud.Panel.targetTexture = ui;
         float waited = 0;
         while (boot.state == CampusBootstrap.State.Loading && waited < 900) { yield return null; waited += Time.unscaledDeltaTime; }
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state, "the campus didn't load");
@@ -179,6 +177,7 @@ public class CampusParityTest
     [UnityTearDown]
     public IEnumerator TearDown()
     {
+        ClipRecorder.EndAll();
         Time.captureFramerate = 0;
         CampusBootstrap.VirtualStick = null;
         var boot = Object.FindObjectOfType<CampusBootstrap>();

@@ -18,16 +18,21 @@ CLIPS = Path(__file__).resolve().parent.parent / "out" / "clips"
 
 
 def make(folder: Path) -> Path | None:
+    out = folder.parent / f"{folder.name}.mp4"
     frames = sorted(folder.glob("*.jpg"))
     if not frames:
+        # (no stale video from an earlier run left to be uploaded as this one's)
+        out.unlink(missing_ok=True)
         print(f"{folder.name}: no frames", file=sys.stderr)
         return None
-    out = folder.with_suffix(".mp4")
-    subprocess.run(
+    run = subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-i", str(folder / "%05d.jpg"),
          "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-movflags", "+faststart", str(out)],
-        check=True,
     )
+    if run.returncode != 0:
+        out.unlink(missing_ok=True)
+        print(f"{folder.name}: ffmpeg failed ({run.returncode})", file=sys.stderr)
+        return None
     print(f"{out}: {len(frames)} frames, {len(frames) / 30:.1f} s, {out.stat().st_size / 1e6:.1f} MB")
     return out
 

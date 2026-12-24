@@ -178,4 +178,13 @@ public class CampusWalkTest
         Assert.LessOrEqual(magenta.Value.magenta, MaxMagenta, $"{magenta.Key} has Unity's magenta error shader in it");
         Assert.LessOrEqual(blank.Value.oneColour, MaxOneColour, $"{blank.Key} is one colour: nothing was drawn");
     }
+
+    /// <summary>A clip a failed assert left running is closed (ClipRecorder).</summary>
+    [UnityTearDown]
+    public IEnumerator TearDown()
+    {
+        ClipRecorder.EndAll();
+        CampusBootstrap.VirtualStick = null;
+        yield return null;
+    }
 }
