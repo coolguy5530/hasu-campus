@@ -251,7 +251,6 @@ namespace HasuCampus
             moving = true;
             state = State.Loading;
             Menu.Hide();
-            Menu.Hint(null);
             EndTalk();
             Near = null;
             Player.held = true;
@@ -302,6 +301,16 @@ namespace HasuCampus
         /// <summary>
         /// E by the field stage, marker, room door or wardrobe. True if it did something.
         /// </summary>
+        /// <summary>
+        /// What Use (E, or the HUD's button) would do here, as the button says it (CampusHud draws it as the browser's
+        /// CampusGame.tsx prompt), or null where it would do nothing. Talking to someone near comes first (the HUD).
+        /// </summary>
+        public string UseLabel => Busy || state != State.Ready || Player == null || (Menu != null && Menu.Open) ? null :
+            AtStage ? Stage.Prompt :
+            AtMarker ? $"Go to {MyRoom.en}" :
+            AtDoor ? "Back to the campus" :
+            AtWardrobe && CampusRooms.Of(Place)?.cid == PlayerCid ? "Open the wardrobe" : null;
+
         public bool Use()
         {
             if (Busy || state != State.Ready) return false;
@@ -750,8 +759,6 @@ namespace HasuCampus
             var room = CampusRooms.Of(Place);
             bool mine = room != null && room.cid == PlayerCid;
             bool free = Talking == null && !Hud.MenuOpen && !Hud.MapOpen;
-            Menu.Hint(Menu.Open || !free || Busy ? null : AtMarker ? $"E   {MyRoom.en}" :
-                AtDoor ? "E   Back to the campus" : AtWardrobe ? "E   Wardrobe" : AtStage ? Stage.Prompt : null);
             if (Menu.Open)
             {
                 Menu.Keys();
