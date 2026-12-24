@@ -112,14 +112,18 @@ namespace HasuCampus
 
         void Dress(GameObject tree, Material flowers, GameObject pair, GameObject fixture, Shader shader)
         {
-            // Stand the two broad sprays on the bank behind the wall (0.91 m above deck).
+            // Each spray reaches up to 1.51 m from its pivot before scaling. Keep the whole
+            // crown behind the wall (outer radius 6.95 m), including the returns at each end.
             var left = tree.transform.Find("Sakura_L2");
             var right = tree.transform.Find("Sakura_R2");
             for (int i = -5; i <= 5; i++)
             {
+                var turn = Quaternion.Euler(0, i * 11, 0);
+                // The bank slopes from 0.81 to 0.90 m above the deck along this arc.
+                var above = transform.TransformPoint(turn * new Vector3(0, 1.5f, 10));
+                if (!Physics.Raycast(above, Vector3.down, out var bank, 1)) continue;
                 var branch = Instantiate(i % 2 == 0 ? left : right, transform, false);
-                var turn = Quaternion.Euler(0, i * 13, 0);
-                branch.localPosition = turn * new Vector3(0, 0.89f, 7.9f);
+                branch.position = bank.point;
                 branch.localRotation = turn * Quaternion.Euler(0, i * 71, 0);
                 branch.localScale = Vector3.one * (i % 2 == 0 ? 1.88f : 1.68f);
                 branch.GetComponent<MeshRenderer>().sharedMaterial = flowers;

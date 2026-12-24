@@ -57,7 +57,7 @@ or onto the red deck. Press **E** to close the curtain, again to reveal the gold
 once more to restore the floral opening. The short steps beside each round end lead onto the deck. Come back in
 front of the curtain to change sets. This stage is [an approved addition from the film](docs/data-not-from-the-dump.md).
 
-**Hikari no Naka de Hana Saite** is at the open-air theater in the upper right of the map. Walk down the
+**Hikari no Naka de Hana Saite** is at the open-air theater in the lower left of the map. Walk down the
 terraces and up the two low steps to the round deck. Its cherry blossoms, speakers and warm lighting are
 [an approved arrangement](docs/data-not-from-the-dump.md) on the existing campus. Run
 `uv run tools/make_manifest.py` again if you still see the bare stage.

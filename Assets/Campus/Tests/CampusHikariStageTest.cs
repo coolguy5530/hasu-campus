@@ -12,6 +12,24 @@ public class CampusHikariStageTest : CampusPlayModeTest
     const float Yaw = 64;
     static Vector3 At(float x, float y, float z) => Centre + Quaternion.Euler(0, Yaw, 0) * new Vector3(x, y, z);
 
+    static void CheckBlossoms(HikariStage stage)
+    {
+        // Horizontal radii of the full meshes in Stage 33's FBX, rounded up. Include the
+        // leaves, not just the planter collider. Both side walls end at or below z 2.38.
+        int count = 0;
+        foreach (var filter in stage.GetComponentsInChildren<MeshFilter>())
+        {
+            var mesh = filter.sharedMesh.name;
+            if (mesh != "Sakura_L2" && mesh != "Sakura_R2") continue;
+            count++;
+            var p = filter.transform.localPosition;
+            float spread = (mesh == "Sakura_L2" ? 1.51f : 1.48f) * filter.transform.localScale.x;
+            Assert.Greater(new Vector2(p.x, p.z).magnitude - spread, 6.96f, "blossoms through the arc");
+            Assert.Greater(p.z - spread, 2.38f, "blossoms through the side wall");
+        }
+        Assert.AreEqual(11, count, "missing blossom sprays on the bank");
+    }
+
     [UnityTest, Timeout(1800000)]
     public IEnumerator WalkUpFromTerraces()
     {
@@ -26,6 +44,7 @@ public class CampusHikariStageTest : CampusPlayModeTest
         boot.Follow.yaw = Yaw;
         Assert.IsNotNull(boot.Hikari, "Rebuild campus_manifest.json for the Hikari stage");
         var stage = boot.Hikari;
+        CheckBlossoms(stage);
         cam.transform.position = At(-4, 4.5f, -13);
         cam.transform.LookAt(At(0, 1.1f, 0));
         Shot(cam, "unity_hikari", 1280, 720, image =>
@@ -42,12 +61,15 @@ public class CampusHikariStageTest : CampusPlayModeTest
             Assert.Greater(pink, image.width * image.height / 150, "missing blossoms");
             Assert.Less(magenta, 100, "error shader");
         });
-        cam.transform.position = At(2, 4, 14);
+        cam.transform.position = At(2, 5, 17);
         cam.transform.LookAt(At(0, 2, 6));
         Shot(cam, "unity_hikari_bank", 1280, 720);
-        cam.transform.position = At(-6, 2, -5);
-        cam.transform.LookAt(At(-4, 1.2f, 3));
-        Shot(cam, "unity_hikari_side", 1280, 720);
+        foreach (int side in new[] { -1, 1 })
+        {
+            cam.transform.position = At(5 * side, 1.5f, -2);
+            cam.transform.LookAt(At(4 * side, 2, 4));
+            Shot(cam, side < 0 ? "unity_hikari_left" : "unity_hikari_right", 1280, 720);
+        }
         var clip = ClipRecorder.Begin("hikari", cam);
         for (int i = 0; i < 90; i++)
         {
@@ -82,6 +104,7 @@ public class CampusHikariStageTest : CampusPlayModeTest
         yield return boot.GoTo(CampusBootstrap.Campus);
         Assert.AreEqual(CampusBootstrap.Campus, boot.Place);
         Assert.IsNotNull(boot.Hikari);
+        CheckBlossoms(boot.Hikari);
         Assert.AreEqual(2, boot.Hikari.GetComponentsInChildren<BoxCollider>().Length);
         Assert.Less(Vector3.Distance(boot.Player.transform.position, feet), 0.1f);
     }
