@@ -133,8 +133,11 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   scene" (the reader on the site at that line) and Bye. Walking as someone with a `data/campus/npcs-<cid>.json`,
   the talks come from it (exchanges between the two of you, each line's speaker named); else from `npcs.json`.
 - The font: Klee One SemiBold, the game's (the store's `story/novel/KleeOne-SemiBold-message.woff2` as a TTF in
-  `Local/fonts/`, opened at run time as a dynamic SDF font with UI Toolkit's `FontAsset.CreateFontAsset(path, …)`;
-  never in the project); a Japanese system font (Hiragino) without it.
+  `Local/fonts/`, opened at run time as a dynamic SDF font; never in the project), with a Japanese system font
+  (Hiragino) without it. The message window draws on a `1920 × 1080` `Expand` uGUI canvas with TextMeshPro (`lineSpacing`
+  −26 and the game's outside black SDF outline, `_FaceDilate` 0.2 / `_OutlineWidth` 0.2 at 1:8 padding, #16); run
+  **Campus ▸ Import TMP Essentials** once if `Assets/TextMesh Pro/` isn't imported yet. The rest of the HUD uses UI
+  Toolkit's `FontAsset.CreateFontAsset(path, …)`.
 - The minimap (`CampusMap`): the campus drawn once from straight above (orthographic, the gate at the bottom, the
   browser's square), 90 m round her, her arrow, the members as the story's face icons in their colours.
 - A character menu: walk as any of The Buds' eight in her series-1006 uniform; she takes your place, and whoever you
@@ -183,8 +186,7 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   place; nothing calls them yet, so the crowd plays its controller's default state in the venue's own colours.
 
 Not yet: touch controls,
-the show's lighting (its timeline's own tracks don't load). The message window can't set the game's line spacing (−26:
-UI Toolkit 2022 has no line height), so two-line lines sit a little further apart (#16).
+the show's lighting (its timeline's own tracks don't load).
 
 ## Renderer settings: the game's Fes×LIVE pipeline
 
