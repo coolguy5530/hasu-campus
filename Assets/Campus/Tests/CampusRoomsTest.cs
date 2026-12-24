@@ -68,7 +68,10 @@ public class CampusRoomsTest
         return reached;
     }
 
-    /// <summary>The HUD's panel, drawn into this for the pictures and clips when CAMPUS_HUD_SHOTS=1 (the prompt button).</summary>
+    /// <summary>
+    /// The HUD's panel, drawn into this for the pictures and clips when CAMPUS_HUD_SHOTS=1: the prompt button is the HUD's,
+    /// so without it the *_hint pictures show no prompt (the test checks its words, Hud.PromptText, either way).
+    /// </summary>
     static RenderTexture ui;
 
     static void Write(RenderTexture rt, string name, bool hud = false)
@@ -155,8 +158,7 @@ public class CampusRoomsTest
         go.SetActive(true);
         yield return Wait(boot);
         var cam = Camera.main;
-        ui = new RenderTexture(1280, 720, 24);
-        if (CampusPictures.HudShots) boot.Hud.Panel.targetTexture = ui;
+        if (CampusPictures.HudShots) boot.Hud.Panel.targetTexture = ui = new RenderTexture(1280, 720, 24);
         var onCampus = boot.Player.transform.position;
         Log($"ready after {Time.realtimeSinceStartup:F0} s, {BundleStore.LoadedCount} bundles loaded, her at {onCampus:F2}");
 
@@ -213,7 +215,6 @@ public class CampusRoomsTest
         boot.Follow.yaw = 200;
         boot.Follow.distance = 2.8f;
         for (int i = 0; i < 20; i++) yield return null;
-        for (int i = 0; i < 3; i++) yield return null;
         Assert.AreEqual("Open the wardrobe", boot.Hud.PromptText, "the prompt by her wardrobe");
         var clip = ClipRecorder.Begin("wardrobe", cam, ui); // (for the PR: CLAUDE.md)
         yield return ShotWithUI(cam, "wardrobe_hint");
@@ -255,7 +256,7 @@ public class CampusRoomsTest
         Assert.IsTrue(boot.AtDoor, "she isn't by the door");
         Assert.AreEqual("Back to the campus", boot.Hud.PromptText, "the prompt by the door");
         yield return ShotWithUI(cam, "door_hint");
-        Assert.IsTrue(boot.Use(), "the door didn't take her out");
+        Assert.IsTrue(boot.Interact(), "the door didn't take her out");
         yield return null;
         yield return Wait(boot);
         Assert.AreEqual("38", boot.Place);
@@ -263,11 +264,13 @@ public class CampusRoomsTest
         Log($"back on the campus at {p:F2}, the marker at {boot.MarkerAt:F2} (her start {onCampus:F2}), {BundleStore.LoadedCount} bundles loaded");
         Assert.IsTrue(boot.AtMarker, "she isn't back by the marker");
         for (int i = 0; i < 3; i++) yield return null;
-        Assert.AreEqual("Go to Izumi's room", boot.Hud.PromptText, "the prompt by the marker");
+        // (into her room, unless a member stands near enough to talk to: talking comes first)
+        Assert.AreEqual(boot.Near == null ? CampusBootstrap.Act.IntoRoom : CampusBootstrap.Act.Talk, boot.Here, "what E does by the marker");
+        if (boot.Near == null) Assert.AreEqual("Go to Izumi's room", boot.Hud.PromptText, "the prompt by the marker");
         for (int i = 0; i < 50; i++) yield return null;
         yield return ShotWithUI(cam, "campus_marker");
         // and in again by the marker
-        Assert.IsTrue(boot.Use(), "the marker didn't take her in");
+        Assert.IsTrue(boot.Interact(), "the marker didn't take her in");
         yield return null;
         yield return Wait(boot);
         Assert.AreEqual("32", boot.Place, "the marker didn't take her to her own room");
