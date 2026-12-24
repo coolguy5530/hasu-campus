@@ -81,7 +81,8 @@ def main():
     wanted += [(asset, asset) for asset in ("__curtain_anm.fbx", "ppadv089_flower")]
     # The amphitheater is part of Stage 38. Only its decorations come from other bundles.
     wanted += [(asset, asset) for asset in ("__sc_bg033_sakura.fbx", "__sc_bg033_sakura.mat",
-                                           "__speaker_set.fbx", "__moivngspot2501_001.fbx")]
+                                           "__speaker_set.fbx", "__moivngspot2501_001.fbx",
+                                           "__sc_bg039_props_flower.mat")]
     groups = []
     for name, container in wanted:
         main_file = by_container.get(container)

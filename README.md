@@ -36,8 +36,8 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
    (git-ignored, never commit it). Without it the costumes load with their cloth as missing scripts.
 3. From this repo's root, with hasu-web-reader's dump (`data-inspect/ios-full`) and bundle index (`.inspect-tmp/ios_index.jsonl`):
    - `uv run tools/make_manifest.py` lists the bundles in `campus_manifest.json` for stage 38, eleven rooms,
-     the members' exported costumes, motions and both outdoor sets (493 groups, 7 MB). Run it again if you set
-     up before M15 so the walk can find the field stage and amphitheater props.
+     the members' exported costumes, motions and both outdoor sets (494 groups, 7 MB). Run it again if you set
+     up before M16 so the walk can find the Stage 39 flower material.
    - `uv run --with numpy --with brotli python -I tools/make_collision.py`: each place's collision
      mesh from our exports of stage 38 and the rooms → `Local/collision_NN.bin` (the game's own meshes are unreadable to
      scripts)
@@ -58,9 +58,20 @@ once more to restore the floral opening. The short steps beside each round end l
 front of the curtain to change sets. This stage is [an approved addition from the film](docs/data-not-from-the-dump.md).
 
 **Hikari no Naka de Hana Saite** is at the open-air theater in the lower left of the map. Walk down the
-terraces and up the two low steps to the round deck. Its cherry blossoms, speakers and warm lighting are
-[an approved arrangement](docs/data-not-from-the-dump.md) on the existing campus. Run
-`uv run tools/make_manifest.py` again if you still see the bare stage.
+terraces towards the round deck. On the first terrace, front steps or deck, press **E** or click
+**Start performance**. Drag to look around and scroll to zoom. **Esc** or **Leave** returns to the walk.
+The lights change with the music, first to blue and then to gold. This [approved arrangement](docs/data-not-from-the-dump.md)
+has no dancers. There is no Hikari motion recording in the archive.
+
+For this optional performance supply a local Ogg Vorbis track at `Local/hikari.ogg`. The cue times use
+the lead-in of the [reference clip](https://www.youtube.com/watch?v=U9hVPtge3_A). A different edit can put
+the transition off the music. To convert your own recording with ffmpeg, from the project directory run
+
+    mkdir -p Local
+    ffmpeg -i /path/to/recording -map 0:a:0 -vn -c:a libvorbis -q:a 6 -ar 48000 Local/hikari.ogg
+
+Keep the track local. Without it the stage remains walkable and **Start performance** explains what is missing.
+If the prompt is missing too, run `uv run tools/make_manifest.py` again.
 
 ## What's in it (2026-12-22)
 
@@ -226,7 +237,9 @@ Unity or headless Chrome, across every session and agent), then runs this projec
 `CampusFieldStageTest` approaches on foot, sends E through the walk’s interaction handler, checks the curtain,
 screen and barrier, climbs to the landing and visits a room. Its views are `out/unity_stage_*.png`.
 `CampusHikariStageTest` records the `hikari` clip, checks the blossoms, lighting and speaker colliders, walks
-from the terraces to the center of the deck and visits a room. Its pictures are `out/unity_hikari*.png`. Omit
+from the terraces to the center of the deck and visits a room. Its pictures are `out/unity_hikari*.png`.
+`CampusPerformanceTest` tests the audio sample clock separately and uses a fixed clock for the silent
+`hikari-performance` clip, skipping between the opening, reveal, gold wave and return. Omit
 `-testFilter CampusWalkTest` above to run all the play-mode tests together.
 
 `CampusWalkTest` also checks the sky. The test fails if stage 38 has no sky dome, if the sky fell back to its stand-in, if more than
