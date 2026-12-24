@@ -62,7 +62,10 @@ namespace HasuCampus
             R("34", 1052, "セラス自室", "Ceras's room", spot: new Vector2(-1.6f, -0.6f)), // left of her bed
         };
 
-        public static Room Of(string id) => All.FirstOrDefault(r => r.id == id);
+        // Story interiors have no owner, wardrobe or With×MEETS stage. All remains the members' rooms.
+        public static readonly Room Council = R(CouncilRoom.Id, 0, "生徒会室", "Student council room");
+
+        public static Room Of(string id) => id == CouncilRoom.Id ? Council : All.FirstOrDefault(r => r.id == id);
 
         /// <summary>The bounds of a room's wardrobe in the loaded scene (its renderers', or 0.4 m round its spot), or null.</summary>
         public static Bounds? Wardrobe(Room room, Scene scene)

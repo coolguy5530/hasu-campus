@@ -76,6 +76,19 @@ namespace HasuCampus
             Triangle(i, i + 2, i + 3);
         }
 
+        // A patch of a story texture, for a mesh drawn separately from the colour palette.
+        public void Patch(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Rect region)
+        {
+            int i = points.Count;
+            points.Add(a); points.Add(b); points.Add(c); points.Add(d);
+            uv.Add(region.min);
+            uv.Add(new Vector2(region.xMax, region.yMin));
+            uv.Add(region.max);
+            uv.Add(new Vector2(region.xMin, region.yMax));
+            Triangle(i, i + 1, i + 2);
+            Triangle(i, i + 2, i + 3);
+        }
+
         public void Panel(float x, float y, float z, float width, float height, int bottom, int top = -1)
         {
             var p = new Vector3(x - width / 2, y, z);
