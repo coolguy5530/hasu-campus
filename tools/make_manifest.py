@@ -82,6 +82,9 @@ def main():
     # The amphitheater is part of Stage 38. Only its decorations come from other bundles.
     wanted += [(asset, asset) for asset in ("__sc_bg033_sakura.fbx", "__sc_bg033_sakura.mat",
                                            "__speaker_set.fbx", "__moivngspot2501_001.fbx")]
+    # The student council room (M4) composes a warm-dusk shell around the story's council furniture and tabletop props.
+    wanted += [(asset, asset) for asset in ("ppadv078_seitokaitable", "ppadv079_seitokaichair",
+                                           "ppadv084_cookiebox", "ppadv085_tablet")]
     groups = []
     for name, container in wanted:
         main_file = by_container.get(container)

@@ -62,7 +62,30 @@ namespace HasuCampus
             R("34", 1052, "セラス自室", "Ceras's room", spot: new Vector2(-1.6f, -0.6f)), // left of her bed
         };
 
+        /// <summary>A composed or shared school interior place (not a member's With×MEETS room).</summary>
+        public class PlaceInfo
+        {
+            public string id, ja, en;
+            string goLabel;
+            /// <summary>The prompt button's words by the gate marker (CampusBootstrap.Prompt).</summary>
+            public string GoLabel => goLabel ??= $"Go to {en}";
+        }
+
+        /// <summary>The student council room at dusk (M4, CouncilRoom).</summary>
+        public static readonly PlaceInfo Council = new PlaceInfo
+        {
+            id = CouncilRoom.PlaceId,
+            ja = "生徒会室",
+            en = "Student council room",
+        };
+
         public static Room Of(string id) => All.FirstOrDefault(r => r.id == id);
+
+        /// <summary>Whether id is a known interior place (a member's room or the student council room).</summary>
+        public static bool IsKnownPlace(string id) => id == Council.id || Of(id) != null;
+
+        /// <summary>Japanese display name of a known interior place id, or null.</summary>
+        public static string NameJaOf(string id) => id == Council.id ? Council.ja : Of(id)?.ja;
 
         /// <summary>The bounds of a room's wardrobe in the loaded scene (its renderers', or 0.4 m round its spot), or null.</summary>
         public static Bounds? Wardrobe(Room room, Scene scene)

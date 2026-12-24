@@ -36,8 +36,8 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
    (git-ignored, never commit it). Without it the costumes load with their cloth as missing scripts.
 3. From this repo's root, with hasu-web-reader's dump (`data-inspect/ios-full`) and bundle index (`.inspect-tmp/ios_index.jsonl`):
    - `uv run tools/make_manifest.py` lists the bundles in `campus_manifest.json` for stage 38, eleven rooms,
-     the members' exported costumes, motions and both outdoor sets (493 groups, 7 MB). Run it again if you set
-     up before M15 so the walk can find the field stage and amphitheater props.
+     the members' exported costumes, motions, both outdoor sets and the student council room props (497 groups, 7 MB). Run it again if you set
+     up before M4/M15 so the walk can find the field stage, amphitheater and council room props.
    - `uv run --with numpy --with brotli python -I tools/make_collision.py`: each place's collision
      mesh from our exports of stage 38 and the rooms → `Local/collision_NN.bin` (the game's own meshes are unreadable to
      scripts)
@@ -49,7 +49,7 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 **Controls**: WASD or the arrow keys (keys run, Shift walks), drag with a mouse button to turn the view, the wheel zooms.
 Near a member, **E** (or the Talk button) talks to her; Space, Enter or a click for her next line, Esc or Bye to close.
 **M** (or a click on the minimap) opens the whole map; **C** (or Characters) picks who you walk as. **P**: the places
-(the campus and the rooms). In her own room, E by her wardrobe (or F anywhere in it, for now): her outfits. In a list,
+(the campus, the student council room and the rooms). In her own room, E by her wardrobe (or F anywhere in it, for now): her outfits. In a list,
 the arrow keys and Enter, or a click; Esc closes it.
 
 **Bloom Garden Party** is on the running track opposite the gym, on the left of the full map. Walk up to a runway
@@ -61,6 +61,12 @@ front of the curtain to change sets. This stage is [an approved addition from th
 terraces and up the two low steps to the round deck. Its cherry blossoms, speakers and warm lighting are
 [an approved arrangement](docs/data-not-from-the-dump.md) on the existing campus. Run
 `uv run tools/make_manifest.py` again if you still see the bare stage.
+
+**Student council room (`生徒会室`)** is reached from the warm amber marker just inside the main gate (opposite
+the pink dorm marker) or from **P** (Places). Its warm-dusk architectural shell echoes `story_bg_image_043`
+around the game's council table, chair backs (paired with composed seats and legs), open cookie box and tablet,
+and its wooden sliding doors return you to the campus gate marker ([details](docs/data-not-from-the-dump.md)).
+Run `uv run tools/make_manifest.py` again if the room opens without its furniture props.
 
 ## What's in it (2026-12-22)
 
@@ -226,7 +232,10 @@ Unity or headless Chrome, across every session and agent), then runs this projec
 `CampusFieldStageTest` approaches on foot, sends E through the walk’s interaction handler, checks the curtain,
 screen and barrier, climbs to the landing and visits a room. Its views are `out/unity_stage_*.png`.
 `CampusHikariStageTest` records the `hikari` clip, checks the blossoms, lighting and speaker colliders, walks
-from the terraces to the center of the deck and visits a room. Its pictures are `out/unity_hikari*.png`. Omit
+from the terraces to the center of the deck and visits a room. Its pictures are `out/unity_hikari*.png`.
+`CampusCouncilRoomTest` records the `council-room` clip, walks to the warm amber gate marker, enters the student
+council room, checks the four dump props, table and wall collision, camera framing, comparison shot
+(`out/unity_council_043.png`) plus wide/top/door views, and returns through the wooden sliding doors. Omit
 `-testFilter CampusWalkTest` above to run all the play-mode tests together.
 
 `CampusWalkTest` also checks the sky. The test fails if stage 38 has no sky dome, if the sky fell back to its stand-in, if more than
@@ -250,8 +259,8 @@ session's Unity had started, in that session's sandbox, and fail to write this p
 between `Begin` and `End` as JPEGs in `out/clips/<name>/`, at the tests' 30 frames a second of game time, with the HUD
 over them when `CAMPUS_HUD_SHOTS=1`. It leaves out frames the camera drew elsewhere, and any while its `pause` holds (a
 place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg. The tests
-record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `wardrobe` and `door-marker` (CampusRoomsTest)
-and `hikari` (CampusHikariStageTest). A
+record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `wardrobe` and `door-marker` (CampusRoomsTest),
+`hikari` (CampusHikariStageTest) and `council-room` (CampusCouncilRoomTest). A
 new visible change records its own. Upload the MP4 to the docs bucket and link it in the PR, like the pictures.
 
 A Unity project opens in one process at a time: working in another worktree, give it its own copy (its `Library/`
