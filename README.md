@@ -36,7 +36,7 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
    (git-ignored, never commit it). Without it the costumes load with their cloth as missing scripts.
 3. From this repo's root, with hasu-web-reader's dump (`data-inspect/ios-full`) and bundle index (`.inspect-tmp/ios_index.jsonl`):
    - `uv run tools/make_manifest.py` lists the bundles in `campus_manifest.json` for stage 38, eleven rooms,
-     the members' exported costumes, motions and the field stage (488 groups, 7 MB). Run it again if you set
+     the members' exported costumes, motions and the field stage (489 groups, 7 MB). Run it again if you set
      up before M14 so the walk can find the curtain and flowers.
    - `uv run --with numpy --with brotli python -I tools/make_collision.py`: each place's collision
      mesh from our exports of stage 38 and the rooms → `Local/collision_NN.bin` (the game's own meshes are unreadable to

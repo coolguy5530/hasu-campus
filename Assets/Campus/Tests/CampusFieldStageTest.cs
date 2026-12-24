@@ -47,7 +47,15 @@ public class CampusFieldStageTest : CampusPlayModeTest
         var cam = Camera.main;
         cam.transform.position = stage.transform.TransformPoint(from);
         cam.transform.LookAt(stage.transform.TransformPoint(to));
-        Shot(cam, "unity_stage_" + name, 1600, 900);
+        Shot(cam, "unity_stage_" + name, 1600, 900, image =>
+        {
+            // Collision can work even when Metal draws no scenery. Look for the red deck
+            // and wings, excluding the magenta error shader.
+            int red = 0;
+            foreach (var p in image.GetPixels32())
+                if (p.r > 110 && p.g < 75 && p.b < 110) red++;
+            Assert.Greater(red, image.width * image.height / 40, name + " has no visible stage");
+        });
     }
 
     void Front(string name) => Picture(name, new Vector3(0, 6.5f, 33), new Vector3(0, 3.5f, 2));
@@ -117,11 +125,18 @@ public class CampusFieldStageTest : CampusPlayModeTest
         yield return WalkTo(0, 3);
         yield return PressE();
         yield return WaitFor(FieldStage.Set.Closed);
+        yield return WalkTo(0, 0.9f);
+        Assert.Less(Local.z, 1, "walk right up to the closed curtain");
         yield return PressE();
         yield return WaitFor(FieldStage.Set.Open);
         Picture("stairs", new Vector3(0, 2, 10), new Vector3(0, 3.2f, -3));
         yield return WalkTo(0, -7.4f);
         Assert.AreEqual(3.24f, Local.y, 0.1f, "top of the gold flight");
+        for (int s = -1; s <= 1; s += 2)
+        {
+            var at = stage.transform.TransformPoint(new Vector3(s * 4, 3.75f, -7.5f));
+            Assert.IsTrue(Physics.Raycast(at, s * stage.transform.right, 1), "open side of the landing");
+        }
         yield return PressE();
         Assert.AreEqual(FieldStage.Set.Open, stage.Current, "player would be trapped behind the screen");
         // The places menu can take her away while she's on the stairs. She needs a way out on return.

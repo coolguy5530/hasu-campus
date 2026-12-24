@@ -130,7 +130,10 @@ namespace HasuCampus
         public bool InReach(Vector3 at)
         {
             var local = transform.InverseTransformPoint(at);
-            if (local.z < 1 || local.z > 16 + Reach || Mathf.Abs(local.x) > 17 + Reach) return false;
+            // Up against the closed barrier the player's centre can be less than 1 m
+            // from the origin. Only require extra clearance when putting it back.
+            float front = barrier.enabled ? 0 : barrier.center.z + barrier.size.z / 2 + 0.3f;
+            if (local.z < front || local.z > 16 + Reach || Mathf.Abs(local.x) > 17 + Reach) return false;
             foreach (var deck in platforms)
                 if ((at - deck.ClosestPoint(at)).sqrMagnitude <= Reach * Reach) return true;
             return false;

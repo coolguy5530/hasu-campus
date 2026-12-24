@@ -164,6 +164,13 @@ namespace HasuCampus
                 rail.transform.localPosition = (a + b) / 2 + up * 0.55f;
                 rail.transform.localRotation = Quaternion.LookRotation(new Vector3(b.x - a.x, 0, b.z - a.z));
                 rail.AddComponent<BoxCollider>().size = new Vector3(0.12f, top + 1, 6.65f);
+                // Continue both rails across the landing, up to the windows. Without this
+                // return it's possible to walk round the rail and fall between it and the wall.
+                var end = b - forward * 1.1f;
+                Solid((b + end + up) / 2, new Vector3(0.12f, 1, 1.1f));
+                m.Rod(end, end + up, 0.032f, Gold);
+                m.Rod(b + up, end + up, 0.06f, LightGold);
+                Garland(b + up, end + up);
             }
         }
 

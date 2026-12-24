@@ -6,7 +6,7 @@ using UnityEngine.TestTools;
 
 public abstract class CampusPlayModeTest
 {
-    protected static void Shot(Camera cam, string name, int w = 960, int h = 720)
+    protected static void Shot(Camera cam, string name, int w = 960, int h = 720, System.Action<Texture2D> check = null)
     {
         var rt = new RenderTexture(w, h, 24);
         cam.targetTexture = rt;
@@ -19,10 +19,17 @@ public abstract class CampusPlayModeTest
         cam.targetTexture = null;
         Directory.CreateDirectory(BundleStore.OutDir);
         var path = Path.Combine(BundleStore.OutDir, name + ".png");
-        File.WriteAllBytes(path, tex.EncodeToPNG());
-        rt.Release();
-        Object.Destroy(rt);
-        Object.Destroy(tex);
+        try
+        {
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            check?.Invoke(tex);
+        }
+        finally
+        {
+            rt.Release();
+            Object.Destroy(rt);
+            Object.Destroy(tex);
+        }
         Debug.Log("CAMPUS wrote " + path);
     }
 
