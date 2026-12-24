@@ -1,38 +1,24 @@
 using System.Collections;
-using System.IO;
 using HasuCampus;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 public abstract class CampusPlayModeTest
 {
-    protected static void Shot(Camera cam, string name, int w = 960, int h = 720, System.Action<Texture2D> check = null)
+    /// <summary>The HUD's off-screen texture when CAMPUS_HUD_SHOTS=1, released in TearDown; null otherwise.</summary>
+    protected RenderTexture ui;
+
+    protected RenderTexture HudTarget(CampusHud hud, int w = 1280, int h = 720)
     {
-        var rt = new RenderTexture(w, h, 24);
-        var was = cam.targetTexture; // (a clip may be recording it: ClipRecorder)
-        cam.targetTexture = rt;
-        cam.Render();
-        RenderTexture.active = rt;
-        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
-        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
-        tex.Apply();
-        RenderTexture.active = null;
-        cam.targetTexture = was;
-        Directory.CreateDirectory(BundleStore.OutDir);
-        var path = Path.Combine(BundleStore.OutDir, name + ".png");
-        try
-        {
-            File.WriteAllBytes(path, tex.EncodeToPNG());
-            check?.Invoke(tex);
-        }
-        finally
-        {
-            rt.Release();
-            Object.Destroy(rt);
-            Object.Destroy(tex);
-        }
-        Debug.Log("CAMPUS wrote " + path);
+        if (!CampusPictures.HudShots) return null;
+        if (ui != null) { ui.Release(); Object.Destroy(ui); }
+        hud.Panel.targetTexture = ui = new RenderTexture(w, h, 24);
+        return ui;
     }
+
+    protected static void Shot(Camera cam, string name, int w = 960, int h = 720, System.Action<Texture2D> check = null) =>
+        CampusPictures.Shot(cam, name, w, h, check: check);
 
     /// <summary>
     /// Take down what the test built, so a test after it in the same run starts clean (members left standing fired their
@@ -47,10 +33,19 @@ public abstract class CampusPlayModeTest
         CampusBootstrap.VirtualRun = false;
         Time.timeScale = 1;
         Time.captureFramerate = 0;
-        var boot = Object.FindObjectOfType<CampusBootstrap>();
-        if (boot != null) Object.Destroy(boot.gameObject);
-        if (Camera.main != null) Object.Destroy(Camera.main.gameObject);
+        foreach (var b in Object.FindObjectsOfType<CampusBootstrap>())
+        {
+            if (b.Hud != null && b.Hud.Panel != null) b.Hud.Panel.targetTexture = null;
+            Object.Destroy(b.gameObject);
+        }
+        if (ui != null) { ui.Release(); Object.Destroy(ui); ui = null; }
+        foreach (var c in Object.FindObjectsOfType<Camera>()) Object.Destroy(c.gameObject);
         // CampusBootstrap.OnDestroy unloads its place and destroys the members.
         for (int i = 0; i < 5; i++) yield return null;
+        for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
+        {
+            var scene = SceneManager.GetSceneAt(i);
+            if (scene.isLoaded && scene.path.StartsWith("Assets/school-resources")) yield return SceneManager.UnloadSceneAsync(scene);
+        }
     }
 }

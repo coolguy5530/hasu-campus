@@ -85,7 +85,7 @@ public class ClipRecorder : MonoBehaviour
     }
 }
 
-/// <summary>What the tests' pictures and clips share: reading a render texture, and drawing the HUD over a picture.</summary>
+/// <summary>What the tests' pictures and clips share: taking a picture, reading a render texture, and drawing the HUD over a picture.</summary>
 public static class CampusPictures
 {
     /// <summary>
@@ -94,6 +94,44 @@ public static class CampusPictures
     /// warm it. Drawing them uncompiled draws the error shader, then crashed Metal (2026-12-22).
     /// </summary>
     public static bool HudShots => System.Environment.GetEnvironmentVariable("CAMPUS_HUD_SHOTS") == "1";
+
+    /// <summary>
+    /// A picture from `cam` into out/&lt;name&gt;.png, saving and restoring its target (so a running ClipRecorder isn't
+    /// cut off). Draws `hud` (PanelSettings.targetTexture) over it when CAMPUS_HUD_SHOTS=1, runs `check` if given, and
+    /// frees the temporary textures even if `check` fails.
+    /// </summary>
+    public static void Shot(Camera cam, string name, int w = 960, int h = 720, RenderTexture hud = null, System.Action<Texture2D> check = null)
+    {
+        var rt = new RenderTexture(w, h, 24);
+        var was = cam.targetTexture; // (a clip may be recording it: ClipRecorder)
+        Texture2D tex = null;
+        try
+        {
+            cam.targetTexture = rt;
+            Canvas.ForceUpdateCanvases();
+            cam.Render();
+            tex = Read(rt, w, h);
+        }
+        finally
+        {
+            cam.targetTexture = was;
+            rt.Release();
+            Object.Destroy(rt);
+        }
+        try
+        {
+            if (hud != null && HudShots) DrawHud(tex, hud);
+            Directory.CreateDirectory(BundleStore.OutDir);
+            var path = Path.Combine(BundleStore.OutDir, name + ".png");
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Debug.Log("CAMPUS wrote " + path);
+            check?.Invoke(tex);
+        }
+        finally
+        {
+            Object.Destroy(tex);
+        }
+    }
 
     /// <summary>A render texture's pixels, into a new texture (the caller destroys it).</summary>
     public static Texture2D Read(RenderTexture rt, int w, int h)
@@ -108,8 +146,8 @@ public static class CampusPictures
     {
         var was = RenderTexture.active;
         RenderTexture.active = rt;
-        into.ReadPixels(new Rect(0, 0, into.width, into.height), 0, 0, false);
-        RenderTexture.active = was;
+        try { into.ReadPixels(new Rect(0, 0, into.width, into.height), 0, 0, false); }
+        finally { RenderTexture.active = was; }
     }
 
     static MethodInfo updatePanels, repaintPanels;

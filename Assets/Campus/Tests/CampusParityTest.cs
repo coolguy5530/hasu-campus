@@ -1,10 +1,8 @@
 using System.Collections;
-using System.IO;
 using System.Linq;
 using HasuCampus;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 /// <summary>
@@ -15,35 +13,11 @@ using UnityEngine.TestTools;
 ///   [CAMPUS_HUD_SHOTS=1] node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusParityTest \
 ///     -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
 /// </summary>
-public class CampusParityTest
+public class CampusParityTest : CampusPlayModeTest
 {
     const int W = 1280, H = 720;
-    static RenderTexture ui;
 
     static void Log(string s) => Debug.Log("CAMPUS " + s);
-
-    /// <summary>The camera's picture with the HUD's over it (UI Toolkit draws premultiplied).</summary>
-    static void Shot(Camera cam, string name)
-    {
-        var rt = new RenderTexture(W, H, 24);
-        var was = cam.targetTexture; // (a clip may be recording it: ClipRecorder)
-        cam.targetTexture = rt;
-        cam.Render();
-        cam.targetTexture = was;
-        var scene = CampusPictures.Read(rt, W, H);
-        rt.Release();
-        if (CampusPictures.HudShots) CampusPictures.DrawHud(scene, ui);
-        Save(scene, name);
-    }
-
-    static void Save(Texture2D scene, string name)
-    {
-        Directory.CreateDirectory(BundleStore.OutDir);
-        var path = Path.Combine(BundleStore.OutDir, name + ".png");
-        File.WriteAllBytes(path, scene.EncodeToPNG());
-        Object.Destroy(scene);
-        Log("wrote " + path);
-    }
 
     static IEnumerator Frames(int n)
     {
@@ -83,8 +57,7 @@ public class CampusParityTest
         var boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
         CampusBootstrap.VirtualStick = Vector2.zero;
         yield return null;
-        ui = new RenderTexture(W, H, 24);
-        if (CampusPictures.HudShots) boot.Hud.Panel.targetTexture = ui;
+        HudTarget(boot.Hud, W, H);
         float waited = 0;
         while (boot.state == CampusBootstrap.State.Loading && waited < 900) { yield return null; waited += Time.unscaledDeltaTime; }
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state, "the campus didn't load");
@@ -96,11 +69,11 @@ public class CampusParityTest
         // the minimap, and the whole map
         yield return Until(() => boot.Members.Count >= 2, 120);
         yield return Frames(20);
-        Shot(cam, "unity_minimap");
+        CampusPictures.Shot(cam, "unity_minimap", W, H, ui);
         hud.ToggleMap();
         yield return Frames(3);
         OnScreen(hud, hud.MapBounds, 600, 600, "the whole map");
-        Shot(cam, "unity_map_full");
+        CampusPictures.Shot(cam, "unity_map_full", W, H, ui);
         hud.ToggleMap();
 
         // up to Ginko, from her side: the prompt; then the talk
@@ -113,7 +86,7 @@ public class CampusParityTest
         boot.Follow.yaw = boot.Player.transform.eulerAngles.y + 30f;
         yield return Frames(20);
         Assert.AreSame(ginko, boot.Near, "Ginko isn't near enough to talk to");
-        Shot(cam, "unity_talk_prompt");
+        CampusPictures.Shot(cam, "unity_talk_prompt", W, H, ui);
         float pitch = boot.Follow.pitch, distance = boot.Follow.distance;
         var clip = ClipRecorder.Begin("talk-ginko", cam, ui); // (for the PR: CLAUDE.md)
         yield return Frames(30);
@@ -126,11 +99,11 @@ public class CampusParityTest
         Log($"talking to Ginko: she faces {off:F1}° off you; {hud.ReaderLink}");
         Assert.Less(off, 15f, "she didn't turn to you");
         OnScreen(hud, hud.WindowBounds, 1000, 200, "the message window");
-        Shot(cam, "unity_talk");
+        CampusPictures.Shot(cam, "unity_talk", W, H, ui);
         // (a line every 1.5 s, so the clip can be read)
         while (hud.Talking) { int i = hud.LineIndex; hud.Next(); if (hud.LineIndex == i) break; yield return Frames(45); }
         yield return Frames(2);
-        Shot(cam, "unity_talk_last");
+        CampusPictures.Shot(cam, "unity_talk_last", W, H, ui);
         boot.EndTalk();
         yield return Frames(30);
         clip.End();
@@ -145,7 +118,7 @@ public class CampusParityTest
         hud.ToggleMenu();
         yield return Frames(3);
         OnScreen(hud, hud.MenuBounds, 800, 400, "the character menu");
-        Shot(cam, "unity_menu");
+        CampusPictures.Shot(cam, "unity_menu", W, H, ui);
         hud.ToggleMenu();
         boot.WalkAs(1032);
         yield return Until(() => !boot.Busy, 120);
@@ -156,7 +129,7 @@ public class CampusParityTest
         Log($"walking as {boot.Player.name}; built: {string.Join(", ", boot.Members.Select(m => m.name))}");
         boot.Follow.yaw = boot.Player.transform.eulerAngles.y + 150f;
         yield return Frames(20);
-        Shot(cam, "unity_as_sayaka");
+        CampusPictures.Shot(cam, "unity_as_sayaka", W, H, ui);
 
         // to Hime at the 2nd music hall: the gate's members freed, her built
         var hime = boot.Slots.First(s => s.data.name == "Hime");
@@ -169,25 +142,7 @@ public class CampusParityTest
         Assert.IsNull(ginko.member, "Ginko wasn't freed");
         Assert.IsNull(kaho.member, "Kaho wasn't freed");
         yield return Frames(20);
-        Shot(cam, "unity_hime");
+        CampusPictures.Shot(cam, "unity_hime", W, H, ui);
         CampusBootstrap.VirtualStick = null;
-    }
-
-    /// <summary>Take down what the test built, so the next test starts from nothing (as CampusFaceTest does).</summary>
-    [UnityTearDown]
-    public IEnumerator TearDown()
-    {
-        ClipRecorder.EndAll();
-        Time.captureFramerate = 0;
-        CampusBootstrap.VirtualStick = null;
-        var boot = Object.FindObjectOfType<CampusBootstrap>();
-        if (boot != null) Object.Destroy(boot.gameObject);
-        if (Camera.main != null) Object.Destroy(Camera.main.gameObject);
-        for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
-        {
-            var scene = SceneManager.GetSceneAt(i);
-            if (scene.path.StartsWith("Assets/school-resources")) yield return SceneManager.UnloadSceneAsync(scene);
-        }
-        for (int i = 0; i < 5; i++) yield return null;
     }
 }

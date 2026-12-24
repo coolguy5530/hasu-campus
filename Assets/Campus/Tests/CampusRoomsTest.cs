@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using HasuCampus;
 using NUnit.Framework;
@@ -16,7 +15,7 @@ using UnityEngine.TestTools;
 ///   node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusRoomsTest \
 ///     -testResults "$PWD/out/rooms.xml" -logFile "$PWD/out/rooms.log"
 /// </summary>
-public class CampusRoomsTest
+public class CampusRoomsTest : CampusPlayModeTest
 {
     const string Izumi = "3d_costume_1006105101";
 
@@ -68,50 +67,6 @@ public class CampusRoomsTest
         return reached;
     }
 
-    /// <summary>
-    /// The HUD's panel, drawn into this for the pictures and clips when CAMPUS_HUD_SHOTS=1: the prompt button is the HUD's,
-    /// so without it the *_hint pictures show no prompt (the test checks its words, Hud.PromptText, either way).
-    /// </summary>
-    static RenderTexture ui;
-
-    static void Write(RenderTexture rt, string name, bool hud = false)
-    {
-        var tex = CampusPictures.Read(rt, rt.width, rt.height);
-        if (hud && CampusPictures.HudShots && ui != null) CampusPictures.DrawHud(tex, ui);
-        Directory.CreateDirectory(BundleStore.OutDir);
-        var path = Path.Combine(BundleStore.OutDir, name + ".png");
-        File.WriteAllBytes(path, tex.EncodeToPNG());
-        Object.Destroy(tex);
-        Log("wrote " + path);
-    }
-
-    /// <summary>A picture from a camera of its own (no UI).</summary>
-    static void Shot(Camera cam, string name)
-    {
-        var rt = new RenderTexture(1280, 720, 24);
-        var was = cam.targetTexture; // (a clip may be recording it: ClipRecorder)
-        cam.targetTexture = rt;
-        cam.Render();
-        cam.targetTexture = was;
-        Write(rt, name);
-        rt.Release();
-    }
-
-    /// <summary>
-    /// A picture from the follow camera with the walk's UI: what it drew in a frame of its own into the texture (the
-    /// canvas laid out for it first).
-    /// </summary>
-    static IEnumerator ShotWithUI(Camera cam, string name)
-    {
-        var rt = new RenderTexture(1280, 720, 24);
-        var was = cam.targetTexture; // (a clip may be recording it: ClipRecorder)
-        cam.targetTexture = rt;
-        for (int i = 0; i < 3; i++) yield return null;
-        cam.targetTexture = was;
-        Write(rt, name, hud: true);
-        rt.Release();
-    }
-
     static IEnumerator Wait(CampusBootstrap boot)
     {
         float waited = 0;
@@ -130,20 +85,6 @@ public class CampusRoomsTest
         CampusBootstrap.VirtualStick = Vector2.zero;
     }
 
-    /// <summary>Nothing left for the next test: the walk, its place, the cameras, the bundles.</summary>
-    [UnityTearDown]
-    public IEnumerator TearDown()
-    {
-        ClipRecorder.EndAll();
-        CampusBootstrap.VirtualStick = null;
-        if (ui != null) { ui.Release(); Object.Destroy(ui); ui = null; }
-        foreach (var b in Object.FindObjectsOfType<CampusBootstrap>()) Object.Destroy(b.gameObject);
-        foreach (var c in Object.FindObjectsOfType<Camera>()) Object.Destroy(c.gameObject);
-        for (int i = 0; i < 5; i++) yield return null;
-        BundleStore.UnloadAll();
-        yield return Resources.UnloadUnusedAssets();
-    }
-
     [UnityTest, Timeout(3600000)]
     public IEnumerator Rooms()
     {
@@ -158,7 +99,9 @@ public class CampusRoomsTest
         go.SetActive(true);
         yield return Wait(boot);
         var cam = Camera.main;
-        if (CampusPictures.HudShots) boot.Hud.Panel.targetTexture = ui = new RenderTexture(1280, 720, 24);
+        // (the prompt button is the HUD's, so without CAMPUS_HUD_SHOTS=1 the *_hint pictures show no prompt;
+        // the test checks its words, Hud.PromptText, either way)
+        HudTarget(boot.Hud, 1280, 720);
         var onCampus = boot.Player.transform.position;
         Log($"ready after {Time.realtimeSinceStartup:F0} s, {BundleStore.LoadedCount} bundles loaded, her at {onCampus:F2}");
 
@@ -177,16 +120,16 @@ public class CampusRoomsTest
             still.fieldOfView = 70;
             still.farClipPlane = 50;
             still.transform.SetPositionAndRotation(new Vector3(0.74f, 1.45f, 2.4f), Quaternion.Euler(12, 180, 0));
-            Shot(still, $"room_{room.id}_wide");
+            CampusPictures.Shot(still, $"room_{room.id}_wide", 1280, 720);
             // from straight above, below the ceiling: the back wall up, the open side down (for picking the wardrobe)
             still.orthographic = true;
             still.orthographicSize = 1.9f;
             still.farClipPlane = 3f;
             still.transform.SetPositionAndRotation(new Vector3(0.74f, 2.5f, 0.21f), Quaternion.LookRotation(Vector3.down, Vector3.back));
-            Shot(still, $"room_{room.id}_top");
+            CampusPictures.Shot(still, $"room_{room.id}_top", 1280, 720);
             Vector3 V(Vector3 p) => still.WorldToViewportPoint(p);
             Log($"top {room.id}: viewport of (0,0,0) {V(Vector3.zero):F3}, (1,0,0) {V(Vector3.right):F3}, (0,0,1) {V(Vector3.forward):F3}");
-            yield return ShotWithUI(cam, $"room_{room.id}_her");
+            CampusPictures.Shot(cam, $"room_{room.id}_her", 1280, 720, ui);
             // its wardrobe (named, or a spot picked with the user), whoever she is
             var w = CampusRooms.Wardrobe(room, boot.PlaceScene);
             Log($"wardrobe {room.id}: {(w is Bounds b ? $"{b.center:F2} size {b.size:F2}" : "none")}");
@@ -201,7 +144,7 @@ public class CampusRoomsTest
             still.fieldOfView = 60;
             still.farClipPlane = 50;
             still.transform.SetPositionAndRotation(new Vector3(-0.8f, 1.3f, 0.5f), Quaternion.Euler(5, 90, 0));
-            Shot(still, $"room_{room.id}_door");
+            CampusPictures.Shot(still, $"room_{room.id}_door", 1280, 720);
         }
 
         // her own room: to her clothes on the back wall (behind her as she comes in)
@@ -217,14 +160,15 @@ public class CampusRoomsTest
         for (int i = 0; i < 20; i++) yield return null;
         Assert.AreEqual("Open the wardrobe", boot.Hud.PromptText, "the prompt by her wardrobe");
         var clip = ClipRecorder.Begin("wardrobe", cam, ui); // (for the PR: CLAUDE.md)
-        yield return ShotWithUI(cam, "wardrobe_hint");
+        CampusPictures.Shot(cam, "wardrobe_hint", 1280, 720, ui);
         for (int i = 0; i < 30; i++) yield return null;
         boot.ShowWardrobe();
         int count = boot.Menu.Count;
         Log($"wardrobe: {count} outfits");
         Assert.Greater(count, 1);
         boot.Menu.Select(count / 2);
-        yield return ShotWithUI(cam, "wardrobe_list");
+        for (int i = 0; i < 3; i++) yield return null;
+        CampusPictures.Shot(cam, "wardrobe_list", 1280, 720, ui);
         for (int i = 0; i < 30; i++) yield return null;
         var was = boot.Player;
         boot.Menu.Pick(count / 2);
@@ -234,14 +178,14 @@ public class CampusRoomsTest
         Assert.IsTrue(was == null, "the old costume is still there");
         Log($"now wearing {boot.playerCostume}: walk {boot.Player.WalkSpeed:F2} m/s, run {boot.Player.RunSpeed:F2} m/s, {BundleStore.LoadedCount} bundles loaded");
         for (int i = 0; i < 20; i++) yield return null;
-        yield return ShotWithUI(cam, "wardrobe_picked");
+        CampusPictures.Shot(cam, "wardrobe_picked", 1280, 720, ui);
         boot.Menu.Hide();
         boot.Follow.yaw = 160;
         // (the camera looks at the back wall: back on the stick walks her towards it, the room's open side)
         yield return Hold(new Vector2(0, -1), false, 2.5f, boot.Player, "walk in it");
-        yield return ShotWithUI(cam, "wardrobe_walk");
+        CampusPictures.Shot(cam, "wardrobe_walk", 1280, 720, ui);
         yield return Hold(new Vector2(-1, 0), true, 1.5f, boot.Player, "run in it");
-        yield return ShotWithUI(cam, "wardrobe_run");
+        CampusPictures.Shot(cam, "wardrobe_run", 1280, 720, ui);
         clip.End();
         yield return Hold(new Vector2(0, -1), true, 4f, boot.Player, "run at the front wall");
         Log($"her z after running at the front wall: {boot.Player.transform.position.z:F2} (the wall, drawn from inside only, at 1.8)");
@@ -255,7 +199,7 @@ public class CampusRoomsTest
         Log($"by the door at {boot.Player.transform.position:F2}: {boot.AtDoor}");
         Assert.IsTrue(boot.AtDoor, "she isn't by the door");
         Assert.AreEqual("Back to the campus", boot.Hud.PromptText, "the prompt by the door");
-        yield return ShotWithUI(cam, "door_hint");
+        CampusPictures.Shot(cam, "door_hint", 1280, 720, ui);
         Assert.IsTrue(boot.Interact(), "the door didn't take her out");
         yield return null;
         yield return Wait(boot);
@@ -268,7 +212,7 @@ public class CampusRoomsTest
         Assert.AreEqual(boot.Near == null ? CampusBootstrap.Act.IntoRoom : CampusBootstrap.Act.Talk, boot.Here, "what E does by the marker");
         if (boot.Near == null) Assert.AreEqual("Go to Izumi's room", boot.Hud.PromptText, "the prompt by the marker");
         for (int i = 0; i < 50; i++) yield return null;
-        yield return ShotWithUI(cam, "campus_marker");
+        CampusPictures.Shot(cam, "campus_marker", 1280, 720, ui);
         // and in again by the marker
         Assert.IsTrue(boot.Interact(), "the marker didn't take her in");
         yield return null;
@@ -280,7 +224,7 @@ public class CampusRoomsTest
         yield return Wait(boot);
         Assert.AreEqual("38", boot.Place);
         for (int i = 0; i < 20; i++) yield return null;
-        yield return ShotWithUI(cam, "campus_again");
+        CampusPictures.Shot(cam, "campus_again", 1280, 720, ui);
         CampusBootstrap.VirtualStick = null;
     }
 }

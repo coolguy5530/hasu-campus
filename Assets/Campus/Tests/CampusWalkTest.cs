@@ -14,7 +14,7 @@ using UnityEngine.TestTools;
 ///   node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusWalkTest \
 ///     -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
 /// </summary>
-public class CampusWalkTest
+public class CampusWalkTest : CampusPlayModeTest
 {
     static void Log(string s) => Debug.Log("CAMPUS " + s);
 
@@ -22,35 +22,6 @@ public class CampusWalkTest
     const float MaxMagenta = 0.002f;
     /// <summary>The most of a picture one colour may cover: more, and nothing was drawn (all black, all magenta).</summary>
     const float MaxOneColour = 0.95f;
-
-    /// <summary>
-    /// A picture from the camera into out/; returns the share of its pixels that are Unity's magenta error shader, and
-    /// the share its commonest colour covers.
-    /// </summary>
-    static (float magenta, float oneColour) Shot(Camera cam, string name)
-    {
-        var rt = new RenderTexture(1280, 720, 24);
-        var was = cam.targetTexture; // (a clip may be recording it: ClipRecorder)
-        cam.targetTexture = rt;
-        cam.Render();
-        RenderTexture.active = rt;
-        var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
-        tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
-        tex.Apply();
-        RenderTexture.active = null;
-        cam.targetTexture = was;
-        rt.Release();
-        Object.Destroy(rt);
-        Directory.CreateDirectory(BundleStore.OutDir);
-        var path = Path.Combine(BundleStore.OutDir, name + ".png");
-        File.WriteAllBytes(path, tex.EncodeToPNG());
-        var pixels = tex.GetPixels32();
-        float magenta = (float)pixels.Count(c => c.r > 230 && c.g < 30 && c.b > 230) / pixels.Length;
-        float oneColour = (float)pixels.GroupBy(c => (c.r << 16) | (c.g << 8) | c.b).Max(g => g.Count()) / pixels.Length;
-        Log($"wrote {path} ({magenta:P2} magenta, {oneColour:P2} one colour)");
-        Object.Destroy(tex);
-        return (magenta, oneColour);
-    }
 
     /// <summary>
     /// Whether this run's Metal compiler couldn't write its cache (from a Claude session before one Terminal.app run has
@@ -124,19 +95,27 @@ public class CampusWalkTest
                 if (m != null && m.shader != null && (m.shader.name.Contains("SkyDome") || r.name == "sky"))
                     Log($"sky {r.name}: shader={m.shader.name} supported={m.shader.isSupported} passes={m.passCount} " +
                         $"keywords=[{string.Join(",", m.shaderKeywords)}]");
-        // each picture's magenta and commonest colour (Shot): the sky is in some of them (unity_ginko's top), not all
+        // each picture's magenta and commonest colour: the sky is in some of them (unity_ginko's top), not all
         var shots = new Dictionary<string, (float magenta, float oneColour)>();
-        shots["unity_start"] = Shot(cam, "unity_start");
+        void Take(string name) => CampusPictures.Shot(cam, name, 1280, 720, check: tex =>
+        {
+            var pixels = tex.GetPixels32();
+            float magenta = (float)pixels.Count(c => c.r > 230 && c.g < 30 && c.b > 230) / pixels.Length;
+            float oneColour = (float)pixels.GroupBy(c => (c.r << 16) | (c.g << 8) | c.b).Max(g => g.Count()) / pixels.Length;
+            Log($"{name}: {magenta:P2} magenta, {oneColour:P2} one colour");
+            shots[name] = (magenta, oneColour);
+        });
+        Take("unity_start");
 
         var clip = ClipRecorder.Begin("walk-run", cam); // (for the PR: CLAUDE.md)
         yield return Hold(new Vector2(0, 1), false, 4f, p, "walk forward");
-        shots["unity_walk"] = Shot(cam, "unity_walk");
+        Take("unity_walk");
         yield return Hold(new Vector2(0, 1), true, 3f, p, "run forward");
         // no seam, no hard blend from the walk: the run's seam was 8.5 times the median (2026-12-23), the loop's 1.5
         Assert.Less(lastMax, 2 * lastMedian, "her run jumps somewhere (a seam or a hard blend)");
         boot.Follow.yaw = p.transform.eulerAngles.y + 120f;
         for (int i = 0; i < 3; i++) yield return null;
-        shots["unity_run_side"] = Shot(cam, "unity_run_side");
+        Take("unity_run_side");
         yield return Hold(Vector2.zero, false, 1.5f, p, "stop");
 
         // into the hedge down the middle of the gate road (her +x from the start): she should stop beside it
@@ -159,7 +138,7 @@ public class CampusWalkTest
             boot.Follow.distance = 2.6f;
             CampusBootstrap.VirtualStick = Vector2.zero;
             for (int i = 0; i < 40; i++) yield return null;
-            shots["unity_ginko"] = Shot(cam, "unity_ginko");
+            Take("unity_ginko");
         }
         CampusBootstrap.VirtualStick = null;
 
@@ -177,14 +156,5 @@ public class CampusWalkTest
         Assert.IsNull(boot.SkyStandIn, "the sky fell back to its stand-in");
         Assert.LessOrEqual(magenta.Value.magenta, MaxMagenta, $"{magenta.Key} has Unity's magenta error shader in it");
         Assert.LessOrEqual(blank.Value.oneColour, MaxOneColour, $"{blank.Key} is one colour: nothing was drawn");
-    }
-
-    /// <summary>A clip a failed assert left running is closed (ClipRecorder).</summary>
-    [UnityTearDown]
-    public IEnumerator TearDown()
-    {
-        ClipRecorder.EndAll();
-        CampusBootstrap.VirtualStick = null;
-        yield return null;
     }
 }
