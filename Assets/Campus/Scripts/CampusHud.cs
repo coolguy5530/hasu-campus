@@ -39,14 +39,25 @@ namespace HasuCampus
             [1051] = Hex("#1ebecd"), [1052] = Hex("#f08a5d"),
         };
 
-        VisualElement root, prompt, window, buttons, menu, menuGrid, mapLayer, mapBox, mapImage, arrow, loading;
+        VisualElement root, prompt, window, buttons, menu, menuGrid, mapLayer, mapBox, mapImage, arrow, loading, crowdButton;
         VisualElement who, concert, progress;
         Label elapsed;
         int lastSecond = -1;
-        Label promptLabel, nameLabel, jaLabel, enLabel, footLabel, loadingLabel;
+        Label promptLabel, nameLabel, jaLabel, enLabel, footLabel, loadingLabel, crowdLabel;
         /// <summary>The prompt button's words now (CampusBootstrap.Prompt), or null while it's hidden.</summary>
         public string PromptText { get; private set; }
+        /// <summary>The crowd toggle button's words now, or null while it's hidden.</summary>
+        public string CrowdButtonText => crowdButton != null && crowdButton.style.display == DisplayStyle.Flex ? crowdLabel?.text : null;
+        bool? crowdButtonOn;
         readonly Dictionary<int, VisualElement> pins = new Dictionary<int, VisualElement>();
+        readonly Label[] doorNames = new Label[2];
+        Label schoolPin;
+        int schoolPinFor = -1;
+        readonly int[] nearestDoor = new int[2];
+        readonly float[] nearestDoorDistance = new float[2];
+        readonly Vector3[] nearestDoorAt = new Vector3[2];
+        readonly Vector2[] doorNameAt = new Vector2[2];
+        Camera walkCamera;
         readonly Dictionary<int, Texture2D> icons = new Dictionary<int, Texture2D>();
         FontDefinition? story;
         FontDefinition ui;
@@ -119,6 +130,7 @@ namespace HasuCampus
             root.style.left = root.style.top = root.style.right = root.style.bottom = 0;
             if (ui.fontAsset != null) root.style.unityFontDefinition = ui;
             root.style.color = Color.white;
+            for (int i = 0; i < doorNames.Length; i++) doorNames[i] = DoorName(root);
 
             // the prompt, bottom right (CampusGame.tsx's talk button): what E does here, as CampusBootstrap.Here decides it
             // (talking to her near you, the stage's curtain, into her room, back to the campus, the wardrobe)
@@ -190,6 +202,7 @@ namespace HasuCampus
             mapImage = new VisualElement { pickingMode = PickingMode.Ignore };
             mapImage.style.position = Position.Absolute;
             mapBox.Add(mapImage);
+            schoolPin = DoorName(mapBox);
             arrow = new VisualElement { pickingMode = PickingMode.Ignore };
             arrow.style.position = Position.Absolute;
             arrow.style.width = arrow.style.height = 34;
@@ -201,15 +214,27 @@ namespace HasuCampus
             mapLayer.style.display = DisplayStyle.None;
             root.Add(mapLayer);
 
-            // who you walk as: the button top right (where the browser has Home) and the menu
+            // who you walk as: the button top right (where the browser has Home) and the menu; beside it the opt-in
+            // crowd toggle (campus only, when the crowd's data is there)
+            var topRight = new VisualElement { pickingMode = PickingMode.Ignore };
+            topRight.style.position = Position.Absolute;
+            topRight.style.right = 24;
+            topRight.style.top = 24;
+            topRight.style.flexDirection = FlexDirection.Row;
+            topRight.style.alignItems = Align.Center;
+            crowdButton = Pill(null, Ink);
+            crowdButton.style.backgroundColor = Color.white;
+            crowdButton.style.marginRight = 14;
+            crowdLabel = Text("Crowd: Off (B)", 26, crowdButton);
+            crowdButton.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); boot.Crowd?.ToggleUserEnabled(); });
+            crowdButton.style.display = DisplayStyle.None;
+            topRight.Add(crowdButton);
             who = Pill(null, Ink);
             who.style.backgroundColor = Color.white;
-            who.style.position = Position.Absolute;
-            who.style.right = 24;
-            who.style.top = 24;
             Text("Characters", 26, who);
             who.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); ToggleMenu(); });
-            root.Add(who);
+            topRight.Add(who);
+            root.Add(topRight);
             menu = new VisualElement();
             menu.style.position = Position.Absolute;
             menu.style.left = menu.style.right = menu.style.top = menu.style.bottom = 0;
@@ -280,6 +305,7 @@ namespace HasuCampus
             who.style.display = playing ? DisplayStyle.None : DisplayStyle.Flex;
             if (playing)
             {
+                UpdateCrowdButton(false);
                 loading.style.display = mapLayer.style.display = DisplayStyle.None;
                 ShowPrompt(null);
                 var show = boot.Performance;
@@ -297,10 +323,10 @@ namespace HasuCampus
             var error = boot.Performance != null ? boot.Performance.Error : null;
             loading.style.display = boot.Busy || failed || error != null ? DisplayStyle.Flex : DisplayStyle.None;
             loadingLabel.text = failed ? "Couldn't load the campus." : error ?? "Loading…";
-            if (boot.state != CampusBootstrap.State.Ready) { ShowPrompt(null); return; }
+            if (boot.state != CampusBootstrap.State.Ready) { ShowPrompt(null); UpdateCrowdButton(false); return; }
             if (map == null && boot.Map != null) SetMap(boot.Map);
             // (the places and the wardrobe, CampusMenu, take the keys while open)
-            if (boot.Menu != null && boot.Menu.Open) { ShowPrompt(null); UpdateMap(); return; }
+            if (boot.Menu != null && boot.Menu.Open) { ShowPrompt(null); UpdateCrowdButton(false); UpdateMap(); return; }
             if (Input.GetKeyDown(KeyCode.C)) ToggleMenu();
             else if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -312,7 +338,83 @@ namespace HasuCampus
             else if (!MenuOpen && OnCampus && Input.GetKeyDown(KeyCode.M)) ToggleMap();
 
             ShowPrompt(Talking || MenuOpen || fullMap ? null : boot.Prompt);
+            // (hidden while talking or with a menu or the whole map open, when B doesn't toggle it either)
+            UpdateCrowdButton(!Talking && !MenuOpen && !fullMap && OnCampus && boot.Crowd != null && boot.Crowd.Available);
             UpdateMap();
+        }
+
+        /// <summary>The top-right crowd toggle pill: shown on the campus when crowd data is available, accented when on.</summary>
+        void UpdateCrowdButton(bool show)
+        {
+            if (crowdButton == null) return;
+            crowdButton.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!show) return;
+            bool on = boot.Crowd.UserEnabled;
+            if (crowdButtonOn == on) return;
+            crowdButtonOn = on;
+            crowdLabel.text = on ? "Crowd: On (B)" : "Crowd: Off (B)";
+            crowdButton.style.backgroundImage = on ? new StyleBackground(gradient) : new StyleBackground(StyleKeyword.None);
+            crowdButton.style.backgroundColor = on ? Color.clear : Color.white;
+            crowdButton.style.color = on ? Color.white : Ink;
+        }
+
+        Label DoorName(VisualElement parent)
+        {
+            var label = Text("", 23, parent);
+            label.style.position = Position.Absolute;
+            label.style.backgroundColor = new Color(0.06f, 0.06f, 0.1f, 0.80f);
+            label.style.whiteSpace = WhiteSpace.NoWrap;
+            label.style.paddingLeft = label.style.paddingRight = 16;
+            label.style.paddingTop = label.style.paddingBottom = 7;
+            label.style.translate = new Translate(Length.Percent(-50), Length.Percent(-100));
+            Radius(label, 18);
+            label.style.display = DisplayStyle.None;
+            return label;
+        }
+
+        // Project at most one name per side, so looking down a corridor doesn't stack
+        // eleven labels on top of one another. These are hints. E and the button use Here.
+        void LateUpdate()
+        {
+            if (!boot) return;
+            var doors = !boot.Busy && boot.Player != null && !Talking && !MenuOpen &&
+                !fullMap && boot.Menu != null && !boot.Menu.Open ? boot.Doors : null;
+            if (!walkCamera && doors != null) walkCamera = Camera.main;
+            var exits = boot.StairSigns;
+            int count = doors == null || !walkCamera ? 0 : doors.Count + (exits?.Count ?? 0);
+            // One pass over the doors and stair signs: the nearest in view on each half of the screen.
+            float range = OnCampus ? 100 : 64;
+            for (int side = 0; side < 2; side++) { nearestDoor[side] = -1; nearestDoorDistance[side] = range; }
+            for (int i = 0; i < count; i++)
+            {
+                var at = i < doors.Count ? doors[i].at : exits[i - doors.Count];
+                float distance = (at - boot.Player.transform.position).sqrMagnitude;
+                if (distance >= Mathf.Max(nearestDoorDistance[0], nearestDoorDistance[1])) continue;
+                var p = walkCamera.WorldToViewportPoint(at + Vector3.up * 2.03f);
+                if (p.z <= 0 || p.y < 0.16f || p.y > 0.91f || p.x < 0.08f || p.x > 0.92f) continue;
+                int side = p.x < 0.5f ? 0 : 1;
+                if (distance >= nearestDoorDistance[side]) continue;
+                nearestDoor[side] = i;
+                nearestDoorDistance[side] = distance;
+                nearestDoorAt[side] = p;
+            }
+            // Each label's style is written only when it changes, so a still view doesn't lay the HUD out again.
+            for (int side = 0; side < 2; side++)
+            {
+                var label = doorNames[side];
+                int nearest = nearestDoor[side];
+                var display = nearest >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                if (label.style.display != display) label.style.display = display;
+                if (nearest < 0) continue;
+                var room = nearest < doors.Count ? CampusRooms.Of(doors[nearest].destination) : null;
+                var text = room is CampusRooms.StoryRoom storyRoom ? storyRoom.card : room?.en ?? "Exit to campus";
+                if (label.text != text) label.text = text;
+                var at = new Vector2(nearestDoorAt[side].x, 1 - nearestDoorAt[side].y) * 100;
+                if ((at - doorNameAt[side]).sqrMagnitude < 0.0025f) continue; // (under 0.05% of the screen)
+                doorNameAt[side] = at;
+                label.style.left = Length.Percent(at.x);
+                label.style.top = Length.Percent(at.y);
+            }
         }
 
         /// <summary>The prompt button with these words (E's), or hidden for null; its text set only when they change.</summary>
@@ -416,6 +518,19 @@ namespace HasuCampus
             mapImage.style.left = ox;
             mapImage.style.top = oy;
             mapImage.style.width = mapImage.style.height = scale;
+            schoolPin.style.display = fullMap && boot.Doors.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (fullMap && boot.Doors.Count > 0)
+            {
+                // The entrances stand side by side, so one pin names them all (each hall's Places card).
+                var entry = map.ToMap(boot.Doors[0].at);
+                if (schoolPinFor != boot.Doors.Count)
+                {
+                    schoolPinFor = boot.Doors.Count;
+                    schoolPin.text = string.Join(" · ", boot.Doors.Select(d => CampusRooms.Of(d.destination) is CampusRooms.StoryRoom r ? r.card : d.destination));
+                }
+                schoolPin.style.left = entry.x * size;
+                schoolPin.style.top = (1 - entry.y) * size;
+            }
             var seen = new HashSet<int>();
             foreach (var s in boot.Slots)
             {
