@@ -5,7 +5,7 @@ namespace HasuCampus
 {
     /// <summary>M16. Cuts use presentation timestamps from the supplied movie.
     /// Poses fit the relative motion of the set in the picture, in amphitheater space.</summary>
-    static class HikariCamera
+    public static class HikariCamera
     {
         public static readonly Vector3 Credit = new Vector3(0, 23, 8);
         public const float FirstCredit = 127.5f, CreditInterval = 5.25f;
