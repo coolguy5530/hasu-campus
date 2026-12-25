@@ -75,15 +75,25 @@ public class CampusPlacesTest : CampusPlayModeTest
     {
         var door = boot.Doors.FirstOrDefault(d => d.destination == destination);
         Assert.IsNotNull(door, $"no door to '{destination}' in {boot.LogicalPlace} ({boot.Place})");
+        // (from 2.5 m short of it on her side, or a step out from it, wherever there's floor at its height)
         var p = boot.Player.transform.position;
         var away = new Vector3(p.x - door.at.x, 0, p.z - door.at.z);
         if (away.magnitude > 2.5f)
         {
-            var from = door.at + away.normalized * 2.5f;
-            if (Physics.Raycast(from + Vector3.up * 1.5f, Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore)) from = hit.point;
-            float yaw = Quaternion.LookRotation(-away).eulerAngles.y;
-            boot.Player.PlaceAt(from, yaw);
-            boot.Follow.yaw = yaw;
+            var step = door.outside - door.at;
+            var candidates = new List<Vector3> { door.at + away.normalized * 2.5f };
+            if (step.sqrMagnitude > 0.01f) candidates.Add(door.outside + step.normalized * 1.5f);
+            candidates.Add(door.at);
+            foreach (var c in candidates)
+            {
+                if (!Physics.Raycast(c + Vector3.up * 1.5f, Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore)
+                    || Mathf.Abs(hit.point.y - door.at.y) > 0.6f) continue;
+                var look = door.at - hit.point;
+                float yaw = look.sqrMagnitude > 0.01f ? Quaternion.LookRotation(new Vector3(look.x, 0, look.z)).eulerAngles.y : boot.Player.transform.eulerAngles.y;
+                boot.Player.PlaceAt(hit.point, yaw);
+                boot.Follow.yaw = yaw;
+                break;
+            }
             yield return Frames(10);
         }
         bool reached = false;
@@ -186,17 +196,17 @@ public class CampusPlacesTest : CampusPlayModeTest
         Assert.IsTrue(boot.Menu.Open, "T didn't open the season / date");
         Assert.AreEqual(CampusSeason.All.Length, boot.Menu.Count);
         boot.Menu.Hide();
+        if (CampusPictures.HudShots) boot.Hud.Panel.targetTexture = ui = new RenderTexture(1280, 720, 24);
         boot.ShowPlaces();
         Assert.AreEqual(2 + CampusPlaces.Menu.Count + CampusRooms.All.Length + CampusRooms.Story.Count(r => r.available()), boot.Menu.Count, "the places list");
-        yield return CampusPictures.ShotOverFrames(cam, "unity_m4_places_menu", 1280, 720, 3, ui);
+        if (ui) yield return CampusPictures.ShotOverFrames(cam, "unity_m4_places_menu", 1280, 720, 3, ui);
         boot.Menu.Hide();
-
-        if (CampusPictures.HudShots) boot.Hud.Panel.targetTexture = ui = new RenderTexture(1280, 720, 24);
         var clip = ClipRecorder.Begin("m4-places", cam, ui, pause: () => boot.Busy);
 
         // 2. #54's school entrance, then the new doors in its 2F hallway: the hall, the classroom, the rooftop.
         yield return ThroughDoor(boot, CampusHallway.School, "Enter the school");
         Assert.AreEqual(CampusHallway.School, boot.Place);
+        yield return Frames(15);
         CampusPictures.Shot(cam, "unity_m4_school_hallway", 1280, 720, ui);
         yield return ThroughDoor(boot, "school_hall", "Down to the hall");
         Assert.AreEqual("ppadv141_hall", boot.Place);
@@ -327,7 +337,7 @@ public class CampusPlacesTest : CampusPlayModeTest
             Shot(cam, $"unity_m4_door_{d.door.destination}", 1280, 720);
         }
         // all of them on a map: the campus from straight above, each disc a 6 m ball in its colour, the entrances white
-        var balls = boot.ActiveDoors.Select(d => (d.door.at, d.material)).Concat(boot.Entrances.Select(e => (e.at, (Material)null))).Select(b =>
+        var balls = boot.ActiveDoors.Select(d => (at: d.door.at, material: d.material)).Concat(boot.Entrances.Select(e => (at: e.at, material: (Material)null))).Select(b =>
         {
             var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             ball.transform.position = b.at;
