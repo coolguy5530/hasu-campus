@@ -271,7 +271,10 @@ logs a warning. A run from a Claude session sees this, because the Metal compile
 the character menu and walking as Sayaka, and members freed far away. With `CAMPUS_HUD_SHOTS=1` its pictures include
 the HUD (its panel drawn into a texture, and the message window's TextMeshPro canvas drawn by the camera): run that
 from Terminal.app, as the HUD's shaders (UI Toolkit's, the SDF text) can't compile in a Claude session, and drawing them
-uncompiled crashed Metal. Without it the message window isn't drawn, and its check takes the window's laid-out height.
+uncompiled crashed Metal. With it, the talk's picture is taken again without the message canvas
+(`out/unity_talk_no_text.png`), and the Japanese line's box must differ by white glyphs and a black outline: a
+TextMeshPro shader Metal couldn't compile (a cold cache: run it once from Terminal.app) draws nothing there and fails.
+Without it the message window isn't drawn, and its check takes the window's laid-out height.
 `CampusRoomsTest.cs` plays Izumi into every room and back (a wide view, a view from straight above and her in each),
 then in her own room to her clothes, the wardrobe's list, another outfit, walking and running in it. Run Unity
 through `tools/run_unity.mjs`: it waits for the Mac's heavy lock (`scripts/heavy_lock.mjs`: one heavy job at a time,
