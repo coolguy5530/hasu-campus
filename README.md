@@ -46,7 +46,9 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
    - `uv run --with pillow --with fonttools --with brotli python -I tools/make_ui_assets.py`: the
      story's face icons as PNGs → `Local/charaicon/`, the costume and place thumbnails for the wardrobe's and the
      places' cards as JPEGs → `Local/costume-thumb/`, `Local/room-thumb/` (the store's are WebP, which Unity can't decode), and Klee One as
-     a TTF → `Local/fonts/` (the store's is woff2, which Unity's FreeType can't open). Run it again for the
+     a TTF → `Local/fonts/` (the store's is woff2, which Unity's FreeType can't open), with the Mac's Helvetica Neue
+     Medium cut out of its `.ttc` for the message window's English and buttons (TextMeshPro 3.0.7 opens only a
+     collection's first face, the Regular). Run it again for the
      school hall, dorm hall and council room cards.
 4. Open this folder in Unity, open `Assets/Campus/Campus.unity` (or menu **Campus ▸ Make the scene**), press Play.
 
@@ -138,7 +140,9 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   on the camera, the line at 52 with the game's line spacing −26 (TextMeshPro's own units, as `StoryUIWindow`'s
   `Message` has it), and the game's `SDF_ADV` outline (face dilate 0.2, black outline 0.2: the white glyph at its
   true weight, the black 0.05 em outside it, as the game's 32 pt / 4 px atlas gives; ours samples 64 pt / 8 px, the
-  same ratio). The rest of the HUD is UI Toolkit (`FontAsset.CreateFontAsset(path, …)`). TextMeshPro's Essential
+  same ratio). Its English, hint and buttons are Helvetica Neue Medium, as the rest of the HUD
+  (`Local/fonts/HelveticaNeue-Medium.ttf`; the Regular without it), and Klee One falls back on Hiragino Kaku Gothic W6
+  for what its cut lacks. The rest of the HUD is UI Toolkit (`FontAsset.CreateFontAsset(path, …)`). TextMeshPro's Essential
   Resources (its settings and SDF shaders, Unity's package content under the Unity Companion License, Liberation Sans
   under the OFL: no game data) are committed in `Assets/TextMesh Pro/`; **Campus ▸ Import TMP Essentials**
   (`-executeMethod HasuCampus.CampusSceneSetup.ImportTmpEssentials`) brings them back from the package if they go.
