@@ -50,6 +50,9 @@ namespace HasuCampus
         public string CrowdButtonText => crowdButton != null && crowdButton.style.display == DisplayStyle.Flex ? crowdLabel?.text : null;
         bool? crowdButtonOn;
         readonly Dictionary<int, VisualElement> pins = new Dictionary<int, VisualElement>();
+        readonly Label[] doorNames = new Label[2];
+        Label schoolPin;
+        Camera walkCamera;
         readonly Dictionary<int, Texture2D> icons = new Dictionary<int, Texture2D>();
         FontDefinition? story;
         FontDefinition ui;
@@ -122,6 +125,7 @@ namespace HasuCampus
             root.style.left = root.style.top = root.style.right = root.style.bottom = 0;
             if (ui.fontAsset != null) root.style.unityFontDefinition = ui;
             root.style.color = Color.white;
+            for (int i = 0; i < doorNames.Length; i++) doorNames[i] = DoorName(root);
 
             // the prompt, bottom right (CampusGame.tsx's talk button): what E does here, as CampusBootstrap.Here decides it
             // (talking to her near you, the stage's curtain, into her room, back to the campus, the wardrobe)
@@ -193,6 +197,7 @@ namespace HasuCampus
             mapImage = new VisualElement { pickingMode = PickingMode.Ignore };
             mapImage.style.position = Position.Absolute;
             mapBox.Add(mapImage);
+            schoolPin = DoorName(mapBox);
             arrow = new VisualElement { pickingMode = PickingMode.Ignore };
             arrow.style.position = Position.Absolute;
             arrow.style.width = arrow.style.height = 34;
@@ -348,6 +353,54 @@ namespace HasuCampus
             crowdButton.style.color = on ? Color.white : Ink;
         }
 
+        Label DoorName(VisualElement parent)
+        {
+            var label = Text("", 23, parent);
+            label.style.position = Position.Absolute;
+            label.style.backgroundColor = new Color(0.06f, 0.06f, 0.1f, 0.80f);
+            label.style.whiteSpace = WhiteSpace.NoWrap;
+            label.style.paddingLeft = label.style.paddingRight = 16;
+            label.style.paddingTop = label.style.paddingBottom = 7;
+            label.style.translate = new Translate(Length.Percent(-50), Length.Percent(-100));
+            Radius(label, 18);
+            label.style.display = DisplayStyle.None;
+            return label;
+        }
+
+        // Project at most one name per side, so looking down a corridor doesn't stack
+        // eleven labels on top of one another. These are hints. E and the button use Here.
+        void LateUpdate()
+        {
+            var doors = boot != null && !boot.Busy && boot.Player != null && !Talking && !MenuOpen &&
+                !fullMap && boot.Menu != null && !boot.Menu.Open ? boot.Doors : null;
+            if (!walkCamera && doors != null) walkCamera = Camera.main;
+            for (int side = 0; side < doorNames.Length; side++)
+            {
+                var label = doorNames[side];
+                CampusHallway.Door nearest = null;
+                Vector3 screen = default;
+                float best = OnCampus ? 100 : 64;
+                for (int i = 0; doors != null && walkCamera && i < doors.Count; i++)
+                {
+                    var door = doors[i];
+                    float distance = (door.at - boot.Player.transform.position).sqrMagnitude;
+                    if (distance >= best) continue;
+                    var p = walkCamera.WorldToViewportPoint(door.at + Vector3.up * 2.03f);
+                    if (p.z <= 0 || p.y < 0.16f || p.y > 0.91f || p.x < 0.08f || p.x > 0.92f ||
+                        (p.x < 0.5f ? 0 : 1) != side) continue;
+                    nearest = door;
+                    best = distance;
+                    screen = p;
+                }
+                label.style.display = nearest != null ? DisplayStyle.Flex : DisplayStyle.None;
+                if (nearest == null) continue;
+                var room = CampusRooms.Of(nearest.destination);
+                label.text = room is CampusRooms.StoryRoom storyRoom ? storyRoom.card : room.en;
+                label.style.left = Length.Percent(screen.x * 100);
+                label.style.top = Length.Percent((1 - screen.y) * 100);
+            }
+        }
+
         /// <summary>The prompt button with these words (E's), or hidden for null; its text set only when they change.</summary>
         void ShowPrompt(string label)
         {
@@ -449,6 +502,14 @@ namespace HasuCampus
             mapImage.style.left = ox;
             mapImage.style.top = oy;
             mapImage.style.width = mapImage.style.height = scale;
+            schoolPin.style.display = fullMap && boot.Doors.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (fullMap && boot.Doors.Count > 0)
+            {
+                var entry = map.ToMap(boot.Doors[0].at);
+                schoolPin.text = boot.Doors.Count == 2 ? "School · Dorm" : CampusRooms.Of(boot.Doors[0].destination).en;
+                schoolPin.style.left = entry.x * size;
+                schoolPin.style.top = (1 - entry.y) * size;
+            }
             var seen = new HashSet<int>();
             foreach (var s in boot.Slots)
             {
