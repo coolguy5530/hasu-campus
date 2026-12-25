@@ -145,11 +145,7 @@ public class CampusCrowdTest : CampusPlayModeTest
             cam.transform.LookAt(lookTarget);
             yield return null;
 
-            Color32[] offPixels = null;
-            Shot(cam, "unity_crowd_off", 1280, 720, image =>
-            {
-                offPixels = image.GetPixels32();
-            });
+            Shot(cam, "unity_crowd_off", 1280, 720);
             Assert.AreEqual(0, crowd.DrawnLod0);
             Assert.AreEqual(0, crowd.DrawnLod1);
             Assert.AreEqual(0, crowd.DrawnPenlights);
@@ -184,28 +180,35 @@ public class CampusCrowdTest : CampusPlayModeTest
             Debug.Log($"CAMPUS crowd anim delta: hand={maxHandDelta:F5}");
             Assert.Greater(maxHandDelta, 1e-4f, "Crowd base rigs did not animate over 15 frames");
 
-            // Capture crowd-on shot (the crowd draws in every render of the main camera) and assert glowing penlight
-            // pixels and < 0.2% error-shader magenta.
+            // Off and on in one frame, so only the crowd differs (the scene's bokeh moves from frame to frame); the crowd
+            // draws in every render of the main camera. Assert glowing penlight pixels, changed pixels and < 0.2%
+            // error-shader magenta.
+            Color32[] offPixels = null;
+            crowd.SetUserEnabled(false);
+            Shot(cam, "unity_crowd_off_same_frame", 1280, 720, image => offPixels = image.GetPixels32());
+            crowd.SetUserEnabled(true);
             Shot(cam, "unity_crowd_on", 1280, 720, image =>
             {
-                int newGlow = 0, magenta = 0;
+                int newGlow = 0, changed = 0, magenta = 0;
                 var pixels = image.GetPixels32();
                 for (int i = 0; i < pixels.Length; i++)
                 {
                     var p = pixels[i];
                     if (p.r > 240 && p.b > 240 && p.g < 20) magenta++;
-                    if (offPixels != null && (p.r > 170 || p.g > 170 || p.b > 170))
+                    var o = offPixels[i];
+                    int diff = Mathf.Abs(p.r - o.r) + Mathf.Abs(p.g - o.g) + Mathf.Abs(p.b - o.b);
+                    if (diff > 60)
                     {
-                        var o = offPixels[i];
-                        int diff = Mathf.Abs(p.r - o.r) + Mathf.Abs(p.g - o.g) + Mathf.Abs(p.b - o.b);
-                        if (diff > 60) newGlow++;
+                        changed++;
+                        if (p.r > 170 || p.g > 170 || p.b > 170) newGlow++;
                     }
                 }
-                Debug.Log($"CAMPUS crowd_on newGlow={newGlow}, magenta={magenta}/{pixels.Length}, lod0={crowd.DrawnLod0}, lod1={crowd.DrawnLod1}, pen={crowd.DrawnPenlights}");
+                Debug.Log($"CAMPUS crowd_on newGlow={newGlow}, changed={changed}, magenta={magenta}/{pixels.Length}, lod0={crowd.DrawnLod0}, lod1={crowd.DrawnLod1}, pen={crowd.DrawnPenlights}");
                 // (counted as the picture's render culled the seats: a batch run's camera draws only into a texture)
                 Assert.Greater(crowd.DrawnPenlights, 0, "Expected visible penlights after enabling crowd");
                 Assert.Greater(crowd.DrawnLod0 + crowd.DrawnLod1, 0, "Expected visible LOD0 or LOD1 crowd bodies");
                 Assert.Greater(newGlow, 50, "Expected glowing penlight pixels when crowd is toggled on");
+                Assert.Greater(changed, 2000, "Expected the crowd's bodies to change the picture");
                 Assert.Less(magenta, pixels.Length * 0.002f, "Error shader magenta pixels exceeded 0.2%");
             });
 
