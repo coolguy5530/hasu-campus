@@ -83,6 +83,23 @@ public class CampusCrowdTest : CampusPlayModeTest
         return (bestSeat, forward, walkStart, walkDir, clear);
     }
 
+    /// <summary>The PR clip's 90-frame pan past the crowd (the same path off and on, for the before and after).</summary>
+    static IEnumerator Pan(Camera cam, string name, Vector3 center, Vector3 forward, Vector3 side, Vector3 lookTarget)
+    {
+        var clip = ClipRecorder.Begin(name, cam);
+        for (int i = 0; i < 90; i++)
+        {
+            float t = Mathf.SmoothStep(0f, 1f, i / 89f);
+            cam.transform.position = center
+                - forward * Mathf.Lerp(10.5f, 7.5f, t)
+                + side * Mathf.Lerp(-4.0f, 4.0f, t)
+                + Vector3.up * Mathf.Lerp(3.2f, 2.2f, t);
+            cam.transform.LookAt(lookTarget);
+            yield return null;
+        }
+        Assert.AreEqual(90, Directory.GetFiles(clip.End(), "*.jpg").Length);
+    }
+
     static float MatrixDiff(Matrix4x4 a, Matrix4x4 b)
     {
         float max = 0f;
@@ -136,6 +153,9 @@ public class CampusCrowdTest : CampusPlayModeTest
             Assert.AreEqual(0, crowd.DrawnLod0);
             Assert.AreEqual(0, crowd.DrawnLod1);
             Assert.AreEqual(0, crowd.DrawnPenlights);
+            yield return Pan(cam, "crowd-off", clusterCenter, forward, side, lookTarget);
+            cam.transform.position = camOffPos;
+            cam.transform.LookAt(lookTarget);
 
             // Opt in via B key.
             yield return PressKey(boot, KeyCode.B);
@@ -193,18 +213,7 @@ public class CampusCrowdTest : CampusPlayModeTest
 
             // Record 90-frame PR clip panning across The Buds' crowd.
             yield return null;
-            var clip = ClipRecorder.Begin("crowd", cam);
-            for (int i = 0; i < 90; i++)
-            {
-                float t = Mathf.SmoothStep(0f, 1f, i / 89f);
-                cam.transform.position = clusterCenter
-                    - forward * Mathf.Lerp(10.5f, 7.5f, t)
-                    + side * Mathf.Lerp(-4.0f, 4.0f, t)
-                    + Vector3.up * Mathf.Lerp(3.2f, 2.2f, t);
-                cam.transform.LookAt(lookTarget);
-                yield return null;
-            }
-            Assert.AreEqual(90, Directory.GetFiles(clip.End(), "*.jpg").Length);
+            yield return Pan(cam, "crowd", clusterCenter, forward, side, lookTarget);
 
             // Walk-through check: walk straight through the dense crowd cluster with zero obstruction.
             float walkYaw = Mathf.Atan2(walkDir.x, walkDir.z) * Mathf.Rad2Deg;

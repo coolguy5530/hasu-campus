@@ -257,7 +257,7 @@ from the terraces to the center of the deck and visits a room. Its pictures are 
 `hikari-performance` clip, skipping between the opening, reveal, gold wave, screens and return. It always
 uses `out/screen-test/` for screen footage. Only put non-film test animations there.
 `CampusCrowdTest` checks the default-off roaming state, toggles The Buds' crowd via `B`, verifies animated rigs,
-records `out/unity_crowd_off.png`, `out/unity_crowd_on.png` and the 90-frame `crowd` clip, walks straight through a
+records `out/unity_crowd_off.png`, `out/unity_crowd_on.png` and the 90-frame `crowd-off` and `crowd` clips (one path, before and after), walks straight through a
 dense crowd cluster (zero colliders), checks the desktop/mobile performance truth table and verifies a room round-trip.
 Omit `-testFilter CampusWalkTest` above to run all the play-mode tests together.
 
@@ -289,7 +289,8 @@ between `Begin` and `End` as JPEGs in `out/clips/<name>/`, at the tests' 30 fram
 over them when `CAMPUS_HUD_SHOTS=1`. It leaves out frames the camera drew elsewhere, and any while its `pause` holds (a
 place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg. The tests
 record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `wardrobe` and `door-marker` (CampusRoomsTest),
-`council` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest) and `crowd` (CampusCrowdTest).
+`council` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest) and `crowd-off`
+and `crowd` (CampusCrowdTest).
 A new visible change records its own. Upload the MP4 to the docs bucket and link it in the PR, like the pictures.
 
 A Unity project opens in one process at a time: working in another worktree, give it its own copy (its `Library/`
