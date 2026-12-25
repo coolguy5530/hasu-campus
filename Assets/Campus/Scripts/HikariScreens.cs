@@ -79,7 +79,7 @@ namespace HasuCampus
 
                 float drift = Sin(t * 0.67f + i * 1.9f);
                 float radius = 7.4f + row * 1.1f + 0.28f * Cos(i * 2.4f);
-                float height = 3.55f + row * 2.48f + 0.22f * drift + 0.32f * Sin(i * 4);
+                float height = 3.55f + 3.45f * SmoothStep(1, 0, (t - 72.5f) / 2.6f) + row * 2.48f + 0.22f * drift + 0.32f * Sin(i * 4);
                 float angle = offset * (23 + 15 * lift) + 6 * Sin(t * 0.28f + row);
                 var arc = Quaternion.Euler(0, angle, 0);
                 var pos = arc * new Vector3(0, height + (1 - enter) * 2, radius * (1 - 0.21f * lift));
