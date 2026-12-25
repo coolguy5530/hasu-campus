@@ -42,8 +42,10 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
      mesh from our exports of stage 38 and the rooms → `Local/collision_NN.bin` (the game's own meshes are unreadable to
      scripts)
    - `uv run --with pillow --with fonttools --with brotli python -I tools/make_ui_assets.py`: the
-     story's face icons as PNGs → `Local/charaicon/` (the store's are WebP, which Unity can't decode), and Klee One as
-     a TTF → `Local/fonts/` (the store's is woff2, which Unity's FreeType can't open)
+     story's face icons as PNGs → `Local/charaicon/`, the costume and place thumbnails for the wardrobe's and the
+     places' cards as JPEGs → `Local/costume-thumb/`, `Local/room-thumb/` (the store's are WebP, which Unity can't decode), and Klee One as
+     a TTF → `Local/fonts/` (the store's is woff2, which Unity's FreeType can't open). Run it again for the
+     student council room's Places card, taken from story picture 043.
 4. Open this folder in Unity, open `Assets/Campus/Campus.unity` (or menu **Campus ▸ Make the scene**), press Play.
 
 **Controls**: WASD or the arrow keys (keys run, Shift walks), drag with a mouse button to turn the view, the wheel zooms.
@@ -126,7 +128,7 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
 - The way in (the user's pick, 2026-12-23; composed, `docs/data-not-from-the-dump.md`): a pink marker on the floor just
   inside the main gate, beside where you start; by it, E takes her into her own room. The room's door, in its left wall,
   takes her back to the marker. P lists every place.
-- **Student council room (生徒会室)**. Press **E** at the amber marker beside pink, or choose **Student council room**
+- **Student council room (生徒会室)**. Press **E** at the amber marker beside pink, or choose **Council room**
   under **P**. Press **E** at the glazed sliding doors opposite the windows to return. The
   [room at warm dusk](docs/campus-roadmap.md#m4-more-places-and-seasons-4) uses the story's furniture
   and reads its layout from hasu-web-reader's `public/data/scenarios/103-ep12-part7.json`.

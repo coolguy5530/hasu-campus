@@ -187,7 +187,7 @@ namespace HasuCampus
             MakePlayer(me, Floor(start), startYaw);
             Follow.yaw = startYaw;
             Map = CampusMap.Render(new[] { me });
-            Menu = new CampusMenu(cam);
+            Menu = new CampusMenu(Hud);
             markerAt = OpenSpot(MarkerNear);
             marker = Keep(MakeMarker(markerAt, new Color(1f, 0.31f, 0.63f)));
             if (CouncilRoom.Available)
@@ -413,11 +413,14 @@ namespace HasuCampus
         {
             var items = new List<CampusMenu.Item>
             {
-                new CampusMenu.Item { label = "Campus", sub = "学校前2512", on = Place == Campus, pick = () => StartCoroutine(GoTo(Campus)) },
+                new CampusMenu.Item { label = "Campus", sub = "学校前2512", on = Place == Campus, pick = () => StartCoroutine(GoTo(Campus)),
+                    picture = CampusMenu.Pictures.Place(Campus) },
             };
-            var rooms = councilMarker ? CampusRooms.All.Append(CampusRooms.Council) : CampusRooms.All;
-            foreach (var r in rooms)
-                items.Add(new CampusMenu.Item { label = r.en, sub = r.ja, on = Place == r.id, pick = () => StartCoroutine(GoTo(r.id)) });
+            void AddRoom(CampusRooms.Room r, string label) =>
+                items.Add(new CampusMenu.Item { label = label, sub = r.ja, on = Place == r.id, pick = () => StartCoroutine(GoTo(r.id)),
+                    picture = CampusMenu.Pictures.Place(r.id) });
+            foreach (var r in CampusRooms.All) AddRoom(r, r.en);
+            if (councilMarker) AddRoom(CampusRooms.Council, "Council room"); // Fits the one-line card.
             Menu.Show("Places", items);
         }
 
@@ -449,12 +452,15 @@ namespace HasuCampus
                 items.Add(new CampusMenu.Item
                 {
                     label = (string)series?["en"] ?? (string)c["nameJa"],
-                    sub = ((string)series?["ja"] ?? (string)c["nameJa"]) + (hair != usualHair ? $"  ·  Hair {hair}" : ""),
+                    sub = (string)series?["ja"] ?? (string)c["nameJa"],
                     on = id == playerCostume,
                     pick = () => StartCoroutine(Wear(id)),
+                    // (the character viewer's card: its thumbnail, and "Hair 2" on it for a hairstyle that isn't her usual one)
+                    picture = (bool?)c["thumb"] == false ? null : CampusMenu.Pictures.Costume(id),
+                    chip = hair != usualHair ? $"Hair {hair}" : null,
                 });
             }
-            Menu.Show($"Wardrobe  ·  {items.Count} outfits", items);
+            Menu.Show($"Wardrobe  ·  {items.Count}", items);
         }
 
         /// <summary>Put her in another costume where she stands; the old one's bundles go (those no one else needs).</summary>
@@ -678,6 +684,7 @@ namespace HasuCampus
         {
             switching = true;
             EndTalk();
+            Menu.Hide(); // (her list, her wardrobe, isn't the new member's)
             Near = null;
             var at = Player.transform.position;
             var yaw = Player.transform.eulerAngles.y;

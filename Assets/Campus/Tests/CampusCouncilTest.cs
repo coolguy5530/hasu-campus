@@ -145,11 +145,14 @@ public class CampusCouncilTest : CampusPlayModeTest
         Assert.AreEqual(CampusBootstrap.Act.IntoCouncil, boot.Here);
         Assert.Less(Vector3.Distance(boot.CouncilMarkerAt, boot.Player.transform.position), 0.1f);
         Shot(cam, "unity_council_return", 1280, 720);
-        Assert.Greater(Directory.GetFiles(clip.End(), "*.jpg").Length, 300);
         boot.ShowPlaces();
         Assert.AreEqual(CampusRooms.All.Length + 2, boot.Menu.Count);
+        boot.Menu.Select(boot.Menu.Count - 1);
+        if (CampusPictures.HudShots)
+            for (int i = 0; i < 48; i++) yield return null;
         boot.Menu.Pick(boot.Menu.Count - 1);
         yield return Ready(boot, CouncilRoom.Id);
+        Assert.Greater(Directory.GetFiles(clip.End(), "*.jpg").Length, 300);
         Assert.IsFalse(boot.Menu.Open);
         // Turn away from the door with her back against it. The camera must stay inside the panels.
         yield return Walk(boot, new Vector3(3.5f, 0, CouncilRoom.Entry.z), 60);
