@@ -20,7 +20,7 @@ namespace HasuCampus
     ///   the game's labels and buttons (`Poppins-Medium SDF`), falling back on Noto Sans JP Medium for Japanese and
     ///   symbols (`NotoSansJP-Medium SDF`, whose own fallback in the game is Poppins Medium). A UI Toolkit FontAsset
     ///   (LoadUi) for the HUD and a TextMeshPro one (UiTmp) for the message window's English, hint and buttons.
-    /// What a face lacks falls back (logged once a character: NoteFallback).
+    /// What the message window's faces lack falls back (logged once a character: NoteFallback).
     /// </summary>
     public static class StoryFont
     {
@@ -107,7 +107,7 @@ namespace HasuCampus
             if (path != null && (uiFont = FontAsset.CreateFontAsset(path, 0, UiSize, UiPadding, GlyphRenderMode.SDFAA, UiAtlas, UiAtlas)) != null)
                 UiSource = path;
             else if ((uiFont = FontAsset.CreateFontAsset("Helvetica Neue", "Medium", UiSize)) != null)
-                UiSource = "Helvetica Neue Medium (system: no Local/fonts/" + UiMedium + ".ttf, tools/make_game_fonts.py)";
+                UiSource = "Helvetica Neue Medium (system: " + (path != null ? $"couldn't open {path}" : $"no Local/fonts/{UiMedium}.ttf, tools/make_game_fonts.py") + ")";
             if (uiFont != null)
             {
                 uiFont.name = UiSource == path ? UiMedium : "HelveticaNeue-Medium";
@@ -128,7 +128,7 @@ namespace HasuCampus
             if (jaUiFont != null || jaUiFontTried) return jaUiFont;
             jaUiFontTried = true;
             var path = LocalFont(JapaneseUi);
-            if (path != null) jaUiFont = FontAsset.CreateFontAsset(path, 0, Size, Padding, GlyphRenderMode.SDFAA, UiAtlas, UiAtlas);
+            if (path != null) jaUiFont = FontAsset.CreateFontAsset(path, 0, UiSize, UiPadding, GlyphRenderMode.SDFAA, UiAtlas, UiAtlas);
             if (jaUiFont != null) jaUiFont.name = JapaneseUi;
             return jaUiFont;
         }
@@ -223,15 +223,18 @@ namespace HasuCampus
 
         /// <summary>
         /// Logs, once a character, what of this text the font itself lacks and its fallback draws instead (adding what it
-        /// has to its dynamic atlas, as drawing would).
+        /// has to its dynamic atlas, as drawing would). The Basic Multilingual Plane only: TextMeshPro 3.0.7's
+        /// HasCharacter takes a char (nothing in data/campus/ is outside it, 2026-12-25).
         /// </summary>
         public static void NoteFallback(TMP_FontAsset f, string text)
         {
             if (f == null || string.IsNullOrEmpty(text)) return;
             foreach (var c in text)
             {
-                if (char.IsControl(c) || char.IsWhiteSpace(c) || char.IsSurrogate(c) || f.HasCharacter(c, false, true)) continue;
-                if (!noted.Add((f.GetInstanceID(), c))) continue;
+                if (char.IsControl(c) || char.IsWhiteSpace(c) || char.IsSurrogate(c)) continue;
+                var key = (f.GetInstanceID(), c);
+                if (noted.Contains(key) || f.HasCharacter(c, false, true)) continue;
+                noted.Add(key);
                 var by = f.fallbackFontAssetTable?.Find(x => x != null && x.HasCharacter(c, false, true));
                 Debug.Log($"[campus] font: {f.name} has no U+{(int)c:X4} '{c}': " + (by != null ? $"drawn in {by.name}" : "in no fallback either"));
             }

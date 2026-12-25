@@ -47,6 +47,8 @@ def main():
         raise SystemExit("no client APK: pass --apk")
     if apk.suffix == ".apk":
         with zipfile.ZipFile(apk) as z:
+            if "assets/bin/Data/data.unity3d" not in z.namelist():
+                raise SystemExit(f"no assets/bin/Data/data.unity3d in {apk}: pass the client APK or its data.unity3d")
             env = UnityPy.load(z.read("assets/bin/Data/data.unity3d"))
     else:
         env = UnityPy.load(str(apk))
@@ -54,21 +56,25 @@ def main():
     for o in env.objects:
         if o.type.name == "Font" and o.peek_name() in found:
             found[o.peek_name()].append(o)
-    OUT.mkdir(parents=True, exist_ok=True)
-    missing = []
+    # (all checked before any is written, so a failed run leaves Local/fonts/ as it was)
+    fonts, missing = {}, []
     for name, objs in found.items():
-        if len(objs) != 1:
-            missing.append(f"{name} ({len(objs)} Font objects)")
+        datas = {bytes(o.read().m_FontData or b"") for o in objs}
+        if len(datas) != 1:
+            missing.append(f"{name} ({len(objs)} Font objects, {len(datas)} different)")
             continue
-        data = bytes(objs[0].read().m_FontData or b"")
+        data = datas.pop()
         if data[:4] not in MAGIC:
             missing.append(f"{name} (no TTF/OTF data: {data[:4]!r})")
             continue
-        out = OUT / f"{name}.ttf"
-        out.write_bytes(data)
-        print(f"wrote {out} ({len(data) / 1e6:.2f} MB, from {objs[0].assets_file.name} in {apk.name})")
+        fonts[name] = (data, objs[0].assets_file.name)
     if missing:
         raise SystemExit(f"not in {apk}: " + ", ".join(missing))
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, (data, where) in fonts.items():
+        out = OUT / f"{name}.ttf"
+        out.write_bytes(data)
+        print(f"wrote {out} ({len(data) / 1e6:.2f} MB, from {where} in {apk.name})")
 
 
 if __name__ == "__main__":

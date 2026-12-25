@@ -157,8 +157,9 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   buttons (`Poppins-Medium SDF`: `OkLabel`, `TextOk`, `TitleText`, `CancelLabel`), falling back on Noto Sans JP Medium,
   its Japanese UI face (`NotoSansJP-Medium SDF`, whose own fallback in the game is Poppins Medium), for kana and
   symbols Poppins lacks. Klee One falls back on Noto Sans JP Medium too, but the whole font has every character of
-  `data/campus/` (2026-12-25), so the log names any character that falls back (`font: … has no U+…`). Without the
-  game's fonts the HUD takes Helvetica Neue Medium from the system. The rest of the HUD is UI Toolkit (`FontAsset.CreateFontAsset(path, …)`). TextMeshPro's Essential
+  `data/campus/` (2026-12-25), so the log names any character of the message window that falls back (`font: … has
+  no U+…`). Without the game's fonts the UI Toolkit HUD takes Helvetica Neue Medium from the system and the message
+  window's English and buttons the first system UI face (the Mac's Helvetica Neue opens there as its Regular). The rest of the HUD is UI Toolkit (`FontAsset.CreateFontAsset(path, …)`). TextMeshPro's Essential
   Resources (its settings and SDF shaders, Unity's package content under the Unity Companion License, Liberation Sans
   under the OFL: no game data) are committed in `Assets/TextMesh Pro/`; **Campus ▸ Import TMP Essentials**
   (`-executeMethod HasuCampus.CampusSceneSetup.ImportTmpEssentials`) brings them back from the package if they go.
