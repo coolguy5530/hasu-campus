@@ -131,6 +131,29 @@ namespace HasuCampus
                 return new Rect(screen.xMin, screen.yMax - h, screen.width, h);
             }
         }
+        /// <summary>
+        /// Whether the message window's canvas (uGUI + TextMeshPro) draws now. For checks: a test turns it off for one
+        /// picture without the text and back on (BindTalkCamera sets it again each talk).
+        /// </summary>
+        public bool MessageCanvasDrawn
+        {
+            get => talkCanvas != null && talkCanvas.enabled;
+            set { if (talkCanvas != null) talkCanvas.enabled = value; }
+        }
+        /// <summary>Where the Japanese line's box is in the camera's picture, 0–1 from its bottom left (for checks), or null.</summary>
+        public Rect? MessageLineViewport
+        {
+            get
+            {
+                if (!Talking || jaText == null || talkCanvasRect == null) return null;
+                var cr = talkCanvasRect.rect;
+                if (cr.width <= 1f || cr.height <= 1f) return null;
+                LayoutRebuilder.ForceRebuildLayoutImmediate(talkWindow);
+                var b = RectTransformUtility.CalculateRelativeRectTransformBounds(talkCanvasRect, jaText.rectTransform);
+                return Rect.MinMaxRect((b.min.x - cr.xMin) / cr.width, (b.min.y - cr.yMin) / cr.height,
+                    (b.max.x - cr.xMin) / cr.width, (b.max.y - cr.yMin) / cr.height);
+            }
+        }
         public Rect MapBounds => mapBox.worldBound;
         public Rect MenuBounds => menuGrid.worldBound;
         public Rect ClockBounds => clockChip.worldBound;
