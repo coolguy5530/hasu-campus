@@ -27,7 +27,9 @@ public class CampusParityTest : CampusPlayModeTest
     /// <summary>
     /// That the message window's Japanese line drew as the game's (white glyphs, a black outline outside them): its
     /// box in the talk picture against the same frame without the message canvas. A TextMeshPro shader Metal couldn't
-    /// compile (a cold cache, 2026-12-24) draws nothing or magenta there, and fails.
+    /// compile (a cold cache, 2026-12-24) draws nothing or magenta there, and fails. The canvas also draws the window's
+    /// shade (black at most 0.55 alpha: it keeps at least 0.45 of what's behind), so an outline pixel is one near black
+    /// and darker than 0.3 of the picture without the canvas: darker than the shade alone can make it.
     /// </summary>
     static void MessageDrew(Color32[] with, Color32[] without, Rect viewport)
     {
@@ -40,8 +42,9 @@ public class CampusParityTest : CampusPlayModeTest
                 Color32 a = with[y * W + x], b = without[y * W + x];
                 if (Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 60) continue;
                 changed++;
+                int withMax = Mathf.Max(a.r, Mathf.Max(a.g, a.b)), withoutMax = Mathf.Max(b.r, Mathf.Max(b.g, b.b));
                 if (Mathf.Min(a.r, Mathf.Min(a.g, a.b)) > 220) white++;
-                else if (Mathf.Max(a.r, Mathf.Max(a.g, a.b)) < 50) dark++;
+                else if (withMax < 40 && withMax * 10 < withoutMax * 3) dark++;
             }
         Log($"the message line's box {x0}..{x1} × {y0}..{y1}: {changed} px changed by the text, {white} white, {dark} outline-dark");
         Assert.Greater(white, 150, "the message window's text didn't draw white (TextMeshPro's shader or font)");
@@ -129,7 +132,7 @@ public class CampusParityTest : CampusPlayModeTest
         Log($"talking to Ginko: she faces {off:F1}° off you; {hud.ReaderLink}");
         Assert.Less(off, 15f, "she didn't turn to you");
         OnScreen(hud, hud.WindowBounds, 1000, 200, "the message window");
-        Assert.NotNull(StoryFont.TmpSource, "no TextMeshPro story font (TMP's essentials or a Japanese face missing)");
+        Assert.NotNull(hud.MessageFontName, "the message window has no TextMeshPro font (TMP's essentials or a Japanese face missing)");
         if (CampusPictures.HudShots)
         {
             // (the canvas only draws in a batch run with CAMPUS_HUD_SHOTS=1: CampusHud.CanDrawTalkCanvas)

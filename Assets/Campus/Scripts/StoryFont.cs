@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.TextCore.LowLevel;
@@ -29,11 +30,20 @@ namespace HasuCampus
         const int TmpSize = 64, TmpPadding = 8, TmpAtlas = 2048, UiTmpAtlas = 1024;
         const string MobileSdfShader = "TextMeshPro/Mobile/Distance Field";
 
+        /// <summary>
+        /// Japanese system faces by file name (matched in NFC: macOS keeps the kana names in NFD). "Hiragino Sans W", not
+        /// "Hiragino Sans", which would match the Simplified Chinese "Hiragino Sans GB" first.
+        /// </summary>
         static readonly string[] JapaneseOsFonts =
         {
-            "ヒラギノ角ゴシック W6", "Hiragino Sans", "ヒラギノ角ゴ", "Hiragino Kaku Gothic",
+            "ヒラギノ角ゴシック W6", "Hiragino Sans W", "ヒラギノ角ゴ", "Hiragino Kaku Gothic",
             "NotoSansJP", "NotoSansCJK", "YuGothic", "Meiryo", "Arial Unicode",
         };
+        /// <summary>
+        /// The UI face cut out of the Mac's HelveticaNeue.ttc into Local/fonts/ by tools/make_ui_assets.py: TextMeshPro
+        /// 3.0.7 opens only a collection's first face (Regular), and the HUD's UI Toolkit font is the Medium.
+        /// </summary>
+        const string UiMedium = "HelveticaNeue-Medium";
         static readonly string[] UiOsFonts =
         {
             "HelveticaNeue", "Helvetica", "SFNS", "Arial", "NotoSans", "DejaVuSans", "LiberationSans",
@@ -75,6 +85,8 @@ namespace HasuCampus
 
         static TMP_FontAsset tmp, uiTmp;
         static Material uiOutline;
+        /// <summary>Whether Tmp and UiTmp have looked (so a machine without the faces doesn't scan its fonts again each call).</summary>
+        static bool tmpTried, uiTmpTried;
 
         /// <summary>
         /// Klee One SemiBold (else a Japanese system font) as a dynamic TextMeshPro SDF font, on the game's StoryUIWindow
@@ -82,7 +94,8 @@ namespace HasuCampus
         /// </summary>
         public static TMP_FontAsset Tmp()
         {
-            if (tmp != null || !TmpEssentialsReady) return tmp;
+            if (tmp != null || tmpTried || !TmpEssentialsReady) return tmp;
+            tmpTried = true;
             string source = null;
             foreach (var path in LocalFonts)
             {
@@ -99,22 +112,30 @@ namespace HasuCampus
                 TmpSource = source;
                 // (what Klee One's cut lacks from a Japanese system face, as storyLine.ts falls back; TextMeshPro gives
                 // the fallback a copy of this material, outline and all, and its 64 pt / 8 px keep the 0.05 em)
-                var fallback = cut ? TmpFromOs(JapaneseOsFonts, TmpAtlas, out _) : null;
+                string fallbackSource = null;
+                var fallback = cut ? TmpFromOs(JapaneseOsFonts, TmpAtlas, out fallbackSource) : null;
                 if (fallback != null) tmp.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
+                if (fallbackSource != null) source += $", falling back on {fallbackSource}";
             }
             Debug.Log($"[campus] tmp font: {source ?? "none"}" + (tmp != null ? $", line height {tmp.faceInfo.lineHeight / tmp.faceInfo.pointSize:F3} em" : ""));
             return tmp;
         }
 
         /// <summary>
-        /// The HUD's UI face (Helvetica Neue, as Build's UI Toolkit font) as a TextMeshPro font for the message window's
-        /// English, hint and buttons; else the story font. Made once.
+        /// The HUD's UI face as a TextMeshPro font for the message window's English, hint and buttons: Helvetica Neue
+        /// Medium, as Build's UI Toolkit font, from Local/fonts/ (UiMedium); else the first UI system face (the Mac's
+        /// HelveticaNeue.ttc opens as its Regular); else the story font. Made once.
         /// </summary>
         public static TMP_FontAsset UiTmp()
         {
-            if (uiTmp != null || !TmpEssentialsReady) return uiTmp ?? Tmp();
-            uiTmp = TmpFromOs(UiOsFonts, UiTmpAtlas, out var source);
-            if (uiTmp != null) uiTmp.name = Path.GetFileNameWithoutExtension(source) + " SDF";
+            if (uiTmp != null || uiTmpTried || !TmpEssentialsReady) return uiTmp ?? Tmp();
+            uiTmpTried = true;
+            string source = null;
+            var medium = Path.Combine(Application.dataPath, "..", "Local", "fonts", UiMedium + ".ttf");
+            if (File.Exists(medium) && (uiTmp = TmpFromFile(medium, UiTmpAtlas)) != null) source = medium;
+            if (uiTmp == null) uiTmp = TmpFromOs(UiOsFonts, UiTmpAtlas, out source);
+            if (uiTmp != null) uiTmp.name = Path.GetFileNameWithoutExtension(source.Replace(" (system)", "")) + " SDF";
+            Debug.Log($"[campus] tmp ui font: {source ?? "none (the story font)"}");
             return uiTmp ?? Tmp();
         }
 
@@ -179,10 +200,13 @@ namespace HasuCampus
         {
             source = null;
             var paths = Font.GetPathsToOSFonts() ?? new string[0];
+            // (in NFC both sides: macOS's file names are NFD, so "ヒラギノ" in a C# literal never matches them otherwise)
+            var names = Array.ConvertAll(paths, p => Path.GetFileName(p).Normalize(NormalizationForm.FormC));
             foreach (var needle in preferred)
-                foreach (var path in paths)
+                for (int i = 0; i < paths.Length; i++)
                 {
-                    if (Path.GetFileName(path).IndexOf(needle, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    var path = paths[i];
+                    if (names[i].IndexOf(needle.Normalize(NormalizationForm.FormC), StringComparison.OrdinalIgnoreCase) < 0) continue;
                     var asset = TmpFromFile(path, atlas);
                     if (asset == null) continue;
                     source = $"{Path.GetFileNameWithoutExtension(path)} (system)";

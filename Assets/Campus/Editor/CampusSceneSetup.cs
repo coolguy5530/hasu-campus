@@ -52,16 +52,38 @@ namespace HasuCampus
                 Quit(1);
                 return;
             }
-            AssetDatabase.importPackageCompleted += name =>
+            // (each handler goes once either fires, so a later package's import doesn't run them; in batch mode a wait
+            // that never ends, neither firing, gives up after two minutes rather than hold the heavy lock)
+            AssetDatabase.ImportPackageCallback completed = null;
+            AssetDatabase.ImportPackageFailedCallback failed = null;
+            EditorApplication.CallbackFunction timeout = null;
+            double deadline = EditorApplication.timeSinceStartup + 120;
+            void Done(int code)
+            {
+                AssetDatabase.importPackageCompleted -= completed;
+                AssetDatabase.importPackageFailed -= failed;
+                EditorApplication.update -= timeout;
+                Quit(code);
+            }
+            completed = name =>
             {
                 Debug.Log($"[campus] imported TMP Essential Resources ({name}): {System.IO.File.Exists(TmpSettingsPath)}");
-                Quit(System.IO.File.Exists(TmpSettingsPath) ? 0 : 1);
+                Done(System.IO.File.Exists(TmpSettingsPath) ? 0 : 1);
             };
-            AssetDatabase.importPackageFailed += (name, error) =>
+            failed = (name, error) =>
             {
                 Debug.LogError($"[campus] couldn't import TMP Essential Resources ({name}): {error}");
-                Quit(1);
+                Done(1);
             };
+            timeout = () =>
+            {
+                if (EditorApplication.timeSinceStartup < deadline) return;
+                Debug.LogError("[campus] TMP Essential Resources' import didn't finish in two minutes");
+                Done(1);
+            };
+            AssetDatabase.importPackageCompleted += completed;
+            AssetDatabase.importPackageFailed += failed;
+            if (Application.isBatchMode) EditorApplication.update += timeout;
             AssetDatabase.ImportPackage(full, false);
         }
     }

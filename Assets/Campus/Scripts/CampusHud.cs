@@ -47,7 +47,10 @@ namespace HasuCampus
         /// Whether the TMP message canvas may draw: always in interactive play, and in batch mode only with
         /// CAMPUS_HUD_SHOTS=1 (matches ClipRecorder / CampusPictures so uncompiled SDF shaders don't crash Metal).
         /// </summary>
-        static bool CanDrawTalkCanvas => !Application.isBatchMode || System.Environment.GetEnvironmentVariable("CAMPUS_HUD_SHOTS") == "1";
+        static bool CanDrawTalkCanvas => canDrawTalkCanvas ??=
+            !Application.isBatchMode || System.Environment.GetEnvironmentVariable("CAMPUS_HUD_SHOTS") == "1";
+        /// <summary>(read once, at the first talk: Unity doesn't allow Application's API in a MonoBehaviour's static initializer)</summary>
+        static bool? canDrawTalkCanvas;
 
         VisualElement root, prompt, menu, menuGrid, mapLayer, mapBox, mapImage, arrow, loading, crowdButton, clockChip, ambientLayer;
         Label promptLabel, loadingLabel, crowdLabel, clockLabel, ambientJaLabel, ambientEnLabel;
@@ -109,20 +112,10 @@ namespace HasuCampus
             {
                 if (!Talking || talkWindow == null) return Rect.zero;
                 var screen = ScreenBounds;
-                if (talkCanvas != null && talkCanvas.enabled && talkCanvasRect != null)
-                {
-                    var cr = talkCanvasRect.rect;
-                    if (cr.width > 1f && cr.height > 1f)
-                    {
-                        LayoutRebuilder.ForceRebuildLayoutImmediate(talkWindow);
-                        var b = RectTransformUtility.CalculateRelativeRectTransformBounds(talkCanvasRect, talkWindow);
-                        float xMin = screen.xMin + (b.min.x - cr.xMin) / cr.width * screen.width;
-                        float xMax = screen.xMin + (b.max.x - cr.xMin) / cr.width * screen.width;
-                        float yMin = screen.yMin + (cr.yMax - b.max.y) / cr.height * screen.height;
-                        float yMax = screen.yMin + (cr.yMax - b.min.y) / cr.height * screen.height;
-                        return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
-                    }
-                }
+                // (the panel's y runs down, the canvas's up)
+                if (talkCanvas != null && talkCanvas.enabled && CanvasViewport(talkWindow) is Rect v)
+                    return Rect.MinMaxRect(screen.xMin + v.xMin * screen.width, screen.yMin + (1 - v.yMax) * screen.height,
+                        screen.xMin + v.xMax * screen.width, screen.yMin + (1 - v.yMin) * screen.height);
                 if (screen.width <= 0f || screen.height <= 0f) return Rect.zero;
                 LayoutRebuilder.ForceRebuildLayoutImmediate(talkWindow);
                 // (the canvas isn't drawn in a batch run without CAMPUS_HUD_SHOTS: its laid-out height, across the foot;
@@ -141,18 +134,20 @@ namespace HasuCampus
             set { if (talkCanvas != null) talkCanvas.enabled = value; }
         }
         /// <summary>Where the Japanese line's box is in the camera's picture, 0–1 from its bottom left (for checks), or null.</summary>
-        public Rect? MessageLineViewport
+        public Rect? MessageLineViewport => Talking && jaText != null ? CanvasViewport(jaText.rectTransform) : null;
+        /// <summary>The font this HUD's message line draws in (for checks), or null when its window was built without TextMeshPro.</summary>
+        public string MessageFontName => jaText != null && jaText.font != null ? jaText.font.name : null;
+
+        /// <summary>A part of the message window in the talk canvas, 0–1 from its bottom left (laid out first), or null.</summary>
+        Rect? CanvasViewport(RectTransform part)
         {
-            get
-            {
-                if (!Talking || jaText == null || talkCanvasRect == null) return null;
-                var cr = talkCanvasRect.rect;
-                if (cr.width <= 1f || cr.height <= 1f) return null;
-                LayoutRebuilder.ForceRebuildLayoutImmediate(talkWindow);
-                var b = RectTransformUtility.CalculateRelativeRectTransformBounds(talkCanvasRect, jaText.rectTransform);
-                return Rect.MinMaxRect((b.min.x - cr.xMin) / cr.width, (b.min.y - cr.yMin) / cr.height,
-                    (b.max.x - cr.xMin) / cr.width, (b.max.y - cr.yMin) / cr.height);
-            }
+            if (talkCanvasRect == null || talkWindow == null) return null;
+            var cr = talkCanvasRect.rect;
+            if (cr.width <= 1f || cr.height <= 1f) return null;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(talkWindow);
+            var b = RectTransformUtility.CalculateRelativeRectTransformBounds(talkCanvasRect, part);
+            return Rect.MinMaxRect((b.min.x - cr.xMin) / cr.width, (b.min.y - cr.yMin) / cr.height,
+                (b.max.x - cr.xMin) / cr.width, (b.max.y - cr.yMin) / cr.height);
         }
         public Rect MapBounds => mapBox.worldBound;
         public Rect MenuBounds => menuGrid.worldBound;
@@ -545,7 +540,8 @@ namespace HasuCampus
             talkCanvasGo.transform.SetParent(transform, false);
             talkCanvas = talkCanvasGo.AddComponent<Canvas>();
             talkCanvas.renderMode = RenderMode.ScreenSpaceCamera;
-            talkCanvas.sortingOrder = -1; // (under the UI Toolkit panel's 0: the map and the menus stay on top)
+            // (drawn in the camera's own pass, so the UI Toolkit panel, composited after the camera, stays on top of it:
+            // the map and the menus)
             talkCanvas.enabled = false;
             talkCanvasRect = (RectTransform)talkCanvasGo.transform;
             var scaler = talkCanvasGo.AddComponent<CanvasScaler>();
