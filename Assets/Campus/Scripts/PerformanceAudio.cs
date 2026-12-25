@@ -24,6 +24,7 @@ namespace HasuCampus
         AudioListener listener;
         double start;
         float deadline;
+        int previousSample;
 
         public static string HikariPath => HasuPaths.PerformanceMedia("hikari.ogg");
 
@@ -65,14 +66,18 @@ namespace HasuCampus
                 source.PlayScheduled(start);
             }
             int sample = source.timeSamples;
-            if (sample > 0) deadline = Time.realtimeSinceStartup + 3;
-            else if (Time.realtimeSinceStartup > deadline) throw new IOException("Audio output did not start");
             if (!source.isPlaying && AudioSettings.dspTime >= start)
             {
                 if (AudioSettings.dspTime < start + clip.length - 0.1)
                     throw new IOException("Audio playback stopped early");
                 return (clip.length, clip.length);
             }
+            if (sample != previousSample)
+            {
+                previousSample = sample;
+                deadline = Time.realtimeSinceStartup + 3;
+            }
+            else if (Time.realtimeSinceStartup > deadline) throw new IOException("Playback stalled");
             return ((float)sample / clip.frequency, clip.length);
         }
 

@@ -278,9 +278,9 @@ session's Unity had started, in that session's sandbox, and fail to write this p
 between `Begin` and `End` as JPEGs in `out/clips/<name>/`, at the tests' 30 frames a second of game time, with the HUD
 over them when `CAMPUS_HUD_SHOTS=1`. It leaves out frames the camera drew elsewhere, and any while its `pause` holds (a
 place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg. The tests
-record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `wardrobe` and `door-marker` (CampusRoomsTest)
-and `hikari` (CampusHikariStageTest). A
-new visible change records its own. Upload the MP4 to the docs bucket and link it in the PR, like the pictures.
+record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `wardrobe` and `door-marker` (CampusRoomsTest),
+`council` (CampusCouncilTest), `hikari` (CampusHikariStageTest) and `hikari-performance` (CampusPerformanceTest).
+A new visible change records its own. Upload the MP4 to the docs bucket and link it in the PR, like the pictures.
 
 A Unity project opens in one process at a time: working in another worktree, give it its own copy (its `Library/`
 can be copied from here with `rsync -a` to skip the first import, and `Assets/MagicaCloth2/` copied too). If a batch

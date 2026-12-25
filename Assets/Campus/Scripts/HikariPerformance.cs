@@ -44,8 +44,8 @@ namespace HasuCampus
             {
                 track = OpenTrack(cam);
                 walk.Follow.enabled = false;
+                walk.Player.StandStill();
                 walk.Player.held = true;
-                walk.Player.wantSpeed = 0;
                 foreach (var r in walk.Player.GetComponentsInChildren<Renderer>(true))
                 {
                     if (r.forceRenderingOff) continue;

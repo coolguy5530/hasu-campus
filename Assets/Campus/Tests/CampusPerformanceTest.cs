@@ -239,12 +239,20 @@ public class CampusPerformanceTest : CampusPlayModeTest
         Assert.Less(Vector3.Distance(feet, player.transform.position), 0.04f);
 
         clock = new Clock { length = 0 };
+        CampusBootstrap.VirtualRun = true;
+        CampusBootstrap.VirtualStick = Vector2.up;
+        for (int i = 0; i < 11; i++) yield return null;
+        var stoppedAt = player.transform.position;
+        Assert.Greater(Vector3.Distance(stoppedAt, feet), 0.1f);
         Assert.IsTrue(boot.Interact());
+        CampusBootstrap.VirtualStick = Vector2.zero;
         yield return null;
         Assert.IsTrue(boot.Performing);
         show.Leave();
         Assert.IsTrue(clock.disposed, "cancel while loading");
         Assert.IsFalse(boot.Busy);
+        for (int i = 0; i < 15; i++) yield return null;
+        Assert.Less(Vector3.Distance(stoppedAt, player.transform.position), 0.04f, "leftover stride after leaving");
         show.OpenTrack = _ => throw new FileNotFoundException();
         Assert.IsFalse(boot.Interact());
         Assert.IsFalse(boot.Busy);
