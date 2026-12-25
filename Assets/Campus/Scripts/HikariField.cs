@@ -21,7 +21,8 @@ namespace HasuCampus
         readonly Shader shader;
         Texture2D atlas;
         HikariScreens screens;
-        Material petals, veins, tracery, dust, sky;
+        public bool HasScreens => screens.HasPictures;
+        Material petals, veins, tracery, dust, sky, horizon, glints;
         Transform crown, fireflies;
 
         public HikariField(Camera camera, Transform stage)
@@ -58,9 +59,9 @@ namespace HasuCampus
         static Vector3 Around(float angle, float radius, float y) =>
             new Vector3(Sin(angle) * radius, y, Cos(angle) * radius);
 
-        public void Build(Texture flowers, Camera cam, string screenDirectory)
+        public void Build(Texture flowers, string screenDirectory)
         {
-            screens = new HikariScreens(root, cam, shader, screenDirectory);
+            screens = new HikariScreens(root, shader, screenDirectory);
             atlas = HikariLights.Atlas(flowers);
             owned.Add(atlas);
             var rng = new System.Random(38);
@@ -123,11 +124,34 @@ namespace HasuCampus
                 rings[band] = Add(mesh.Finish("Flower ring " + band), atlas, true, out _);
             }
 
-            for (int i = 0; i < 1800; i++)
+            // Seen in the new straight-down shots. Keep the glints flush with the
+            // deck so they don't float in front of the performance screen.
+            for (int i = 0; i < 1100; i++)
             {
-                var p = Around((Next() - 0.5f) * PI * 1.4f, 70, Next() * 52 - 7);
-                mesh.Light(p, 0.09f + Next() * Next() * 0.43f, Star, Next() * PI);
+                float a = Next() * 2 * PI;
+                float radius = i % 2 == 0 ? 4.4f * Sqrt(Next()) : 2.45f + 1.34f * Cos(8 * a) + 0.6f * (Next() - 0.5f);
+                mesh.Light(Around(a, radius, 0.05f), 0.045f + Next() * 0.09f, i % 3 == 0 ? Flower : Star, a);
+            }
+            glints = Add(mesh.Finish("Deck glints"), atlas, true, out _);
+
+            // From flower height the field recedes into a softly lit horizon.
+            for (int i = 0; i < 600; i++)
+            {
+                float angle = i * 2 * PI / 600;
+                var across = Around(angle + PI / 2, 1, 0);
+                var pos = Around(angle, 60, 1);
+                if (i % 10 == 0) mesh.Glow(pos, 17 * across, Vector3.up * 37);
+                mesh.Glow(pos, (0.1f + 0.24f * Next()) * across, Vector3.up * (5 + 26 * Next()));
+            }
+            horizon = Add(mesh.Finish("Distant light"), atlas, true, out _);
+
+            // The upward looks and the credits need sky above the old horizon.
+            for (int i = 0; i < 4800; i++)
+            {
+                var p = Around((Next() - 0.5f) * PI * 1.4f, 70, Next() * 125 - 7);
+                mesh.Light(p, 0.09f + Next() * Next() * 0.57f, Star, Next() * PI);
                 if (i % 10 == 0) mesh.Light(p, 2, Halo);
+                if (i % 50 == 0) mesh.Glow(p, 8 * Vector3.right, 7 * Vector3.up);
             }
             sky = Add(mesh.Finish("Night sky"), atlas, true, out _);
         }
@@ -163,7 +187,7 @@ namespace HasuCampus
             lines.SetParent(crown, false);
         }
 
-        public void Draw(float seconds, float duration)
+        public void Draw(float seconds, float duration, HikariCamera.Shot shot)
         {
             // The local 4:48 Vorbis track reaches the same phrases 1.10 s before the
             // reference clip. The HUD and return to the walk use actual audio time.
@@ -172,15 +196,18 @@ namespace HasuCampus
             float fade = duration > 0 ? SmoothStep(0, 1, (duration - seconds) / 3f) : 1;
             fireflies.localRotation = Quaternion.Euler(0, 9 * t, 0);
             fireflies.localPosition = Vector3.up * (0.13f * Sin(0.85f * t));
-            dust.color = new Color(1, 0.72f, 0.39f) * ((0.75f + 0.2f * Sin(t * 2)) * fade);
+            dust.color = new Color(1, 0.72f, 0.39f) * ((0.55f + 0.2f * Sin(t * 2)) * fade);
             float mix = reveal * fade;
+            screens.Draw(seconds, shot);
             if (mix > 0)
             {
-                screens.Draw(seconds);
                 float encore = SmoothStep(0, 1, (t - 116) / 9);
                 Color Colour(float phase)
                 {
-                    float gold = SmoothStep(0, 1, (t - 69 - phase * 7) / 2);
+                    // The high angle sees the deck change first. The first tilted
+                    // wide shot still sees blue beyond it when the wave moves out.
+                    float gold = phase < 0.13f ? SmoothStep(0, 1, (t - 69 - phase * 17) / 2)
+                        : SmoothStep(0, 1, (seconds - 74.8f - phase * 1.6f) / 1.2f);
                     gold *= 1 - encore * (0.5f + 0.5f * Sin(t * 0.18f - phase * 5));
                     return Color.Lerp(new Color(0.26f, 0.73f, 1.45f), new Color(1.5f, 0.92f, 0.28f), gold);
                 }
@@ -191,10 +218,15 @@ namespace HasuCampus
                     float wave = Sin(phase * 14 - t * 2.7f);
                     rings[i].color = Colour(phase) * (0.8f + 0.2f * wave);
                 }
-                sky.color = Color.Lerp(new Color(0.36f, 0.5f, 0.9f), heart, 0.25f);
+                sky.color = Color.Lerp(new Color(0.27f, 0.45f, 0.78f), heart, 0.15f);
+                horizon.color = Colour(1) * 0.25f;
+                glints.color = Color.Lerp(heart, new Color(1, 0.64f, 0.9f), 0.23f) * (0.56f + 0.21f * Sin(2 * t));
                 tracery.color = heart * 1.2f;
                 petals.color = Color.Lerp(heart, new Color(0.99f, 0.45f, 0.84f), 0.55f) * 0.29f;
                 veins.color = Color.Lerp(heart, Color.white, 0.4f);
+                // With a subject on the deck keep the pattern at floor level. A
+                // freestanding light sculpture would pass through the picture.
+                crown.gameObject.SetActive(!screens.LeadVisible && !HasScreens);
                 crown.localRotation = Quaternion.Euler(0, t * 8, 0);
                 float open = 1 + 0.18f * Sin(t * 1.2f);
                 crown.localScale = new Vector3(open, 2 - open, open) * SmoothStep(0, 1, (t - 26.5f) / 3);

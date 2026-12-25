@@ -61,19 +61,20 @@ front of the curtain to change sets. This stage is [an approved addition from th
 
 **Hikari no Naka de Hana Saite** is at the open-air theater in the lower left of the map. Walk down the
 terraces towards the round deck. On the first terrace, front steps or deck, press **E** or click
-**Start performance**. Drag to look around and scroll to zoom. **Esc** or **Leave** returns to the walk.
-The lights change with the music, first to blue and then to gold. The floating flower above the deck is
-part of our [arrangement](docs/data-not-from-the-dump.md). There is no recorded Hikari dance in the game's
-archive, so the 3D stage has no dancers.
+**Start performance**. The camera follows the song from the terraces to overhead shots, pulls back through
+the blue flowers and moves up among the floating pictures. Drag to turn or scroll to zoom. After you let go,
+your adjustment eases away and the camera continues on cue. **Esc** or **Leave** restores the walk and its lens.
+Close-ups are views of a screen in the 3D scene. The archive has no recorded Hikari dance for 3D performers.
 
 The performance uses private media. Put each item in `Local/` or, to share between worktrees on this
 machine, in `~/.cache/hasu-campus/`. The project copy takes precedence.
 
 - `hikari.ogg` is a local Ogg Vorbis recording. The cues follow the 4:48 version. A different edit can move
   the transitions off the music. Without the song the walk stays usable and the button explains what is missing.
-- `hikari-screens/` is optional. Each shot is a subfolder of zero-padded JPEG frames at 24 fps, in filename
-  order. The 25 credit shots go in `01` through `25`, the nine moving center shots in `stage-01` through
-  `stage-09`. The second act still plays without screens if that folder is absent.
+- `hikari-screens/` is optional. Each shot is a folder of zero-padded JPEG frames at 24 fps, in filename order.
+  The 25 credit shots go in `01` through `25`. The lead screen uses `stage-sync/` (the first 115 seconds,
+  starting at song time zero). Without that sequence it can still use the shorter `stage-01` through
+  `stage-09` clips. The [lights-only version](docs/data-not-from-the-dump.md) works without screen media.
 
 If the prompt is missing, run `uv run tools/make_manifest.py` again. Keep all media out of Git and public clips.
 

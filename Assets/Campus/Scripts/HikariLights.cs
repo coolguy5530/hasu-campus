@@ -65,6 +65,9 @@ namespace HasuCampus
 
         public void Strip(Vector3 from, Vector3 to, Vector3 halfWidth) => Strip(from, to, halfWidth, halfWidth);
 
+        public void Glow(Vector3 p, Vector3 right, Vector3 up) =>
+            Quad(p - right - up, p + right - up, p + right + up, p - right + up, Tile.Halo);
+
         public void Strip(Vector3 from, Vector3 to, Vector3 startWidth, Vector3 endWidth) =>
             Quad(from - startWidth, to - endWidth, to + endWidth, from + startWidth, Tile.Line);
 

@@ -9,6 +9,8 @@ namespace HasuCampus
     /// two draws. Render the field offscreen and composite it before the walk's HUD.</summary>
     sealed class HikariView : IDisposable
     {
+        // The physical screen stays in place across both halves of the dissolve.
+        public const int PanelLayer = 30;
         const int Field = 1 << HikariField.Layer;
         static readonly Color Night = new Color(0.016f, 0.029f, 0.109f);
         readonly Camera cam, second;
@@ -36,6 +38,7 @@ namespace HasuCampus
             blend.SetFloat("_Surface", 1);
             blend.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             blend.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            blend.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
             blend.SetFloat("_ZWrite", 0);
             blend.SetFloat("_Cull", 0);
             var renderer = screen.GetComponent<MeshRenderer>();
@@ -45,7 +48,7 @@ namespace HasuCampus
 
         public void Draw(float amount)
         {
-            cam.cullingMask = amount >= 1 ? Field : mask & ~Field;
+            cam.cullingMask = (amount >= 1 ? Field : mask & ~Field) | (1 << PanelLayer);
             cam.clearFlags = amount >= 1 ? CameraClearFlags.SolidColor : clear;
             cam.backgroundColor = amount >= 1 ? Night : background;
             bool fading = amount > 0 && amount < 1;
@@ -65,7 +68,7 @@ namespace HasuCampus
             }
             second.CopyFrom(cam);
             second.transform.SetPositionAndRotation(cam.transform.position, cam.transform.rotation);
-            second.cullingMask = Field;
+            second.cullingMask = Field | (1 << PanelLayer);
             second.clearFlags = CameraClearFlags.SolidColor;
             second.backgroundColor = Night;
             second.targetTexture = buffer;

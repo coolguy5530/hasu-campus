@@ -69,7 +69,7 @@ public class CampusPerformanceTest : CampusPlayModeTest
         public void Dispose() => disposed = true;
     }
 
-    static void Picture(Camera cam, string name, bool blue, bool gold, MeshRenderer[] screens = null)
+    static void Picture(Camera cam, string name, bool blue, bool gold, MeshRenderer screen = null)
     {
         Shot(cam, "hikari_" + name, 1280, 720, image =>
         {
@@ -89,8 +89,7 @@ public class CampusPerformanceTest : CampusPlayModeTest
             Assert.AreEqual(blue, cool > threshold, $"{name} blue lighting");
             Assert.AreEqual(gold, warm > threshold, $"{name} gold lighting");
             Assert.Less(error, 100, $"{name} error shader");
-            if (screens == null) return;
-            foreach (var screen in screens)
+            if (screen != null)
             {
                 // Check the actual pixels. A running decoder with a transparent or magenta
                 // output can otherwise look successful to the test.
@@ -140,6 +139,7 @@ public class CampusPerformanceTest : CampusPlayModeTest
         var feet = player.transform.position;
         var before = cam.transform.position;
         var mask = cam.cullingMask;
+        float lens = cam.fieldOfView;
         Assert.AreEqual("Start performance", boot.Hud.PromptText);
         boot.Hud.ToggleMenu();
         Assert.IsFalse(boot.Interact());
@@ -174,34 +174,65 @@ public class CampusPerformanceTest : CampusPlayModeTest
                     yield return null;
                 }
             }
-            yield return Watch(0, 42);
-            Shot(cam, "hikari_warm", 1280, 720);
-            yield return Watch(24.4f, 68);
-            Picture(cam, "blend", true, false);
-            yield return Watch(26.67f, 88);
-            Picture(cam, "blue", true, false);
-            yield return Watch(67.4f, 151);
             MeshRenderer[] Screens() => stage.GetComponentsInChildren<MeshRenderer>()
                 .Where(r => r.name == "Floating screen").ToArray();
             int count = Directory.Exists(show.ScreenDirectory)
                 ? Directory.GetDirectories(show.ScreenDirectory).Count(d => Directory.GetFiles(d, "*.jpg").Length > 0) : 0;
+
+            yield return Watch(0, 42);
+            Shot(cam, "hikari_warm", 1280, 720);
+            Assert.Greater(Vector3.Distance(cam.transform.position, stage.transform.position), 15);
+            yield return Watch(1.4f, 90);
+            Assert.Less(cam.transform.forward.y, -0.99f, "overhead cut");
+            yield return Watch(4.4f, 72);
+            Assert.Greater(cam.transform.forward.y, 0, "low angle");
+            Assert.Less(Vector3.Distance(cam.transform.position, stage.transform.position), 7);
+            if (count > 0)
+            {
+                var panel = Screens().Single().transform;
+                float left = cam.WorldToViewportPoint(panel.TransformPoint(Vector3.left * 0.5f)).x;
+                float right = cam.WorldToViewportPoint(panel.TransformPoint(Vector3.right * 0.5f)).x;
+                Assert.That(right - left, Is.InRange(0.55f, 0.95f), "close-up in its frame");
+                var eye = cam.transform.position;
+                var point = panel.position;
+                show.MoveView(12, 2, 0);
+                yield return null;
+                Assert.Greater(Vector3.Distance(eye, cam.transform.position), 0.5f);
+                Assert.Less(Vector3.Distance(point, panel.position), 0.001f, "screen followed the camera");
+            }
+            yield return Watch(24.4f, 68);
+            Picture(cam, "blend", true, false);
+            yield return Watch(26.67f, 64);
+            Assert.Greater(Vector3.Distance(cam.transform.position, stage.transform.position), 20, "blue pullback");
+            Picture(cam, "blue", true, false);
+            yield return Watch(67.4f, 151);
             var screens = Screens();
-            Assert.AreEqual(Mathf.Min(3, count), screens.Length);
-            Picture(cam, "wave", true, true, screens);
-            var firstFrame = screens.Select(r => ((Texture2D)r.sharedMaterial.mainTexture).GetPixels32()).ToArray();
+            Assert.AreEqual(count == 0 ? 0 : Mathf.Min(15, count) + 1, screens.Length);
+            Assert.Greater(cam.transform.forward.y, 0.2f, "up to the gallery");
+            var lead = screens.FirstOrDefault();
+            Picture(cam, "wave", true, true, lead);
+            var firstFrame = lead ? ((Texture2D)lead.sharedMaterial.mainTexture).GetPixels32() : null;
             yield return Watch(72.44f, 160);
-            Picture(cam, "gold", false, true, screens);
-            for (int i = 0; i < screens.Length; i++)
-                Assert.IsFalse(firstFrame[i].SequenceEqual(((Texture2D)screens[i].sharedMaterial.mainTexture).GetPixels32()),
-                    "the shot on a screen didn't advance");
+            Picture(cam, "gold", false, true, lead);
+            if (lead) Assert.IsFalse(firstFrame.SequenceEqual(((Texture2D)lead.sharedMaterial.mainTexture).GetPixels32()),
+                "the lead shot didn't advance");
             for (int i = 0; i < 50; i++)
             {
                 show.MoveView(0.36f, 0.14f, -0.04f);
                 clock.seconds += 1f / 30;
                 yield return null;
             }
+            yield return Watch(85.5f, 92);
+            yield return Watch(110, 201);
+            Assert.Greater(cam.transform.position.y - stage.transform.position.y, 9, "crane into the stars");
             yield return Watch(127, 94);
             Assert.AreEqual(Mathf.Min(1, count), Screens().Length);
+            if (count > 0)
+            {
+                var credit = cam.WorldToViewportPoint(Screens().Single().transform.position);
+                Assert.That(credit.x, Is.InRange(0.21f, 0.4f));
+                Assert.That(credit.y, Is.InRange(0.4f, 0.6f));
+            }
             Shot(cam, "hikari_solo", 1280, 720);
             yield return Watch(284.65f, 104);
             Assert.AreEqual(feet, player.transform.position);
@@ -225,6 +256,7 @@ public class CampusPerformanceTest : CampusPlayModeTest
         Assert.IsFalse(player.held);
         Assert.IsTrue(boot.Follow.enabled);
         Assert.AreEqual(mask, cam.cullingMask);
+        Assert.AreEqual(lens, cam.fieldOfView, 0.01f, "walk lens on completion");
         Assert.Less(Vector3.Distance(before, cam.transform.position), 0.05f);
         Assert.AreEqual("Start performance", boot.Hud.PromptText);
         clock = new Clock { seconds = 26.4f };
@@ -236,6 +268,7 @@ public class CampusPerformanceTest : CampusPlayModeTest
         Assert.IsTrue(clock.disposed);
         Assert.IsFalse(boot.Busy);
         Assert.AreEqual(mask, cam.cullingMask);
+        Assert.AreEqual(lens, cam.fieldOfView, 0.01f, "walk lens on Esc");
         Assert.Less(Vector3.Distance(feet, player.transform.position), 0.04f);
 
         clock = new Clock { length = 0 };
