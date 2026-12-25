@@ -6,8 +6,8 @@ using UnityEngine;
 using UnityEngine.TestTools;
 
 /// <summary>
-/// Tea in the club room (M10a): the marker on the campus, the club room built from 104-ep13-part11, a round played
-/// through (a perfect cup, a spilled one, four more), the result, and back to the campus. Records the PR's clip.
+/// Tea in the club room (M10a): the club room's "Make tea" disc, the tea's place built from 104-ep13-part11, a round
+/// played through (a perfect cup, a spilled one, four more), the result, and back to the club room. Records the PR's clip.
 /// </summary>
 public class CampusTeaTest : CampusPlayModeTest
 {
@@ -95,29 +95,30 @@ public class CampusTeaTest : CampusPlayModeTest
         boot.spawnMembers = false;
         for (int i = 0; i < 27000 && boot.state == CampusBootstrap.State.Loading; i++) yield return null;
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state);
-        Assert.Greater(Vector3.Distance(boot.TeaMarkerAt, boot.MarkerAt), 1.5f, "the tea's marker apart from the room's");
 
+        // into the club room (03), as M4's campus door leads, then up to its "Make tea" disc and E
+        yield return boot.GoTo("03");
+        yield return Until(() => boot.Place == "03" && !boot.Busy, 27000, "into the club room");
         var cam = Camera.main;
         var clip = ClipRecorder.Begin("tea", cam, null, () => boot.Busy || !recording);
-        // up to the marker from 2.5 m off, and E
-        var from = boot.TeaMarkerAt + new Vector3(0, 0, 2.5f);
-        boot.Player.PlaceAt(from, 180);
-        boot.Follow.yaw = 180;
-        for (int i = 0; i < 300 && !boot.AtTeaMarker; i++)
+        var door = System.Linq.Enumerable.FirstOrDefault(boot.Doors, d => d.destination == TeaParty.PlaceId);
+        Assert.IsNotNull(door, "a disc to the tea in the club room");
+        var to = door.at - boot.Player.transform.position;
+        boot.Follow.yaw = boot.Player.transform.eulerAngles.y;
+        for (int i = 0; i < 300 && boot.Destination != TeaParty.PlaceId; i++)
         {
-            var d = boot.TeaMarkerAt - boot.Player.transform.position;
-            var stick = Quaternion.Euler(0, -boot.Follow.yaw, 0) * new Vector3(d.x, 0, d.z).normalized;
+            to = door.at - boot.Player.transform.position;
+            var stick = Quaternion.Euler(0, -boot.Follow.yaw, 0) * new Vector3(to.x, 0, to.z).normalized;
             CampusBootstrap.VirtualStick = new Vector2(stick.x, stick.z);
             CampusBootstrap.VirtualRun = false;
             yield return null;
         }
         CampusBootstrap.VirtualStick = Vector2.zero;
-        Assert.IsTrue(boot.AtTeaMarker, "walked to the tea's marker");
-        Assert.AreEqual(CampusBootstrap.Act.ToTea, boot.Here);
-        boot.KeyDown = k => k == KeyCode.E;
-        yield return null;
-        boot.KeyDown = k => false;
-        yield return Until(() => boot.Place == CampusBootstrap.TeaPlace && !boot.Busy, 27000, "into the club room");
+        for (int i = 0; i < 20; i++) yield return null; // (time to read the prompt in the clip)
+        Assert.AreEqual(CampusBootstrap.Act.IntoRoom, boot.Here, "E by the tea's disc");
+        Assert.AreEqual("Make tea", boot.Prompt);
+        Assert.IsTrue(boot.Interact());
+        yield return Until(() => boot.Place == TeaParty.PlaceId && !boot.Busy, 27000, "at the tea");
         tea = boot.Tea;
         Assert.IsNotNull(tea);
         tea.KeyHeld = k => k == KeyCode.Space && space;
@@ -159,13 +160,14 @@ public class CampusTeaTest : CampusPlayModeTest
         Picture("result");
         Debug.Log($"CAMPUS tea: {tea.Round.score} points, rank {TeaRules.Rank(tea.Round.score)}");
 
-        // Esc: back to the campus by the marker
+        // Esc: back to the club room, by the tea's disc
         yield return Press(KeyCode.Escape);
-        yield return Until(() => boot.Place == CampusBootstrap.Campus && !boot.Busy, 27000, "back on the campus");
+        yield return Until(() => boot.Place == "03" && !boot.Busy, 27000, "back in the club room");
         Assert.IsNull(boot.Tea);
         Assert.IsTrue(boot.Follow.enabled);
         Assert.AreEqual(45, cam.fieldOfView, 0.01f);
-        Assert.Less(Vector3.Distance(boot.Player.transform.position, boot.TeaMarkerAt), 1f);
+        door = System.Linq.Enumerable.FirstOrDefault(boot.Doors, d => d.destination == TeaParty.PlaceId);
+        Assert.Less(Vector3.Distance(boot.Player.transform.position, door.outside), 0.5f, "back by the tea's disc");
         Assert.IsFalse(boot.Player.held);
         for (int i = 0; i < 30; i++) yield return null;
         clip.End();

@@ -14,7 +14,9 @@ the Unity version (the Unity project is this folder). The browser version is par
 reads the story's compiled scenarios, its index and the story sets from a hasu-web-reader checkout (`HASU_WEB_READER`,
 default the main checkout, which can lag: use a worktree off origin/main) and the asset store from the main checkout, and writes `data/campus/npcs.json` (each member's own lines
 where she stands) and `npcs-<cid>.json` (real exchanges between you and her, for each of The Buds' eight as the
-player: school scenes only, her own spot's places first). `--site` also copies them into that worktree's
+player: school scenes only, her own spot's places first; each marked `at` the outdoor campus place it happens at in
+the story, where it is one, and with `meet`, two of the pair's exchanges at each such place, for the Unity walk's
+meetings). `--site` also copies them into that worktree's
 `public/data/campus/` for the browser version: run it from a session in hasu-web-reader, not from here. Moved here
 from hasu-web-reader on 2026-12-22.
 
@@ -36,39 +38,81 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
    (git-ignored, never commit it). Without it the costumes load with their cloth as missing scripts.
 3. From this repo's root, with hasu-web-reader's dump (`data-inspect/ios-full`) and bundle index (`.inspect-tmp/ios_index.jsonl`):
    - `uv run tools/make_manifest.py` lists the bundles in `campus_manifest.json` for stage 38, eleven rooms,
-     the members' exported costumes, motions and both outdoor sets (493 groups, 7 MB). Run it again if you set
-     up before M15 so the walk can find the field stage and amphitheater props.
+     the members' exported costumes, motions, both outdoor sets, the council room, both halls, and M4's places: the
+     music halls' dated versions, the With×MEETS club room, lesson room and studio, and fifteen story sets (about 530
+     groups, 7 MB). Rerun all three setup commands after pulling a change that adds places.
    - `uv run --with numpy --with brotli python -I tools/make_collision.py`: each place's collision
-     mesh from our exports of stage 38 and the rooms → `Local/collision_NN.bin` (the game's own meshes are unreadable to
-     scripts)
+     mesh from our exports of stage 38, the rooms, both halls and M4's places → `Local/collision_<id>.bin` (the game's own
+     meshes are unreadable to scripts; missing GLBs in the local store are skipped with a warning)
    - `uv run --with pillow --with fonttools --with brotli python -I tools/make_ui_assets.py`: the
-     story's face icons as PNGs → `Local/charaicon/` (the store's are WebP, which Unity can't decode), Klee One as
-     a TTF → `Local/fonts/` (the store's is woff2, which Unity's FreeType can't open), the tea's story background as
-     a PNG → `Local/story_bg/` and its sound effects as Ogg Vorbis → `Local/sound/` (ffmpeg; the store's are WebM)
+     story's face icons as PNGs → `Local/charaicon/`, the costume and place thumbnails for the wardrobe's and the
+     places' cards as JPEGs → `Local/costume-thumb/`, `Local/room-thumb/` (the store's are WebP, which Unity can't decode), and the
+     site's web cuts of Klee One as TTFs → `Local/fonts/` (the store's are woff2, which Unity's FreeType can't open;
+     used only without the whole font, next). Run it again for the school hall, dorm hall and council room cards, and M4's places' cards.
+     It also writes the tea's story background as a PNG → `Local/story_bg/`, its card, and its sound effects as Ogg
+     Vorbis → `Local/sound/` (ffmpeg; the store's are WebM, which Unity can't play).
+   - `uv run --with UnityPy==1.25.4 python -I tools/make_game_fonts.py`: the game's own fonts, whole, from the client
+     APK (hasu-web-reader's `.inspect-tmp/llll-alfa/dl/*.apk`, or `--apk`) → `Local/fonts/`: Klee One SemiBold (the
+     message window), Poppins Medium and Noto Sans JP Medium (the HUD's UI faces).
 4. Open this folder in Unity, open `Assets/Campus/Campus.unity` (or menu **Campus ▸ Make the scene**), press Play.
 
 **Controls**: WASD or the arrow keys (keys run, Shift walks), drag with a mouse button to turn the view, the wheel zooms.
 Near a member, **E** (or the Talk button) talks to her; Space, Enter or a click for her next line, Esc or Bye to close.
-**M** (or a click on the minimap) opens the whole map; **C** (or Characters) picks who you walk as. **P**: the places
-(the campus and the rooms). In her own room, E by her wardrobe (or F anywhere in it, for now): her outfits. In a list,
-the arrow keys and Enter, or a click; Esc closes it.
+**M** (or a click on the minimap) opens the whole map; **C** (or Characters) picks who you walk as; **B** (or the
+Crowd pill on the campus) toggles The Buds' crowd on the gate road. **P**: the places (the season / date at the top,
+the campus, M4's places in the season's version, the rooms and the halls). **T**: the season / date (which versions of
+the music halls and the story's sets load; the campus stays December). **K** (or a click on the clock chip below the minimap): the time of day (the 48-minute
+auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume). In her own room, E by her wardrobe (or F
+anywhere in it, for now): her outfits. In a list, the arrow keys and Enter, or a click; Esc closes it.
+
+**Walking indoors**. From the main gate, follow the road and go around the right side of the concert stage.
+Climb the steps behind it and face the school. Use **E** or click the prompt at the glass doors.
+
+- **Right doors · School hall** — Walk along the hall to the door on the left marked 生徒会室, beside the noticeboard and desk.
+- **Left doors · Dorm hall** — Follow the red carpet past the labelled doors to the eleven members' rooms.
+- **Going back** — Step up to the room door and press **E**. Follow the hall to the stairs and press **E** again to get outside.
+  **P** still offers direct travel, including both halls.
+- **M4's doors** — Coloured discs on the floor: on the campus, the two music halls and the club room (on the lit
+  campus's edge towards each building) and the story's gate and courtyard; in the school hall, the hall, the classroom and
+  the rooftop; in the dorm hall, the lounge and the bath; in the club room, the lesson room, the studio and the story's
+  club and lesson rooms. A white disc goes back.
+
+Stage 38 has no dorm building. The [connections between the game's sets](docs/data-not-from-the-dump.md) are ours.
 
 **Bloom Garden Party** is on the running track opposite the gym, on the left of the full map. Walk up to a runway
 or onto the red deck. Press **E** to close the curtain, again to reveal the gold staircase, and
 once more to restore the floral opening. The short steps beside each round end lead onto the deck. Come back in
 front of the curtain to change sets. This stage is [an approved addition from the film](docs/data-not-from-the-dump.md).
 
-**Hikari no Naka de Hana Saite** is at the open-air theater in the lower left of the map. Walk down the
-terraces and up the two low steps to the round deck. Its cherry blossoms, speakers and warm lighting are
-[an approved arrangement](docs/data-not-from-the-dump.md) on the existing campus. Run
-`uv run tools/make_manifest.py` again if you still see the bare stage.
-
-**Tea in the club room** (M10a): the light-blue marker across the road from the room marker (or P, "Club room: tea").
-Hold **Space** to pour, let go to stop at the order's mark, **A/D** to pick who to serve, **Space** to serve; six cups
-make a round, **Space** again or **Esc** back to the campus. Its club room, props, motions, sounds and cameras are the
-story's (104-ep13-part11, where Kaho brews Kozue a cup); its rules are
+**Tea in the club room** (M10a): in the club room (its campus door, or P), the green disc "Make tea" on the right (or P,
+"Tea in the club room"). Hold **Space** to pour, let go to stop at the order's mark, **A/D** to pick who to serve,
+**Space** to serve; six cups make a round, **Space** again or **Esc** back to the club room. Its club room, props,
+motions, sounds, cameras and light are the story's (104-ep13-part11, where Kaho brews Kozue a cup); its rules are
 [borrowed from two open-source games](docs/data-not-from-the-dump.md). Run `uv run tools/make_manifest.py` and
-`tools/make_ui_assets.py` again for its bundles, the sky behind it and its sounds.
+`tools/make_ui_assets.py` again for its bundles, its sky, its card and its sounds.
+
+**Hikari no Naka de Hana Saite** is at the open-air theater in the lower left of the map. Walk down the
+terraces towards the round deck. On the first terrace, front steps or deck, press **E** or click
+**Start performance**. The camera follows the song from the terraces to overhead shots, pulls back through
+the blue flowers and moves up among the floating pictures. Drag to turn or scroll to zoom. After you let go,
+your adjustment eases away and the camera continues on cue. **Esc** or **Leave** restores the walk and its lens.
+The performance is an empty-stage reconstruction. There’s no Hikari dance recording in the archive.
+The camera follows [cuts and background motion](docs/campus-roadmap.md#m16--hikari-no-naka-de-hana-saite-music-and-lights-35-53)
+from the supplied movie through the amphitheater and the light field. The floating frames that appear during
+the gold wave have their own 3D sets. The ending follows the stars, 25 framed views and the sunrise lookout.
+
+Put the 4:48 recording in `Local/hikari.ogg` (Ogg Vorbis) or `~/.cache/hasu-campus/hikari.ogg` to share it
+across worktrees. The project copy takes precedence. A different edit may move the cues off the music.
+Without the song the walk stays usable and the button explains what is missing.
+
+Optional, for the supplied 1080p cut only, with ffmpeg on PATH:
+
+    uv run --with numpy --with pillow python -I tools/hikari_credits.py /path/to/movie.mkv
+
+This writes the monochrome credit lettering and end marks to `Local/hikari-credits/`. The camera centers
+each framed view if those files are absent. The old `hikari-screens` movie clips are no longer used.
+
+If the prompt is missing, run `uv run tools/make_manifest.py` again. Keep all media out of Git and public clips.
 
 ## What's in it (2026-12-22)
 
@@ -85,18 +129,50 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   so each loop jumped back at its seam (the run's by 9 times a normal frame's pose change), the walk surged over her
   feet as its travel was taken out evenly, and the run went 1.53 m/s. The game's MagicaCloth on her uniform; a
   CharacterController (0.3 m steps) and a follow camera.
-- The Buds' other members standing in their uniforms and standing motions at the browser's spots
-  (`data/campus/npcs.json`), each on the nearest open floor, built when you come within 48 m of her spot and
-  freed (her costume's bundles unloaded) past 70 m, one at a time (`campusStage.ts` NEAR and FAR; 32 and 48 m on
-  phones).
+- The Buds' other members in their uniforms, starting at the browser's spots (`data/campus/npcs.json`) and walking
+  between places on a 4-slot school day (M6, `CampusNavMesh`, `CampusSchedule`, `CampusLiving`; composed, approved,
+  `docs/data-not-from-the-dump.md`). A NavMesh is built at run time from stage 38's collision mesh and the outdoor
+  stages' colliders (`NavMeshBuilder.UpdateNavMeshDataAsync`, Unity's built-in AI module: no package), while the
+  loading screen is up; it's taken down while she's in a room. The day runs 48 minutes: Morning, Lunch, After school and
+  Night, 12 minutes each, as the longest trip between two slots' spots is 196 m on the NavMesh (338 s at the walk's
+  0.58 m/s) and each slot gives at least as long again there. **K** or the clock chip under the minimap pins a slot or
+  pauses it. Members near you walk to their next spot on the same story walk as you (`mot_00_40420@l`) with a
+  CharacterController, at the walk's own speed on their body; those not built move along their paths at 0.58 m/s, so
+  the minimap and building them near you follow them. One blocked twice near her spot (or four times anywhere) stops
+  there until her next goal.
+- Meetings: each slot pairs the members up at a campus place where the story has exchanges between the two of them.
+  Two built members within 2.6 m stop, face each other and go through one of their exchanges from where they are (the
+  background or 3D set its lines are at in the story: `data/campus/npcs-<cid>.json`'s `at` and `meet`, from
+  `tools/make_campus_npcs.py`), else one of theirs from elsewhere at school (the log says which); a line every 3.2 s,
+  then 45 s before either chats again, overheard in a chip at the bottom when you're within 10 m. Talking to either ends
+  it, and the other walks on. The day waits while Hikari is performed (members stop where they are).
+- Far members cost less: past 18 m (12 m on phones) their MagicaCloth is off and their helper bones and face shapes
+  update every 2nd frame, every 4th past 35 m (each threshold with 1.5 m either way before it switches back; the face
+  rig follows the body every frame). Members are built within 48 m and freed past 70 m, one at a time
+  (`campusStage.ts` NEAR and FAR; 32 and 48 m on phones).
 - Talking (`CampusHud`, `CampusTalks`): within 2.4 m of a member, Talk; she turns to you and the camera looks at her
   over your shoulder (`TALK_VIEW`), and her next talk (kept in PlayerPrefs) shows in the story's message window:
   `[name]` over the line, white Klee One with a thin black outline, the reader's English under it, then "Read this
   scene" (the reader on the site at that line) and Bye. Walking as someone with a `data/campus/npcs-<cid>.json`,
   the talks come from it (exchanges between the two of you, each line's speaker named); else from `npcs.json`.
-- The font: Klee One SemiBold, the game's (the store's `story/novel/KleeOne-SemiBold-message.woff2` as a TTF in
-  `Local/fonts/`, opened at run time as a dynamic SDF font with UI Toolkit's `FontAsset.CreateFontAsset(path, …)`;
-  never in the project); a Japanese system font (Hiragino) without it.
+- The fonts are the game's own, from the APK's built-in data (`resources.assets`, where each TextMeshPro font's
+  source `Font` ships whole; `tools/make_game_fonts.py` → `Local/fonts/`, opened at run time as dynamic SDF fonts; never
+  in the project). The message line and name: Klee One SemiBold, whole (the game's `KleeOne-SemiBold SDF`; without it
+  the site's web cut of it, else Hiragino). The message window is TextMeshPro, as the game's (#16): a `1920 × 1080` `Expand` uGUI canvas
+  on the camera, the line at 52 with the game's line spacing −26 (TextMeshPro's own units, as `StoryUIWindow`'s
+  `Message` has it), and the game's `SDF_ADV` outline (face dilate 0.2, black outline 0.2: the white glyph at its
+  true weight, the black 0.05 em outside it, as the game's 32 pt / 4 px atlas gives; ours samples 64 pt / 8 px, the
+  same ratio). Its English, hint and buttons, and the rest of the HUD (labels, buttons, menus, the clock chip, the
+  crowd pill, the map's labels, the picture cards; their Japanese names stay in Klee One), are Poppins Medium, the game's Latin UI face for its labels and
+  buttons (`Poppins-Medium SDF`: `OkLabel`, `TextOk`, `TitleText`, `CancelLabel`), falling back on Noto Sans JP Medium,
+  its Japanese UI face (`NotoSansJP-Medium SDF`, whose own fallback in the game is Poppins Medium), for kana and
+  symbols Poppins lacks. Klee One falls back on Noto Sans JP Medium too, but the whole font has every character of
+  `data/campus/` (2026-12-25), so the log names any character of the message window that falls back (`font: … has
+  no U+…`). Without the game's fonts the UI Toolkit HUD takes Helvetica Neue Medium from the system and the message
+  window's English and buttons the first system UI face (the Mac's Helvetica Neue opens there as its Regular). The rest of the HUD is UI Toolkit (`FontAsset.CreateFontAsset(path, …)`). TextMeshPro's Essential
+  Resources (its settings and SDF shaders, Unity's package content under the Unity Companion License, Liberation Sans
+  under the OFL: no game data) are committed in `Assets/TextMesh Pro/`; **Campus ▸ Import TMP Essentials**
+  (`-executeMethod HasuCampus.CampusSceneSetup.ImportTmpEssentials`) brings them back from the package if they go.
 - The minimap (`CampusMap`): the campus drawn once from straight above (orthographic, the gate at the bottom, the
   browser's square), 90 m round her, her arrow, the members as the story's face icons in their colours.
 - A character menu: walk as any of The Buds' eight in her series-1006 uniform; she takes your place, and whoever you
@@ -121,7 +197,7 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
 
 - The members' rooms (M3, `CampusRooms`): the eleven With×MEETS rooms (livelocations 06 花帆 … 34 セラス), each its
   own place: going in unloads stage 38's scene and the bundles only it uses (and frees the members), coming out
-  unloads the room and puts her back where she left the campus. In a room she starts where the member stands in its
+  unloads the room and returns her to the hall. In a room she starts where the member stands in its
   streams (the origin, facing the stream's camera), the camera on that side: the rooms are closed boxes drawn from
   inside, so a room has a second, one-sided collider that stops the camera only at faces looking at it, leaving it
   outside the front wall as the stream's camera is.
@@ -131,16 +207,21 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   the one picked (the gaits are humanoid, so they play on any costume; their speeds are measured again on the new
   body), the old costume's bundles unloaded.
 
-- The way in (the user's pick, 2026-12-23; composed, `docs/data-not-from-the-dump.md`): a pink marker on the floor just
-  inside the main gate, beside where you start; by it, E takes her into her own room. The room's door, in its left wall,
-  takes her back to the marker. P lists every place.
+- **Student council room (生徒会室)**. The
+  [room at warm dusk](docs/campus-roadmap.md#m4-more-places-and-seasons-4) uses the story's furniture
+  and reads its layout from hasu-web-reader's `public/data/scenarios/103-ep12-part7.json`.
 - A wardrobe in every room: Megumi's and Izumi's named in their scenes; the other nine spots picked by eye with the user
   (2026-12-23): by the clothes or clothes furniture Ginko's, Hime's, Kosuzu's, Tsuzuri's, Kozue's and Rurino's rooms show,
   and by the bed or shelves in Ceras's, Kaho's and Sayaka's, which show none.
+- The Buds' crowd on the gate road (`CampusCrowd`, M7 #7): reads `live/crowd/3d_stage_38_audience.json` at run time from
+  `AssetStore.Root` and clones Stage 38's 7 base character Animators with two URP instanced shaders
+  (`HasuCampus/AudienceBody` and `HasuCampus/AudiencePenlight`). Kept off while roaming (and off by default on phones even
+  during performances), zero colliders (walk-through), toggled with **B** or the top-right Crowd pill. Hooks for the
+  Stage 38 performance (#34: `SetPerformanceActive`, `SetBodyColor`, `SetPenlightColors`, `TriggerAnimation`) are in
+  place; nothing calls them yet, so the crowd plays its controller's default state in the venue's own colours.
 
 Not yet: touch controls,
-the show's lighting (its timeline's own tracks don't load). The message window can't set the game's line spacing (−26:
-UI Toolkit 2022 has no line height), so two-line lines sit a little further apart (#16).
+the show's lighting (its timeline's own tracks don't load).
 
 ## Renderer settings: the game's Fes×LIVE pipeline
 
@@ -219,8 +300,12 @@ logs a warning. A run from a Claude session sees this, because the Metal compile
 `Assets/Campus/Tests/CampusWalkTest.cs` drives her with a scripted stick and writes pictures to `out/`;
 `CampusParityTest.cs` checks the minimap, a talk with Ginko (the prompt, her turning, the window, the camera back),
 the character menu and walking as Sayaka, and members freed far away. With `CAMPUS_HUD_SHOTS=1` its pictures include
-the HUD (its panel drawn into a texture): run that from Terminal.app, as the HUD's shaders (UI Toolkit's, the SDF text)
-can't compile in a Claude session, and drawing them uncompiled crashed Metal.
+the HUD (its panel drawn into a texture, and the message window's TextMeshPro canvas drawn by the camera): run that
+from Terminal.app, as the HUD's shaders (UI Toolkit's, the SDF text) can't compile in a Claude session, and drawing them
+uncompiled crashed Metal. With it, the talk's picture is taken again without the message canvas
+(`out/unity_talk_no_text.png`), and the Japanese line's box must differ by white glyphs and a black outline: a
+TextMeshPro shader Metal couldn't compile (a cold cache: run it once from Terminal.app) draws nothing there and fails.
+Without it the message window isn't drawn, and its check takes the window's laid-out height.
 `CampusRoomsTest.cs` plays Izumi into every room and back (a wide view, a view from straight above and her in each),
 then in her own room to her clothes, the wardrobe's list, another outfit, walking and running in it. Run Unity
 through `tools/run_unity.mjs`: it waits for the Mac's heavy lock (`scripts/heavy_lock.mjs`: one heavy job at a time,
@@ -235,11 +320,39 @@ Unity or headless Chrome, across every session and agent), then runs this projec
 screen and barrier, climbs to the landing and visits a room. Its views are `out/unity_stage_*.png`.
 `CampusHikariStageTest` records the `hikari` clip, checks the blossoms, lighting and speaker colliders, walks
 from the terraces to the center of the deck and visits a room. Its pictures are `out/unity_hikari*.png`.
-`CampusTeaTest` walks to the tea's marker, plays a round (a perfect cup and its guest drinking, a spilled one, four
-more), checks the result and the best score, and goes back to the campus; it records the `tea` clip and writes
-`out/unity_tea_*.png`. The tea's rules have EditMode tests of their numbers (`Tests/EditMode/TeaRulesTest.cs`:
-`-testPlatform EditMode`). Omit
+`CampusPerformanceTest` tests the audio sample clock separately and uses a fixed clock for the silent
+`hikari-performance` clip, skipping between the opening, reveal, gold wave,
+gallery, overhead turns, sunrise and return. It disables the private
+lettering and renders the gallery from the miniature sets.
+`CampusCrowdTest` checks the default-off roaming state, toggles The Buds' crowd via `B`, verifies animated rigs,
+records `out/unity_crowd_off.png`, `out/unity_crowd_on.png` and the 90-frame `crowd-off` and `crowd` clips (one path, before and after), walks straight through a
+dense crowd cluster (zero colliders), checks the desktop/mobile performance truth table and verifies a room round-trip.
+`CampusLivingTest` checks the NavMesh at the gate, the courtyard, the 2nd music hall and the gym, measures every trip of
+the day on it (the slot must be at least twice the longest at 0.58 m/s), checks that a meeting's exchange comes from
+where it is, the clock and the **K** picker, Ginko walking to lunch on her NavMesh path while Hime, not built, moves
+along hers, Ginko meeting someone where the story has an exchange of theirs and that exchange with the overheard chip,
+talking to Ginko ending it with her partner walking on, the LOD levels, and the NavMesh going in a room, coming back
+and being freed with the walk. It writes `out/unity_m6_walking.png`, `out/unity_m6_meeting.png` and the `m6-living`
+clip.
+`CampusPlacesTest` (M4) goes through every new door: the school's entrance, then from its hall into the hall, the
+classroom and the rooftop and back; the dorm hall's lounge and bath; a run across the courtyard to the 1st music hall's
+disc, the season changed inside both halls (December's 22 becoming October's 18; October's 37 becoming March's 39); the
+club room to the lesson room and the story's club room; the story's gate and courtyard. It records the `m4-places` clip
+and checks stage 38 keeps its snow and every scene and bundle goes when she leaves. `EveryPlaceLoads` loads every M4
+place in every version the seasons pick and checks she's on its floor with a way out: `out/unity_m4_place_<id>.png`,
+the campus discs from above (`unity_m4_door_<to>.png`), the halls' new doors (`unity_m4_hall_door_<to>.png`) and all of
+the campus's on a map (`unity_m4_doors_map.png`). The halls' shaders are new to the Metal cache: run it once from
+Terminal.app before trusting their pictures from a Claude session (magenta there is the cache, not the place).
+`CampusTeaTest` (M10a) goes into the club room, to its "Make tea" disc, plays a round (a perfect cup and its guest
+drinking, a spilled one, four more), checks the result and the best score (the user's own kept), and goes back to the
+club room by the disc: the `tea` clip and `out/unity_tea_*.png`. The tea's rules have EditMode tests of their numbers
+(`Tests/EditMode/TeaRulesTest.cs`: `-testPlatform EditMode`). Omit
 `-testFilter CampusWalkTest` above to run all the play-mode tests together.
+
+`CampusCouncilTest` walks from spawn around the stage to the glass doors, through the school hall to the
+council room and back. It checks all eleven dorm door prompts, a visit to Kaho's room, the stair exits, direct
+travel and failed scene cleanup. Set `CAMPUS_HUD_SHOTS=1` on the Unity run for the labels and prompts.
+Run `uv run python -I tools/make_clip.py council dorm` to join the frames in `out/clips/`.
 
 `CampusWalkTest` also checks the sky. The test fails if stage 38 has no sky dome, if the sky fell back to its stand-in, if more than
 0.2% of any of its pictures is the error shader's magenta, or if one colour covers more than 95% of one (nothing
@@ -262,9 +375,11 @@ session's Unity had started, in that session's sandbox, and fail to write this p
 between `Begin` and `End` as JPEGs in `out/clips/<name>/`, at the tests' 30 frames a second of game time, with the HUD
 over them when `CAMPUS_HUD_SHOTS=1`. It leaves out frames the camera drew elsewhere, and any while its `pause` holds (a
 place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg. The tests
-record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `wardrobe` and `door-marker` (CampusRoomsTest)
-and `hikari` (CampusHikariStageTest). A
-new visible change records its own. Upload the MP4 to the docs bucket and link it in the PR, like the pictures.
+record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
+`council` and `dorm` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest),
+`crowd-off` and `crowd` (CampusCrowdTest), `m6-living` (CampusLivingTest), `m4-places` (CampusPlacesTest) and `tea`
+(CampusTeaTest).
+A new visible change records its own. Upload the MP4 to the docs bucket and link it in the PR, like the pictures.
 
 A Unity project opens in one process at a time: working in another worktree, give it its own copy (its `Library/`
 can be copied from here with `rsync -a` to skip the first import, and `Assets/MagicaCloth2/` copied too). If a batch

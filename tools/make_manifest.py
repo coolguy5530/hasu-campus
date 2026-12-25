@@ -6,8 +6,8 @@ never from the project. This lists, for each asset the campus needs, its bundle 
 .inspect-tmp/ios_index.jsonl in the main checkout): stage 38, the members' With×MEETS rooms (ROOMS, as
 src/characters/room.ts; CampusRooms.cs), every exported costume of the members who have a room or are on the campus
 (hasu-web-reader's public/data/live_costumes.json, the wardrobe's list; their winter uniforms with loafers, series 1006, are the campus's,
-as the browser's campusCostume), the story motions for standing, walking and running (and the run-out CampusFaceTest holds), each member's standing motion
-from this repo's data/campus/npcs.json, and the club room's tea (TeaParty: its set, props, motions and Kozue). The 2-byte prefix the game adds is stripped when Unity loads them.
+as the browser's campusCostume), the story motions for standing, walking and running (and the run-out CampusFaceTest holds), and each member's standing motion
+from this repo's data/campus/npcs.json. The 2-byte prefix the game adds is stripped when Unity loads them.
 
 Usage: uv run tools/make_manifest.py
 """
@@ -35,6 +35,17 @@ SCENE = "Assets/school-resources/AssetBundles/Live/3d/Scenes/3d_stage_{}.unity"
 # the members' own rooms (livelocations NN 名前自室) and whose they are: CampusRooms.cs
 ROOMS = {"06": 1031, "09": 1032, "10": 1022, "11": 1021, "12": 1023, "15": 1033, "27": 1041, "28": 1043, "29": 1042,
          "32": 1051, "34": 1052}
+# M4: dated 1st & 2nd music halls (01/18/19/22/25, 26/31/33/35/37/39) and With×MEETS club/lesson/studio rooms (03/07/24)
+EXTRA_STAGES = ["01", "18", "19", "22", "25", "26", "31", "33", "35", "37", "39", "03", "07", "24"]
+# M4: story 3D sets (prefab bundles) behind campus & hub doors (CampusPlaces.cs, CampusDoors.cs)
+STORY_SETS = [
+    "ppadv141_hall", "ppadv161_classroom", "ppadv169_rooftop_night",
+    "ppadv101_clubroom", "ppadv131_lessonroom",
+    "ppadv171_lounge", "ppadv180_lounge_night", "ppadv111_bath",
+    "ppadv164_schoolgate_spring", "ppadv165_schoolgate_normal", "ppadv166_schoolgate_snow_night",
+    "ppadv167_schoolgate_event_10512",
+    "ppadv139_courtyard", "ppadv153_courtyard_evening", "ppadv154_courtyard_night", "ppadv157_courtyard_snow",
+]
 # standing (通常立ち), the walk (Kaho's 歩く loop) and the run (走る loop), and the run-out (前に走り出る) CampusFaceTest
 # holds for its comparison with the browser
 MOTIONS = ["mot_00_00010", "mot_00_40420", "mot_00_01280", "mot_00_40002"]
@@ -42,6 +53,8 @@ MOTIONS = ["mot_00_00010", "mot_00_40420", "mot_00_01280", "mot_00_40002"]
 TEA_MOTIONS = ["mot_00_06190", "mot_00_06191", "mot_00_06200", "mot_00_06201", "mot_00_20011", "mot_00_22850"]
 # its set and props come from the scene itself, as TeaParty reads it: every prop and hand prop up to that turn's end
 TEA_SCENE, TEA_TURN = "104-ep13-part11", 4
+# and its guests beyond the campus's: Kozue, as the scene has her
+TEA_GUESTS = [1021]
 
 
 def tea_props() -> list[str]:
@@ -53,8 +66,6 @@ def tea_props() -> list[str]:
             if e.get("type") in ("prop_show", "char_item") and e.get("id"):
                 ids.append(e["id"])
     return list(dict.fromkeys(ids))
-# and its guests beyond the campus's: Kozue, as the scene has her
-TEA_GUESTS = [1021]
 
 
 def costume(cid: int) -> str:
@@ -91,7 +102,8 @@ def main():
     catalog = json.loads((MAIN / "public" / "data" / "live_costumes.json").read_text(encoding="utf-8"))
     wears = set(cids) | set(ROOMS.values())
     wardrobe = [c["id"] for c in catalog["costumes"] if c["exported"] and c["characterId"] in wears]
-    wanted = [(f"3d_stage_{n}", SCENE.format(n)) for n in ["38", *ROOMS]]
+    wanted = [(f"3d_stage_{n}", SCENE.format(n)) for n in ["38", *ROOMS, *EXTRA_STAGES]]
+    wanted += [(s, s) for s in STORY_SETS]
     wanted += [(c, c) for c in dict.fromkeys([costume(c) for c in cids + TEA_GUESTS] + wardrobe)]
     wanted += [(m, m) for m in dict.fromkeys(MOTIONS + TEA_MOTIONS + [n["idle"] for n in npcs["npcs"]])]
     wanted += [(p, p) for p in tea_props()]
@@ -99,7 +111,14 @@ def main():
     wanted += [(asset, asset) for asset in ("__curtain_anm.fbx", "ppadv089_flower")]
     # The amphitheater is part of Stage 38. Only its decorations come from other bundles.
     wanted += [(asset, asset) for asset in ("__sc_bg033_sakura.fbx", "__sc_bg033_sakura.mat",
-                                           "__speaker_set.fbx", "__moivngspot2501_001.fbx")]
+                                           "__speaker_set.fbx", "__moivngspot2501_001.fbx",
+                                           "__sc_bg039_props_flower.mat")]
+    # M4. 043 is the empty room, 053 its door. Load the originals as textures in Unity.
+    wanted += [(asset, asset) for asset in ("story_bg_image_043", "story_bg_image_053",
+                                           "ppadv078_seitokaitable", "ppadv079_seitokaichair",
+                                           "ppadv084_cookiebox", "ppadv085_tablet")]
+    # Walk from the two pairs of school doors through the story's actual corridors.
+    wanted += [(asset, asset) for asset in ("ppadv148_schoolhouse_hallway2f", "ppadv190_corridor_dorm")]
     groups = []
     for name, container in wanted:
         main_file = by_container.get(container)

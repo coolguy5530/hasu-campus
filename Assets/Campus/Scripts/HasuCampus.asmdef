@@ -1,6 +1,6 @@
 {
     "name": "HasuCampus",
-    "references": ["Core", "UnityEngine.UI"],
+    "references": ["Core", "UnityEngine.UI", "Unity.TextMeshPro"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

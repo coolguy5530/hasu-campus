@@ -23,6 +23,8 @@ namespace HasuCampus
     public sealed class TeaParty : MonoBehaviour
     {
         public const string Slug = "104-ep13-part11";
+        /// <summary>Its place's id (CampusPlaces), reached from the club room (CampusDoors).</summary>
+        public const string PlaceId = "tea";
         const int Turn = 4;
         const string Kaho = "花帆", Kozue = "梢", Ginko = "吟子";
         const string Pour = "mot_00_06190", Finish = "mot_00_06191", Hold = "mot_00_06200", Serve = "mot_00_06201";

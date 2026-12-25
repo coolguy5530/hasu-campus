@@ -14,10 +14,12 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M1 | v1: the campus at night, walking and running, the members you meet, their story lines, minimap | in beta (2026-12-22, `agents/campus-walk`) | PR hasu-web-reader#418 |
 | M2 | Play as anyone: a character menu; talks become real exchanges between you and her | in progress (pair talks done 2026-12-22; Unity character menu done 2026-12-23; the browser's menu left) | #9 |
 | M3 | Rooms and wardrobe: each member's room to walk into; her wardrobe opens the costume changer | done in Unity (2026-12-23): rooms, the way in and out, a wardrobe in all 11; the browser's rooms not started | #10 |
-| M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | planned **(ask: door table)** | #4 |
+| M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | Unity walk (2026-12-25, `m4-places-seasons`): doors from #54's halls, the campus and the club room; the halls and story sets by season / date; the browser's not started | #4 |
+| M4 | Student council room (生徒会室) at warm dusk | Unity walk (2026-12-24) | #33 |
+| M3/M4 | Walk through the school entrances and along the corridors to all twelve rooms | Unity walk (2026-12-24) | #52 |
 | M5 | Lines with their motions and expressions | planned | #3 |
-| M6 | A living campus: members walking on a day's schedule | idea **(ask: schedule)** | #5 |
-| M7 | Performances on the campus; The Buds' crowd | idea **(ask)** | #6, #7 |
+| M6 | A living campus: members walking on a day's schedule | Unity walk (2026-12-25, #50): NavMesh walking on a 4-slot, 48-minute school day, pair meetings with the story's exchanges at that place, LOD; the browser's version not yet (it needs the new `data/campus/` copied over from a hasu-web-reader session) | #5 |
+| M7 | Performances on the campus; The Buds' crowd | in progress: The Buds' crowd (#7, Unity `CampusCrowd`: off while roaming, `B`/HUD opt-in, walk-through, off by default on phones; user's decisions 2026-12-25); performances (#6 / #34) left, which will call its performance hook | #6, #7 |
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
 | M10 | Minigames from the story: brewing tea, fishing, carrying boxes, rafting, where the story has them | in progress: tea in Unity (2026-12-24, its rows approved; the groundwork with it); boxes, fishing, rafting scoped, rules borrowed **(ask: each game's rules row)** | #12 (#36–#40) |
 | M11 | The rhythm game on a stage, the live behind the notes (flagship) | idea **(ask)**; charts to decode first | #13 |
@@ -25,6 +27,107 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23) | #14 |
 | M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23) | #19 |
 | M15 | Hikari no Naka de Hana Saite at the outdoor amphitheater | Unity walk (2026-12-24) | #28 |
+| M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), full-length empty stage, 3D gallery and camera fit to movie motion (2026-12-25) | #35, #53 |
+| M17 | Start recorded Fes×LIVE performances at their own walkable stages | scoped (2026-12-24), The Buds first | #34 |
+
+## M17 — Walk to a Fes×LIVE and start it there (#34)
+
+Follow-up to M7 (#6) and M16. Walk to the stage, press **Start performance** with E or the HUD and pick the show
+and song where a venue has several. Leave or finish to return to the same spot in the same clothes. Keep With×MEETS,
+the roadside crowd (#7) and rhythm scoring (#13) separate.
+
+Checked against hasu-web-reader on 2026-12-24. Its `public/data/live_index.json` lists 26 concerts and three
+Fes×ReC screenings. Twenty concerts have recorded movement (15 MRS, five ALST), spanning 16 stage IDs.
+All 1,272 chunks listed in `public/assets/live/fes-*/index.json` and all 20 `audio.m4a` files were present
+locally. The two 2023-10-30 recordings themselves have gaps. The six earlier concerts lack motion recordings.
+
+| Venue in the viewer | Stage IDs and concert dates (YYYYMMDD, -2 for part two) |
+| --- | --- |
+| School steps | 38 → 20251228 |
+| 八重咲ステージ | 26 → 20240328, 20241028, 20241028-2, 20250330 · 33 → 20250430 · 35 → 20250629 · 37 → 20251031 · 39 → 20260330 |
+| 音楽堂 | 19 → 20231030 · 18 → 20231030-2 · 22 → 20231228 · 25 → 20240229 |
+| Dome | 30 → 20250126, 20250126-2 |
+| Kanazawa Castle Park, library, Mt. Utatsu, station, beach | 21 → 20231129 · 23 → 20240131 · 04 → 20240429 · 02 → 20240731 · 36 → 20250829 |
+
+The earlier archive entries have location ID 0. Carry over the viewer's provenance, especially the second
+October 2023 recording, whose timeline names missing Stage 20 and whose viewer uses 18.
+
+| Lighting available | Concerts | Unity plan |
+| --- | --- | --- |
+| Original show timelines | 竜胆祭 (37, 14), The Buds after Snowmelt (38, 13), Bloom Garden Party (39, 21) | Prove one song at the stage by the school steps first. Add the two dated hall sets with M4 (#4). Stage 39 is distinct from the field stage in M14. |
+| Partial stand-ins in the browser | 103期3月度, AUTUMN LINKED CARNIVAL part 2, 撫子祭 | Check each borrowed cue and ask before adopting it in Unity. Label missing lighting. |
+| Venue materials only | 14 concerts | Use the venue's own materials, tell the player where song lighting is missing and preserve known motion gaps. |
+
+Use the recordings' venue and time offsets. The character motion comes from the streams, while the surviving
+timelines drive cameras and scenery. See the site's `docs/live-viewer.md`, `src/live/motion.ts`, `LiveStage.ts`,
+`liveVenue.ts`, `stageLighting.ts`, `dmx.ts` and the per-concert renderer and DMX exports. Unity needs playback
+of the recorded poses, faces, props, camera and lighting cues, including the game tracks missing their scripts
+(M12 below). Check a song against its recording at fixed times, including audio sync and the return to walking.
+Add walkable access for the other venues in stages. Any invented entrance or relocation needs approval.
+
+## M16 — Hikari no Naka de Hana Saite, music and lights (#35, #53)
+
+At M15, press E on the deck, steps or first audience terrace. Drag and scroll to move the camera
+during a shot. It eases back onto the song’s camera path. Leave or Esc returns to the walk.
+
+- The supplied movie aligns with the local 4:48 recording at 1:10:06.241 in 23 audio windows. All times
+  below are relative to that recording. Camera poses, focal lengths and the sets are estimates.
+- `HikariCamera` uses the supplied cut’s 24000/1001 fps presentation times. The first frame after the audio
+  origin is at 1:10:06.244. The timestamp calculation matches the first 2,830 video frames to the millisecond.
+  Each shot has its own curves for orbit, tilt, distance, lens, bank, focus height and lateral movement.
+  The camera interpolates between keys at playback speed. The main cuts include overhead at 0:03.339,
+  audience at 0:07.886 and the low angle at 0:22.233.
+- To fit motion, track background features between consecutive frames with pyramidal Lucas–Kanade,
+  dropping points that do not track back to the original position and separating the gallery from the
+  dancers and flowers. The pan from 1:42.397 to 1:45.400 uses the frame borders and the slope and height
+  of the gold horizon. Between 1:43.898 and 1:44.148 the frames travel about 60 px right and 14 px up
+  in a 576 × 324 picture. `CampusPerformanceTest` checks that movement and the clockwise overhead turns at
+  1:39.185 (20.9°) and 1:45.400 (97.7°). The two rotating floor patterns in the first overhead shot
+  move in opposite directions relative to the deck. Their mean angular displacement gives the camera
+  turn, with the remaining motion applied to the two patterns separately. The camera pose is less
+  constrained where performers hide the set.
+- At 0:25.68 the view dissolves to `HikariField`. Both views share the same projection. The replacement
+  floor uses the same 18 vertices around the rim of the campus deck, 4.4991 m from the center. Stage
+  39’s flower texture lights the rosette on the floor. Blue buds open into gold cups in waves from
+  1:08 to 1:17. The camera pulls out, banks toward the stage and moves up through the gallery.
+- `HikariScreens` hangs frames in three arcs from 1:09.75 to 1:55.48. During the orbit from 1:15.161
+  to 1:23.878, the same views complete the far side of the circle. Their pictures come from an
+  isolated camera visiting 25 miniature sets in `HikariMemories`. Each has its own framing, with a
+  higher-resolution render for the single views at 2:07.5–4:18.75. These are approximations of the
+  settings in the credit pictures, without people. The gallery works with just the local song.
+- `HikariView` optionally scrolls the local lettering (README) at 550 pixels per 96 movie frames.
+  The stars drift down behind the type. The view dissolves into the stationary 3D lookout at 4:35.5
+  and fades to black at 4:41.92. The supplied
+  movie, soundtrack, lettering and comparison renders stay private.
+
+The three cards titled 光の中で花咲いて have the usual acquisition music. No matching song turned up in the
+236 song entries and banks, 114 live music rows, 48 surviving timelines or the available live recordings.
+The [approved arrangement](data-not-from-the-dump.md) covers a spectator view. There is no recorded Hikari
+dance to play. Adding performers would need a motion source and a separate decision.
+
+## M6 — A living campus (#5)
+
+Approved for the Unity walk ([data-not-from-the-dump.md](data-not-from-the-dump.md)): a 4-slot school day with an
+accelerated cycle and a manual override (2026-12-24, as recorded in #50); slots longer than the longest trip and as long
+again there, and each meeting's exchange from where it is in the story (the user, 2026-12-25). README, "What's in it",
+has the details.
+
+- **NavMesh (`CampusNavMesh`)**: built at load from stage 38's collision mesh and the outdoor stages' colliders with
+  Unity's built-in `NavMeshBuilder.UpdateNavMeshDataAsync` (agent radius 0.30 m, height 1.50 m, climb 0.30 m, slope
+  45°, 0.25 m voxels, 64-voxel tiles; 0.62 s on the Mac), taken down in rooms and freed with the walk.
+- **The day (`CampusSchedule`)**: 48 minutes, four slots of 12: the longest trip between two slots' spots is 196 m on
+  the NavMesh (Hime, from Lunch at the cafeteria to After school at the 2nd music hall: 338 s at 0.58 m/s), so a slot
+  is at least twice that, rounded up to whole minutes (`CampusLivingTest` measures every trip). Morning at the main
+  gate and school front, Lunch outside the cafeteria (`05_syokudo`) and in the courtyard, After school at the school
+  front, the 2nd music hall and the gym (the 105th term's units), Night outside the dorm door on the school's steps, the gate
+  and the courtyard. **K** or the clock chip pins a slot or pauses.
+- **Meetings (`CampusLiving`, `CampusTalks.LoadPairExchange`)**: every exchange's place is the story's own (the
+  background or 3D set at its lines); `tools/make_campus_npcs.py` marks those at six outdoor campus places by their own
+  names (896 of the 9,466 exchanges between The Buds' eight, 9%; 26 of the 28 pairs have some) and lists them per pair
+  (`meet`). Each slot pairs members where they have some, and a meeting plays one from where it is, else one from
+  elsewhere at school (logged).
+- **LOD**: past 18 m (12 m on phones) cloth off and helpers and face shapes every 2nd frame, every 4th past 35 m,
+  with 1.5 m of hysteresis.
 
 ## M15 — Hikari no Naka de Hana Saite at the amphitheater (#28)
 
@@ -36,7 +139,7 @@ The [opening of the song](https://www.youtube.com/watch?v=U9hVPtge3_A) inspired 
 [approved arrangement](data-not-from-the-dump.md). `HikariStage` borrows the two broad sprays and material from
 Stage 33, the speaker pair from `__speaker_set.fbx` and floor lights from `__moivngspot2501_001.fbx`. The warm
 wash on the deck and wall is applied to this renderer’s own copy of the lightmap. The set stays in place as
-you walk. There is no performance, audience or second scene in the field of flowers.
+you walk. M16 adds the optional performance at this spot.
 
 ## M14 — Bloom Garden Party on the sports field (#19)
 
@@ -111,15 +214,13 @@ each line's speaker name. The character menu UI remains.
 
 Every member's room is in the dump as a whole 3D room, the With×MEETS rooms (livelocations 06 花帆, 09 さやか, 10 綴理,
 11 梢, 12 慈, 15 瑠璃乃, 27 吟子, 28 姫芽, 29 小鈴, 32 泉, 34 セラス; `ROOMS` in `src/characters/room.ts`, already drawn by
-the character viewer), and as the story's room sets (`ppadv201`–`295`). A door on the campus (the dorm; stage 38 has no
-dorm, so the way in is a marker, composed) takes you into hers or anyone's; in your own, the wardrobe opens the costume
+the character viewer), and as the story's room sets (`ppadv201`–`295`). Walk down the dorm corridor to her door or use P for fast travel.
+In your own room, the wardrobe opens the costume
 changer: the character viewer's Outfit list (`public/data/live_costumes.json`, every exported costume of hers), and you
 walk on in what you picked (the walk and run play on any costume: all share the humanoid bones). Where the wardrobe is:
 only Megumi's (12, `cloth_stand`) and Izumi's (32) rooms name their clothes; the rest picked by eye per room with the user (2026-12-23, below).
 
-In Unity (2026-12-23, the user's picks; `docs/data-not-from-the-dump.md`): a pink marker on the floor just inside the
-main gate takes her into her own room (E), and the room's door, in the shared shell's left wall, takes her back to the
-marker; P lists every place. Wardrobes: Megumi's and Izumi's named; Ginko's (the furisode stand), Hime's (the lilac
+**Wardrobes** (2026-12-23). Megumi's and Izumi's named; Ginko's (the furisode stand), Hime's (the lilac
 clothes by her lamp) and Kosuzu's (the rail behind the sofa) spots by clothes that are part of larger meshes; Ceras's a
 spot left of her bed (no clothes in her room). After the user's Terminal.app run drew the other five rooms: Tsuzuri's
 (her clothes rack), Kozue's (the chest of drawers by her bed) and Rurino's (the purple wardrobe), and Kaho's and Sayaka's
@@ -127,14 +228,65 @@ by their white shelves (no clothes in view), #21.
 
 ## M4: more places and seasons (#4)
 
-The campus outside is one season: stage 38 is December (The Buds, snow; its snow meshes `snow_kousya*`,
-`Ground_main_Snow`, `snow_seimon` are separate, so a no-snow version is possible but still at night, composed). What the
-game does date by season is inside the campus's buildings: the music hall (`03_ongakudou`) is 音楽堂ライブステージ in the
-dump (01, autumn 18, Halloween 19, projection mapping 22, winter 25), the 2nd music hall (`07_dainiongakudou`) is
-八重咲ステージ (26, 2504 = 2025-04, 2506, 2510, 2603), and the story's outdoor sets come in versions (the gate: spring
-`ppadv164`, normal `165`, snowy night `166`, 105期12月's event `167`; the courtyard: day `139`, evening `153`, night
-`154`, snow `157`). So: doors into the halls pick their version by a season setting, and the story's gate and courtyard
-sets can stand in for the campus by day (separate places, their own lighting). Door table **(ask)**.
+**The walk indoors (#52).** Go round the concert stage to the school steps. Facing the building, the right
+glass doors lead to the second floor (`ppadv148_schoolhouse_hallway2f` in 105-ep7-part4), the left to the
+dorm (`ppadv190_corridor_dorm` at the story's 1.2 scale). These [approved links](data-not-from-the-dump.md)
+replace the gate markers. The walk changes scene at each doorway. Exits lead back to the same hallway door,
+then from the stairs to the corresponding exterior entrance. P still takes you directly to any place.
+
+The dorm stair landing faces the first pair of rooms. The game opens Izumi's `door22` in 105-ep8-part10
+(`ppadv196_corridor_dorm_izumiroom`). We assigned the rest in the walk's room order on either side of the carpet.
+The plaque beside the central door in the school hall comes from picture 053. There is no room assignment
+for that door in the story.
+
+**Student council room (#33).** Enter at the 生徒会室 plaque or choose **Council room** in Places.
+The sliding doors opposite the windows lead back to the school hall.
+The [approved reconstruction](data-not-from-the-dump.md) keeps the campus at December night.
+
+The iOS index (49,007 bundles checked 2026-12-24) has the council furniture and story pictures, with no
+matching room scene or prop set. The wall junction, ceiling grid and cabinets in 043 and the furnished view
+in 044 guide a 7 × 7.5 × 2.8 m shell. The far sides are estimates. Unity loads the original 043 and 053
+textures from the local dump for surfaces including the lace, bookcases, awards and door.
+
+`CouncilRoom` reads the first visible arrangement on 043 in `103-ep12-part7`. The story frames the props
+for individual shots. At that scale the table is 1.16 m tall and the backs sit well beyond it. The walk fits
+078 uniformly to a 0.73 m tabletop, keeps 084 and 085 together on its corner and draws the four 079 backs up
+to the two occupied edges. Only the back (`semotare`) is active in 079. The seats and bases follow 044.
+The three window seats keep their story order and angles, with at least 0.60 m between centres for the
+full-size chairs. The scene releases its bundles on exit. Subsequent visits reuse the prop layout, shell
+geometry and carpet pixels held in memory.
+
+**Doors, the halls' versions and the season / date (#4, Unity, `m4-places-seasons`; the user's choices, 2026-12-25).**
+The campus outside stays one season: stage 38 is December (The Buds, snow), unchanged (option A: no snow-off version; a
+term picker waits for M6/M8). What the game does date is inside: the 1st music hall (`03_ongakudou` on stage 38) comes
+as 01 音楽堂ライブステージ, 18 秋装飾Ver, 19 ハロウィン, 22 プロジェクションマッピング and 25 冬装飾Ver, and the 2nd
+(`07_dainiongakudou`) as 26 八重咲ステージ, 33 2504, 35 2506, 37 2510 and 39 2603 (the masterdata's livelocations).
+Each Fes×LIVE archive names its stage, which dates them: 18 and 19 for 103期10月度's two parts (2023-10-30), 22 for
+12月度 (2023-12-28), 25 for 2月度 (2024-02-29), 33 for 105期OPENING！ (2025-04-30), 35 for 撫子祭 (2025-06-29), 37 for
+竜胆祭 (2025-10-31), 39 for Bloom Garden Party (2026-03-30). The story's sets come in versions named by season or time
+of day: the gate (spring 164, normal 165, snow night 166, 105期12月's event 167), the courtyard (day 139, evening 153,
+night 154, snow 157), the dorm's lounge (171, night 180).
+
+- **Season / date** (`CampusSeason`; T, or the top of Places): April, June, October, Halloween, December (the default),
+  February, March. It picks each hall's version from its concerts (a month without one gets the undecorated hall) and
+  the sets' versions by their names. Which month shows which set is ours. Changing it inside a hall or a set loads that
+  place's new version.
+- **Doors** (`CampusDoors`). #54's routes come first (the user, 2026-12-25: they replace this PR's first school and dorm
+  chains): the school steps lead to the 2F hallway and the dorm corridor. M4 adds floor discs, each a door like #54's
+  (E, the prompt, the HUD's door names):
+  - on the campus, on the lit campus's edge towards each building: the two music halls and the club room (With×MEETS
+    03; stage 38 has no club building), and the story's gate and courtyard;
+  - in the 2F hallway: the hall (`ppadv141`) by the east stairs, the rooftop at night (`ppadv169`) by the west stairs,
+    the classroom (`ppadv161`) before the south wall;
+  - in the dorm corridor: the bath (`ppadv111`) at door09 and the lounge at the end of the side passage;
+  - in the club room: the lesson room (07), the studio (24), the story's club room (`ppadv101`) and lesson room
+    (`ppadv131`);
+  - in each M4 place, a white disc back where it came from.
+- **Story sets** (`CampusPlaces`): each in a scene of its own, its root at the origin, with her where the story's
+  characters stand while it's shown (the character viewer's `storySets.ts`), on the floor below, facing as its camera
+  looks. The sets bring no light, so each gets a neutral one. Each has a collider from our export of it.
+- Left out: the other versions of the classroom (162, 163), the story's club room (124, 134, 144, 155, …) and lesson
+  room (138), whose names don't say when they're from; dating them from the episodes that show them is #56.
 
 ## M8: story quests (#11)
 
@@ -184,7 +336,7 @@ So the rules come from elsewhere. The user picked arcade games, borrowed from op
 (2026-12-24). An Antigravity agent surveyed them (the report is git-ignored, in `out/minigames-research.md`).
 - Each game gets one "borrowed" row naming its source and our changes, and needs the user's OK.
 - Ported code keeps its licence notice (CLAUDE.md).
-- The way into each game is a marker on the campus (E) plus a P-list entry, as for the rooms (composed, a row).
+- The way into each game is a marker on the campus (E) plus a P-list entry (composed, a row).
 - The lake comes from the private 蓮を散歩 mirror backup (CLAUDE.md's source order).
 
 **What the story gives each game** (`data_cache/motions_meta.json`, the scenarios). The story puts props on bones
@@ -210,10 +362,12 @@ with its own offsets (`CharaItemBoneShowCommand`).
 **Done in Unity (2026-12-24, #36 and #37):** a story motion on any member as the scripts play one
 (`CampusMember.Act`: a 0.5 s crossfade into its @a, then its @l), hand props from the scenario's own offsets
 (`StoryScene`, a port of `CharaItemBoneShow` reading hasu-web-reader's compiled scenario), the story's sound effects
-(`CampusSound`, from `Local/sound/`), a place built from props in a scene of its own, and the tea itself (`TeaParty`,
-`TeaRound`, `TeaHud`). The scene's cameras are all 10° two-shots or close-ups, so the widest (its pour, turn 4 at 6 s)
-stands for the table; one chair across the table is out of its frame (the HUD names who ordered). From a Claude session
-the tea's liquid draws magenta until a Terminal.app run warms the Metal cache.
+(`CampusSound`, from `Local/sound/`), and the tea itself (`TeaParty`, `TeaRound`, `TeaHud`): a place of M4's kind
+`Minigame` (`CampusPlaces`), built from props in a scene of its own, reached by a "Make tea" disc in the club room (03)
+as M4's doors are (the user, 2026-12-25; a marker by the gate until M4 gave the campus its club room door), left with Esc. The scene's cameras are all 10° two-shots or close-ups, so the widest (its pour, turn 4 at 6 s)
+stands for the table; one chair across the table is out of its frame (the HUD names who ordered). The tea's liquid is a
+shader new to the Metal cache: magenta from a Claude session until a Terminal.app run warms it. The tea's HUD is uGUI on
+the camera (it records into clips); moving it into the UI Toolkit HUD and its fonts (#59) is a follow-up.
 
 **M10a, tea (first).** The set and seats are `104-ep13-part11`'s; the club (minus you) sits at the chairs. Rules from
 [JustKesha/coffee-shop-game](https://github.com/JustKesha/coffee-shop-game) and

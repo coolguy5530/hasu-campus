@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using HasuCampus;
 using NUnit.Framework;
@@ -16,7 +15,7 @@ using UnityEngine.TestTools;
 ///   node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusRoomsTest \
 ///     -testResults "$PWD/out/rooms.xml" -logFile "$PWD/out/rooms.log"
 /// </summary>
-public class CampusRoomsTest
+public class CampusRoomsTest : CampusPlayModeTest
 {
     const string Izumi = "3d_costume_1006105101";
 
@@ -74,43 +73,11 @@ public class CampusRoomsTest
     /// </summary>
     static RenderTexture ui;
 
-    static void Write(RenderTexture rt, string name, bool hud = false)
-    {
-        var tex = CampusPictures.Read(rt, rt.width, rt.height);
-        if (hud && CampusPictures.HudShots && ui != null) CampusPictures.DrawHud(tex, ui);
-        Directory.CreateDirectory(BundleStore.OutDir);
-        var path = Path.Combine(BundleStore.OutDir, name + ".png");
-        File.WriteAllBytes(path, tex.EncodeToPNG());
-        Object.Destroy(tex);
-        Log("wrote " + path);
-    }
-
     /// <summary>A picture from a camera of its own (no UI).</summary>
-    static void Shot(Camera cam, string name)
-    {
-        var rt = new RenderTexture(1280, 720, 24);
-        var was = cam.targetTexture; // (a clip may be recording it: ClipRecorder)
-        cam.targetTexture = rt;
-        cam.Render();
-        cam.targetTexture = was;
-        Write(rt, name);
-        rt.Release();
-    }
+    static void Shot(Camera cam, string name) => CampusPictures.Shot(cam, name, 1280, 720);
 
-    /// <summary>
-    /// A picture from the follow camera with the walk's UI: what it drew in a frame of its own into the texture (the
-    /// canvas laid out for it first).
-    /// </summary>
-    static IEnumerator ShotWithUI(Camera cam, string name)
-    {
-        var rt = new RenderTexture(1280, 720, 24);
-        var was = cam.targetTexture; // (a clip may be recording it: ClipRecorder)
-        cam.targetTexture = rt;
-        for (int i = 0; i < 3; i++) yield return null;
-        cam.targetTexture = was;
-        Write(rt, name, hud: true);
-        rt.Release();
-    }
+    /// <summary>A picture from the follow camera with the walk's UI over it.</summary>
+    static IEnumerator ShotWithUI(Camera cam, string name) => CampusPictures.ShotOverFrames(cam, name, 1280, 720, 3, ui);
 
     static IEnumerator Wait(CampusBootstrap boot)
     {
@@ -130,16 +97,16 @@ public class CampusRoomsTest
         CampusBootstrap.VirtualStick = Vector2.zero;
     }
 
-    /// <summary>Nothing left for the next test: the walk, its place, the cameras, the bundles.</summary>
-    [UnityTearDown]
-    public IEnumerator TearDown()
+    /// <summary>
+    /// Nothing left for the next test beyond the base's: every camera (the still one as well as Camera.main), the HUD's
+    /// texture, and the bundles unloaded and what they alone used freed. Every bootstrap goes too: this run has one,
+    /// but the base's finds one at most.
+    /// </summary>
+    protected override IEnumerator TearDownMore()
     {
-        ClipRecorder.EndAll();
-        CampusBootstrap.VirtualStick = null;
         if (ui != null) { ui.Release(); Object.Destroy(ui); ui = null; }
         foreach (var b in Object.FindObjectsOfType<CampusBootstrap>()) Object.Destroy(b.gameObject);
         foreach (var c in Object.FindObjectsOfType<Camera>()) Object.Destroy(c.gameObject);
-        for (int i = 0; i < 5; i++) yield return null;
         BundleStore.UnloadAll();
         yield return Resources.UnloadUnusedAssets();
     }
@@ -247,33 +214,35 @@ public class CampusRoomsTest
         Log($"her z after running at the front wall: {boot.Player.transform.position.z:F2} (the wall, drawn from inside only, at 1.8)");
         Assert.Less(boot.Player.transform.position.z, 1.8f, "she went through the room's front wall");
 
-        // back out through the door, to the marker by the gate
-        clip = ClipRecorder.Begin("door-marker", cam, ui, pause: () => boot.Busy); // (not the places loading)
+        // the places (P): a card for the campus and each room, the one she's in ticked
+        boot.ShowPlaces();
+        Assert.AreEqual(2 + CampusPlaces.Menu.Count + CampusRooms.All.Length + CampusRooms.Story.Count(r => r.available()), boot.Menu.Count, "the places list");
+        yield return ShotWithUI(cam, "places");
+        boot.Menu.Hide();
+
+        // back out through the door, to the corresponding doorway in the dorm hall
+        clip = ClipRecorder.Begin("dorm-door", cam, ui, pause: () => boot.Busy); // (not the places loading)
         boot.Player.PlaceAt(CampusBootstrap.RoomDoor + Vector3.left * 0.3f, 90);
         boot.Follow.yaw = 90;
         for (int i = 0; i < 40; i++) yield return null; // (time to read the hint in the clip)
         Log($"by the door at {boot.Player.transform.position:F2}: {boot.AtDoor}");
         Assert.IsTrue(boot.AtDoor, "she isn't by the door");
-        Assert.AreEqual("Back to the campus", boot.Hud.PromptText, "the prompt by the door");
+        Assert.AreEqual("Back to the dorm hall", boot.Hud.PromptText, "the prompt by the door");
         yield return ShotWithUI(cam, "door_hint");
         Assert.IsTrue(boot.Interact(), "the door didn't take her out");
         yield return null;
         yield return Wait(boot);
-        Assert.AreEqual("38", boot.Place);
-        var p = boot.Player.transform.position;
-        Log($"back on the campus at {p:F2}, the marker at {boot.MarkerAt:F2} (her start {onCampus:F2}), {BundleStore.LoadedCount} bundles loaded");
-        Assert.IsTrue(boot.AtMarker, "she isn't back by the marker");
-        for (int i = 0; i < 3; i++) yield return null;
-        // (into her room, unless a member stands near enough to talk to: talking comes first)
-        Assert.AreEqual(boot.Near == null ? CampusBootstrap.Act.IntoRoom : CampusBootstrap.Act.Talk, boot.Here, "what E does by the marker");
-        if (boot.Near == null) Assert.AreEqual("Go to Izumi's room", boot.Hud.PromptText, "the prompt by the marker");
+        Assert.AreEqual(CampusHallway.Dorm, boot.Place);
+        Assert.AreEqual(CampusBootstrap.Act.IntoRoom, boot.Here);
+        Assert.AreEqual("Enter Izumi's room", boot.Prompt);
         for (int i = 0; i < 50; i++) yield return null;
-        yield return ShotWithUI(cam, "campus_marker");
-        // and in again by the marker
-        Assert.IsTrue(boot.Interact(), "the marker didn't take her in");
+        Assert.AreEqual(boot.Prompt, boot.Hud.PromptText);
+        yield return ShotWithUI(cam, "dorm_threshold");
+        // and in again through the same door
+        Assert.IsTrue(boot.Interact(), "the door didn't take her in");
         yield return null;
         yield return Wait(boot);
-        Assert.AreEqual("32", boot.Place, "the marker didn't take her to her own room");
+        Assert.AreEqual("32", boot.Place, "the door didn't take her to her own room");
         for (int i = 0; i < 30; i++) yield return null;
         clip.End();
         yield return boot.GoTo("38");
