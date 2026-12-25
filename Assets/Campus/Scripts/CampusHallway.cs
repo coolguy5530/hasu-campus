@@ -32,11 +32,17 @@ namespace HasuCampus
                 this.yaw = yaw;
             }
 
-            public bool InReach(Vector3 p)
+            /// <summary>How near the door she opens it (m, flat), and how far above or below its landing.</summary>
+            public const float Reach = 1.35f, Rise = 0.45f;
+
+            /// <summary>Her flat distance from the door, or infinity off its landing.</summary>
+            public float Distance(Vector3 p)
             {
                 var d = p - at;
-                return Mathf.Abs(d.y) < 0.45f && d.x * d.x + d.z * d.z < 1.35f * 1.35f;
+                return Mathf.Abs(d.y) < Rise ? new Vector2(d.x, d.z).magnitude : float.PositiveInfinity;
             }
+
+            public bool InReach(Vector3 p) => Distance(p) < Reach;
         }
 
         // Stage 38, kousya_stair_main. Facing the school, Unity -x is to the right.
@@ -57,14 +63,22 @@ namespace HasuCampus
 
         public readonly List<Door> doors = new List<Door>();
         public readonly List<Vector3> stairSigns = new List<Vector3>();
-        Mesh collision;
         Material plaque;
+        /// <summary>Each hall's collision mesh, read once and kept between visits (Forget frees them).</summary>
+        static readonly Dictionary<string, Mesh> Collision = new Dictionary<string, Mesh>();
 
+        // The council door is skipped on its own when the council room is missing.
         public static bool Available(string id) =>
-            File.Exists(CampusColliders.FilePath(id)) &&
-            (id == School ? BundleStore.Has(Hall) && CouncilRoom.Available : BundleStore.Has(Corridor));
+            File.Exists(CampusColliders.FilePath(id)) && BundleStore.Has(id == School ? Hall : Corridor);
 
-        public static IEnumerator Load(string id, Action ready)
+        /// <summary>Free the kept collision meshes (when the walk is destroyed).</summary>
+        public static void Forget()
+        {
+            foreach (var mesh in Collision.Values) if (mesh) Destroy(mesh);
+            Collision.Clear();
+        }
+
+        public static IEnumerator Load(string id, Action<CampusHallway> ready)
         {
             var scene = SceneManager.GetActiveScene();
             string prop = id == School ? Hall : Corridor;
@@ -73,7 +87,7 @@ namespace HasuCampus
             var prefab = group ? group.LoadAsset<GameObject>(prop) : null;
             if (!prefab) yield break;
             Texture2D sign = null;
-            if (id == School)
+            if (id == School && CouncilRoom.Available)
             {
                 AssetBundle picture = null;
                 yield return BundleStore.LoadGroup(DoorPicture, b => picture = b, scene);
@@ -81,10 +95,15 @@ namespace HasuCampus
                 if (!sign) yield break;
             }
 
-            var floor = CampusColliders.Load(id, false, out var report);
-            if (!floor) { Debug.LogWarning(report); yield break; }
+            GameObject floor;
+            if (Collision.TryGetValue(id, out var mesh) && mesh) floor = CampusColliders.Wrap(id, mesh);
+            else
+            {
+                floor = CampusColliders.Load(id, false, out var report);
+                if (!floor) { Debug.LogWarning(report); yield break; }
+                Collision[id] = floor.GetComponent<MeshCollider>().sharedMesh;
+            }
             var hall = floor.AddComponent<CampusHallway>();
-            hall.collision = floor.GetComponent<MeshCollider>().sharedMesh;
             var model = Instantiate(prefab, floor.transform, false);
             model.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             model.transform.localScale = Vector3.one;
@@ -103,7 +122,7 @@ namespace HasuCampus
                 floor.transform.localScale = Vector3.one * DormScale;
                 if (!hall.MemberDoors(model)) yield break;
             }
-            ready();
+            ready(hall);
         }
 
         // The stair meshes end part-way down to the next floor. Stop on the landing.
@@ -115,8 +134,9 @@ namespace HasuCampus
         }
 
         public static bool AtSchoolStairs(Vector3 p) => p.x < -0.7f || p.x > 22.5f;
+        // In the corridor's own space, like its landing (the set is scaled by DormScale).
         public static bool AtDormStairs(Vector3 p) =>
-            p.x > 0.42f && Mathf.Abs(p.z / DormScale - 26.01f) < 1.53f;
+            p.x / DormScale > 0.42f && Mathf.Abs(p.z / DormScale - 26.01f) < 1.53f;
 
         void SchoolDoors(Texture2D picture)
         {
@@ -124,6 +144,7 @@ namespace HasuCampus
             Landing(new Vector3(23.91f, 1, -2), new Vector3(0.1f, 3, 8));
             stairSigns.Add(new Vector3(-2, 0, -0.25f));
             stairSigns.Add(new Vector3(23.82f, 0, -0.25f));
+            if (!picture) return;
             // Middle door in wood_south. The noticeboard is on its right.
             var frame = new Vector3(10.915f, 0, 1.60f);
             doors.Add(new Door(CouncilRoom.Id, frame, Vector3.back * 1.05f, -90));
@@ -158,7 +179,6 @@ namespace HasuCampus
 
         void OnDestroy()
         {
-            if (collision) Destroy(collision);
             if (plaque) Destroy(plaque);
         }
     }

@@ -24,23 +24,33 @@ public class CampusCouncilTest : CampusPlayModeTest
         for (int i = 0; i < 15; i++) yield return null;
     }
 
-    // Move via the normal input and gait, including the blend to a stop.
-    static IEnumerator Walk(CampusBootstrap boot, Vector3 goal, int frames)
+    /// <summary>
+    /// Move via the normal input and gait, including the blend to a stop. A walk (frames given) only has to get going,
+    /// for a few steps towards a door or a wall; a run (RunTo) runs while far off and has to arrive.
+    /// </summary>
+    static IEnumerator Walk(CampusBootstrap boot, Vector3 goal, int frames, bool run = false)
     {
         var start = boot.Player.transform.position;
+        Vector2 Left() => new Vector2(goal.x - boot.Player.transform.position.x, goal.z - boot.Player.transform.position.z);
         for (int i = 0; i < frames; i++)
         {
-            var d = Quaternion.Euler(0, -boot.Follow.yaw, 0) * (goal - boot.Player.transform.position);
-            if (new Vector2(d.x, d.z).magnitude < 0.14f) break;
-            CampusBootstrap.VirtualStick = new Vector2(d.x, d.z).normalized;
+            var d = Left();
+            if (d.magnitude < 0.11f) break;
+            var local = Quaternion.Euler(0, -boot.Follow.yaw, 0) * new Vector3(d.x, 0, d.y);
+            CampusBootstrap.VirtualStick = new Vector2(local.x, local.z).normalized;
+            CampusBootstrap.VirtualRun = run && d.magnitude > 0.65f;
             yield return null;
         }
         CampusBootstrap.VirtualStick = Vector2.zero;
+        CampusBootstrap.VirtualRun = false;
         for (int i = 0; i < 16; i++) yield return null;
         var end = boot.Player.transform.position;
-        Debug.Log($"COUNCIL walk {start:F2} to {end:F2}, aiming at {goal:F2}");
-        Assert.Greater(Vector3.Distance(start, end), 0.25f);
+        Debug.Log($"COUNCIL {(run ? "run" : "walk")} {start:F2} to {end:F2}, aiming at {goal:F2}, prompt {boot.Hud.PromptText}");
+        if (run) Assert.Less(Left().magnitude, 0.33f, $"blocked on the way to {goal:F2} at {end:F2}");
+        else Assert.Greater(Vector3.Distance(start, end), 0.25f);
     }
+
+    static IEnumerator RunTo(CampusBootstrap boot, float x, float z) => Walk(boot, new Vector3(x, 0, z), 360, run: true);
 
     static IEnumerator Look(FollowCamera follow, float yaw, float pitch, int frames)
     {
@@ -52,26 +62,6 @@ public class CampusCouncilTest : CampusPlayModeTest
             follow.pitch = Mathf.Lerp(tilt, pitch, t);
             yield return null;
         }
-    }
-
-    static IEnumerator RunTo(CampusBootstrap boot, float x, float z)
-    {
-        var goal = new Vector2(x, z);
-        Vector2 Position() => new Vector2(boot.Player.transform.position.x, boot.Player.transform.position.z);
-        for (int i = 0; i < 360; i++)
-        {
-            var d = goal - Position();
-            if (d.magnitude < 0.11f) break;
-            var local = Quaternion.Euler(0, -boot.Follow.yaw, 0) * new Vector3(d.x, 0, d.y);
-            CampusBootstrap.VirtualStick = new Vector2(local.x, local.z).normalized;
-            CampusBootstrap.VirtualRun = d.magnitude > 0.65f;
-            yield return null;
-        }
-        CampusBootstrap.VirtualStick = Vector2.zero;
-        CampusBootstrap.VirtualRun = false;
-        for (int i = 0; i < 14; i++) yield return null;
-        Debug.Log($"ROUTE {goal:F2} reached {boot.Player.transform.position:F2} prompt {boot.Hud.PromptText}");
-        Assert.Less(Vector2.Distance(goal, Position()), 0.33f, $"blocked on the way to {goal} at {Position()}");
     }
 
     static IEnumerator Enter(CampusBootstrap boot, string label, string place)
@@ -273,7 +263,7 @@ public class CampusCouncilTest : CampusPlayModeTest
         AssetBundle bundle = null;
         bool acquired = false;
         // Fail after one real load without changing the user's manifest or scenario.
-        IEnumerator Interrupted(System.Action ready)
+        IEnumerator Interrupted(System.Action<CampusHallway> ready)
         {
             partial = new GameObject("Unfinished room");
             partial.AddComponent<BoxCollider>();

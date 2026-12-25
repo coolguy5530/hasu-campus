@@ -52,6 +52,11 @@ namespace HasuCampus
         readonly Dictionary<int, VisualElement> pins = new Dictionary<int, VisualElement>();
         readonly Label[] doorNames = new Label[2];
         Label schoolPin;
+        int schoolPinFor = -1;
+        readonly int[] nearestDoor = new int[2];
+        readonly float[] nearestDoorDistance = new float[2];
+        readonly Vector3[] nearestDoorAt = new Vector3[2];
+        readonly Vector2[] doorNameAt = new Vector2[2];
         Camera walkCamera;
         readonly Dictionary<int, Texture2D> icons = new Dictionary<int, Texture2D>();
         FontDefinition? story;
@@ -376,31 +381,39 @@ namespace HasuCampus
                 !fullMap && boot.Menu != null && !boot.Menu.Open ? boot.Doors : null;
             if (!walkCamera && doors != null) walkCamera = Camera.main;
             var exits = boot.StairSigns;
-            int count = doors == null ? 0 : doors.Count + (exits?.Count ?? 0);
-            for (int side = 0; side < doorNames.Length; side++)
+            int count = doors == null || !walkCamera ? 0 : doors.Count + (exits?.Count ?? 0);
+            // One pass over the doors and stair signs: the nearest in view on each half of the screen.
+            float range = OnCampus ? 100 : 64;
+            for (int side = 0; side < 2; side++) { nearestDoor[side] = -1; nearestDoorDistance[side] = range; }
+            for (int i = 0; i < count; i++)
+            {
+                var at = i < doors.Count ? doors[i].at : exits[i - doors.Count];
+                float distance = (at - boot.Player.transform.position).sqrMagnitude;
+                if (distance >= Mathf.Max(nearestDoorDistance[0], nearestDoorDistance[1])) continue;
+                var p = walkCamera.WorldToViewportPoint(at + Vector3.up * 2.03f);
+                if (p.z <= 0 || p.y < 0.16f || p.y > 0.91f || p.x < 0.08f || p.x > 0.92f) continue;
+                int side = p.x < 0.5f ? 0 : 1;
+                if (distance >= nearestDoorDistance[side]) continue;
+                nearestDoor[side] = i;
+                nearestDoorDistance[side] = distance;
+                nearestDoorAt[side] = p;
+            }
+            // Each label's style is written only when it changes, so a still view doesn't lay the HUD out again.
+            for (int side = 0; side < 2; side++)
             {
                 var label = doorNames[side];
-                int nearest = -1;
-                Vector3 screen = default;
-                float best = OnCampus ? 100 : 64;
-                for (int i = 0; walkCamera && i < count; i++)
-                {
-                    var at = i < doors.Count ? doors[i].at : exits[i - doors.Count];
-                    float distance = (at - boot.Player.transform.position).sqrMagnitude;
-                    if (distance >= best) continue;
-                    var p = walkCamera.WorldToViewportPoint(at + Vector3.up * 2.03f);
-                    if (p.z <= 0 || p.y < 0.16f || p.y > 0.91f || p.x < 0.08f || p.x > 0.92f ||
-                        (p.x < 0.5f ? 0 : 1) != side) continue;
-                    nearest = i;
-                    best = distance;
-                    screen = p;
-                }
-                label.style.display = nearest >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                int nearest = nearestDoor[side];
+                var display = nearest >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                if (label.style.display != display) label.style.display = display;
                 if (nearest < 0) continue;
                 var room = nearest < doors.Count ? CampusRooms.Of(doors[nearest].destination) : null;
-                label.text = room is CampusRooms.StoryRoom storyRoom ? storyRoom.card : room?.en ?? "Exit to campus";
-                label.style.left = Length.Percent(screen.x * 100);
-                label.style.top = Length.Percent((1 - screen.y) * 100);
+                var text = room is CampusRooms.StoryRoom storyRoom ? storyRoom.card : room?.en ?? "Exit to campus";
+                if (label.text != text) label.text = text;
+                var at = new Vector2(nearestDoorAt[side].x, 1 - nearestDoorAt[side].y) * 100;
+                if ((at - doorNameAt[side]).sqrMagnitude < 0.0025f) continue; // (under 0.05% of the screen)
+                doorNameAt[side] = at;
+                label.style.left = Length.Percent(at.x);
+                label.style.top = Length.Percent(at.y);
             }
         }
 
@@ -508,8 +521,13 @@ namespace HasuCampus
             schoolPin.style.display = fullMap && boot.Doors.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (fullMap && boot.Doors.Count > 0)
             {
+                // The entrances stand side by side, so one pin names them all (each hall's Places card).
                 var entry = map.ToMap(boot.Doors[0].at);
-                schoolPin.text = boot.Doors.Count == 2 ? "School · Dorm" : CampusRooms.Of(boot.Doors[0].destination).en;
+                if (schoolPinFor != boot.Doors.Count)
+                {
+                    schoolPinFor = boot.Doors.Count;
+                    schoolPin.text = string.Join(" · ", boot.Doors.Select(d => CampusRooms.Of(d.destination) is CampusRooms.StoryRoom r ? r.card : d.destination));
+                }
                 schoolPin.style.left = entry.x * size;
                 schoolPin.style.top = (1 - entry.y) * size;
             }

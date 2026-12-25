@@ -98,26 +98,27 @@ namespace HasuCampus
         public IReadOnlyList<CampusHallway.Door> Doors => Place == Campus ? entrances : hall ? hall.doors : null;
         public IReadOnlyList<Vector3> StairSigns => hall ? hall.stairSigns : null;
 
+        /// <summary>The room behind the nearest door in reach (the one the HUD names on that side), or null.</summary>
         CampusRooms.Room Destination
         {
             get
             {
                 var doors = Doors;
-                if (doors != null)
-                    for (int i = 0; i < doors.Count; i++)
-                        if (doors[i].InReach(Player.transform.position)) return CampusRooms.Of(doors[i].destination);
-                return null;
+                if (doors == null) return null;
+                CampusHallway.Door nearest = null;
+                float best = CampusHallway.Door.Reach;
+                foreach (var door in doors)
+                {
+                    float d = door.Distance(Player.transform.position);
+                    if (d < best) { best = d; nearest = door; }
+                }
+                return nearest != null ? CampusRooms.Of(nearest.destination) : null;
             }
         }
 
-        string ExitTo
-        {
-            get
-            {
-                var id = CampusRooms.Of(Place)?.ExitTo;
-                return CampusRooms.Of(id) is CampusRooms.StoryRoom corridor && available.Contains(corridor) ? id : Campus;
-            }
-        }
+        /// <summary>Where the door of the place she's in leads: its own exitTo, or the campus where that hall is missing.</summary>
+        CampusRooms.StoryRoom ExitTo =>
+            CampusRooms.Of(CampusRooms.Of(Place)?.exitTo) is CampusRooms.StoryRoom next && available.Contains(next) ? next : null;
         public bool AtDoor => CampusRooms.Of(Place) is CampusRooms.StoryRoom story
             ? story.byDoor(Player.transform.position) : Place != Campus && Flat(Player.transform.position, RoomDoor) < DoorReach;
         static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
@@ -236,9 +237,9 @@ namespace HasuCampus
                 SceneManager.SetActiveScene(PlaceScene);
                 Place = id;
                 bool ready = false;
-                yield return story.build(() => ready = true);
-                if (ready)
-                    hall = PlaceScene.GetRootGameObjects().Select(g => g.GetComponent<CampusHallway>()).FirstOrDefault(h => h);
+                CampusHallway built = null;
+                yield return story.build(h => { ready = true; built = h; });
+                if (ready) hall = built;
                 else
                 {
                     Debug.LogWarning($"[campus] Could not build {story.en}. Returning to campus.");
@@ -397,12 +398,7 @@ namespace HasuCampus
                     case Act.Perform: return "Start performance";
                     case Act.Curtain: return Stage.Prompt;
                     case Act.IntoRoom: return Destination.GoLabel;
-                    case Act.Exit: return ExitTo switch
-                    {
-                        CampusHallway.School => "Back to the school hall",
-                        CampusHallway.Dorm => "Back to the dorm hall",
-                        _ => "Back to the campus"
-                    };
+                    case Act.Exit: return ExitTo?.back ?? "Back to the campus";
                     case Act.Wardrobe: return "Open the wardrobe";
                     default: return null;
                 }
@@ -419,7 +415,7 @@ namespace HasuCampus
                 case Act.Perform: return Performance.Begin(this);
                 case Act.Curtain: Stage.Cycle(); return true;
                 case Act.IntoRoom: StartCoroutine(GoTo(Destination.id, throughDoor: true)); return true;
-                case Act.Exit: StartCoroutine(GoTo(ExitTo, throughDoor: true)); return true;
+                case Act.Exit: StartCoroutine(GoTo(ExitTo?.id ?? Campus, throughDoor: true)); return true;
                 case Act.Wardrobe: ShowWardrobe(); return true;
                 default: return false;
             }
@@ -945,6 +941,7 @@ namespace HasuCampus
                     foreach (var mc in c.GetComponentsInChildren<MeshCollider>(true)) Destroy(mc.sharedMesh);
                     Destroy(c);
                 }
+            CampusHallway.Forget();
             Menu?.Destroy();
             if (PlaceScene.IsValid() && PlaceScene.isLoaded) SceneManager.UnloadSceneAsync(PlaceScene);
         }
