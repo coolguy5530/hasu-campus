@@ -44,6 +44,13 @@ Here:
   alters something that's already there. Upload it to the public docs bucket like the pictures, and link it from the
   PR. A session can't render until the Metal cache is warm, so if frames come out empty or the sky is on its stand-in,
   say so and ask the user for one Terminal.app run. Don't claim a visual change works without the video or pictures.
+- **Offline C# check on Linux VMs (no Unity / Metal):** run `node tools/check_csharp.mjs --test` before pushing any C#
+  or `.meta` change. It checks `Assets/` `.meta`/GUID hygiene, compiles every `.asmdef` under C# 9.0 / `netstandard2.1`
+  in both Editor+Tests and Player passes against Unity 2022.3.62f2's managed reference DLLs (auto-unpacked from
+  `~/upload/unity-refs-2022.3.62f2.tar.gz` into git-ignored `Local/unity-refs/`, refreshed on the Mac with
+  `node tools/export_unity_refs.mjs --pack`), and runs `[Category("Linux")]` pure-C# NUnit tests. This catches compile,
+  `.asmdef`, Player-build, `.meta`, and logic bugs on Linux, but visual/bundle verification (screenshots + MP4) still
+  runs on the Mac via `node tools/run_unity.mjs`.
 - When a change is done: a PR here, one `/code-review`, the play-mode tests pass, then squash-merge; keep the branch.
   A change that is only docs is committed and pushed straight to main, with no branch or PR.
 - Unity 2022.3.62f2 only (the version that loads the game's bundles); the user's game-dev skills are written for Unity 6.
