@@ -21,14 +21,14 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M6 | A living campus: members walking on a day's schedule | Unity walk (2026-12-25, #50): NavMesh walking on a 4-slot, 48-minute school day, pair meetings with the story's exchanges at that place, LOD; the browser's version not yet (it needs the new `data/campus/` copied over from a hasu-web-reader session) | #5 |
 | M7 | Performances on the campus; The Buds' crowd | in progress: The Buds' crowd (#7, Unity `CampusCrowd`: off while roaming, `B`/HUD opt-in, walk-through, off by default on phones; user's decisions 2026-12-25); performances (#6 / #34) left, which will call its performance hook | #6, #7 |
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
-| M10 | Minigames from the story: brewing tea, fishing, carrying boxes, rafting, where the story has them | scoped (2026-12-24): tea first, rules borrowed from open-source games **(ask: each game's rules row)** | #12 (#36–#40) |
+| M10 | Minigames from the story: brewing tea, fishing, carrying boxes, rafting, where the story has them | in progress: tea done in Unity (#61, 2026-12-25: from the club room's disc), with the groundwork; boxes next (#38), then fishing and rafting, rules borrowed **(ask: each game's rules row)** | #12 (#36–#40) |
 | M11 | The rhythm game on a stage, the live behind the notes (flagship) | idea **(ask)**; charts to decode first | #13 |
 | M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | idea | #15 |
 | M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23) | #14 |
 | M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23) | #19 |
 | M15 | Hikari no Naka de Hana Saite at the outdoor amphitheater | Unity walk (2026-12-24) | #28 |
 | M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), movie camera, 3D gallery and optional eight-member dance (2026-12-25) | #35, #53 |
-| M17 | Start recorded Fes×LIVE performances at their own walkable stages | scoped (2026-12-24), The Buds first | #34 |
+| M17 | Start recorded Fes×LIVE performances at their own walkable stages | scoped again (2026-12-25): seven steps, Otome Anthology first, off-campus venues reachable | #34, #63–#69 |
 
 ## M17 — Walk to a Fes×LIVE and start it there (#34)
 
@@ -64,6 +64,37 @@ timelines drive cameras and scenery. See the site's `docs/live-viewer.md`, `src/
 of the recorded poses, faces, props, camera and lighting cues, including the game tracks missing their scripts
 (M12 below). Check a song against its recording at fixed times, including audio sync and the return to walking.
 Add walkable access for the other venues in stages. Any invented entrance or relocation needs approval.
+
+### Scope (2026-12-25)
+
+Refreshed after #49 (the halls walkable), #50 (members on a schedule), #51 (the crowd's performance hook) and
+#41/#55/#60 (Hikari). 13 of the 20 recorded concerts are on stages Unity can reach now: The Buds on 38, four in the
+1st music hall (18, 19, 22, 25), eight in the 2nd (26, 33, 35, 37, 39). Costumes (all 176 in the manifest), faces
+and lip (`FaceRig`), helper bones (`SubBones`), the audio clock (`PerformanceAudio`) and the crowd hooks exist; new
+are a `LivePerformer` on `HumanPoseHandler.SetHumanPose` (the game's `MotionController` path), per-song local OGGs
+cut from `audio.m4a`, and props on bones (#61). Lighting is the unknown: the game's `Inspix.Timeline.*` /
+`Inspix.Dmx.*` tracks load as missing scripts and the beams are a paid asset (VLB), so M17b starts with a spike.
+
+The user's decisions (2026-12-25): Otome Anthology first; the game's cameras by default with a toggle to walk in
+the crowd; concerts without song lighting play with the venue's materials and a "no song lighting in the data" note
+(no made-up cues); the off-campus concerts get a way to reach them (M17e, a composed route, so a row). Recommended
+and not yet confirmed: the hall picker lists every concert in the hall and reloads its version; walking copies of
+the performers hidden during a show; a player who's a performer watches hidden; missing audio refuses to start;
+songs only in the picker at first; our own beam cylinders.
+
+| Step | Scope | Waits for | Size | Issue |
+| --- | --- | --- | --- | --- |
+| M17.0 | Shared performance framework, Hikari unchanged; venue registry, show/song picker, replay | #61 | M | #63 |
+| M17a | The Buds on stage 38: performers, faces, props, audio, cameras, crowd; venue materials | M17.0 | L | #64 |
+| M17b | Original lighting and timelines, after a one-session spike | M17a | L–XL | #65 |
+| M17c | 2nd music hall, eight concerts (37 and 39 with original lighting) | M17b | L | #66 |
+| M17d | 1st music hall, four MRS concerts, the 2023 twist fix, gaps shown | M17a | M | #67 |
+| M17e | The off-campus venues, through a Places entry loading the game's own stage scenes | M17a | M | #68 |
+| M17f | With×MEETS streams in their rooms (#6): **on hold** (the user, 2026-12-25) | M17a | M–L | #69 |
+
+For a hasu-web-reader session: The Buds', 撫子祭's and Summer Light's `camera.json` (the On-air switcher) were
+never exported, and fes-20231228 / fes-20240131 say `camera: true` (fes-20240131 also `props: 1`) with no file in
+the local store.
 
 ## M16 — Hikari no Naka de Hana Saite, music and lights (#35, #53)
 
@@ -362,6 +393,16 @@ with its own offsets (`CharaItemBoneShowCommand`).
   kept in PlayerPrefs.
 - **A place kind for prop-built sets**, like `FieldStage`.
 - **Rules as pure C#** with EditMode tests.
+
+**Done in Unity (2026-12-24, #36 and #37):** a story motion on any member as the scripts play one
+(`CampusMember.Act`: a 0.5 s crossfade into its @a, then its @l), hand props from the scenario's own offsets
+(`StoryScene`, a port of `CharaItemBoneShow` reading hasu-web-reader's compiled scenario), the story's sound effects
+(`CampusSound`, from `Local/sound/`), and the tea itself (`TeaParty`, `TeaRound`, `TeaHud`): a place of M4's kind
+`Minigame` (`CampusPlaces`), built from props in a scene of its own, reached by a "Make tea" disc in the club room (03)
+as M4's doors are (the user, 2026-12-25; a marker by the gate until M4 gave the campus its club room door), left with Esc. The scene's cameras are all 10° two-shots or close-ups, so the widest (its pour, turn 4 at 6 s)
+stands for the table; one chair across the table is out of its frame (the HUD names who ordered). The tea's liquid is a
+shader new to the Metal cache: magenta from a Claude session until a Terminal.app run warms it. The tea's HUD is uGUI on
+the camera (it records into clips); moving it into the UI Toolkit HUD and its fonts (#59) is a follow-up.
 
 **M10a, tea (first).** The set and seats are `104-ep13-part11`'s; the club (minus you) sits at the chairs. Rules from
 [JustKesha/coffee-shop-game](https://github.com/JustKesha/coffee-shop-game) and

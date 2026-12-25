@@ -49,9 +49,14 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
      places' cards as JPEGs → `Local/costume-thumb/`, `Local/room-thumb/` (the store's are WebP, which Unity can't decode), and the
      site's web cuts of Klee One as TTFs → `Local/fonts/` (the store's are woff2, which Unity's FreeType can't open;
      used only without the whole font, next). Run it again for the school hall, dorm hall and council room cards, and M4's places' cards.
+     It also writes the tea's story background as a PNG → `Local/story_bg/`, its card, and its sound effects as Ogg
+     Vorbis → `Local/sound/` (ffmpeg; the store's are WebM, which Unity can't play).
    - `uv run --with UnityPy==1.25.4 python -I tools/make_game_fonts.py`: the game's own fonts, whole, from the client
      APK (hasu-web-reader's `.inspect-tmp/llll-alfa/dl/*.apk`, or `--apk`) → `Local/fonts/`: Klee One SemiBold (the
-     message window), Poppins Medium and Noto Sans JP Medium (the HUD's UI faces).
+     message window), Poppins Medium, Regular and Light and Noto Sans JP Medium (the HUD's UI faces); with `--rodin`
+     also FOT-RODIN Pro B and EB (the game's rhythm-game face, which nothing here uses yet: "The fonts", below).
+     FOT-RODIN Pro is a commercial Fontworks font, not open source like the others: like the bundles it stays in the
+     git-ignored `Local/fonts/`, never committed and never uploaded, except drawn into a picture or a video.
 4. Open this folder in Unity, open `Assets/Campus/Campus.unity` (or menu **Campus ▸ Make the scene**), press Play.
 
 **Controls**: WASD or the arrow keys (keys run, Shift walks), drag with a mouse button to turn the view, the wheel zooms.
@@ -81,6 +86,13 @@ Stage 38 has no dorm building. The [connections between the game's sets](docs/da
 or onto the red deck. Press **E** to close the curtain, again to reveal the gold staircase, and
 once more to restore the floral opening. The short steps beside each round end lead onto the deck. Come back in
 front of the curtain to change sets. This stage is [an approved addition from the film](docs/data-not-from-the-dump.md).
+
+**Tea in the club room** (M10a): in the club room (its campus door, or P), the green disc "Make tea" on the right (or P,
+"Tea in the club room"). Hold **Space** to pour, let go to stop at the order's mark, **A/D** to pick who to serve,
+**Space** to serve; six cups make a round, **Space** again or **Esc** back to the club room. Its club room, props,
+motions, sounds, cameras and light are the story's (104-ep13-part11, where Kaho brews Kozue a cup); its rules are
+[borrowed from two open-source games](docs/data-not-from-the-dump.md). Run `uv run tools/make_manifest.py` and
+`tools/make_ui_assets.py` again for its bundles, its sky, its card and its sounds.
 
 **Hikari no Naka de Hana Saite** is at the open-air theater in the lower left of the map. Walk down the
 terraces towards the round deck. On the first terrace, front steps or deck, press **E** or click
@@ -156,14 +168,35 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   on the camera, the line at 52 with the game's line spacing −26 (TextMeshPro's own units, as `StoryUIWindow`'s
   `Message` has it), and the game's `SDF_ADV` outline (face dilate 0.2, black outline 0.2: the white glyph at its
   true weight, the black 0.05 em outside it, as the game's 32 pt / 4 px atlas gives; ours samples 64 pt / 8 px, the
-  same ratio). Its English, hint and buttons, and the rest of the HUD (labels, buttons, menus, the clock chip, the
-  crowd pill, the map's labels, the picture cards; their Japanese names stay in Klee One), are Poppins Medium, the game's Latin UI face for its labels and
-  buttons (`Poppins-Medium SDF`: `OkLabel`, `TextOk`, `TitleText`, `CancelLabel`), falling back on Noto Sans JP Medium,
-  its Japanese UI face (`NotoSansJP-Medium SDF`, whose own fallback in the game is Poppins Medium), for kana and
-  symbols Poppins lacks. Klee One falls back on Noto Sans JP Medium too, but the whole font has every character of
-  `data/campus/` (2026-12-25), so the log names any character of the message window that falls back (`font: … has
-  no U+…`). Without the game's fonts the UI Toolkit HUD takes Helvetica Neue Medium from the system and the message
-  window's English and buttons the first system UI face (the Mac's Helvetica Neue opens there as its Regular). The rest of the HUD is UI Toolkit (`FontAsset.CreateFontAsset(path, …)`). TextMeshPro's Essential
+  same ratio). The rest of the HUD takes, part by part, the face the game sets its nearest part in (counted on
+  2026-12-25 over the 5.1.0 APK's built-in data, `resources.assets` and the 65 scenes: the font asset of each of
+  its 11,170 TextMeshPro and uGUI texts):
+  - Poppins Medium (`Poppins-Medium SDF`) for the Latin labels and buttons: the message window's English, hint and
+    buttons (as the story window's `AUTO`, `TEXT` and `OFF`), the prompt, the crowd pill, the menus' titles and Close,
+    the map's and doors' labels, the English names (the `Member` scene's `CharaNameEngText`), the concert's title and
+    time (the Fes×LIVE / With×MEETS archive player's `SeekTimeLabel`).
+  - Noto Sans JP Medium (`NotoSansJP-Medium SDF`) for the Japanese under a name or a card, and the notes there:
+    the walk-as tiles (`Member`'s `CharaNameText`), the places' and outfits' cards and the lists' rows (the activity
+    record's `PartName`, `Member`'s `TxtCardName`). Klee One is kept for the story's own lines (the message window,
+    the overheard lines).
+  - Poppins Regular for the season / date picker's months (the activity record's `YearText` and `Month`) and Poppins
+    Light for the clock chip (the home header's `HeaderClock`).
+  - FOT-RODIN Pro B and EB (`FOT-RODINPRO-B SDF`, `-EB SDF`: 3,721 texts) is the face of the game's rhythm-game side
+    only: the live HUD (`RhythmGameMain`'s `SCORE`, `VOLTAGE`), song select, decks, cards, training and grade lives,
+    and their popups' OK / Cancel (`TPopupLearning…`, `TPopupConfirmDeck…`). The parts the walk is like (the home,
+    the story, the activity record, `Member`, settings, the Fes×LIVE / With×MEETS player) have none of it (they are
+    Noto Sans JP Medium and Poppins, which have 4,222 and 2,845 texts in all), so nothing here uses it;
+    `make_game_fonts.py --rodin` exports it for a part that is like the rhythm game (#13).
+
+  The fallbacks are the game's: Poppins (any weight) and Rodin have none of their own and TMP Settings has no global
+  list, so a character they lack comes from TMP Settings' default font asset, Noto Sans JP Medium, whose own table is
+  [Poppins Medium]; the UI Toolkit faces here fall back on Noto Sans JP Medium the same way. Klee One falls back on
+  Noto Sans JP Medium too, but the whole font has every character of `data/campus/` (2026-12-25), so the log names
+  any character of the message window that falls back (`font: … has no U+…`). Without the game's fonts the UI
+  Toolkit HUD takes Helvetica Neue Medium from the system (and the story's face for the Japanese: Klee One's web cut,
+  else Hiragino), and the message window's
+  English and buttons the first system UI face (the Mac's Helvetica Neue opens there as its Regular). The rest of the
+  HUD is UI Toolkit (`FontAsset.CreateFontAsset(path, …)`). TextMeshPro's Essential
   Resources (its settings and SDF shaders, Unity's package content under the Unity Companion License, Liberation Sans
   under the OFL: no game data) are committed in `Assets/TextMesh Pro/`; **Campus ▸ Import TMP Essentials**
   (`-executeMethod HasuCampus.CampusSceneSetup.ImportTmpEssentials`) brings them back from the package if they go.
@@ -336,7 +369,11 @@ and checks stage 38 keeps its snow and every scene and bundle goes when she leav
 place in every version the seasons pick and checks she's on its floor with a way out: `out/unity_m4_place_<id>.png`,
 the campus discs from above (`unity_m4_door_<to>.png`), the halls' new doors (`unity_m4_hall_door_<to>.png`) and all of
 the campus's on a map (`unity_m4_doors_map.png`). The halls' shaders are new to the Metal cache: run it once from
-Terminal.app before trusting their pictures from a Claude session (magenta there is the cache, not the place). Omit
+Terminal.app before trusting their pictures from a Claude session (magenta there is the cache, not the place).
+`CampusTeaTest` (M10a) goes into the club room, to its "Make tea" disc, plays a round (a perfect cup and its guest
+drinking, a spilled one, four more), checks the result and the best score (the user's own kept), and goes back to the
+club room by the disc: the `tea` clip and `out/unity_tea_*.png`. The tea's rules have EditMode tests of their numbers
+(`Tests/EditMode/TeaRulesTest.cs`: `-testPlatform EditMode`). Omit
 `-testFilter CampusWalkTest` above to run all the play-mode tests together.
 
 `CampusCouncilTest` walks from spawn around the stage to the glass doors, through the school hall to the
@@ -367,7 +404,8 @@ over them when `CAMPUS_HUD_SHOTS=1`. It leaves out frames the camera drew elsewh
 place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg. The tests
 record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
 `council` and `dorm` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest),
-`crowd-off` and `crowd` (CampusCrowdTest), `m6-living` (CampusLivingTest) and `m4-places` (CampusPlacesTest).
+`crowd-off` and `crowd` (CampusCrowdTest), `m6-living` (CampusLivingTest), `m4-places` (CampusPlacesTest) and `tea`
+(CampusTeaTest).
 A new visible change records its own. Upload the MP4 to the docs bucket and link it in the PR, like the pictures.
 
 A Unity project opens in one process at a time: working in another worktree, give it its own copy (its `Library/`
