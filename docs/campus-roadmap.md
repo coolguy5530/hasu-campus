@@ -128,7 +128,7 @@ by their white shelves (no clothes in view), #21.
 
 ## M4: more places and seasons (#4)
 
-**Student council room (#33).** Use E at the amber marker by the gate or choose the room in Places.
+**Student council room (#33).** Use E at the amber marker by the gate or choose **Council room** in Places.
 The sliding doors opposite the windows lead back to amber. Pink still takes each member to her own room.
 The [approved reconstruction](data-not-from-the-dump.md) keeps the campus at December night.
 
@@ -141,6 +141,9 @@ textures from the local dump for surfaces including the lace, bookcases, awards 
 for individual shots. At that scale the table is 1.16 m tall and the backs sit well beyond it. The walk fits
 078 uniformly to a 0.73 m tabletop, keeps 084 and 085 together on its corner and draws the four 079 backs up
 to the two occupied edges. Only the back (`semotare`) is active in 079. The seats and bases follow 044.
+The three window seats keep their story order and angles, with at least 0.60 m between centres for the
+full-size chairs. The scene releases its bundles on exit. Subsequent visits reuse the prop layout, shell
+geometry and carpet pixels held in memory.
 
 The campus outside is one season: stage 38 is December (The Buds, snow; its snow meshes `snow_kousya*`,
 `Ground_main_Snow`, `snow_seimon` are separate, so a no-snow version is possible but still at night, composed). What the

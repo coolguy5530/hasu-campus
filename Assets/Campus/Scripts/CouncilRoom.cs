@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using static UnityEngine.Vector3;
 
 namespace HasuCampus
@@ -14,9 +15,8 @@ namespace HasuCampus
     public sealed class CouncilRoom : MonoBehaviour
     {
         public const string Id = "council";
-        public const float EntryYaw = -44;
-        public static readonly Vector3 Entry = new Vector3(2.26f, 0, -2.32f);
-        public static bool ByDoor(Vector3 p) => p.x > 2.42f && Mathf.Abs(p.z - Entry.z) < 1.05f;
+        public static Vector3 Entry => CouncilInterior.Entry;
+        public static bool ByDoor(Vector3 p) => CouncilInterior.ByDoor(p);
 
         const string Room = "story_bg_image_043", Door = "story_bg_image_053";
         const string Table = "ppadv078_seitokaitable", Chair = "ppadv079_seitokaichair";
@@ -25,13 +25,16 @@ namespace HasuCampus
         static string Scenario => Path.Combine(HasuPaths.Checkout, "public", "data", "scenarios", "103-ep12-part7.json");
         public static bool Available => Assets.All(BundleStore.Has) && File.Exists(Scenario);
 
+        static CouncilInterior interior;
+        static JToken[] layout;
+
         public static IEnumerator Load(Action ready)
         {
             var assets = new Dictionary<string, UnityEngine.Object>();
             foreach (string id in Assets)
             {
                 AssetBundle bundle = null;
-                yield return BundleStore.LoadGroup(id, b => bundle = b);
+                yield return BundleStore.LoadGroup(id, b => bundle = b, SceneManager.GetActiveScene());
                 if (!bundle) yield break;
                 var type = id == Room || id == Door ? typeof(Texture2D) : typeof(GameObject);
                 assets[id] = bundle.LoadAsset(id, type);
@@ -41,21 +44,20 @@ namespace HasuCampus
             var room = new GameObject("生徒会室").AddComponent<CouncilRoom>();
             try
             {
-                var shell = new CouncilInterior(room);
-                room.Furnish(shell, assets);
-                shell.Build((Texture2D)assets[Room], (Texture2D)assets[Door]);
+                var shell = interior ?? new CouncilInterior();
+                var bounds = room.Furnish(interior == null ? shell : null, assets);
+                if (interior == null)
+                {
+                    shell.Build(bounds);
+                    interior = shell;
+                }
+                shell.Install(room, (Texture2D)assets[Room], (Texture2D)assets[Door]);
                 ready();
             }
             catch (Exception e)
             {
                 Debug.LogException(e);
             }
-        }
-
-        // After UnloadSceneAsync completes, shared CABs (in particular 078 and 079) can be released.
-        public static void Release()
-        {
-            foreach (string asset in Assets) BundleStore.Release(asset);
         }
 
         readonly List<UnityEngine.Object> generated = new List<UnityEngine.Object>();
@@ -88,11 +90,17 @@ namespace HasuCampus
 
         // The initial shows precede the first message on 043. stateBefore includes those shows, unlike
         // preEvents. ItemShow (5.1.0 RVA 0x4154b10) replaces all three local transforms on the prefab root.
-        void Furnish(CouncilInterior shell, Dictionary<string, UnityEngine.Object> assets)
+        static JToken[] ReadLayout()
         {
             var state = JObject.Parse(File.ReadAllText(Scenario))["turns"].Select(t => t["stateBefore"])
                 .First(s => (string)s["background"]?["bgId"] == Room);
-            var props = state["props"].Values().Where(p => (bool)p["visible"]).ToArray();
+            // Detach the seven transforms so they don't retain the whole scenario through Parent.
+            return state["props"].Values().Where(p => (bool)p["visible"]).Select(p => p.DeepClone()).ToArray();
+        }
+
+        Bounds Furnish(CouncilInterior shell, Dictionary<string, UnityEngine.Object> assets)
+        {
+            var props = layout ??= ReadLayout();
             JToken Find(string name) => props.First(p => (string)p["id"] == name);
             static Vector3 Read(JToken v) => new Vector3((float)v[0], (float)v[1], (float)v[2]);
             static Quaternion Rotation(JToken prop) => Quaternion.Euler(Read(prop["rotation"]));
@@ -138,19 +146,28 @@ namespace HasuCampus
             separation.y = 0;
             Place(tablet, corner + separation);
 
-            // 079 enables only semotare (the back). The story cheats the backs towards the
-            // camera. Slide each row up to its table edge, retaining spacing along the row.
-            var chairs = props.Where(p => (string)p["id"] == Chair).ToArray();
-            var middle = chairs.First(c => (string)c["alias"] == "seitokaichair02");
-            foreach (var prop in chairs)
+            // 079 enables only semotare. Order the backs by the story offsets along the
+            // window side. Keep full-size seats at least 0.60 m apart on the fitted edge.
+            var chairs = props.Where(p => (string)p["id"] == Chair).OrderBy(p => Offset(p, table).z).ToArray();
+            bool AtEnd(JToken p) => (turn * Rotation(p) * right).z < -0.5f;
+            var row = chairs.Where(p => !AtEnd(p)).ToArray();
+            var middle = row[row.Length / 2];
+            for (int i = 0; i < row.Length; i++)
             {
-                var delta = Offset(prop, middle);
-                var back = Place(prop, zero);
-                bool end = (back.rotation * right).z < -0.5f;
-                back.position = end
-                    ? new Vector3(corner.x + 0.18f, 0.36f, bounds.max.z + 0.51f)
-                    : new Vector3(bounds.min.x - 0.51f, 0.36f, delta.z);
-                shell.Seat(back.position, back.rotation);
+                float offset = Offset(row[i], middle).z * fit;
+                float gap = 0.60f * (i - row.Length / 2);
+                float z = Mathf.Abs(offset) < Mathf.Abs(gap) ? gap : offset;
+                Seat(row[i], bounds.min.x - 0.51f, bounds.center.z + z);
+            }
+            var end = chairs.Single(AtEnd);
+            float x = Mathf.Clamp(bounds.min.x + Offset(end, middle).x * fit, bounds.min.x + 0.34f, bounds.max.x - 0.34f);
+            Seat(end, x, bounds.max.z + 0.51f);
+            return bounds;
+
+            void Seat(JToken prop, float seatX, float seatZ)
+            {
+                var back = Place(prop, new Vector3(seatX, 0.36f, seatZ));
+                shell?.Seat(back.position, back.rotation);
             }
         }
     }

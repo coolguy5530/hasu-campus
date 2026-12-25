@@ -17,14 +17,21 @@ namespace HasuCampus
 
         public Mesh Finish(string name)
         {
+            var mesh = ToMesh(name);
+            points.Clear();
+            uv.Clear();
+            triangles.Clear();
+            return mesh;
+        }
+
+        // A room can keep the vertex buffers between visits without retaining a Unity object.
+        public Mesh ToMesh(string name)
+        {
             var mesh = new Mesh { name = name };
             if (points.Count > ushort.MaxValue) mesh.indexFormat = IndexFormat.UInt32;
             mesh.SetVertices(points);
             mesh.SetUVs(0, uv);
             mesh.SetTriangles(triangles, 0);
-            points.Clear();
-            uv.Clear();
-            triangles.Clear();
             return mesh;
         }
 

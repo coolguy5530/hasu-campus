@@ -95,20 +95,25 @@ public class CampusCouncilTest : CampusPlayModeTest
         Assert.IsTrue(CouncilRoom.Available, "Rebuild campus_manifest.json and check 103-ep12-part7");
         Assert.IsTrue(boot.HasSky);
         Assert.IsNull(boot.SkyStandIn);
-        Assert.Greater(Vector3.Distance(boot.MarkerAt, boot.CouncilMarkerAt), 1.8f);
+        Assert.Greater(Vector3.Distance(boot.MarkerAt, boot.MarkerFor(CampusRooms.Council)), 1.8f);
         if (CampusPictures.HudShots) boot.Hud.Panel.targetTexture = ui = new RenderTexture(1280, 720, 24);
         var clip = ClipRecorder.Begin("council", cam, ui, pause: () => boot.Busy);
-        yield return Walk(boot, boot.CouncilMarkerAt, 180);
-        Assert.AreEqual(CampusBootstrap.Act.IntoCouncil, boot.Here);
+        yield return Walk(boot, boot.MarkerFor(CampusRooms.Council), 180);
+        Assert.AreEqual(CampusBootstrap.Act.IntoRoom, boot.Here);
         Assert.AreEqual("Go to Student council room", boot.Hud.PromptText);
         Shot(cam, "unity_council_gate", 1280, 720);
         Assert.IsTrue(boot.Interact());
         yield return Ready(boot, CouncilRoom.Id);
         Assert.IsFalse(boot.AtDoor);
         Assert.IsNull(boot.WardrobeBounds);
+        Assert.IsFalse(CampusRooms.Council.OwnedBy(0));
         var room = Object.FindObjectOfType<CouncilRoom>();
         Assert.IsNotNull(room);
         Assert.AreEqual(4, room.GetComponentsInChildren<MeshRenderer>().Count(m => m.name == "semotare"));
+        var seats = room.GetComponents<BoxCollider>().Where(c => Mathf.Approximately(c.size.y, 0.94f)).ToArray();
+        Assert.AreEqual(4, seats.Length);
+        foreach (var seat in seats)
+            Assert.IsFalse(seats.Any(other => seat != other && seat.bounds.Intersects(other.bounds)), "chairs overlap");
         // Check clearance behind the occupied sides, including the pinch between the plant and the first chair.
         foreach (var (start, direction, length) in new[] {
             (new Vector3(-2.44f, 0, -2.4f), Vector3.forward, 5.1f),
@@ -142,8 +147,8 @@ public class CampusCouncilTest : CampusPlayModeTest
         yield return Ready(boot, CampusBootstrap.Campus);
         Assert.IsTrue(room == null);
         Assert.IsNull(boot.SkyStandIn);
-        Assert.AreEqual(CampusBootstrap.Act.IntoCouncil, boot.Here);
-        Assert.Less(Vector3.Distance(boot.CouncilMarkerAt, boot.Player.transform.position), 0.1f);
+        Assert.AreEqual(CampusBootstrap.Act.IntoRoom, boot.Here);
+        Assert.Less(Vector3.Distance(boot.MarkerFor(CampusRooms.Council), boot.Player.transform.position), 0.1f);
         Shot(cam, "unity_council_return", 1280, 720);
         boot.ShowPlaces();
         Assert.AreEqual(CampusRooms.All.Length + 2, boot.Menu.Count);
@@ -160,7 +165,45 @@ public class CampusCouncilTest : CampusPlayModeTest
         yield return null;
         yield return null;
         Assert.Less(cam.transform.position.x, 3.34f);
-        yield return boot.GoTo(CampusBootstrap.Campus);
+        // Stop the walk in the room, without taking the door. Its shared mesh must unload too.
+        var chair = Object.FindObjectOfType<CouncilRoom>().transform.Find("seitokaichair01");
+        var mesh = chair.GetComponentInChildren<MeshFilter>().sharedMesh;
+        Assert.IsTrue(mesh != null);
+        Object.Destroy(boot.gameObject);
+        for (int i = 0; i < 60 && mesh != null; i++) yield return null;
+        Assert.IsTrue(mesh == null, "council furniture still loaded after teardown");
+    }
+
+    [UnityTest, Timeout(1800000)]
+    public IEnumerator FailedBuildReturnsToCampus()
+    {
+        LogAssert.ignoreFailingMessages = true;
+        var boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
+        boot.spawnMembers = false;
         yield return Ready(boot, CampusBootstrap.Campus);
+        GameObject partial = null;
+        AssetBundle bundle = null;
+        bool acquired = false;
+        // Fail after one real load without changing the user's manifest or scenario.
+        IEnumerator Interrupted(System.Action ready)
+        {
+            partial = new GameObject("Unfinished room");
+            partial.AddComponent<BoxCollider>();
+            yield return BundleStore.LoadGroup("story_bg_image_043", b => bundle = b, boot.PlaceScene);
+            acquired = bundle != null;
+            yield return BundleStore.LoadGroup("missing-group", b => Assert.IsNull(b), boot.PlaceScene);
+        }
+        var normal = CampusRooms.Council.build;
+        try
+        {
+            CampusRooms.Council.build = Interrupted;
+            yield return boot.GoTo(CouncilRoom.Id);
+            yield return Ready(boot, CampusBootstrap.Campus);
+            Assert.IsTrue(acquired);
+            Assert.IsTrue(partial == null);
+            Assert.IsTrue(bundle == null);
+            Assert.IsFalse(boot.Player.held);
+        }
+        finally { CampusRooms.Council.build = normal; }
     }
 }

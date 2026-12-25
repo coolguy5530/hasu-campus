@@ -11,14 +11,23 @@ namespace HasuCampus
     /// the windowsill 0.87 m high and the two cases 1.2 m wide. The reverse walls are estimates.</summary>
     sealed class CouncilInterior
     {
-        readonly CouncilRoom room;
-        readonly StageMesh solid = new StageMesh();
-        readonly StageMesh detail = new StageMesh();
+        // Only managed data survives between visits. Meshes, textures, materials and bundles
+        // belong to the scene and can all unload when she leaves.
+        readonly StageMesh solid = new StageMesh(), windows = new StageMesh(), doors = new StageMesh(), floor = new StageMesh();
+        StageMesh detail;
+        readonly List<Bounds> boxes = new List<Bounds>();
+        Bounds cabinets;
+        const int Size = 768;
+        readonly Color32[] carpet = new Color32[Size * Size];
         readonly List<Vector3> seats = new List<Vector3>();
         const int Walnut = 0x65321d, Trim = 0x411e12, Cream = 0xffebcb, Metal = 0x2e2221;
         const float X = 3.5f, Z = 3.75f, H = 2.8f;
         static readonly Vector3 Pot = new Vector3(-3.02f, 0, -1.07f);
-        public CouncilInterior(CouncilRoom room) => this.room = room;
+        const float WallDepth = 0.56f, WallX = X - 0.2f, DoorZ = -2.32f, DoorWidth = 1.92f;
+        const float DoorFace = WallX - WallDepth / 2;
+        public static readonly Vector3 Entry = new Vector3(DoorFace - 0.87f, 0, DoorZ);
+        public static bool ByDoor(Vector3 p) => p.x > DoorFace - 0.6f && Abs(p.z - DoorZ) < DoorWidth / 2 + 0.09f;
+        void Solid(Vector3 centre, Vector3 size) => boxes.Add(new Bounds(centre, size));
 
         // Bounds in the original sprites, top left to bottom right. Each family of faces shares one draw call.
         static Rect Crop(float left, float top, float right, float bottom) =>
@@ -30,7 +39,7 @@ namespace HasuCampus
         void Block(float x, float y, float z, float w, float h, float d, int colour, int top = -1) =>
             solid.Box(new Vector3(x, y, z), new Vector3(w, h, d), colour, top);
 
-        public void Build(Texture2D view, Texture2D hallway)
+        public void Install(CouncilRoom room, Texture2D view, Texture2D hallway)
         {
             // Scene-local fill and window light for the player and the game's lit materials.
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
@@ -42,14 +51,27 @@ namespace HasuCampus
             sun.color = new Color(1, 0.84f, 0.68f);
             sun.intensity = 1.1f;
 
-            room.Solid(down * 0.05f, new Vector3(2 * X, 0.1f, 2 * Z));
-            room.Solid(up * H, new Vector3(2 * X, 0.16f, 2 * Z));
+            foreach (var box in boxes) room.Solid(box.center, box.size);
+            room.Surface(windows.ToMesh("Windows and display cases"), view);
+            room.Surface(doors.ToMesh("Council doors"), hallway);
+            room.Surface(solid.ToMesh("Panelling and fittings"), solid.Palette(), true);
+            var tex = new Texture2D(Size, Size, TextureFormat.RGB24, true);
+            tex.SetPixels32(carpet);
+            tex.Apply(true, true);
+            room.Surface(floor.ToMesh("Carpet"), tex, true);
+        }
+
+        public void Build(Bounds table)
+        {
+            detail = windows;
+            Solid(down * 0.05f, new Vector3(2 * X, 0.1f, 2 * Z));
+            Solid(up * H, new Vector3(2 * X, 0.16f, 2 * Z));
             foreach (int side in new[] { -1, 1 })
             {
                 // Allow for the follow camera's last 0.4 m behind the player's 0.25 m radius,
                 // including the near plane and the relief of the door and curtains.
-                room.Solid(new Vector3(side * (X - 0.2f), H / 2, 0), new Vector3(0.56f, H, 2 * Z));
-                room.Solid(new Vector3(0, H / 2, side * (Z - 0.09f)), new Vector3(2 * X, H, 0.34f));
+                Solid(new Vector3(side * WallX, H / 2, 0), new Vector3(WallDepth, H, 2 * Z));
+                Solid(new Vector3(0, H / 2, side * (Z - 0.09f)), new Vector3(2 * X, H, 0.34f));
                 // Six tall panels, with recessed joints.
                 for (int i = 0; i < 6; i++)
                     Face(new Vector3(-X + i * 2 * X / 6, 0, side * Z), right * (2 * X / 6), up * H,
@@ -62,11 +84,11 @@ namespace HasuCampus
             Cabinets();
             Ceiling();
             Plant();
-            room.Surface(detail.Finish("Windows and display cases"), view);
+            detail = doors;
             SlidingDoors();
-            room.Surface(detail.Finish("Council doors"), hallway);
-            room.Surface(solid.Finish("Panelling and fittings"), solid.Palette(), true);
-            Carpet();
+            detail = floor;
+            Face(new Vector3(-X, 0, -Z), right * (2 * X), forward * (2 * Z), new Rect(0, 0, 1, 1));
+            Carpet(table);
         }
 
         void Windows()
@@ -115,12 +137,16 @@ namespace HasuCampus
 
         void Cabinets()
         {
+            var sideboard = new Vector3(-1.21f, 0.45f, 3.52f);
+            cabinets = new Bounds(sideboard, new Vector3(1.88f, 0.9f, 0.46f));
+            Solid(cabinets.center, cabinets.size);
             foreach (float x in new[] { -2.75f, 0.33f })
             {
                 var centre = new Vector3(x, 1.205f, 3.525f);
                 var size = new Vector3(1.2f, 2.29f, 0.45f);
                 solid.Box(centre, size, Trim);
-                room.Solid(centre, size);
+                Solid(centre, size);
+                cabinets.Encapsulate(new Bounds(centre, size));
                 Block(x, 2.36f, 3.51f, 1.27f, 0.054f, 0.48f, Walnut);
                 Block(x, 2.31f, 3.51f, 1.235f, 0.046f, 0.46f, Trim);
                 foreach (int s in new[] { -1, 1 }) Block(x + s * 0.55f, 0.04f, 3.36f, 0.075f, 0.08f, 0.08f, Trim);
@@ -136,8 +162,6 @@ namespace HasuCampus
             }
 
             // Books behind glazing, certificates, and the five awards across the low sideboard.
-            var sideboard = new Vector3(-1.21f, 0.45f, 3.52f);
-            room.Solid(sideboard, new Vector3(1.88f, 0.9f, 0.46f));
             Block(-1.21f, 0.47f, 3.525f, 1.88f, 0.81f, 0.45f, Walnut);
             Block(-1.21f, 0.87f, 3.51f, 1.9f, 0.055f, 0.49f, Trim, Walnut);
             for (int i = 0; i < 3; i++)
@@ -230,7 +254,7 @@ namespace HasuCampus
         void Plant()
         {
             var p = Pot;
-            room.Solid(p + up * 0.86f, new Vector3(0.54f, 1.72f, 0.54f));
+            Solid(p + up * 0.86f, new Vector3(0.54f, 1.72f, 0.54f));
             solid.Rod(p, p + up * 0.413f, 0.216f, 0x253054, 24);
             solid.Rod(p + up * 0.39f, p + up * 0.42f, 0.234f, 0x334674, 24);
             // Braided stems. The leaf whorls are lit from the window side.
@@ -265,7 +289,7 @@ namespace HasuCampus
 
         void SlidingDoors()
         {
-            float z = CouncilRoom.Entry.z;
+            const float z = DoorZ, leaf = DoorWidth / 2;
             var basePoint = new Vector3(X, 0, Z);
             solid.Quad(basePoint, basePoint + back * (2 * Z), basePoint + back * (2 * Z) + up * H,
                 basePoint + up * H, 0xb28e70, Cream);
@@ -274,14 +298,14 @@ namespace HasuCampus
             Block(3.429f, 1.103f, z, 0.06f, 2.206f, 2.04f, Trim);
             for (int i = 0; i < 2; i++)
             {
-                float edge = z + 0.96f - 0.96f * i;
+                float edge = z + leaf * (1 - i);
                 float x = 3.39f - i * 0.022f;
                 // 053 cuts off below the handles. Extend the recessed wood panels down to the track.
                 var a = new Vector3(x, 0, edge);
                 int l = i == 0 ? 374 : 936;
                 int r = i == 0 ? 932 : 1552;
-                Face(a, back * 0.957f, up * 0.54f, Crop(l, 839, r, 1082));
-                Face(a + up * 0.54f, back * 0.957f, up * 1.61f, Crop(l, 95, r, 1087));
+                Face(a, back * (leaf - 0.003f), up * 0.54f, Crop(l, 839, r, 1082));
+                Face(a + up * 0.54f, back * (leaf - 0.003f), up * 1.61f, Crop(l, 95, r, 1087));
                 Block(3.405f, 1.096f, z + (i == 0 ? 1 : -1), 0.088f, 2.192f, 0.08f, Cream);
             }
             Block(3.398f, 2.18f, z, 0.104f, 0.08f, 2.09f, Cream);
@@ -295,7 +319,7 @@ namespace HasuCampus
             var centre = backrest + yaw * right * 0.256f;
             centre.y = 0;
             seats.Add(centre);
-            room.Solid(centre + up * 0.47f, new Vector3(0.57f, 0.94f, 0.57f));
+            Solid(centre + up * 0.47f, new Vector3(0.57f, 0.94f, 0.57f));
             solid.Box(centre + up * 0.405f, new Vector3(0.508f, 0.091f, 0.506f), 0x72351d, 0xc67d46);
             solid.Rod(centre + up * 0.085f, centre + up * 0.366f, 0.042f, Metal, 12);
             for (int j = 0; j < 5; j++)
@@ -306,32 +330,30 @@ namespace HasuCampus
             }
         }
 
-        void Carpet()
+        void Carpet(Bounds table)
         {
             // Fine herringbone and soft contact shadows, in room coordinates. No baked lightmap in the dump.
-            const int size = 768;
-            var tex = new Texture2D(size, size, TextureFormat.RGB24, true);
-            var pixels = new Color32[size * size];
-            for (int j = 0; j < size; j++)
-            for (int i = 0; i < size; i++)
+            var centre = table.center;
+            var half = table.extents;
+            var shelf = cabinets.min;
+            float rightEdge = cabinets.max.x;
+            for (int j = 0; j < Size; j++)
+            for (int i = 0; i < Size; i++)
             {
-                float x = X * (2f * i / size - 1);
-                float z = Z * (2f * j / size - 1);
-                float d = Max(Abs(x), Abs(z));
+                float x = X * (2f * i / Size - 1);
+                float z = Z * (2f * j / Size - 1);
+                float edge = Max(Abs(x - centre.x) - half.x, Abs(z - centre.z) - half.z);
                 float light = 1 - 0.13f * x / X - 0.15f * Pow(Abs(z) / Z, 4);
-                light -= 0.33f * Clamp01(1 - Abs(d - 1.25f) / 1.05f);
+                light -= 0.33f * Clamp01(1 - Abs(edge + 0.34f) / 1.05f);
                 foreach (var p in seats)
                     light -= 0.26f * Clamp01(1 - ((x - p.x) * (x - p.x) + (z - p.z) * (z - p.z)) * 2);
-                light -= 0.17f * Clamp01(1 - Abs(z - 3.36f) * 3);
+                float cabinetDistance = Max(shelf.z - z, Max(shelf.x - x, x - rightEdge));
+                light -= 0.17f * Clamp01(1 - cabinetDistance * 3);
                 light -= 0.45f * Clamp01(1 - (new Vector3(x, 0, z) - Pot).sqrMagnitude * 3);
                 int thread = ((i + (((i / 16) & 1) == 0 ? j : -j)) & 3);
                 light += 0.024f * (thread - 1.5f);
-                pixels[j * size + i] = new Color(0.83f * light, 0.735f * light, 0.595f * light);
+                carpet[j * Size + i] = new Color(0.83f * light, 0.735f * light, 0.595f * light);
             }
-            tex.SetPixels32(pixels);
-            tex.Apply(true, true);
-            Face(new Vector3(-X, 0, -Z), right * (2 * X), forward * (2 * Z), new Rect(0, 0, 1, 1));
-            room.Surface(detail.Finish("Carpet"), tex, true);
         }
     }
 }

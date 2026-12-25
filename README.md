@@ -236,7 +236,9 @@ from the terraces to the center of the deck and visits a room. Its pictures are 
 `-testFilter CampusWalkTest` above to run all the play-mode tests together.
 
 `CampusCouncilTest` walks up to the second marker, enters, walks against the table, looks round and returns
-through the sliding doors. Its pictures are `out/unity_council_*.png`, including the view from story picture 043.
+through the sliding doors. It checks entry through Places, teardown and recovery from a failed room load.
+Its pictures are `out/unity_council_*.png`, including the view from story picture 043. Set `CAMPUS_HUD_SHOTS=1`
+on the Unity run for the prompts and the picture card in the clip.
 Run `uv run python -I tools/make_clip.py council` to join the frames into `out/clips/council.mp4`.
 
 `CampusWalkTest` also checks the sky. The test fails if stage 38 has no sky dome, if the sky fell back to its stand-in, if more than

@@ -93,10 +93,23 @@ namespace HasuCampus
         public Vector3 MarkerAt => markerAt;
         /// <summary>Whether she's by the pink marker with a room of her own.</summary>
         public bool AtMarker => Place == Campus && MyRoom != null && Flat(Player.transform.position, markerAt) < MarkerReach;
-        public Vector3 CouncilMarkerAt { get; private set; }
-        bool AtCouncilMarker => Place == Campus && councilMarker && Flat(Player.transform.position, CouncilMarkerAt) < MarkerReach;
-        public bool AtDoor => Place == CouncilRoom.Id ? CouncilRoom.ByDoor(Player.transform.position)
-            : Place != Campus && Flat(Player.transform.position, RoomDoor) < DoorReach;
+        readonly Dictionary<CampusRooms.StoryRoom, GameObject> storyMarkers = new Dictionary<CampusRooms.StoryRoom, GameObject>();
+        public Vector3 MarkerFor(CampusRooms.Room room) =>
+            room is CampusRooms.StoryRoom story ? storyMarkers[story].transform.position - Vector3.up * 0.01f : markerAt;
+
+        CampusRooms.Room Destination
+        {
+            get
+            {
+                if (Place != Campus) return null;
+                if (AtMarker) return MyRoom;
+                foreach (var pair in storyMarkers)
+                    if (Flat(Player.transform.position, pair.Value.transform.position) < MarkerReach) return pair.Key;
+                return null;
+            }
+        }
+        public bool AtDoor => CampusRooms.Of(Place) is CampusRooms.StoryRoom story
+            ? story.byDoor(Player.transform.position) : Place != Campus && Flat(Player.transform.position, RoomDoor) < DoorReach;
         static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
         /// <summary>Whether she's near enough her wardrobe to open it.</summary>
         public bool AtWardrobe => WardrobeBounds is Bounds w && CampusRooms.Reaches(CampusRooms.Of(Place), w, Player.transform.position);
@@ -144,7 +157,7 @@ namespace HasuCampus
         public static readonly Vector3 RoomDoor = new Vector3(1.4f, 0f, 0.5f);
         const float DoorReach = 0.8f;
 
-        GameObject campusCollider, roomCollider, marker, councilMarker;
+        GameObject campusCollider, roomCollider, marker;
         Vector3 markerAt;
         Vector3 returnAt;
         float returnYaw;
@@ -190,13 +203,17 @@ namespace HasuCampus
             Menu = new CampusMenu(Hud);
             markerAt = OpenSpot(MarkerNear);
             marker = Keep(MakeMarker(markerAt, new Color(1f, 0.31f, 0.63f)));
-            if (CouncilRoom.Available)
+            foreach (var room in CampusRooms.Story)
             {
-                // The hedge pushes the pink marker onto the path. Offset from where it actually landed.
-                CouncilMarkerAt = OpenSpot(markerAt + new Vector3(1.75f, 0, -1.55f));
-                councilMarker = Keep(MakeMarker(CouncilMarkerAt, new Color32(255, 190, 75, 255)));
+                if (!room.available())
+                {
+                    Debug.LogWarning($"[campus] {room.en} unavailable. Check the scenario and rerun tools/make_manifest.py.");
+                    continue;
+                }
+                // Offset from where the pink marker landed after clearing the hedge.
+                var point = OpenSpot(markerAt + room.markerOffset, markerAt);
+                storyMarkers.Add(room, Keep(MakeMarker(point, room.markerColour)));
             }
-            else Debug.LogWarning("[campus] Student council room unavailable. Run tools/make_manifest.py again.");
 
             MakeSlots();
             state = State.Ready;
@@ -216,14 +233,19 @@ namespace HasuCampus
         /// <summary>Load a place's scene (its lighting and render settings the active ones) and its collider.</summary>
         IEnumerator LoadPlace(string id)
         {
-            if (id == CouncilRoom.Id)
+            if (CampusRooms.Of(id) is CampusRooms.StoryRoom story)
             {
                 PlaceScene = SceneManager.CreateScene(id);
                 SceneManager.SetActiveScene(PlaceScene);
                 Place = id;
                 bool ready = false;
-                yield return CouncilRoom.Load(() => ready = true);
-                if (!ready) Fail("The student council room didn't load. Check the story assets and run tools/make_manifest.py.");
+                yield return story.build(() => ready = true);
+                if (!ready)
+                {
+                    Debug.LogWarning($"[campus] Could not build {story.en}. Returning to campus.");
+                    yield return UnloadPlace();
+                    yield return LoadPlace(Campus);
+                }
                 yield break;
             }
             AssetBundle stage = null;
@@ -269,8 +291,8 @@ namespace HasuCampus
                 Hikari = null;
                 HikariStage.Release();
             }
-            if (Place == CouncilRoom.Id) CouncilRoom.Release();
-            else BundleStore.Release($"3d_stage_{Place}");
+            // Generated rooms' bundles follow the scene, including on teardown or failed entry.
+            if (!(CampusRooms.Of(Place) is CampusRooms.StoryRoom)) BundleStore.Release($"3d_stage_{Place}");
             if (Place == Campus) campusCollider.SetActive(false);
             else if (roomCollider != null)
             {
@@ -289,7 +311,7 @@ namespace HasuCampus
         public IEnumerator GoTo(string id)
         {
             if (Busy || state != State.Ready || id == Place || (id != Campus && CampusRooms.Of(id) == null)) yield break;
-            if (id == CouncilRoom.Id && !councilMarker) yield break;
+            if (CampusRooms.Of(id) is CampusRooms.StoryRoom target && !storyMarkers.ContainsKey(target)) yield break;
             moving = true;
             state = State.Loading;
             Menu.Hide();
@@ -310,19 +332,19 @@ namespace HasuCampus
             yield return UnloadPlace();
             yield return LoadPlace(id);
             if (state == State.Failed) { moving = false; yield break; }
-            Follow.castMask = id == Campus || id == CouncilRoom.Id
+            var room = CampusRooms.Of(Place); // A failed build takes her back to the campus.
+            var story = room as CampusRooms.StoryRoom;
+            Follow.castMask = Place == Campus || story != null
                 ? ~(1 << CampusColliders.CameraLayer) : 1 << CampusColliders.CameraLayer;
-            marker.SetActive(id == Campus);
-            if (councilMarker) councilMarker.SetActive(id == Campus);
-            if (id == Campus) { Player.PlaceAt(returnAt, returnYaw); Follow.yaw = returnYaw; }
-            else if (id == CouncilRoom.Id)
+            marker.SetActive(Place == Campus);
+            foreach (var disc in storyMarkers.Values) disc.SetActive(Place == Campus);
+            if (Place == Campus) { Player.PlaceAt(returnAt, returnYaw); Follow.yaw = returnYaw; }
+            else
             {
-                Player.PlaceAt(CouncilRoom.Entry, CouncilRoom.EntryYaw);
-                Follow.yaw = CouncilRoom.EntryYaw;
-                Follow.pitch = 8;
+                Player.PlaceAt(story?.entry ?? Floor(Vector3.zero), story?.yaw ?? 0);
+                Follow.yaw = story?.yaw ?? 180;
+                Follow.pitch = story?.pitch ?? 10;
             }
-            else { Player.PlaceAt(Floor(Vector3.zero), 0); Follow.yaw = 180; Follow.pitch = 10; }
-            var room = CampusRooms.Of(id);
             FindWardrobe();
             Player.held = false;
             state = State.Ready;
@@ -338,7 +360,9 @@ namespace HasuCampus
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             go.name = "Room marker";
-            Destroy(go.GetComponent<Collider>());
+            var collider = go.GetComponent<Collider>();
+            collider.enabled = false; // The next marker searches for open ground this frame.
+            Destroy(collider);
             go.transform.position = at + Vector3.up * 0.01f;
             go.transform.localScale = new Vector3(0.9f, 0.01f, 0.9f);
             var m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
@@ -348,7 +372,7 @@ namespace HasuCampus
         }
 
         /// <summary>What E, or the HUD's prompt button, does where she is.</summary>
-        public enum Act { None, Talk, Curtain, IntoRoom, IntoCouncil, OutToCampus, Wardrobe }
+        public enum Act { None, Talk, Curtain, IntoRoom, OutToCampus, Wardrobe }
 
         /// <summary>
         /// What E does here, the one place that decides it for the key, the button's words (Prompt) and its click
@@ -359,8 +383,7 @@ namespace HasuCampus
             Busy || state != State.Ready || Player == null || Talking != null || (Menu != null && Menu.Open) ? Act.None :
             Near != null && Near.member != null ? Act.Talk :
             AtStage ? Act.Curtain :
-            AtMarker ? Act.IntoRoom :
-            AtCouncilMarker ? Act.IntoCouncil :
+            Destination != null ? Act.IntoRoom :
             AtDoor ? Act.OutToCampus :
             AtWardrobe && MyRoom?.id == Place ? Act.Wardrobe : Act.None;
 
@@ -373,8 +396,7 @@ namespace HasuCampus
                 {
                     case Act.Talk: return Near.TalkLabel;
                     case Act.Curtain: return Stage.Prompt;
-                    case Act.IntoRoom: return MyRoom.GoLabel;
-                    case Act.IntoCouncil: return CampusRooms.Council.GoLabel;
+                    case Act.IntoRoom: return Destination.GoLabel;
                     case Act.OutToCampus: return "Back to the campus";
                     case Act.Wardrobe: return "Open the wardrobe";
                     default: return null;
@@ -389,10 +411,9 @@ namespace HasuCampus
             {
                 case Act.Talk: StartTalk(); return true;
                 case Act.Curtain: Stage.Cycle(); return true;
-                case Act.IntoRoom: StartCoroutine(GoTo(MyRoom.id)); return true;
-                case Act.IntoCouncil: StartCoroutine(GoTo(CouncilRoom.Id)); return true;
+                case Act.IntoRoom: StartCoroutine(GoTo(Destination.id)); return true;
                 case Act.OutToCampus:
-                    returnAt = Place == CouncilRoom.Id ? CouncilMarkerAt : markerAt;
+                    returnAt = MarkerFor(CampusRooms.Of(Place));
                     returnYaw = startYaw;
                     StartCoroutine(GoTo(Campus));
                     return true;
@@ -405,7 +426,7 @@ namespace HasuCampus
         void FindWardrobe()
         {
             var room = CampusRooms.Of(Place);
-            WardrobeBounds = room != null && room.cid == PlayerCid ? CampusRooms.Wardrobe(room, PlaceScene) : null;
+            WardrobeBounds = room != null && room.OwnedBy(PlayerCid) ? CampusRooms.Wardrobe(room, PlaceScene) : null;
         }
 
         /// <summary>The places: the campus and every room.</summary>
@@ -420,7 +441,7 @@ namespace HasuCampus
                 items.Add(new CampusMenu.Item { label = label, sub = r.ja, on = Place == r.id, pick = () => StartCoroutine(GoTo(r.id)),
                     picture = CampusMenu.Pictures.Place(r.id) });
             foreach (var r in CampusRooms.All) AddRoom(r, r.en);
-            if (councilMarker) AddRoom(CampusRooms.Council, "Council room"); // Fits the one-line card.
+            foreach (var r in storyMarkers.Keys) AddRoom(r, r.card);
             Menu.Show("Places", items);
         }
 
@@ -735,7 +756,7 @@ namespace HasuCampus
         /// clear each way, not in a flower bed or a hedge (the browser's Ground.openSpotNear), searched in rings 0.5 m
         /// apart; else the floor under p.
         /// </summary>
-        static Vector3 OpenSpot(Vector3 p)
+        static Vector3 OpenSpot(Vector3 p, Vector3? avoid = null)
         {
             for (float r = 0; r <= 8f; r += 0.5f)
             {
@@ -744,6 +765,7 @@ namespace HasuCampus
                 {
                     float a = k * 2 * Mathf.PI / n;
                     var q = new Vector3(p.x + r * Mathf.Cos(a), p.y, p.z + r * Mathf.Sin(a));
+                    if (avoid is Vector3 other && Flat(q, other) <= 2 * MarkerReach) continue;
                     if (!Physics.Raycast(q + Vector3.up * 0.45f, Vector3.down, out var hit, 1.35f, ~0, QueryTriggerInteraction.Ignore)) continue;
                     if (hit.normal.y < 0.7f) continue;
                     var f = hit.point;
@@ -838,7 +860,7 @@ namespace HasuCampus
         {
             if (state != State.Ready || Player == null) return;
             var room = CampusRooms.Of(Place);
-            bool mine = room != null && room.cid == PlayerCid;
+            bool mine = room != null && room.OwnedBy(PlayerCid);
             bool free = Talking == null && !Hud.MenuOpen && !Hud.MapOpen;
             if (Menu.Open)
             {
@@ -898,7 +920,7 @@ namespace HasuCampus
             FreeStandIns();
             if (Player != null) Destroy(Player.gameObject);
             foreach (var s in Slots) if (s.member != null) Destroy(s.member.gameObject);
-            foreach (var disc in new[] { marker, councilMarker })
+            foreach (var disc in storyMarkers.Values.Append(marker))
                 if (disc != null)
                 {
                     Destroy(disc.GetComponent<Renderer>().sharedMaterial);
