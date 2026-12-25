@@ -10,11 +10,17 @@ draw from that Font at run time), so the Font is what the game itself renders fr
   follows).
 - Poppins-Medium: the game's Latin UI face for labels and buttons (`Poppins-Medium SDF`: OkLabel, TextOk, TitleText,
   CancelLabel, ResetLabel ...).
-- NotoSansJP-Medium: the game's Japanese UI face (`NotoSansJP-Medium SDF`, the most used font asset in
-  resources.assets), whose fallback table in the game is [Poppins-Medium SDF].
+- NotoSansJP-Medium: the game's Japanese UI face (`NotoSansJP-Medium SDF`, the most used font asset in the built-in
+  data, and TMP Settings' default font asset), whose fallback table in the game is [Poppins-Medium SDF].
+- Poppins-Regular, Poppins-Light: the game's faces for dates and times (the activity record's year and month,
+  `ActivityRecordYearCell/YearText`; the home header's clock, `HeaderClock`).
+- FOT-RODINPRO-B, FOT-RODINPRO-EB: Fontworks' FOT-RODIN Pro, the face of the game's rhythm-game side (the live HUD,
+  song select, decks, cards, training: README, "The fonts"), which nothing in the campus walk is like yet; exported so
+  a part that is (a rhythm minigame) has it. Whole CFF fonts ('OTTO'), not just SDF atlases.
 
 StoryFont.cs opens them by these names (Local/fonts/<name>.ttf). Klee One, Poppins and Noto Sans JP are under the SIL
-Open Font License 1.1; they stay local like the rest of the game's data.
+Open Font License 1.1; FOT-RODIN Pro is a commercial Fontworks font. All of them stay local like the rest of the game's
+data: never committed, never uploaded (other than drawn into a picture or a video).
 
 Usage (the APK is untrusted input, so `python -I`):
   uv run --with UnityPy==1.25.4 python -I tools/make_game_fonts.py [--apk <client>.apk]
@@ -33,7 +39,8 @@ import UnityPy
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "Local" / "fonts"
 WEB_READER = Path(os.environ.get("HASU_WEB_READER", Path.home() / "github" / "hasu-web-reader"))
-FONTS = ["KleeOne-SemiBold", "Poppins-Medium", "NotoSansJP-Medium"]
+FONTS = ["KleeOne-SemiBold", "Poppins-Medium", "NotoSansJP-Medium", "Poppins-Regular", "Poppins-Light",
+         "FOT-RODINPRO-B", "FOT-RODINPRO-EB"]
 # TrueType outlines, the Mac's 'true', or CFF ('OTTO'): FreeType opens any of them whatever the file is called
 MAGIC = (b"\x00\x01\x00\x00", b"true", b"OTTO")
 

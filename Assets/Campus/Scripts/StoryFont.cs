@@ -16,10 +16,12 @@ namespace HasuCampus
     ///   TTFs, tools/make_ui_assets.py: Unity's FreeType can't open woff2); else a Japanese system font. A UI Toolkit
     ///   dynamic SDF FontAsset (Load) for the HUD's Japanese, and a TextMeshPro one (Tmp) with the game's StoryUIWindow
     ///   outline material for the message window (#16).
-    /// - the game's UI faces (tools/make_game_fonts.py; docs/ui.md in hasu-web-reader): Poppins Medium for Latin, as
-    ///   the game's labels and buttons (`Poppins-Medium SDF`), falling back on Noto Sans JP Medium for Japanese and
-    ///   symbols (`NotoSansJP-Medium SDF`, whose own fallback in the game is Poppins Medium). A UI Toolkit FontAsset
-    ///   (LoadUi) for the HUD and a TextMeshPro one (UiTmp) for the message window's English, hint and buttons.
+    /// - the game's UI faces (tools/make_game_fonts.py; README, "The fonts", for which part takes which): Poppins Medium
+    ///   for Latin, as the game's labels and buttons (`Poppins-Medium SDF`), falling back on Noto Sans JP Medium for
+    ///   Japanese and symbols (`NotoSansJP-Medium SDF`, TMP Settings' default font asset in the game, which TextMeshPro
+    ///   searches after a font's own fallbacks: Poppins has none). A UI Toolkit FontAsset (LoadUi) for the HUD and a
+    ///   TextMeshPro one (UiTmp) for the message window's English, hint and buttons; Poppins Regular and Light
+    ///   (LoadUiFace) and Noto Sans JP Medium itself (LoadJapaneseUi) for the HUD parts the game sets in them.
     /// What the message window's faces lack falls back (logged once a character: NoteFallback).
     /// </summary>
     public static class StoryFont
@@ -28,6 +30,8 @@ namespace HasuCampus
         static readonly string[] KleeOne = { "KleeOne-SemiBold", "KleeOne-SemiBold-message", "KleeOne-SemiBold-novel" };
         /// <summary>The game's UI faces in Local/fonts/ (tools/make_game_fonts.py).</summary>
         const string UiMedium = "Poppins-Medium", JapaneseUi = "NotoSansJP-Medium";
+        /// <summary>The game's other Latin UI faces, for LoadUiFace: its dates (the activity record's year and month) and its clock (the home header's).</summary>
+        public const string UiRegular = "Poppins-Regular", UiLight = "Poppins-Light";
         /// <summary>UI Toolkit atlas: sampled at 56 pt with 6 px of padding on 4096² pages (~3,600 glyphs a page).</summary>
         const int Size = 56, Padding = 6, Atlas = 4096;
         /// <summary>UI Toolkit's UI face: sampled at 90 pt as before (the HUD's labels are 16-40 px), on 2048² pages.</summary>
@@ -60,6 +64,8 @@ namespace HasuCampus
 
         static FontAsset font, uiFont, jaUiFont;
         static bool uiFontTried, jaUiFontTried;
+        /// <summary>LoadUiFace's faces by name (null: not in Local/fonts/, or it wouldn't open).</summary>
+        static readonly Dictionary<string, FontAsset> uiFaces = new Dictionary<string, FontAsset>();
         /// <summary>Where the font came from (a path, or the system font's name).</summary>
         public static string Source { get; private set; }
         /// <summary>Where the HUD's UI Toolkit UI face came from (a path, or the system font's name), and its fallback.</summary>
@@ -122,8 +128,39 @@ namespace HasuCampus
             return uiFont ?? Load();
         }
 
-        /// <summary>The game's Japanese UI face, Noto Sans JP Medium, as a UI Toolkit font (LoadUi's fallback), or null.</summary>
-        static FontAsset LoadJapaneseUi()
+        /// <summary>
+        /// Another of the game's Latin UI faces from Local/fonts/ (UiRegular, UiLight) as a UI Toolkit font, falling back
+        /// on Noto Sans JP Medium as LoadUi's does; else LoadUi's face. Made once each.
+        /// </summary>
+        public static FontAsset LoadUiFace(string face)
+        {
+            if (uiFaces.TryGetValue(face, out var f)) return f ?? LoadUi();
+            var path = LocalFont(face);
+            if (path != null) f = FontAsset.CreateFontAsset(path, 0, UiSize, UiPadding, GlyphRenderMode.SDFAA, UiAtlas, UiAtlas);
+            string source;
+            if (f != null)
+            {
+                f.name = face;
+                source = path;
+                var ja = LoadJapaneseUi();
+                if (ja != null)
+                {
+                    f.fallbackFontAssetTable = new List<FontAsset> { ja };
+                    source += $", falling back on {ja.name}";
+                }
+            }
+            else source = (path != null ? $"couldn't open {path}" : $"no Local/fonts/{face}.ttf (tools/make_game_fonts.py)") + $": {LoadUi()?.name ?? "none"} instead";
+            uiFaces[face] = f;
+            Debug.Log($"[campus] ui font {face}: {source}");
+            return f ?? LoadUi();
+        }
+
+        /// <summary>
+        /// The game's Japanese UI face, Noto Sans JP Medium, as a UI Toolkit font (the HUD's Japanese under names and
+        /// cards, and the fallback of LoadUi and LoadUiFace), or null without it. Its own fallback in the game, Poppins
+        /// Medium, has nothing here it lacks, so it has none.
+        /// </summary>
+        public static FontAsset LoadJapaneseUi()
         {
             if (jaUiFont != null || jaUiFontTried) return jaUiFont;
             jaUiFontTried = true;
