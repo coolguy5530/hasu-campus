@@ -131,6 +131,38 @@ def forward(V):
     return uv, arms, joints, local
 
 
+def frame_solos(pos, muscles):
+    """Keep the performers inside the close shots with the fitted camera unchanged.
+
+    Some detected torso boxes include only shoulders. In the low-angle handoff the
+    unconstrained depth brings the face above the top of the picture. Spread the
+    arc out in depth, preserving each singer's horizontal crossing and gesture.
+    """
+    for name, radius in zip("IZGHC", [2.21, 2.3, 1.83, 1.76, 1.58]):
+        j = cast.index(name)
+        p = pos[2173:2281, j, :2]
+        distance = np.linalg.norm(p, axis=1, keepdims=True)
+        p *= (radius + 0.25 * (distance - np.median(distance))) / distance
+    # As each singer leans into the phrase, keep the flexion in both legs.
+    for name, center in zip("GHC", [2220, 2244, 2269]):
+        j = cast.index(name)
+        t = np.arange(2173, 2281) - center
+        knee = 0.42 * np.exp(-0.5 * (t / 16) ** 2)
+        for leg in (8, 12):
+            muscles[2173:2281, j, leg] -= 0.71 * knee
+            muscles[2173:2281, j, leg + 3] -= knee
+    # Keep the soloists clear of the camera during the orbit and the two
+    # close shots. The single-view depth fit is weakest at these cuts.
+    for name, lo, hi, factor in [
+        ("K", 1742, 1802, 0.68),
+        ("I", 1457, 1496, 0.78),
+        ("K", 2584, 2622, 0.86),
+        ("R", 1067, 1150, 0.66),
+    ]:
+        j = cast.index(name)
+        pos[lo:hi, j, :2] *= factor
+
+
 start = time.time()
 V = th.zeros((N2, 25), requires_grad=True)
 optim = th.optim.Adam([V], lr=0.035)
@@ -209,6 +241,8 @@ with th.no_grad():
     pos = root.copy()
     pos[:, :, :2] += data[:, :, 22:24]
     pos[:, :, 2] += np.rad2deg(data[:, :, 24])
+    frame_solos(pos, muscles)
+    muscles = np.clip(muscles, low.numpy(), high.numpy())
     out = np.concatenate((pos, muscles, active[:, :, None]), -1).astype("<f4")
     print(
         out.shape,
