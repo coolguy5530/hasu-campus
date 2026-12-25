@@ -30,27 +30,39 @@ namespace HasuCampus
         }
 
         /// <summary>
-        /// Imports TextMeshPro's Essential Resources (TMP Settings, Japanese line-breaking tables, and the
-        /// TextMeshPro/Mobile/Distance Field SDF shader) into Assets/TextMesh Pro/ if absent.
-        ///   node tools/run_unity.mjs -quit -executeMethod HasuCampus.CampusSceneSetup.ImportTmpEssentials -logFile "$PWD/out/tmp.log"
+        /// Brings back TextMeshPro's Essential Resources (TMP Settings with its line-breaking tables, the SDF shaders) into
+        /// Assets/TextMesh Pro/ from the package, if they're not there (they're committed: README.md). Unity imports a
+        /// package after this returns, so in batch mode it quits itself once that's done (run it without -quit):
+        ///   node tools/run_unity.mjs -executeMethod HasuCampus.CampusSceneSetup.ImportTmpEssentials -logFile "$PWD/out/tmp.log"
         /// </summary>
         [MenuItem("Campus/Import TMP Essentials")]
         public static void ImportTmpEssentials()
         {
+            void Quit(int code) { if (Application.isBatchMode) EditorApplication.Exit(code); }
             if (System.IO.File.Exists(TmpSettingsPath))
             {
                 Debug.Log("[campus] TMP Essential Resources already present at " + TmpSettingsPath);
+                Quit(0);
                 return;
             }
             var full = System.IO.Path.GetFullPath(TmpEssentialsPackage);
             if (!System.IO.File.Exists(full))
             {
                 Debug.LogError("[campus] TMP Essential Resources package not found at " + full);
+                Quit(1);
                 return;
             }
+            AssetDatabase.importPackageCompleted += name =>
+            {
+                Debug.Log($"[campus] imported TMP Essential Resources ({name}): {System.IO.File.Exists(TmpSettingsPath)}");
+                Quit(System.IO.File.Exists(TmpSettingsPath) ? 0 : 1);
+            };
+            AssetDatabase.importPackageFailed += (name, error) =>
+            {
+                Debug.LogError($"[campus] couldn't import TMP Essential Resources ({name}): {error}");
+                Quit(1);
+            };
             AssetDatabase.ImportPackage(full, false);
-            AssetDatabase.Refresh();
-            Debug.Log("[campus] imported TMP Essential Resources from " + full);
         }
     }
 }

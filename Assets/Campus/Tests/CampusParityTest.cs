@@ -69,7 +69,7 @@ public class CampusParityTest : CampusPlayModeTest
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state, "the campus didn't load");
         var hud = boot.Hud;
         var cam = Camera.main;
-        Log($"ready after {Time.realtimeSinceStartup:F0} s; font {StoryFont.Source}; talks from {boot.Talks.source}; slots " +
+        Log($"ready after {Time.realtimeSinceStartup:F0} s; font {StoryFont.Source}; message window {StoryFont.TmpSource ?? "no TextMeshPro font"}; talks from {boot.Talks.source}; slots " +
             string.Join(", ", boot.Slots.Select(s => $"{s.data.name} {s.spot:F1}")));
 
         // the minimap, and the whole map

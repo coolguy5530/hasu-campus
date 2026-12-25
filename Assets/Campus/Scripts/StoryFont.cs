@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using TMPro;
 using UnityEngine;
@@ -12,7 +13,7 @@ namespace HasuCampus
     /// time and never part of the project: the store's woff2 cut (public/assets/story/novel/) as a TTF, made by
     /// tools/make_ui_assets.py in Local/fonts/ (Unity's FreeType can't open woff2: "Unable to load font face", 2026-12-22),
     /// else a Japanese system font. Loaded as a UI Toolkit dynamic SDF FontAsset (Load) for the rest of the HUD, and as a
-    /// TextMeshPro dynamic SDF TMP_FontAsset (CreateTmp) with the game's StoryUIWindow outline material for the message
+    /// TextMeshPro dynamic SDF TMP_FontAsset (Tmp) with the game's StoryUIWindow outline material for the message
     /// window (#16).
     /// </summary>
     public static class StoryFont
@@ -54,10 +55,8 @@ namespace HasuCampus
         public static FontAsset Load()
         {
             if (font != null) return font;
-            var local = LocalFontsDir;
-            foreach (var path in new[] { Path.Combine(local, Message + ".ttf"), Path.Combine(local, Novel + ".ttf") })
+            foreach (var path in LocalFonts)
             {
-                if (!File.Exists(path)) continue;
                 font = FontAsset.CreateFontAsset(path, 0, Size, Padding, GlyphRenderMode.SDFAA, Atlas, Atlas);
                 if (font != null) { Source = path; break; }
                 Debug.Log($"[campus] font: couldn't open {path}");
@@ -74,72 +73,60 @@ namespace HasuCampus
             return font;
         }
 
+        static TMP_FontAsset tmp, uiTmp;
+        static Material uiOutline;
+
         /// <summary>
-        /// Create a dynamic TMP_FontAsset for Klee One SemiBold (or a Japanese OS fallback) configured with the game's
-        /// StoryUIWindow SDF outline material (KleeOne-SemiBold SDF_ADV). Caller owns the returned asset and ownedSource
-        /// and frees both with DestroyTmp.
+        /// Klee One SemiBold (else a Japanese system font) as a dynamic TextMeshPro SDF font, on the game's StoryUIWindow
+        /// outline material (KleeOne-SemiBold SDF_ADV: ApplyOutline); made once, like Load's. Null without TMP's essentials.
         /// </summary>
-        public static TMP_FontAsset CreateTmp(out Font ownedSource)
+        public static TMP_FontAsset Tmp()
         {
-            ownedSource = null;
-            if (Shader.Find(MobileSdfShader) == null)
-            {
-                Debug.LogWarning("[campus] tmp font: TextMeshPro/Mobile/Distance Field shader not found; run Campus ▸ Import TMP Essentials");
-                return null;
-            }
-            TMP_FontAsset asset = null;
+            if (tmp != null || !TmpEssentialsReady) return tmp;
             string source = null;
-            var local = LocalFontsDir;
-            foreach (var path in new[] { Path.Combine(local, Message + ".ttf"), Path.Combine(local, Novel + ".ttf") })
+            foreach (var path in LocalFonts)
             {
-                if (!File.Exists(path)) continue;
-                asset = TryCreateTmpFromFile(path, TmpAtlas, out ownedSource);
-                if (asset != null) { source = path; break; }
+                tmp = TmpFromFile(path, TmpAtlas);
+                if (tmp != null) { source = path; break; }
                 Debug.Log($"[campus] tmp font: couldn't open {path}");
             }
-            if (asset == null)
-                asset = TryCreateTmpFromOs(JapaneseOsFonts, TmpAtlas, out ownedSource, out source);
-            if (asset != null)
+            bool cut = tmp != null;
+            if (tmp == null) tmp = TmpFromOs(JapaneseOsFonts, TmpAtlas, out source);
+            if (tmp != null)
             {
-                asset.name = Path.GetFileNameWithoutExtension(source) + " SDF";
-                ApplyOutline(asset.material);
+                tmp.name = Path.GetFileNameWithoutExtension(source) + " SDF";
+                ApplyOutline(tmp.material);
                 TmpSource = source;
-                if (Source == null) Source = source;
+                // (what Klee One's cut lacks from a Japanese system face, as storyLine.ts falls back; TextMeshPro gives
+                // the fallback a copy of this material, outline and all, and its 64 pt / 8 px keep the 0.05 em)
+                var fallback = cut ? TmpFromOs(JapaneseOsFonts, TmpAtlas, out _) : null;
+                if (fallback != null) tmp.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
             }
-            Debug.Log($"[campus] tmp font: {source ?? "none"}");
-            return asset;
+            Debug.Log($"[campus] tmp font: {source ?? "none"}" + (tmp != null ? $", line height {tmp.faceInfo.lineHeight / tmp.faceInfo.pointSize:F3} em" : ""));
+            return tmp;
         }
 
         /// <summary>
-        /// Create a dynamic TMP_FontAsset for UI / English text on the message canvas (un-outlined base material, same
-        /// 1:8 SDF padding ratio so a cloned material with ApplyOutline matches the game's 0.05 em outline).
+        /// The HUD's UI face (Helvetica Neue, as Build's UI Toolkit font) as a TextMeshPro font for the message window's
+        /// English, hint and buttons; else the story font. Made once.
         /// </summary>
-        public static TMP_FontAsset CreateUiTmp(out Font ownedSource)
+        public static TMP_FontAsset UiTmp()
         {
-            ownedSource = null;
-            if (Shader.Find(MobileSdfShader) == null) return null;
-            var asset = TryCreateTmpFromOs(UiOsFonts, UiTmpAtlas, out ownedSource, out var source);
-            if (asset == null)
-            {
-                var local = LocalFontsDir;
-                foreach (var path in new[] { Path.Combine(local, Message + ".ttf"), Path.Combine(local, Novel + ".ttf") })
-                {
-                    if (!File.Exists(path)) continue;
-                    asset = TryCreateTmpFromFile(path, UiTmpAtlas, out ownedSource);
-                    if (asset != null) { source = path; break; }
-                }
-            }
-            if (asset == null)
-            {
-                var builtin = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                if (builtin != null)
-                {
-                    asset = TMP_FontAsset.CreateFontAsset(builtin, TmpSize, TmpPadding, GlyphRenderMode.SDFAA, UiTmpAtlas, UiTmpAtlas, TMPro.AtlasPopulationMode.Dynamic, true);
-                    if (asset != null) source = "LegacyRuntime.ttf";
-                }
-            }
-            if (asset != null) asset.name = Path.GetFileNameWithoutExtension(source ?? "UI") + " SDF";
-            return asset;
+            if (uiTmp != null || !TmpEssentialsReady) return uiTmp ?? Tmp();
+            uiTmp = TmpFromOs(UiOsFonts, UiTmpAtlas, out var source);
+            if (uiTmp != null) uiTmp.name = Path.GetFileNameWithoutExtension(source) + " SDF";
+            return uiTmp ?? Tmp();
+        }
+
+        /// <summary>UiTmp's material with the story's outline (the English under the line, as the old window outlined it).</summary>
+        public static Material UiOutline()
+        {
+            if (uiOutline != null) return uiOutline;
+            var f = UiTmp();
+            if (f == null || f.material == null) return null;
+            uiOutline = new Material(f.material) { name = f.name + " Outline" };
+            ApplyOutline(uiOutline);
+            return uiOutline;
         }
 
         /// <summary>
@@ -161,59 +148,46 @@ namespace HasuCampus
             ShaderUtilities.UpdateShaderRatios(mat);
         }
 
-        /// <summary>Free a runtime TMP_FontAsset along with its atlas textures, material and owned source Font.</summary>
-        public static void DestroyTmp(TMP_FontAsset asset, Font ownedSource)
+        /// <summary>Klee One's TTFs in Local/fonts/ that are there: the message cut, then the novel cut.</summary>
+        static IEnumerable<string> LocalFonts
         {
-            if (asset != null)
+            get
             {
-                if (asset.atlasTextures != null)
+                var local = Path.Combine(Application.dataPath, "..", "Local", "fonts");
+                foreach (var name in new[] { Message, Novel })
                 {
-                    foreach (var t in asset.atlasTextures)
-                        if (t != null) UnityEngine.Object.Destroy(t);
+                    var path = Path.Combine(local, name + ".ttf");
+                    if (File.Exists(path)) yield return path;
                 }
-                if (asset.material != null) UnityEngine.Object.Destroy(asset.material);
-                UnityEngine.Object.Destroy(asset);
             }
-            if (ownedSource != null) UnityEngine.Object.Destroy(ownedSource);
         }
 
-        static string LocalFontsDir => Path.Combine(Application.dataPath, "..", "Local", "fonts");
-
-        static TMP_FontAsset TryCreateTmpFromFile(string path, int atlas, out Font ownedSource)
+        /// <summary>
+        /// A font file as a dynamic TMP font (TMP 3.0.7 only takes a Font: new Font(path) opens the file, as Unity's
+        /// Font.GetPathsToOSFonts example does). The Font stays alive with the asset, which draws new glyphs from it.
+        /// </summary>
+        static TMP_FontAsset TmpFromFile(string path, int atlas)
         {
-            ownedSource = null;
-            // TMP 3.0.7 (Unity 2022.3) only exposes CreateFontAsset(Font, ...), not CreateFontAsset(string, ...);
-            // Unity's new Font(path) constructor loads an external TTF/TTC file into a Font usable by FontEngine.
             var src = new Font(path);
             var asset = TMP_FontAsset.CreateFontAsset(src, TmpSize, TmpPadding, GlyphRenderMode.SDFAA, atlas, atlas, TMPro.AtlasPopulationMode.Dynamic, true);
-            if (asset == null)
-            {
-                UnityEngine.Object.Destroy(src);
-                return null;
-            }
-            ownedSource = src;
+            if (asset == null) UnityEngine.Object.Destroy(src);
             return asset;
         }
 
-        static TMP_FontAsset TryCreateTmpFromOs(string[] preferred, int atlas, out Font ownedSource, out string source)
+        /// <summary>The first system font whose file name holds one of these, in order, as a dynamic TMP font.</summary>
+        static TMP_FontAsset TmpFromOs(string[] preferred, int atlas, out string source)
         {
-            ownedSource = null;
             source = null;
-            var paths = Font.GetPathsToOSFonts();
-            if (paths == null || paths.Length == 0) return null;
+            var paths = Font.GetPathsToOSFonts() ?? new string[0];
             foreach (var needle in preferred)
-            {
                 foreach (var path in paths)
                 {
-                    if (path.IndexOf(needle, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    var asset = TryCreateTmpFromFile(path, atlas, out ownedSource);
-                    if (asset != null)
-                    {
-                        source = $"{Path.GetFileNameWithoutExtension(path)} (system)";
-                        return asset;
-                    }
+                    if (Path.GetFileName(path).IndexOf(needle, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    var asset = TmpFromFile(path, atlas);
+                    if (asset == null) continue;
+                    source = $"{Path.GetFileNameWithoutExtension(path)} (system)";
+                    return asset;
                 }
-            }
             return null;
         }
     }

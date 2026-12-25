@@ -84,13 +84,11 @@ namespace HasuCampus
         bool fullMap;
 
         // the message window (uGUI + TextMeshPro on Camera.main)
-        GameObject talkCanvasGo, talkWindowGo, buttonsGo, createdEventSystem;
+        GameObject talkCanvasGo, talkWindowGo, buttonsGo;
         Canvas talkCanvas;
         RectTransform talkCanvasRect, talkWindow;
         TextMeshProUGUI nameText, jaText, enText, footText;
         TMP_FontAsset storyTmp, uiTmp;
-        Font storyTmpSource, uiTmpSource;
-        Material enOutlineMat;
         Sprite readPillSprite, byePillSprite;
         Texture2D readPillTex, byePillTex;
 
@@ -127,7 +125,9 @@ namespace HasuCampus
                 }
                 if (screen.width <= 0f || screen.height <= 0f) return Rect.zero;
                 LayoutRebuilder.ForceRebuildLayoutImmediate(talkWindow);
-                float h = Mathf.Clamp(Mathf.Max(LayoutUtility.GetPreferredHeight(talkWindow), 260f), 0f, screen.height);
+                // (the canvas isn't drawn in a batch run without CAMPUS_HUD_SHOTS: its laid-out height, across the foot;
+                // the canvas and the panel both scale 1920 × 1080 by Expand, so their units are the same)
+                float h = Mathf.Min(LayoutUtility.GetPreferredHeight(talkWindow), screen.height);
                 return new Rect(screen.xMin, screen.yMax - h, screen.width, h);
             }
         }
@@ -522,7 +522,7 @@ namespace HasuCampus
             talkCanvasGo.transform.SetParent(transform, false);
             talkCanvas = talkCanvasGo.AddComponent<Canvas>();
             talkCanvas.renderMode = RenderMode.ScreenSpaceCamera;
-            talkCanvas.sortingOrder = -1; // (below CampusMenu's 0)
+            talkCanvas.sortingOrder = -1; // (under the UI Toolkit panel's 0: the map and the menus stay on top)
             talkCanvas.enabled = false;
             talkCanvasRect = (RectTransform)talkCanvasGo.transform;
             var scaler = talkCanvasGo.AddComponent<CanvasScaler>();
@@ -532,25 +532,18 @@ namespace HasuCampus
             talkCanvasGo.AddComponent<GraphicRaycaster>();
             if (FindObjectOfType<EventSystem>() == null)
             {
-                createdEventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-                createdEventSystem.transform.SetParent(transform, false);
+                var events = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+                events.transform.SetParent(transform, false);
+                // (clicks only: Space and Enter are Update's, so no Submit to a button a click left selected, and no
+                // arrow-key navigation into the UI Toolkit panel, which routes through an EventSystem once there is one)
+                events.GetComponent<EventSystem>().sendNavigationEvents = false;
             }
 
-            bool tmpReady = StoryFont.TmpEssentialsReady;
-            if (tmpReady)
-            {
-                storyTmp = StoryFont.CreateTmp(out storyTmpSource);
-                uiTmp = StoryFont.CreateUiTmp(out uiTmpSource);
-                if (uiTmp != null && uiTmp.material != null)
-                {
-                    enOutlineMat = new Material(uiTmp.material) { name = uiTmp.name + " Outline" };
-                    StoryFont.ApplyOutline(enOutlineMat);
-                }
-            }
-            else
-            {
-                Debug.LogWarning("[campus] TMP Essential Resources aren't imported: run Campus ▸ Import TMP Essentials (or -executeMethod HasuCampus.CampusSceneSetup.ImportTmpEssentials)");
-            }
+            storyTmp = StoryFont.Tmp();
+            uiTmp = StoryFont.UiTmp();
+            bool tmpReady = storyTmp != null;
+            if (!tmpReady)
+                Debug.LogWarning("[campus] no TextMeshPro story font: TMP Essential Resources missing (Assets/TextMesh Pro/)? The message window has no text.");
 
             talkWindowGo = new GameObject("TalkWindow", typeof(RectTransform), typeof(RawImage), typeof(UnityEngine.UI.Button));
             talkWindow = (RectTransform)talkWindowGo.transform;
@@ -569,6 +562,7 @@ namespace HasuCampus
             var advance = talkWindowGo.GetComponent<UnityEngine.UI.Button>();
             advance.targetGraphic = bg;
             advance.transition = Selectable.Transition.None;
+            advance.navigation = new Navigation { mode = Navigation.Mode.None };
             advance.onClick.AddListener(Next);
 
             var layout = talkWindowGo.AddComponent<VerticalLayoutGroup>();
@@ -588,7 +582,7 @@ namespace HasuCampus
                 nameText = TmpLabel("Name", talkWindow, NameSize, storyTmp, null, Color.white, TextAlignmentOptions.Center, wordWrap: true);
                 jaText = TmpLabel("Message", talkWindow, MessageSize, storyTmp, null, Color.white, TextAlignmentOptions.Bottom, wordWrap: true);
                 jaText.lineSpacing = MessageLineSpacing;
-                enText = TmpLabel("English", talkWindow, EnglishSize, uiTmp ?? storyTmp, enOutlineMat, new Color(1, 1, 1, 0.85f), TextAlignmentOptions.Center, wordWrap: true);
+                enText = TmpLabel("English", talkWindow, EnglishSize, uiTmp, StoryFont.UiOutline(), new Color(1, 1, 1, 0.85f), TextAlignmentOptions.Center, wordWrap: true);
             }
 
             var foot = new GameObject("Foot", typeof(RectTransform));
@@ -608,7 +602,7 @@ namespace HasuCampus
 
             if (tmpReady)
             {
-                footText = TmpLabel("Hint", footRect, 24, uiTmp ?? storyTmp, null, new Color(1, 1, 1, 0.6f), TextAlignmentOptions.Center, wordWrap: false);
+                footText = TmpLabel("Hint", footRect, 24, uiTmp, null, new Color(1, 1, 1, 0.6f), TextAlignmentOptions.Center, wordWrap: false);
                 footText.rectTransform.sizeDelta = new Vector2(MaxTextWidth, 66);
             }
 
@@ -695,11 +689,6 @@ namespace HasuCampus
                 footText.gameObject.SetActive(!last);
                 footText.text = $"{lineIndex + 1} / {talk.lines.Count} · click";
             }
-            if (talkWindow != null)
-            {
-                if (talkCanvas != null && talkCanvas.enabled) Canvas.ForceUpdateCanvases();
-                LayoutRebuilder.ForceRebuildLayoutImmediate(talkWindow);
-            }
         }
 
         /// <summary>The reader at the talk's first line, in the browser.</summary>
@@ -712,11 +701,7 @@ namespace HasuCampus
 
         void OnDestroy()
         {
-            if (talkCanvasGo != null) Destroy(talkCanvasGo);
-            if (createdEventSystem != null) Destroy(createdEventSystem);
-            if (enOutlineMat != null) Destroy(enOutlineMat);
-            StoryFont.DestroyTmp(storyTmp, storyTmpSource);
-            StoryFont.DestroyTmp(uiTmp, uiTmpSource);
+            // (the canvas and the EventSystem are the HUD's children; the TMP fonts are StoryFont's, kept like Load's)
             if (readPillSprite != null) Destroy(readPillSprite);
             if (readPillTex != null) Destroy(readPillTex);
             if (byePillSprite != null) Destroy(byePillSprite);
@@ -897,10 +882,11 @@ namespace HasuCampus
             var btn = go.GetComponent<UnityEngine.UI.Button>();
             btn.targetGraphic = img;
             btn.transition = Selectable.Transition.None;
+            btn.navigation = new Navigation { mode = Navigation.Mode.None };
             btn.onClick.AddListener(() => onClick?.Invoke());
             if (label != null)
             {
-                var t = TmpLabel("Label", rt, 26, uiTmp ?? storyTmp, null, ink, TextAlignmentOptions.Center, wordWrap: false);
+                var t = TmpLabel("Label", rt, 26, uiTmp, null, ink, TextAlignmentOptions.Center, wordWrap: false);
                 var tr = t.rectTransform;
                 tr.anchorMin = Vector2.zero;
                 tr.anchorMax = Vector2.one;

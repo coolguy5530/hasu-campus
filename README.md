@@ -134,10 +134,14 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   the talks come from it (exchanges between the two of you, each line's speaker named); else from `npcs.json`.
 - The font: Klee One SemiBold, the game's (the store's `story/novel/KleeOne-SemiBold-message.woff2` as a TTF in
   `Local/fonts/`, opened at run time as a dynamic SDF font; never in the project), with a Japanese system font
-  (Hiragino) without it. The message window draws on a `1920 × 1080` `Expand` uGUI canvas with TextMeshPro (`lineSpacing`
-  −26 and the game's outside black SDF outline, `_FaceDilate` 0.2 / `_OutlineWidth` 0.2 at 1:8 padding, #16); run
-  **Campus ▸ Import TMP Essentials** once if `Assets/TextMesh Pro/` isn't imported yet. The rest of the HUD uses UI
-  Toolkit's `FontAsset.CreateFontAsset(path, …)`.
+  (Hiragino) without it. The message window is TextMeshPro, as the game's (#16): a `1920 × 1080` `Expand` uGUI canvas
+  on the camera, the line at 52 with the game's line spacing −26 (TextMeshPro's own units, as `StoryUIWindow`'s
+  `Message` has it), and the game's `SDF_ADV` outline (face dilate 0.2, black outline 0.2: the white glyph at its
+  true weight, the black 0.05 em outside it, as the game's 32 pt / 4 px atlas gives; ours samples 64 pt / 8 px, the
+  same ratio). The rest of the HUD is UI Toolkit (`FontAsset.CreateFontAsset(path, …)`). TextMeshPro's Essential
+  Resources (its settings and SDF shaders, Unity's package content under the Unity Companion License, Liberation Sans
+  under the OFL: no game data) are committed in `Assets/TextMesh Pro/`; **Campus ▸ Import TMP Essentials**
+  (`-executeMethod HasuCampus.CampusSceneSetup.ImportTmpEssentials`) brings them back from the package if they go.
 - The minimap (`CampusMap`): the campus drawn once from straight above (orthographic, the gate at the bottom, the
   browser's square), 90 m round her, her arrow, the members as the story's face icons in their colours.
 - A character menu: walk as any of The Buds' eight in her series-1006 uniform; she takes your place, and whoever you
@@ -265,8 +269,9 @@ logs a warning. A run from a Claude session sees this, because the Metal compile
 `Assets/Campus/Tests/CampusWalkTest.cs` drives her with a scripted stick and writes pictures to `out/`;
 `CampusParityTest.cs` checks the minimap, a talk with Ginko (the prompt, her turning, the window, the camera back),
 the character menu and walking as Sayaka, and members freed far away. With `CAMPUS_HUD_SHOTS=1` its pictures include
-the HUD (its panel drawn into a texture): run that from Terminal.app, as the HUD's shaders (UI Toolkit's, the SDF text)
-can't compile in a Claude session, and drawing them uncompiled crashed Metal.
+the HUD (its panel drawn into a texture, and the message window's TextMeshPro canvas drawn by the camera): run that
+from Terminal.app, as the HUD's shaders (UI Toolkit's, the SDF text) can't compile in a Claude session, and drawing them
+uncompiled crashed Metal. Without it the message window isn't drawn, and its check takes the window's laid-out height.
 `CampusRoomsTest.cs` plays Izumi into every room and back (a wide view, a view from straight above and her in each),
 then in her own room to her clothes, the wardrobe's list, another outfit, walking and running in it. Run Unity
 through `tools/run_unity.mjs`: it waits for the Mac's heavy lock (`scripts/heavy_lock.mjs`: one heavy job at a time,
