@@ -26,7 +26,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23) | #14 |
 | M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23) | #19 |
 | M15 | Hikari no Naka de Hana Saite at the outdoor amphitheater | Unity walk (2026-12-24) | #28 |
-| M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), dance data unavailable | #35 |
+| M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music, lights and optional local screens (2026-12-24), dance data unavailable | #35 |
 | M17 | Start recorded Fes×LIVE performances at their own walkable stages | scoped (2026-12-24), The Buds first | #34 |
 
 ## M17 — Walk to a Fes×LIVE and start it there (#34)
@@ -67,10 +67,17 @@ Add walkable access for the other venues in stages. Any invented entrance or rel
 ## M16 — Hikari no Naka de Hana Saite, music and lights (#35)
 
 At M15, start from the deck, steps or first audience terrace. Keep the campus loaded and frame the same 9 m
-circle in both views. The [reference](https://www.youtube.com/watch?v=U9hVPtge3_A) changes at about 0:26.5–0:29
-from warm light to blue and 1:09–1:18 from blue to gold. It leaves the stage at about 1:56. The walk keeps the
-field interactive beyond that point and comes back at the end of the local track. The field uses a blossom
-from Stage 39's `Sc_bg039_Props_Flower` material in an original arrangement.
+circle in both views. A blossom from Stage 39's `Sc_bg039_Props_Flower` material lights the field. The
+[reference](https://www.youtube.com/watch?v=U9hVPtge3_A) shows a floral pattern on the floor. We added
+the revolving flower above it. The walk keeps the field interactive through the credits.
+
+- The local 4:48 track reaches the same phrases about 1.10 s ahead of the linked clip. Comparing the stereo
+  movie audio to that track gave the same start (1:10:06.241) in 23 windows across the song. At local
+  0:25.4–0:27.9 the campus fades to blue. Gold spreads out from the deck at 1:07.9–1:16.9.
+- `HikariScreens` samples private JPEG sequences against that same audio cursor. From 1:10 to 1:55, animated
+  shots from the start of the song float between credit pictures. From 2:07.5 the pictures appear singly
+  for about 5.25 s each. The credit images themselves are mostly held illustrations with glints and fades.
+  The display timing and tilt are composed. The film and all extracted material stay local.
 
 The three cards titled 光の中で花咲いて have the usual acquisition music. No matching song turned up in the
 236 song entries and banks, 114 live music rows, 48 surviving timelines or the available live recordings.

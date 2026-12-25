@@ -10,6 +10,7 @@ namespace HasuCampus
     public sealed class HikariPerformance : MonoBehaviour
     {
         internal Texture Flowers;
+        public string ScreenDirectory { get; set; }
         public Func<Camera, IPerformanceTrack> OpenTrack = cam => new PerformanceAudio(cam, PerformanceAudio.HikariPath);
         public bool Active => track != null;
         public float Seconds { get; private set; }
@@ -26,6 +27,8 @@ namespace HasuCampus
         Quaternion rotation;
         float turn, tilt, zoom, errorUntil;
         string message;
+
+        void Awake() => ScreenDirectory = HasuPaths.PerformanceMedia("hikari-screens");
 
         internal bool Begin(CampusBootstrap campus)
         {
@@ -52,7 +55,7 @@ namespace HasuCampus
                 turn = tilt = zoom = 0;
                 dragging = false;
                 field = new HikariField(cam, transform);
-                field.Build(Flowers);
+                field.Build(Flowers, cam, ScreenDirectory);
                 View();
                 return true;
             }

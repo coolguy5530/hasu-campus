@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using static UnityEngine.Mathf;
 
@@ -9,9 +8,7 @@ namespace HasuCampus
     sealed class HikariLights
     {
         public enum Tile { Flower, Halo, Star, Line }
-        readonly List<Vector3> points = new List<Vector3>();
-        readonly List<Vector2> uv = new List<Vector2>();
-        readonly List<int> triangles = new List<int>();
+        readonly StageMesh mesh = new StageMesh();
 
         public static Texture2D Atlas(Texture flowers)
         {
@@ -53,13 +50,8 @@ namespace HasuCampus
 
         void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Tile tile)
         {
-            int i = points.Count;
-            points.Add(a); points.Add(b); points.Add(c); points.Add(d);
             float u = (int)tile * 0.25f;
-            uv.Add(new Vector2(u + 0.005f, 0.02f)); uv.Add(new Vector2(u + 0.245f, 0.02f));
-            uv.Add(new Vector2(u + 0.245f, 0.98f)); uv.Add(new Vector2(u + 0.005f, 0.98f));
-            triangles.Add(i); triangles.Add(i + 1); triangles.Add(i + 2);
-            triangles.Add(i); triangles.Add(i + 2); triangles.Add(i + 3);
+            mesh.Patch(a, b, c, d, new Rect(u + 0.005f, 0.02f, 0.24f, 0.96f));
         }
 
         public void Light(Vector3 p, float radius, Tile tile, float angle = 0)
@@ -76,14 +68,6 @@ namespace HasuCampus
         public void Strip(Vector3 from, Vector3 to, Vector3 startWidth, Vector3 endWidth) =>
             Quad(from - startWidth, to - endWidth, to + endWidth, from + startWidth, Tile.Line);
 
-        public Mesh Finish(string name)
-        {
-            var mesh = new Mesh { name = name };
-            mesh.SetVertices(points);
-            mesh.SetUVs(0, uv);
-            mesh.SetTriangles(triangles, 0);
-            points.Clear(); uv.Clear(); triangles.Clear();
-            return mesh;
-        }
+        public Mesh Finish(string name) => mesh.Finish(name);
     }
 }

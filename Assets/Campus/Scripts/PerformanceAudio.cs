@@ -25,7 +25,7 @@ namespace HasuCampus
         double start;
         float deadline;
 
-        public static string HikariPath => Path.Combine(Application.dataPath, "..", "Local", "hikari.ogg");
+        public static string HikariPath => HasuPaths.PerformanceMedia("hikari.ogg");
 
         public PerformanceAudio(Camera camera, string path)
         {

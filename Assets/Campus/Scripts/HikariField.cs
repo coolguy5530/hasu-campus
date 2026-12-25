@@ -20,6 +20,7 @@ namespace HasuCampus
         readonly HikariView view;
         readonly Shader shader;
         Texture2D atlas;
+        HikariScreens screens;
         Material petals, veins, tracery, dust, sky;
         Transform crown, fireflies;
 
@@ -57,8 +58,9 @@ namespace HasuCampus
         static Vector3 Around(float angle, float radius, float y) =>
             new Vector3(Sin(angle) * radius, y, Cos(angle) * radius);
 
-        public void Build(Texture flowers)
+        public void Build(Texture flowers, Camera cam, string screenDirectory)
         {
+            screens = new HikariScreens(root, cam, shader, screenDirectory);
             atlas = HikariLights.Atlas(flowers);
             owned.Add(atlas);
             var rng = new System.Random(38);
@@ -163,15 +165,18 @@ namespace HasuCampus
 
         public void Draw(float seconds, float duration)
         {
-            float t = seconds;
+            // The local 4:48 Vorbis track reaches the same phrases 1.10 s before the
+            // reference clip. The HUD and return to the walk use actual audio time.
+            float t = seconds + 1.1f;
             float reveal = SmoothStep(0, 1, (t - 26.5f) / 2.5f);
-            float fade = duration > 0 ? SmoothStep(0, 1, (duration - t) / 3f) : 1;
+            float fade = duration > 0 ? SmoothStep(0, 1, (duration - seconds) / 3f) : 1;
             fireflies.localRotation = Quaternion.Euler(0, 9 * t, 0);
             fireflies.localPosition = Vector3.up * (0.13f * Sin(0.85f * t));
             dust.color = new Color(1, 0.72f, 0.39f) * ((0.75f + 0.2f * Sin(t * 2)) * fade);
             float mix = reveal * fade;
             if (mix > 0)
             {
+                screens.Draw(seconds);
                 float encore = SmoothStep(0, 1, (t - 116) / 9);
                 Color Colour(float phase)
                 {
@@ -199,6 +204,7 @@ namespace HasuCampus
 
         public void Dispose()
         {
+            screens?.Dispose();
             view.Dispose();
             if (root)
             {

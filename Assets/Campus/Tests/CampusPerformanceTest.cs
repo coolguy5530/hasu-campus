@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using System.Linq;
 using HasuCampus;
 using NUnit.Framework;
 using UnityEngine;
@@ -63,18 +64,23 @@ public class CampusPerformanceTest : CampusPlayModeTest
     {
         public float seconds;
         public bool disposed;
-        public float length = 286;
+        public float length = 288.1467f;
         public (float position, float length) Read() => (seconds, length);
         public void Dispose() => disposed = true;
     }
 
-    static void Picture(Camera cam, string name, bool blue, bool gold)
+    static void Picture(Camera cam, string name, bool blue, bool gold, MeshRenderer[] screens = null)
     {
         Shot(cam, "hikari_" + name, 1280, 720, image =>
         {
             int cool = 0, warm = 0, error = 0;
-            foreach (var p in image.GetPixels32())
+            // During the wave only the far rings are blue. Once gold fills the field
+            // exclude the upper half, where a floating screen may itself show blue.
+            var pixels = image.GetPixels32();
+            int count = blue ? pixels.Length : pixels.Length / 2;
+            for (int n = 0; n < count; n++)
             {
+                var p = pixels[n];
                 if (p.b > 150 && p.b > p.r + 75 && p.g > 75) cool++;
                 if (p.r > 185 && p.r > p.b + 100 && p.g > 110) warm++;
                 if (p.r > 240 && p.b > 240 && p.g < 20) error++;
@@ -83,6 +89,24 @@ public class CampusPerformanceTest : CampusPlayModeTest
             Assert.AreEqual(blue, cool > threshold, $"{name} blue lighting");
             Assert.AreEqual(gold, warm > threshold, $"{name} gold lighting");
             Assert.Less(error, 100, $"{name} error shader");
+            if (screens == null) return;
+            foreach (var screen in screens)
+            {
+                // Check the actual pixels. A running decoder with a transparent or magenta
+                // output can otherwise look successful to the test.
+                var texture = (Texture2D)screen.sharedMaterial.mainTexture;
+                float diff = 0;
+                for (int y = 1; y <= 8; y++)
+                for (int x = 1; x <= 12; x++)
+                {
+                    float u = x / 13f, v = y / 9f;
+                    var point = screen.transform.TransformPoint(new Vector3(u - 0.5f, v - 0.5f, 0));
+                    var view = cam.WorldToViewportPoint(point);
+                    diff += ((Vector4)(image.GetPixelBilinear(view.x, view.y) - texture.GetPixelBilinear(u, v))).magnitude;
+                }
+                Debug.Log($"CAMPUS hikari {name} screen difference {diff / 96:F3}");
+                Assert.Less(diff / 96, 0.22f, "screen did not draw its source");
+            }
         });
     }
 
@@ -99,6 +123,9 @@ public class CampusPerformanceTest : CampusPlayModeTest
         var stage = boot.Hikari;
         var show = boot.Performance;
         Assert.IsNotNull(show, "Run uv run tools/make_manifest.py to include the flower material");
+        // Never put a user's private screen clips in a test picture or public PR.
+        show.ScreenDirectory = Path.Combine(BundleStore.OutDir, "screen-test");
+        var open = show.OpenTrack;
         Assert.IsFalse(boot.Interact(), "started away from the stage");
         Vector3 At(float x, float y, float z) => stage.transform.TransformPoint(new Vector3(x, y, z));
         Assert.IsFalse(stage.InReach(At(0, 0, 7.1f)), "behind the wall");
@@ -149,24 +176,37 @@ public class CampusPerformanceTest : CampusPlayModeTest
             }
             yield return Watch(0, 42);
             Shot(cam, "hikari_warm", 1280, 720);
-            yield return Watch(25.5f, 68);
+            yield return Watch(24.4f, 68);
             Picture(cam, "blend", true, false);
-            yield return Watch(27.77f, 88);
+            yield return Watch(26.67f, 88);
             Picture(cam, "blue", true, false);
-            yield return Watch(68.5f, 151);
-            Picture(cam, "wave", true, true);
-            yield return Watch(73.54f, 160);
-            Picture(cam, "gold", false, true);
+            yield return Watch(67.4f, 151);
+            MeshRenderer[] Screens() => stage.GetComponentsInChildren<MeshRenderer>()
+                .Where(r => r.name == "Floating screen").ToArray();
+            int count = Directory.Exists(show.ScreenDirectory)
+                ? Directory.GetDirectories(show.ScreenDirectory).Count(d => Directory.GetFiles(d, "*.jpg").Length > 0) : 0;
+            var screens = Screens();
+            Assert.AreEqual(Mathf.Min(3, count), screens.Length);
+            Picture(cam, "wave", true, true, screens);
+            var firstFrame = screens.Select(r => ((Texture2D)r.sharedMaterial.mainTexture).GetPixels32()).ToArray();
+            yield return Watch(72.44f, 160);
+            Picture(cam, "gold", false, true, screens);
+            for (int i = 0; i < screens.Length; i++)
+                Assert.IsFalse(firstFrame[i].SequenceEqual(((Texture2D)screens[i].sharedMaterial.mainTexture).GetPixels32()),
+                    "the shot on a screen didn't advance");
             for (int i = 0; i < 50; i++)
             {
                 show.MoveView(0.36f, 0.14f, -0.04f);
                 clock.seconds += 1f / 30;
                 yield return null;
             }
-            yield return Watch(282.5f, 104);
+            yield return Watch(127, 94);
+            Assert.AreEqual(Mathf.Min(1, count), Screens().Length);
+            Shot(cam, "hikari_solo", 1280, 720);
+            yield return Watch(284.65f, 104);
             Assert.AreEqual(feet, player.transform.position);
             CampusBootstrap.VirtualStick = Vector2.zero;
-            clock.seconds = 286;
+            clock.seconds = clock.length;
             for (int i = 0; i < 20; i++) yield return null;
             Assert.Greater(Directory.GetFiles(clip.End(), "*.jpg").Length, 620);
         }
@@ -187,7 +227,7 @@ public class CampusPerformanceTest : CampusPlayModeTest
         Assert.AreEqual(mask, cam.cullingMask);
         Assert.Less(Vector3.Distance(before, cam.transform.position), 0.05f);
         Assert.AreEqual("Start performance", boot.Hud.PromptText);
-        clock = new Clock { seconds = 27.5f };
+        clock = new Clock { seconds = 26.4f };
         Assert.IsTrue(boot.Interact(), "HUD start after natural end");
         yield return null;
         boot.KeyDown = k => k == KeyCode.Escape;
@@ -209,5 +249,29 @@ public class CampusPerformanceTest : CampusPlayModeTest
         Assert.IsFalse(boot.Interact());
         Assert.IsFalse(boot.Busy);
         Assert.IsNotNull(show.Error);
+
+        // If the private Ogg is installed, also cross the first cue at normal speed.
+        if (!File.Exists(PerformanceAudio.HikariPath)) yield break;
+        Time.captureFramerate = 0;
+        show.OpenTrack = open;
+        Assert.IsTrue(boot.Interact());
+        while (show.Active && show.Seconds < 0.2f)
+        {
+            if (cam.TryGetComponent<AudioSource>(out var pending)) pending.mute = true;
+            yield return null;
+        }
+        Assert.IsNull(show.Error);
+        var audio = cam.GetComponent<AudioSource>();
+        Assert.IsNotNull(audio);
+        Assert.Greater(show.Duration, 29);
+        audio.timeSamples = audio.clip.frequency * 25;
+        while (show.Active && show.Seconds < 28.25f) yield return null;
+        Assert.IsTrue(show.Active);
+        Assert.AreEqual((float)audio.timeSamples / audio.clip.frequency, show.Seconds, 0.07f);
+        Debug.Log($"CAMPUS audio reveal at {show.Seconds:F3}s, sample {audio.timeSamples} / {audio.clip.frequency}Hz");
+        Picture(cam, "audio_blue", true, false);
+        show.Leave();
+        yield return null;
+        Assert.IsNull(cam.GetComponent<AudioSource>());
     }
 }
