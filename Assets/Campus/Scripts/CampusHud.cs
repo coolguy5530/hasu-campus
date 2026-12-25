@@ -371,31 +371,34 @@ namespace HasuCampus
         // eleven labels on top of one another. These are hints. E and the button use Here.
         void LateUpdate()
         {
-            var doors = boot != null && !boot.Busy && boot.Player != null && !Talking && !MenuOpen &&
+            if (!boot) return;
+            var doors = !boot.Busy && boot.Player != null && !Talking && !MenuOpen &&
                 !fullMap && boot.Menu != null && !boot.Menu.Open ? boot.Doors : null;
             if (!walkCamera && doors != null) walkCamera = Camera.main;
+            var exits = boot.StairSigns;
+            int count = doors == null ? 0 : doors.Count + (exits?.Count ?? 0);
             for (int side = 0; side < doorNames.Length; side++)
             {
                 var label = doorNames[side];
-                CampusHallway.Door nearest = null;
+                int nearest = -1;
                 Vector3 screen = default;
                 float best = OnCampus ? 100 : 64;
-                for (int i = 0; doors != null && walkCamera && i < doors.Count; i++)
+                for (int i = 0; walkCamera && i < count; i++)
                 {
-                    var door = doors[i];
-                    float distance = (door.at - boot.Player.transform.position).sqrMagnitude;
+                    var at = i < doors.Count ? doors[i].at : exits[i - doors.Count];
+                    float distance = (at - boot.Player.transform.position).sqrMagnitude;
                     if (distance >= best) continue;
-                    var p = walkCamera.WorldToViewportPoint(door.at + Vector3.up * 2.03f);
+                    var p = walkCamera.WorldToViewportPoint(at + Vector3.up * 2.03f);
                     if (p.z <= 0 || p.y < 0.16f || p.y > 0.91f || p.x < 0.08f || p.x > 0.92f ||
                         (p.x < 0.5f ? 0 : 1) != side) continue;
-                    nearest = door;
+                    nearest = i;
                     best = distance;
                     screen = p;
                 }
-                label.style.display = nearest != null ? DisplayStyle.Flex : DisplayStyle.None;
-                if (nearest == null) continue;
-                var room = CampusRooms.Of(nearest.destination);
-                label.text = room is CampusRooms.StoryRoom storyRoom ? storyRoom.card : room.en;
+                label.style.display = nearest >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                if (nearest < 0) continue;
+                var room = nearest < doors.Count ? CampusRooms.Of(doors[nearest].destination) : null;
+                label.text = room is CampusRooms.StoryRoom storyRoom ? storyRoom.card : room?.en ?? "Exit to campus";
                 label.style.left = Length.Percent(screen.x * 100);
                 label.style.top = Length.Percent((1 - screen.y) * 100);
             }

@@ -56,6 +56,7 @@ namespace HasuCampus
         };
 
         public readonly List<Door> doors = new List<Door>();
+        public readonly List<Vector3> stairSigns = new List<Vector3>();
         Mesh collision;
         Material plaque;
 
@@ -87,6 +88,15 @@ namespace HasuCampus
             var model = Instantiate(prefab, floor.transform, false);
             model.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             model.transform.localScale = Vector3.one;
+            // The buildings have baked light. The character needs StoryScene.directionalLight
+            // (5.1.0 SetCameraRotate, 0x4158630). First shots of 148 in 105-ep7-part4 and
+            // 190 in 105-ep7-part3, undoing the latter set's 180 degree story rotation.
+            var light = new GameObject("Story light").AddComponent<Light>();
+            light.transform.SetParent(floor.transform, false);
+            light.type = LightType.Directional;
+            light.color = Color.white;
+            light.intensity = 1;
+            light.transform.localRotation = Quaternion.Euler(0, id == School ? 90 : 51 - 180, 0);
             if (id == School) hall.SchoolDoors(sign);
             else
             {
@@ -112,6 +122,8 @@ namespace HasuCampus
         {
             Landing(new Vector3(-2.08f, 1, -2), new Vector3(0.1f, 3, 8));
             Landing(new Vector3(23.91f, 1, -2), new Vector3(0.1f, 3, 8));
+            stairSigns.Add(new Vector3(-2, 0, -0.25f));
+            stairSigns.Add(new Vector3(23.82f, 0, -0.25f));
             // Middle door in wood_south. The noticeboard is on its right.
             var frame = new Vector3(10.915f, 0, 1.60f);
             doors.Add(new Door(CouncilRoom.Id, frame, Vector3.back * 1.05f, -90));
@@ -131,6 +143,7 @@ namespace HasuCampus
         bool MemberDoors(GameObject model)
         {
             Landing(new Vector3(1.38f, 1, 26.01f), new Vector3(0.16f, 3, 3.12f));
+            stairSigns.Add(new Vector3(1.3f, 0, 26.01f) * DormScale);
             var parts = model.GetComponentsInChildren<MeshRenderer>();
             foreach (var (id, name) in DormDoors)
             {

@@ -234,8 +234,9 @@ public class CampusRoomsTest : CampusPlayModeTest
         yield return Wait(boot);
         Assert.AreEqual(CampusHallway.Dorm, boot.Place);
         Assert.AreEqual(CampusBootstrap.Act.IntoRoom, boot.Here);
-        Assert.AreEqual("Enter Izumi's room", boot.Hud.PromptText);
+        Assert.AreEqual("Enter Izumi's room", boot.Prompt);
         for (int i = 0; i < 50; i++) yield return null;
+        Assert.AreEqual(boot.Prompt, boot.Hud.PromptText);
         yield return ShotWithUI(cam, "dorm_threshold");
         // and in again through the same door
         Assert.IsTrue(boot.Interact(), "the door didn't take her in");

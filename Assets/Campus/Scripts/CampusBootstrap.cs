@@ -96,6 +96,7 @@ namespace HasuCampus
         readonly List<CampusHallway.Door> entrances = new List<CampusHallway.Door>();
         CampusHallway hall;
         public IReadOnlyList<CampusHallway.Door> Doors => Place == Campus ? entrances : hall ? hall.doors : null;
+        public IReadOnlyList<Vector3> StairSigns => hall ? hall.stairSigns : null;
 
         CampusRooms.Room Destination
         {

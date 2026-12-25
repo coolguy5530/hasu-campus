@@ -10,10 +10,8 @@ public class CampusCouncilTest : CampusPlayModeTest
 {
     RenderTexture ui;
 
-    [UnityTearDown]
-    public IEnumerator ReleasePanel()
+    protected override IEnumerator TearDownMore()
     {
-        ClipRecorder.EndAll();
         if (ui) { ui.Release(); Object.Destroy(ui); }
         yield break;
     }
