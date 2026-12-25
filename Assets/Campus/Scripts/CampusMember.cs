@@ -288,6 +288,23 @@ namespace HasuCampus
         /// <summary>Back from the story motion to standing (or walking), over the crossfade.</summary>
         public void EndAct() => acting = false;
 
+        /// <summary>The story motion gone at once (its clips about to be unloaded): back to the gaits, the slots freed.</summary>
+        public void ClearAct()
+        {
+            acting = false;
+            topWeight = 0;
+            for (int i = 0; i < 2; i++)
+            {
+                if (!slots[i].p.IsValid()) continue;
+                graph.Disconnect(act, i);
+                slots[i].p.Destroy();
+                slots[i] = default;
+            }
+            actSlot = -1;
+            actFade = 1;
+            ApplyAct();
+        }
+
         /// <summary>
         /// Standing, at once: the gaits' blend set to standing and her costume back over her. For someone held from mid-
         /// stride (held freezes the blend, and the walk's loop stands metres ahead of her without KeepOverFeet).
@@ -326,6 +343,7 @@ namespace HasuCampus
             if (actSlot < 0) return;
             actClock += dt;
             topWeight = Mathf.MoveTowards(topWeight, acting ? 1 : 0, dt / ActBlend);
+            if (!acting && topWeight <= 0) { ClearAct(); return; }
             actFade = Mathf.MoveTowards(actFade, 1, dt / ActBlend);
             for (int i = 0; i < 2; i++)
             {

@@ -16,6 +16,18 @@ public class CampusTeaTest : CampusPlayModeTest
     bool space;
     readonly HashSet<KeyCode> down = new HashSet<KeyCode>();
     bool recording = true;
+    const string BestKey = "campus.tea.best";
+    int? bestWas;
+
+    /// <summary>The user's own best score, back as it was (the round writes the test's).</summary>
+    [TearDown]
+    public void RestoreBest()
+    {
+        if (bestWas is int b) PlayerPrefs.SetInt(BestKey, b);
+        else PlayerPrefs.DeleteKey(BestKey);
+        PlayerPrefs.Save();
+        TeaParty.FixedSeed = null;
+    }
 
     IEnumerator Press(KeyCode k)
     {
@@ -76,7 +88,8 @@ public class CampusTeaTest : CampusPlayModeTest
         LogAssert.ignoreFailingMessages = true; // the game's bundles have missing scripts here
         Time.captureFramerate = 30;
         TeaParty.FixedSeed = 2412;
-        PlayerPrefs.DeleteKey("campus.tea.best");
+        bestWas = PlayerPrefs.HasKey(BestKey) ? PlayerPrefs.GetInt(BestKey) : (int?)null;
+        PlayerPrefs.DeleteKey(BestKey);
         new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
         boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
         boot.spawnMembers = false;
@@ -141,7 +154,7 @@ public class CampusTeaTest : CampusPlayModeTest
         }
         Assert.AreEqual(TeaRound.Phase.Result, tea.Round.phase);
         Assert.AreEqual(5, tea.Round.perfects);
-        Assert.AreEqual(tea.Round.score, PlayerPrefs.GetInt("campus.tea.best"));
+        Assert.AreEqual(tea.Round.score, PlayerPrefs.GetInt(BestKey));
         for (int i = 0; i < 75; i++) yield return null;
         Picture("result");
         Debug.Log($"CAMPUS tea: {tea.Round.score} points, rank {TeaRules.Rank(tea.Round.score)}");

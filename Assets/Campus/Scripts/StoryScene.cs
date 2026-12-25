@@ -129,6 +129,16 @@ namespace HasuCampus
             return (V(c["position"], Vector3.zero), V(c["rotation"], Vector3.zero), (float?)c["fov"] ?? 10);
         }
 
+        /// <summary>The story light at a moment (ライト回転, ライト光源色変更): its rotation and colour; null before any.</summary>
+        public (Vector3 rotation, Color colour)? LightAt(int turn, float offset)
+        {
+            var e = EventsUpTo(turn, offset).LastOrDefault(x => x["lighting"] is JObject);
+            if (e == null) return null;
+            var l = e["lighting"];
+            var c = V(l["color"], Vector3.one);
+            return (V(l["rotation"], Vector3.zero), new Color(c.x, c.y, c.z));
+        }
+
         /// <summary>The background picture shown at a moment: its id, where it stands and its size (m).</summary>
         public (string id, Vector3 position, Vector2 size)? BackgroundAt(int turn, float offset)
         {

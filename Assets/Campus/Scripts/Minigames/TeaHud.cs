@@ -1,4 +1,3 @@
-using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -24,6 +23,8 @@ namespace HasuCampus
         readonly RawImage face;
         readonly Image patience, fill, perfectBand, goodBand;
         float flashUntil;
+        /// <summary>The guests' face icons, each loaded once (null for one without its PNG).</summary>
+        readonly System.Collections.Generic.Dictionary<int, Texture2D> icons = new System.Collections.Generic.Dictionary<int, Texture2D>();
 
         public TeaHud(Camera cam)
         {
@@ -121,11 +122,8 @@ namespace HasuCampus
             orderBox.SetActive(true);
             guest.text = $"Tea for {name}";
             want.text = numbers ? $"{TeaRules.Name(tier)} · {TeaRules.Target(tier):F0} ml" : TeaRules.Name(tier);
-            if (face.texture == null || face.texture.name != $"{cid}")
-            {
-                if (face.texture != null) Object.Destroy(face.texture);
-                face.texture = Icon(cid);
-            }
+            if (!icons.TryGetValue(cid, out var icon)) icons[cid] = icon = CampusHud.Icon(cid);
+            face.texture = icon;
             face.color = face.texture != null ? Color.white : Color.clear;
             patience.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(patienceLeft), 1);
             patience.color = patienceLeft > 0.3f ? Accent : new Color(1f, 0.45f, 0.45f);
@@ -190,16 +188,10 @@ namespace HasuCampus
 
         public void Destroy()
         {
-            if (face.texture != null) Object.Destroy(face.texture);
+            foreach (var t in icons.Values) if (t != null) Object.Destroy(t);
+            icons.Clear();
             Object.Destroy(root);
         }
 
-        static Texture2D Icon(int cid)
-        {
-            var path = Path.Combine(Application.dataPath, "..", "Local", "charaicon", $"charamini_icon_face_sd_{cid}_01.png");
-            if (!File.Exists(path)) return null;
-            var t = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = $"{cid}" };
-            return t.LoadImage(File.ReadAllBytes(path)) ? t : null;
-        }
     }
 }

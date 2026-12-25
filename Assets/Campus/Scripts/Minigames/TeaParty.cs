@@ -65,14 +65,16 @@ namespace HasuCampus
         readonly List<CampusMember> guests = new List<CampusMember>();
         readonly List<GameObject> held = new List<GameObject>();
         readonly Dictionary<CampusMember, (List<GameObject> props, double until)> drinking = new Dictionary<CampusMember, (List<GameObject>, double)>();
-        (Vector3 position, Vector3 rotation, float fov) overview, serveShot, resultShot;
+        /// <summary>A moment's camera and light, as the scene has them.</summary>
+        struct Moment { public Vector3 position, rotation; public float fov; public Vector3 light; public Color colour; }
+        Moment overview, serveShot, resultShot;
         CameraClearFlags clearWas;
         Color backgroundWas;
         float fovWas;
         AudioSource pouring;
         TeaRound.Phase phaseWas;
         int orderWas = -1, gradedWas;
-        bool streaming, cupSounded;
+        bool streaming, cupSounded, menuWas;
         float yaw;
 
         public static void Release()
@@ -132,11 +134,11 @@ namespace HasuCampus
             // widest, the pour's (her at the pot, Ginko, Kozue and the seat beside her), stands for the table, and the
             // serve's frames Kozue's seat, so it's for a cup served there. (The drink's close-up of Kozue needs Kaho moved
             // aside, as the scene moves her; here she stays at the pot and would fill it.)
-            overview = scene.CameraAt(Turn, 6) ?? (new Vector3(2, 0.15f, -6), new Vector3(1, 320, 0), 10);
-            serveShot = scene.CameraAt(Turn, 23) ?? overview;
+            overview = MomentAt(Turn, 6);
+            serveShot = MomentAt(Turn, 23);
             // and the result's: the scene's first shot of its cast (Kaho and Kozue, line 1), clear of the near seat, whose
             // guest leans into the pour's frame as she drinks
-            resultShot = scene.CameraAt(0, 4) ?? overview;
+            resultShot = MomentAt(0, 4);
 
             // the bundles: the set, the props, the motions, the sounds
             foreach (var id in set.Select(p => p.id).Concat(new[] { cup.Value.id }).Concat(items.Select(i => i.Value.id)).Distinct())
@@ -156,6 +158,12 @@ namespace HasuCampus
             }
             yield return CampusSound.Load(PourSound, CupSound);
 
+            if (prefabs[cup.Value.id] == null || prefabs[teapot.id] == null || prefabs[saucer.id] == null)
+            {
+                Debug.LogError("[campus] the tea's cup, teapot or saucer didn't load (run tools/make_manifest.py again?)");
+                done(false);
+                yield break;
+            }
             foreach (var p in set)
                 if (prefabs.TryGetValue(p.id, out var prefab) && prefab != null)
                 {
@@ -169,8 +177,7 @@ namespace HasuCampus
             sun = new GameObject("Story light").AddComponent<Light>();
             sun.transform.SetParent(transform, false);
             sun.type = LightType.Directional;
-            sun.color = Color.white;
-            sun.intensity = 1;
+            sun.intensity = 1; // (the story's light: StoryScene.directionalLight, intensity 1; story-reader.md)
 
             // the seats: Kozue's and Ginko's as the scene has them, then the two chairs across the table from them
             seats.Add((kozue.Value.position, kozue.Value.rotation.y));
@@ -251,19 +258,31 @@ namespace HasuCampus
             OnOrder();
         }
 
-        void Shot((Vector3 position, Vector3 rotation, float fov) s)
+        /// <summary>The scene's camera and light at a moment (turn, s into it).</summary>
+        Moment MomentAt(int turn, float offset)
+        {
+            var c = scene.CameraAt(turn, offset) ?? (new Vector3(2, 0.15f, -6), new Vector3(1, 320, 0), 10f);
+            var l = scene.LightAt(turn, offset) ?? (c.rotation, Color.white);
+            return new Moment { position = c.position, rotation = c.rotation, fov = c.fov, light = l.rotation, colour = l.colour };
+        }
+
+        void Shot(Moment s)
         {
             cam.transform.SetPositionAndRotation(s.position, Quaternion.Euler(s.rotation));
             cam.fieldOfView = s.fov;
-            // the story's light turns with its camera on these lines (ライト回転 = カメラ回転)
-            sun.transform.rotation = Quaternion.Euler(s.rotation);
+            sun.transform.rotation = Quaternion.Euler(s.light);
+            sun.color = s.colour;
         }
 
         void Update()
         {
             if (Round == null || boot.Player == null) return;
             hud.Tick();
-            if ((boot.Menu != null && boot.Menu.Open) || boot.Hud.MenuOpen || boot.Busy) return;
+            // (no keys while a list or the member menu is open, nor the frame one closes: its Esc or Enter was its own)
+            bool menu = (boot.Menu != null && boot.Menu.Open) || boot.Hud.MenuOpen || boot.Busy;
+            bool blocked = menu || menuWas;
+            menuWas = menu;
+            if (blocked) return;
             if (KeyDown(KeyCode.Escape)) { boot.LeaveTea(); return; }
             if (Round.phase == TeaRound.Phase.Result)
             {
@@ -444,7 +463,8 @@ namespace HasuCampus
         public void Cleanup()
         {
             DropHeld();
-            if (boot.Player != null) boot.Player.EndAct();
+            // (at once: the motions' bundles are let go right after)
+            if (boot.Player != null) boot.Player.ClearAct();
             CampusSound.Stop(this, pouring, 0);
             if (cam != null)
             {

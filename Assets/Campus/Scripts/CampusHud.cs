@@ -483,7 +483,7 @@ namespace HasuCampus
         }
 
         /// <summary>The story's little face icon (charamini_icon_face_sd), from tools/make_ui_assets.py's PNG (the store's is WebP).</summary>
-        static Texture2D Icon(int cid)
+        internal static Texture2D Icon(int cid)
         {
             var path = Path.Combine(Application.dataPath, "..", "Local", "charaicon", $"charamini_icon_face_sd_{cid}_01.png");
             if (!File.Exists(path)) { Debug.LogWarning($"[campus] no {path}: run tools/make_ui_assets.py"); return null; }
