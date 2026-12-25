@@ -166,7 +166,7 @@ public class CampusDanceTest : CampusPlayModeTest
         show.CreditDirectory = null;
         if (!File.Exists(show.DancePath)) show.DancePath = Fixture();
         var light = GameObject.Find("ChLight").GetComponent<Light>();
-        int originalMask = light.cullingMask;
+        int originalMask = light.cullingMask, originalLayer = light.gameObject.layer;
         int before = BundleStore.LoadedCount;
         Assert.IsTrue(boot.Interact());
         Assert.IsTrue(show.Preparing);
@@ -213,6 +213,7 @@ public class CampusDanceTest : CampusPlayModeTest
         for (int i = 0; i < 10; i++) yield return null;
         Assert.IsTrue(cast == null);
         Assert.AreEqual(originalMask, light.cullingMask, "restore campus lighting");
+        Assert.AreEqual(originalLayer, light.gameObject.layer);
         Assert.AreEqual(before, BundleStore.LoadedCount, "all performer bundles released");
         Assert.IsTrue(boot.Follow.enabled);
     }

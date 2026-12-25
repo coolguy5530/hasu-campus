@@ -310,6 +310,18 @@ namespace HasuCampus
                 new Key(2877, 0, -18, 11, 36, 0, 23)),
         };
 
+        // Dance channels hold the last pose of a shot until the same cut.
+        internal static bool IsCut(int frame)
+        {
+            float time = Seconds(frame);
+            foreach (var shot in Shots)
+            {
+                if (shot.start == time) return true;
+                if (shot.start > time) break;
+            }
+            return false;
+        }
+
         public static bool Orbit(float t) => t >= Seconds(1802) && t < Seconds(2011);
 
         public static Shot Sample(float t, bool hasCredits)

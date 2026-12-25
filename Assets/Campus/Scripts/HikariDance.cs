@@ -31,7 +31,7 @@ namespace HasuCampus
         readonly Scene scene;
         bool disposed;
         Light characterLight;
-        int lightMask;
+        int lightMask, lightLayer;
 
         public static HikariDance Open(Transform stage, string path)
         {
@@ -98,6 +98,8 @@ namespace HasuCampus
                     .FirstOrDefault(l => l.type == LightType.Directional && l.name == "ChLight");
                 if (characterLight)
                 {
+                    lightLayer = characterLight.gameObject.layer;
+                    characterLight.gameObject.layer = Layer;
                     lightMask = characterLight.cullingMask;
                     characterLight.cullingMask |= 1 << Layer;
                 }
@@ -117,7 +119,8 @@ namespace HasuCampus
             int n = Min(Frames - 1, FloorToInt(at));
             if (n + 1 < Frames && seconds >= HikariCamera.Seconds(n + 1)) n++;
             if (n > 0 && seconds < HikariCamera.Seconds(n)) n--;
-            float u = InverseLerp(HikariCamera.Seconds(n), HikariCamera.Seconds(n + 1), seconds);
+            float u = HikariCamera.IsCut(n + 1) ? 0
+                : InverseLerp(HikariCamera.Seconds(n), HikariCamera.Seconds(n + 1), seconds);
             int stride = Channels * cast.Length;
             for (int i = 0; i < cast.Length; i++)
             {
@@ -131,7 +134,11 @@ namespace HasuCampus
         {
             if (disposed) return;
             disposed = true;
-            if (characterLight) characterLight.cullingMask = lightMask;
+            if (characterLight)
+            {
+                characterLight.cullingMask = lightMask;
+                characterLight.gameObject.layer = lightLayer;
+            }
             foreach (var dancer in cast) dancer?.Dispose();
             Count = 0;
             if (root) root.gameObject.SetActive(false);
@@ -191,12 +198,10 @@ namespace HasuCampus
 
             public void Draw(float[] track, int p, int q, float u, float seconds)
             {
-                bool visible = track[p+25] > 0;
+                bool visible = track[p + 25] > 0;
                 model.gameObject.SetActive(visible);
                 if (!visible) return;
-                // No travel through the lens or to a different formation on an edit.
-                if (track[q+25] == 0 || Abs(track[p] - track[q]) > 0.36f ||
-                    Abs(track[p+1] - track[q+1]) > 0.36f || Abs(track[p+2] - track[q+2]) > 35) u = 0;
+                if (track[q + 25] == 0) u = 0;
                 float Value(int i) => Lerp(track[p + i], track[q + i], u);
                 model.localRotation = Quaternion.Euler(0, Value(2), 0);
                 model.localPosition = Vector3.zero;
@@ -208,22 +213,22 @@ namespace HasuCampus
                     int leg = side == 0 ? 21 : 29;
                     for (int k = 0; k < 4; k++)
                     {
-                        m[arm+k] = Value(3 + side*4 + k);
-                        m[leg+k] = Value(11 + side*4 + k);
+                        m[arm + k] = Value(3 + side * 4 + k);
+                        m[leg + k] = Value(11 + side * 4 + k);
                     }
-                    m[arm-2] = Max(0, m[arm] - 0.25f) * 0.43f;
-                    m[arm-1] = m[arm+1] * 0.17f;
-                    m[leg+5] = (1 - m[leg+3]) * -0.35f;
+                    m[arm - 2] = Max(0, m[arm] - 0.25f) * 0.43f;
+                    m[arm - 1] = m[arm + 1] * 0.17f;
+                    m[leg + 5] = (1 - m[leg + 3]) * -0.35f;
                 }
                 for (int k = 0; k < 3; k++)
                 {
-                    m[k] = m[k+3] = Value(19 + k);
-                    m[k+6] = m[k] * 0.5f;
-                    m[k+12] = Value(22 + k);
+                    m[k] = m[k + 3] = Value(19 + k);
+                    m[k + 6] = m[k] * 0.5f;
+                    m[k + 12] = Value(22 + k);
                 }
                 bool singing = seconds >= 26;
                 for (int j = 59; j < 75; j += 4)
-                    m[j] = m[j+2] = m[j+3] = singing ? -0.14f : 0.68f;
+                    m[j] = m[j + 2] = m[j + 3] = singing ? -0.14f : 0.68f;
                 handler.SetHumanPose(ref pose);
                 var h = model.parent.InverseTransformPoint(hips.position);
                 float floor = Min(model.parent.InverseTransformPoint(footL.position).y,
@@ -238,7 +243,7 @@ namespace HasuCampus
                 faceBones?.Copy();
                 if (face == null) return;
                 float close = blink.HasValue ? FaceRig.StoryBlinkAt(blink.Value, seconds + cid * 0.13) : 0;
-                // A singing expression while the mic is up, not a viseme track.
+                // Open the singing expression as the microphone rises.
                 float open = singing ? 0.52f * SmoothStep(0, 1, (hand.position.y - hips.position.y - 0.15f) / 0.22f) : 0;
                 mouth[0] = open;
                 mouth[5] = 1 - open;
