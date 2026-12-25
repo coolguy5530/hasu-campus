@@ -303,3 +303,11 @@ It prints `CAMPUS` lines: how far she went, the gaits' speeds, how far her hips 
 moves per frame (a seam or a hard blend shows as a maximum well over the median: the run must stay under twice it),
 where the hedge stopped her.
 Renders from a Claude session need the Metal shader cache warmed once (memory `unity-oracle`).
+
+**Offline C# check (Linux VMs / no Unity):** `node tools/check_csharp.mjs --test` checks `Assets/` `.meta`/GUID hygiene,
+compiles every `.asmdef` with the `.NET` SDK under Unity 2022.3.62f2's exact C# 9.0 / `netstandard2.1` rules in both
+Editor+Tests and Player passes, and runs pure-C# NUnit tests tagged `[Category("Linux")]` (`CampusPureLogicTest.cs`).
+It needs Unity 2022.3.62f2's managed reference DLLs exported once on the Mac into git-ignored `Local/unity-refs/` (or
+packed for a Linux VM with `node tools/export_unity_refs.mjs --pack` → `out/unity-refs-2022.3.62f2.tar.gz`, ~6.8 MB).
+This verifies C# compilation, `.asmdef` boundaries, Player-build guards, `.meta` files, and pure-C# logic; visual and
+bundle PlayMode tests still run on the Mac via `tools/run_unity.mjs`.
