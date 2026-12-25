@@ -42,8 +42,9 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
      mesh from our exports of stage 38 and the rooms → `Local/collision_NN.bin` (the game's own meshes are unreadable to
      scripts)
    - `uv run --with pillow --with fonttools --with brotli python -I tools/make_ui_assets.py`: the
-     story's face icons as PNGs → `Local/charaicon/` (the store's are WebP, which Unity can't decode), and Klee One as
-     a TTF → `Local/fonts/` (the store's is woff2, which Unity's FreeType can't open)
+     story's face icons as PNGs → `Local/charaicon/` (the store's are WebP, which Unity can't decode), Klee One as
+     a TTF → `Local/fonts/` (the store's is woff2, which Unity's FreeType can't open), the tea's story background as
+     a PNG → `Local/story_bg/` and its sound effects as Ogg Vorbis → `Local/sound/` (ffmpeg; the store's are WebM)
 4. Open this folder in Unity, open `Assets/Campus/Campus.unity` (or menu **Campus ▸ Make the scene**), press Play.
 
 **Controls**: WASD or the arrow keys (keys run, Shift walks), drag with a mouse button to turn the view, the wheel zooms.
@@ -61,6 +62,13 @@ front of the curtain to change sets. This stage is [an approved addition from th
 terraces and up the two low steps to the round deck. Its cherry blossoms, speakers and warm lighting are
 [an approved arrangement](docs/data-not-from-the-dump.md) on the existing campus. Run
 `uv run tools/make_manifest.py` again if you still see the bare stage.
+
+**Tea in the club room** (M10a): the light-blue marker across the road from the room marker (or P, "Club room: tea").
+Hold **Space** to pour, let go to stop at the order's mark, **A/D** to pick who to serve, **Space** to serve; six cups
+make a round, **Space** again or **Esc** back to the campus. Its club room, props, motions, sounds and cameras are the
+story's (104-ep13-part11, where Kaho brews Kozue a cup); its rules are
+[borrowed from two open-source games](docs/data-not-from-the-dump.md). Run `uv run tools/make_manifest.py` and
+`tools/make_ui_assets.py` again for its bundles, the sky behind it and its sounds.
 
 ## What's in it (2026-12-22)
 
@@ -226,7 +234,11 @@ Unity or headless Chrome, across every session and agent), then runs this projec
 `CampusFieldStageTest` approaches on foot, sends E through the walk’s interaction handler, checks the curtain,
 screen and barrier, climbs to the landing and visits a room. Its views are `out/unity_stage_*.png`.
 `CampusHikariStageTest` records the `hikari` clip, checks the blossoms, lighting and speaker colliders, walks
-from the terraces to the center of the deck and visits a room. Its pictures are `out/unity_hikari*.png`. Omit
+from the terraces to the center of the deck and visits a room. Its pictures are `out/unity_hikari*.png`.
+`CampusTeaTest` walks to the tea's marker, plays a round (a perfect cup and its guest drinking, a spilled one, four
+more), checks the result and the best score, and goes back to the campus; it records the `tea` clip and writes
+`out/unity_tea_*.png`. The tea's rules have EditMode tests of their numbers (`Tests/EditMode/TeaRulesTest.cs`:
+`-testPlatform EditMode`). Omit
 `-testFilter CampusWalkTest` above to run all the play-mode tests together.
 
 `CampusWalkTest` also checks the sky. The test fails if stage 38 has no sky dome, if the sky fell back to its stand-in, if more than

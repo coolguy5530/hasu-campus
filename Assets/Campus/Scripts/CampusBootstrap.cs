@@ -44,6 +44,8 @@ namespace HasuCampus
         public CampusHud Hud { get; private set; }
         public FieldStage Stage { get; private set; }
         public HikariStage Hikari { get; private set; }
+        /// <summary>Tea in the club room, while she's there (M10a).</summary>
+        public TeaParty Tea { get; private set; }
         FieldStage.Set savedSet;
         public System.Func<KeyCode, bool> KeyDown = Input.GetKeyDown;
         bool AtStage => Stage != null && !Stage.Moving && Near == null && Stage.InReach(Player.transform.position);
@@ -93,6 +95,9 @@ namespace HasuCampus
         public Vector3 MarkerAt => markerAt;
         /// <summary>Whether she's by the marker (on the campus, with a room of her own) or by a room's door.</summary>
         public bool AtMarker => Place == Campus && MyRoom != null && Flat(Player.transform.position, markerAt) < MarkerReach;
+        /// <summary>Where the marker into the club room's tea stands on the campus, and whether she's by it.</summary>
+        public Vector3 TeaMarkerAt => teaMarkerAt;
+        public bool AtTeaMarker => Place == Campus && Flat(Player.transform.position, teaMarkerAt) < MarkerReach;
         public bool AtDoor => Place != Campus && Flat(Player.transform.position, RoomDoor) < DoorReach;
         static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
         /// <summary>Whether she's near enough her wardrobe to open it.</summary>
@@ -128,6 +133,8 @@ namespace HasuCampus
 
         /// <summary>The campus's place id (stage 38).</summary>
         public const string Campus = "38";
+        /// <summary>Tea in the club room's place id (built from a story scene's props: TeaParty).</summary>
+        public const string TeaPlace = "tea";
         /// <summary>
         /// The way into her room: a marker near here (the open floor nearest it), just inside the main gate beside where
         /// you start, and how near it she goes in (m). Composed, not the game's (docs/data-not-from-the-dump.md).
@@ -140,9 +147,15 @@ namespace HasuCampus
         /// </summary>
         public static readonly Vector3 RoomDoor = new Vector3(1.4f, 0f, 0.5f);
         const float DoorReach = 0.8f;
+        /// <summary>
+        /// The way to the club room's tea: a marker near here (the open floor nearest it), across the road from the room
+        /// marker, beside where you start. Composed, not the game's (docs/data-not-from-the-dump.md).
+        /// </summary>
+        static readonly Vector3 TeaMarkerNear = new Vector3(-2.5f, -1.22f, 28.5f);
+        static readonly Color RoomPink = new Color(1f, 0.31f, 0.63f), TeaBlue = new Color(0.4f, 0.87f, 0.99f);
 
-        GameObject campusCollider, roomCollider, marker;
-        Vector3 markerAt;
+        GameObject campusCollider, roomCollider, marker, teaMarker;
+        Vector3 markerAt, teaMarkerAt;
         Vector3 returnAt;
         float returnYaw;
         JObject catalog;
@@ -186,7 +199,9 @@ namespace HasuCampus
             Map = CampusMap.Render(new[] { me });
             Menu = new CampusMenu(cam);
             markerAt = OpenSpot(MarkerNear);
-            marker = Keep(MakeMarker(markerAt));
+            marker = Keep(MakeMarker(markerAt, RoomPink, "Room marker"));
+            teaMarkerAt = OpenSpot(TeaMarkerNear);
+            teaMarker = Keep(MakeMarker(teaMarkerAt, TeaBlue, "Tea marker"));
 
             MakeSlots();
             state = State.Ready;
@@ -206,6 +221,17 @@ namespace HasuCampus
         /// <summary>Load a place's scene (its lighting and render settings the active ones) and its collider.</summary>
         IEnumerator LoadPlace(string id)
         {
+            if (id == TeaPlace)
+            {
+                // no stage scene: one of our own, the set built in it from the story's props (unloading it takes them)
+                var made = SceneManager.CreateScene("Club room tea");
+                SceneManager.SetActiveScene(made);
+                yield return TeaParty.Load(this, t => Tea = t);
+                if (Tea == null) { SceneManager.UnloadSceneAsync(made); TeaParty.Release(); Fail("the club room's tea didn't load"); yield break; }
+                PlaceScene = made;
+                Place = id;
+                yield break;
+            }
             AssetBundle stage = null;
             yield return BundleStore.LoadGroup($"3d_stage_{id}", b => stage = b);
             if (stage == null) { Fail($"stage {id} didn't load"); yield break; }
@@ -236,7 +262,9 @@ namespace HasuCampus
         {
             bool releaseStage = Stage != null;
             bool releaseHikari = Hikari != null;
+            bool tea = Place == TeaPlace;
             if (releaseStage) savedSet = Stage.Current;
+            if (tea && Tea != null) Tea.Cleanup();
             var op = SceneManager.UnloadSceneAsync(PlaceScene);
             while (op != null && !op.isDone) yield return null;
             if (releaseStage)
@@ -249,7 +277,15 @@ namespace HasuCampus
                 Hikari = null;
                 HikariStage.Release();
             }
-            BundleStore.Release($"3d_stage_{Place}");
+            if (tea)
+            {
+                Tea = null;
+                // (the guests went with the scene; their bundles a frame after)
+                yield return null;
+                yield return null;
+                TeaParty.Release();
+            }
+            else BundleStore.Release($"3d_stage_{Place}");
             if (Place == Campus) campusCollider.SetActive(false);
             else if (roomCollider != null)
             {
@@ -267,7 +303,7 @@ namespace HasuCampus
         /// </summary>
         public IEnumerator GoTo(string id)
         {
-            if (Busy || state != State.Ready || id == Place || (id != Campus && CampusRooms.Of(id) == null)) yield break;
+            if (Busy || state != State.Ready || id == Place || (id != Campus && id != TeaPlace && CampusRooms.Of(id) == null)) yield break;
             moving = true;
             state = State.Loading;
             Menu.Hide();
@@ -290,11 +326,13 @@ namespace HasuCampus
             if (state == State.Failed) { moving = false; yield break; }
             Follow.castMask = id == Campus ? ~(1 << CampusColliders.CameraLayer) : 1 << CampusColliders.CameraLayer;
             marker.SetActive(id == Campus);
+            teaMarker.SetActive(id == Campus);
             if (id == Campus) { Player.PlaceAt(returnAt, returnYaw); Follow.yaw = returnYaw; }
-            else { Player.PlaceAt(Floor(Vector3.zero), 0); Follow.yaw = 180; Follow.pitch = 10; }
+            else if (id != TeaPlace) { Player.PlaceAt(Floor(Vector3.zero), 0); Follow.yaw = 180; Follow.pitch = 10; }
             var room = CampusRooms.Of(id);
             FindWardrobe();
-            Player.held = false;
+            Player.held = id == TeaPlace;
+            if (id == TeaPlace) Tea.Begin();
             state = State.Ready;
             moving = false;
             Debug.Log($"[campus] at {(room != null ? room.ja : "the campus")} after {Time.realtimeSinceStartup - t0:F1} s: " +
@@ -305,21 +343,21 @@ namespace HasuCampus
         /// The marker into her room: a flat disc on the floor in the site's pink (docs/ui.md), 0.9 m across. Composed, not
         /// the game's: stage 38 has no dorm and no door to one.
         /// </summary>
-        static GameObject MakeMarker(Vector3 at)
+        static GameObject MakeMarker(Vector3 at, Color colour, string name)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            go.name = "Room marker";
+            go.name = name;
             Destroy(go.GetComponent<Collider>());
             go.transform.position = at + Vector3.up * 0.01f;
             go.transform.localScale = new Vector3(0.9f, 0.01f, 0.9f);
             var m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-            m.SetColor("_BaseColor", new Color(1f, 0.31f, 0.63f));
+            m.SetColor("_BaseColor", colour);
             go.GetComponent<Renderer>().sharedMaterial = m;
             return go;
         }
 
         /// <summary>What E, or the HUD's prompt button, does where she is.</summary>
-        public enum Act { None, Talk, Curtain, IntoRoom, OutToCampus, Wardrobe }
+        public enum Act { None, Talk, Curtain, IntoRoom, ToTea, OutToCampus, Wardrobe }
 
         /// <summary>
         /// What E does here, the one place that decides it for the key, the button's words (Prompt) and its click
@@ -331,6 +369,8 @@ namespace HasuCampus
             Near != null && Near.member != null ? Act.Talk :
             AtStage ? Act.Curtain :
             AtMarker ? Act.IntoRoom :
+            AtTeaMarker ? Act.ToTea :
+            Place == TeaPlace ? Act.None :
             AtDoor ? Act.OutToCampus :
             AtWardrobe && MyRoom?.id == Place ? Act.Wardrobe : Act.None;
 
@@ -344,6 +384,7 @@ namespace HasuCampus
                     case Act.Talk: return Near.TalkLabel;
                     case Act.Curtain: return Stage.Prompt;
                     case Act.IntoRoom: return MyRoom.GoLabel;
+                    case Act.ToTea: return "Make tea in the club room";
                     case Act.OutToCampus: return "Back to the campus";
                     case Act.Wardrobe: return "Open the wardrobe";
                     default: return null;
@@ -359,6 +400,7 @@ namespace HasuCampus
                 case Act.Talk: StartTalk(); return true;
                 case Act.Curtain: Stage.Cycle(); return true;
                 case Act.IntoRoom: StartCoroutine(GoTo(MyRoom.id)); return true;
+                case Act.ToTea: StartCoroutine(GoTo(TeaPlace)); return true;
                 case Act.OutToCampus:
                     returnAt = markerAt;
                     returnYaw = startYaw;
@@ -385,6 +427,7 @@ namespace HasuCampus
             };
             foreach (var r in CampusRooms.All)
                 items.Add(new CampusMenu.Item { label = r.en, sub = r.ja, on = Place == r.id, pick = () => StartCoroutine(GoTo(r.id)) });
+            items.Add(new CampusMenu.Item { label = "Club room: tea", sub = "部室  ·  minigame", on = Place == TeaPlace, pick = () => StartCoroutine(GoTo(TeaPlace)) });
             Menu.Show("Places", items);
         }
 
@@ -571,8 +614,20 @@ namespace HasuCampus
             BundleStore.Release(costume);
         }
 
+        /// <summary>The standing motion's additive breathing layer, for anyone built elsewhere (TeaParty's guests).</summary>
+        public AnimationClip Breathing => breathing;
+
+        /// <summary>Back from the club room's tea to its marker on the campus.</summary>
+        public void LeaveTea()
+        {
+            if (Place != TeaPlace || Busy) return;
+            returnAt = teaMarkerAt;
+            returnYaw = startYaw;
+            StartCoroutine(GoTo(Campus));
+        }
+
         /// <summary>A costume's prefab, made (its bundles loaded: release them with BundleStore.Release when it's gone).</summary>
-        IEnumerator Spawn(string costume, System.Action<GameObject> done)
+        public IEnumerator Spawn(string costume, System.Action<GameObject> done)
         {
             AssetBundle b = null;
             yield return BundleStore.LoadGroup(costume, x => b = x);
@@ -637,7 +692,7 @@ namespace HasuCampus
         /// <summary>Walk as another member (a character id): she takes your place; whoever you were goes back to her spot.</summary>
         public void WalkAs(int cid)
         {
-            if (state != State.Ready || Busy || cid == PlayerCid || Talks.Of(cid) == null) return;
+            if (state != State.Ready || Busy || Place == TeaPlace || cid == PlayerCid || Talks.Of(cid) == null) return;
             StartCoroutine(SwitchTo(cid));
         }
 
@@ -807,6 +862,8 @@ namespace HasuCampus
                 return;
             }
             if (free && Input.GetKeyDown(KeyCode.P)) { ShowPlaces(); return; }
+            // (in the club room the tea takes the keys: TeaParty)
+            if (Place == TeaPlace) { Player.wantSpeed = 0; return; }
             if (free && KeyDown(KeyCode.E) && Interact()) return;
             if (free && mine && Input.GetKeyDown(KeyCode.F)) { ShowWardrobe(); return; }
             // who's near enough to talk to, a few times a second (as the browser's onTick)
@@ -858,11 +915,13 @@ namespace HasuCampus
             FreeStandIns();
             if (Player != null) Destroy(Player.gameObject);
             foreach (var s in Slots) if (s.member != null) Destroy(s.member.gameObject);
-            if (marker != null)
-            {
-                Destroy(marker.GetComponent<Renderer>().sharedMaterial);
-                Destroy(marker);
-            }
+            foreach (var mk in new[] { marker, teaMarker })
+                if (mk != null)
+                {
+                    Destroy(mk.GetComponent<Renderer>().sharedMaterial);
+                    Destroy(mk);
+                }
+            if (Tea != null) Tea.Cleanup();
             foreach (var c in new[] { campusCollider, roomCollider })
                 if (c != null)
                 {

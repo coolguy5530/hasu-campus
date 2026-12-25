@@ -185,7 +185,7 @@ namespace HasuCampus
             scroll.verticalNormalizedPosition = 1 - Mathf.Clamp01(y / (h - view));
         }
 
-        static GameObject Box(string name, Transform parent, Color color)
+        internal static GameObject Box(string name, Transform parent, Color color)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
@@ -193,7 +193,7 @@ namespace HasuCampus
             return go;
         }
 
-        static Text Label(string name, Transform parent, int size, Color color)
+        internal static Text Label(string name, Transform parent, int size, Color color)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Text));
             go.transform.SetParent(parent, false);

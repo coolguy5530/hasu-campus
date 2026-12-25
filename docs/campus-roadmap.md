@@ -19,7 +19,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M6 | A living campus: members walking on a day's schedule | idea **(ask: schedule)** | #5 |
 | M7 | Performances on the campus; The Buds' crowd | idea **(ask)** | #6, #7 |
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
-| M10 | Minigames from the story: brewing tea, fishing, carrying boxes, rafting, where the story has them | scoped (2026-12-24): tea first, rules borrowed from open-source games **(ask: each game's rules row)** | #12 (#36–#40) |
+| M10 | Minigames from the story: brewing tea, fishing, carrying boxes, rafting, where the story has them | in progress: tea in Unity (2026-12-24, its rows approved; the groundwork with it); boxes, fishing, rafting scoped, rules borrowed **(ask: each game's rules row)** | #12 (#36–#40) |
 | M11 | The rhythm game on a stage, the live behind the notes (flagship) | idea **(ask)**; charts to decode first | #13 |
 | M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | idea | #15 |
 | M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23) | #14 |
@@ -206,6 +206,14 @@ with its own offsets (`CharaItemBoneShowCommand`).
   kept in PlayerPrefs.
 - **A place kind for prop-built sets**, like `FieldStage`.
 - **Rules as pure C#** with EditMode tests.
+
+**Done in Unity (2026-12-24, #36 and #37):** a story motion on any member as the scripts play one
+(`CampusMember.Act`: a 0.5 s crossfade into its @a, then its @l), hand props from the scenario's own offsets
+(`StoryScene`, a port of `CharaItemBoneShow` reading hasu-web-reader's compiled scenario), the story's sound effects
+(`CampusSound`, from `Local/sound/`), a place built from props in a scene of its own, and the tea itself (`TeaParty`,
+`TeaRound`, `TeaHud`). The scene's cameras are all 10° two-shots or close-ups, so the widest (its pour, turn 4 at 6 s)
+stands for the table; one chair across the table is out of its frame (the HUD names who ordered). From a Claude session
+the tea's liquid draws magenta until a Terminal.app run warms the Metal cache.
 
 **M10a, tea (first).** The set and seats are `104-ep13-part11`'s; the club (minus you) sits at the chairs. Rules from
 [JustKesha/coffee-shop-game](https://github.com/JustKesha/coffee-shop-game) and

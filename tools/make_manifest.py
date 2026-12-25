@@ -6,8 +6,8 @@ never from the project. This lists, for each asset the campus needs, its bundle 
 .inspect-tmp/ios_index.jsonl in the main checkout): stage 38, the members' With×MEETS rooms (ROOMS, as
 src/characters/room.ts; CampusRooms.cs), every exported costume of the members who have a room or are on the campus
 (hasu-web-reader's public/data/live_costumes.json, the wardrobe's list; their winter uniforms with loafers, series 1006, are the campus's,
-as the browser's campusCostume), the story motions for standing, walking and running (and the run-out CampusFaceTest holds), and each member's standing motion
-from this repo's data/campus/npcs.json. The 2-byte prefix the game adds is stripped when Unity loads them.
+as the browser's campusCostume), the story motions for standing, walking and running (and the run-out CampusFaceTest holds), each member's standing motion
+from this repo's data/campus/npcs.json, and the club room's tea (TeaParty: its set, props, motions and Kozue). The 2-byte prefix the game adds is stripped when Unity loads them.
 
 Usage: uv run tools/make_manifest.py
 """
@@ -38,6 +38,13 @@ ROOMS = {"06": 1031, "09": 1032, "10": 1022, "11": 1021, "12": 1023, "15": 1033,
 # standing (通常立ち), the walk (Kaho's 歩く loop) and the run (走る loop), and the run-out (前に走り出る) CampusFaceTest
 # holds for its comparison with the browser
 MOTIONS = ["mot_00_00010", "mot_00_40420", "mot_00_01280", "mot_00_40002"]
+# Tea in the club room (TeaParty, from 104-ep13-part11 turn 4): pour, finish, hold the saucer, serve; seated, drinking
+TEA_MOTIONS = ["mot_00_06190", "mot_00_06191", "mot_00_06200", "mot_00_06201", "mot_00_20011", "mot_00_22850"]
+# its set and props: the club room, whiteboard, chairs, teapot (and with its stream), cup and saucer, the guest's cup and saucer
+TEA_PROPS = ["ppadv133_clubroom_9_nopot", "ppadv385_whiteboard_star", "ppadv061_clubroomchair", "ppadv740_kozue_teapot_tea",
+             "ppadv741_kozue_teapot_tea", "ppadv737_teacup_saucer", "ppadv014_teacup", "ppadv705_saucer"]
+# and its guests beyond the campus's: Kozue, as the scene has her
+TEA_GUESTS = [1021]
 
 
 def costume(cid: int) -> str:
@@ -75,8 +82,9 @@ def main():
     wears = set(cids) | set(ROOMS.values())
     wardrobe = [c["id"] for c in catalog["costumes"] if c["exported"] and c["characterId"] in wears]
     wanted = [(f"3d_stage_{n}", SCENE.format(n)) for n in ["38", *ROOMS]]
-    wanted += [(c, c) for c in dict.fromkeys([costume(c) for c in cids] + wardrobe)]
-    wanted += [(m, m) for m in dict.fromkeys(MOTIONS + [n["idle"] for n in npcs["npcs"]])]
+    wanted += [(c, c) for c in dict.fromkeys([costume(c) for c in cids + TEA_GUESTS] + wardrobe)]
+    wanted += [(m, m) for m in dict.fromkeys(MOTIONS + TEA_MOTIONS + [n["idle"] for n in npcs["npcs"]])]
+    wanted += [(p, p) for p in TEA_PROPS]
     # The field stage borrows the skinned panels and both sub-clips from one FBX. No second venue scene.
     wanted += [(asset, asset) for asset in ("__curtain_anm.fbx", "ppadv089_flower")]
     # The amphitheater is part of Stage 38. Only its decorations come from other bundles.

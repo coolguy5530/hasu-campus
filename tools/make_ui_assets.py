@@ -6,12 +6,17 @@
   Local/charaicon/.
 - The message window's font, Klee One SemiBold from the APK (the store's woff2 cut, scripts/export_novel_font.py), as a
   TTF in Local/fonts/: Unity's FreeType can't open woff2.
+- The story backgrounds a place shows (the club room's tea: the night sky behind it), WebP too: PNGs in Local/story_bg/.
+- The story's sound effects the walk plays (the tea's pour and cup), WebM in the store, which Unity can't play: Ogg
+  Vorbis in Local/sound/, by ffmpeg.
 
 Usage: uv run --with pillow --with fonttools --with brotli python -I tools/make_ui_assets.py
 """
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
@@ -20,8 +25,10 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 LOCAL = HERE.parent / "Local"
 STORE = Path(os.environ.get("HASU_ASSET_STORE", Path(os.environ.get("HASU_WEB_READER", Path.home() / "github" / "hasu-web-reader")) / "public" / "assets"))
-# The Buds' eight (public/data/campus/npcs.json)
-CIDS = [1031, 1032, 1033, 1041, 1042, 1043, 1051, 1052]
+# The Buds' eight (public/data/campus/npcs.json), and Kozue (a guest at the club room's tea)
+CIDS = [1031, 1032, 1033, 1041, 1042, 1043, 1051, 1052, 1021]
+BACKGROUNDS = ["story_bg_image_515"]
+SOUNDS = ["se_adv_pour_tea_0001", "se_adv_teacup_put_0001"]
 FONTS = ["KleeOne-SemiBold-message", "KleeOne-SemiBold-novel"]
 
 
@@ -48,6 +55,28 @@ def main():
         f.flavor = None
         out = fonts / f"{name}.ttf"
         f.save(out)
+        print(f"wrote {out}")
+    bgs = LOCAL / "story_bg"
+    bgs.mkdir(parents=True, exist_ok=True)
+    for name in BACKGROUNDS:
+        src = STORE / "story" / "backgrounds" / f"{name}.webp"
+        if not src.exists():
+            print(f"missing {src}")
+            continue
+        out = bgs / f"{name}.png"
+        with Image.open(src) as im:
+            im.convert("RGB").save(out)
+        print(f"wrote {out}")
+    sounds = LOCAL / "sound"
+    sounds.mkdir(parents=True, exist_ok=True)
+    ffmpeg = shutil.which("ffmpeg")
+    for name in SOUNDS:
+        src = STORE / "sound" / "effects" / f"{name}.webm"
+        if not src.exists() or not ffmpeg:
+            print(f"missing {src if ffmpeg else 'ffmpeg'}")
+            continue
+        out = sounds / f"{name}.ogg"
+        subprocess.run([ffmpeg, "-loglevel", "error", "-y", "-i", str(src), "-vn", "-c:a", "libvorbis", "-q:a", "6", str(out)], check=True)
         print(f"wrote {out}")
 
 
