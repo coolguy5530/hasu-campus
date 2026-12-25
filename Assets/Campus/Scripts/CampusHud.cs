@@ -396,7 +396,7 @@ namespace HasuCampus
         public void ToggleMenu()
         {
             bool open = !MenuOpen;
-            if (open && (Talking || boot.Busy)) return;
+            if (open && (Talking || boot.Busy || (boot.Menu != null && boot.Menu.Open))) return;
             menu.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
             if (!open) return;
             menuGrid.Clear();
@@ -490,10 +490,7 @@ namespace HasuCampus
         /// <summary>The story's little face icon (charamini_icon_face_sd), from tools/make_ui_assets.py's PNG (the store's is WebP).</summary>
         static Texture2D Icon(int cid)
         {
-            var path = Path.Combine(Application.dataPath, "..", "Local", "charaicon", $"charamini_icon_face_sd_{cid}_01.png");
-            if (!File.Exists(path)) { Debug.LogWarning($"[campus] no {path}: run tools/make_ui_assets.py"); return null; }
-            var t = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = Path.GetFileName(path) };
-            return t.LoadImage(File.ReadAllBytes(path)) ? t : null;
+            return CampusMenu.Pictures.Local(Path.Combine("charaicon", $"charamini_icon_face_sd_{cid}_01.png"), TextureFormat.RGBA32);
         }
 
         static Texture2D Gradient(Color a, Color b, bool horizontal)

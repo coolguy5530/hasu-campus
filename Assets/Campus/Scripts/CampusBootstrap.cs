@@ -650,6 +650,7 @@ namespace HasuCampus
         {
             switching = true;
             EndTalk();
+            Menu.Hide(); // (her list, her wardrobe, isn't the new member's)
             Near = null;
             var at = Player.transform.position;
             var yaw = Player.transform.eulerAngles.y;

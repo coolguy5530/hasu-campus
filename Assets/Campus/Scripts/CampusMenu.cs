@@ -30,6 +30,8 @@ namespace HasuCampus
         /// <summary>The cards' size (reference px: the site's 150 px cards, 3:4) and how many to a line.</summary>
         const float CardW = 180, CardH = 240, Gap = 14;
         const int Columns = 3;
+        /// <summary>The ring round the highlighted item and the one she's in (always this wide, clear when off).</summary>
+        const float Ring = 4;
         /// <summary>The panel: the cards with their right margins, and its padding.</summary>
         const float Width = Columns * (CardW + Gap) + 48;
         static readonly Color RowColour = new Color(1, 1, 1, 0.08f), OnColour = new Color(1, 1, 1, 0.22f), Soft = new Color(1, 1, 1, 0.75f);
@@ -102,9 +104,11 @@ namespace HasuCampus
         /// <summary>Show a list: its title, its items (the one that's on marked and highlighted first).</summary>
         public void Show(string heading, IList<Item> items)
         {
+            // (the same list again, as after a change of clothes: it stays where it was, no jump to the top and back)
+            bool refresh = Open && heading == title.text;
             content.Clear();
             rows.Clear();
-            ScrollTo(0);
+            if (!refresh) ScrollTo(0);
             title.text = heading;
             selected = 0;
             grid = false;
@@ -135,6 +139,7 @@ namespace HasuCampus
             card.style.overflow = Overflow.Hidden;
             card.style.backgroundColor = Color.white;
             CampusHud.Radius(card, 14);
+            CampusHud.Border(card, Ring, Color.clear); // (its ring's room kept, so ringing one doesn't move the rest)
             var pic = new VisualElement { pickingMode = PickingMode.Ignore };
             pic.style.width = CardW;
             pic.style.height = CardH;
@@ -194,11 +199,13 @@ namespace HasuCampus
             row.style.paddingLeft = row.style.paddingRight = 24;
             row.style.paddingTop = row.style.paddingBottom = item.sub == null ? 16 : 12;
             CampusHud.Radius(row, 24);
+            CampusHud.Border(row, Ring, Color.clear);
             var label = hud.Text((item.on ? "✓  " : "") + item.label, 28, row);
             label.style.unityTextAlign = TextAnchor.MiddleLeft;
-            if (item.sub != null)
+            var under = item.chip == null ? item.sub : item.sub == null ? item.chip : $"{item.sub}  ·  {item.chip}";
+            if (under != null)
             {
-                var sub = hud.Text(item.sub, 22, row, hud.StoryFontDef);
+                var sub = hud.Text(under, 22, row, hud.StoryFontDef);
                 sub.style.unityTextAlign = TextAnchor.MiddleLeft;
                 sub.style.color = Soft;
                 sub.style.marginTop = 4;
@@ -262,12 +269,12 @@ namespace HasuCampus
             {
                 var (box, item) = rows[i];
                 bool hi = i == selected;
-                if (grid) CampusHud.Border(box, hi || item.on ? 4 : 0, hi ? Color.white : Accent);
+                if (grid) CampusHud.Border(box, Ring, hi ? Color.white : item.on ? Accent : Color.clear);
                 else
                 {
                     box.style.backgroundImage = hi ? new StyleBackground(hud.ButtonGradient) : new StyleBackground(StyleKeyword.None);
                     box.style.backgroundColor = hi ? Color.clear : item.on ? OnColour : RowColour;
-                    CampusHud.Border(box, item.on ? 3 : 0, Color.white);
+                    CampusHud.Border(box, Ring, item.on ? Color.white : Color.clear);
                 }
             }
             reveal = true;
@@ -303,21 +310,23 @@ namespace HasuCampus
         {
             static readonly Dictionary<string, Texture2D> Loaded = new Dictionary<string, Texture2D>();
 
-            public static Texture2D Costume(string id) => Load(Path.Combine("costume-thumb", id + ".jpg"));
-            public static Texture2D Place(string id) => Load(Path.Combine("room-thumb", id + ".jpg"));
+            public static Texture2D Costume(string id) => Cached(Path.Combine("costume-thumb", id + ".jpg"));
+            public static Texture2D Place(string id) => Cached(Path.Combine("room-thumb", id + ".jpg"));
 
-            static Texture2D Load(string rel)
+            static Texture2D Cached(string rel) => Loaded.TryGetValue(rel, out var t) ? t : Loaded[rel] = Local(rel, TextureFormat.RGB24);
+
+            /// <summary>
+            /// A picture from Local/ (tools/make_ui_assets.py), on the GPU only (no CPU copy kept), or null (logged) without
+            /// one or if it won't decode.
+            /// </summary>
+            public static Texture2D Local(string rel, TextureFormat format)
             {
-                if (Loaded.TryGetValue(rel, out var t)) return t;
                 var path = Path.Combine(Application.dataPath, "..", "Local", rel);
-                t = null;
-                if (File.Exists(path))
-                {
-                    t = new Texture2D(2, 2, TextureFormat.RGB24, false) { name = Path.GetFileName(rel) };
-                    if (!t.LoadImage(File.ReadAllBytes(path))) { UnityEngine.Object.Destroy(t); t = null; }
-                }
-                else Debug.LogWarning($"[campus] no {path}: run tools/make_ui_assets.py");
-                return Loaded[rel] = t;
+                if (!File.Exists(path)) { Debug.LogWarning($"[campus] no {path}: run tools/make_ui_assets.py"); return null; }
+                var t = new Texture2D(2, 2, format, false) { name = Path.GetFileName(rel) };
+                if (t.LoadImage(File.ReadAllBytes(path), markNonReadable: true)) return t;
+                UnityEngine.Object.Destroy(t);
+                return null;
             }
         }
     }
