@@ -20,6 +20,7 @@ namespace HasuCampus
         readonly Transform overlay;
         readonly Material blend;
         readonly Transform[] letters = new Transform[7];
+        readonly Material[] ink = new Material[7];
         RenderTexture buffer;
         public bool HasCredits => letters[0];
 
@@ -64,7 +65,7 @@ namespace HasuCampus
                 {
                     var bytes = File.ReadAllBytes(Path.Combine(directory, i == 6 ? "end.png" : i + ".png"));
                     var texture = new Texture2D(2, 2, TextureFormat.RGB24, false) { wrapMode = TextureWrapMode.Clamp };
-                    var mat = new Material(blend.shader) { mainTexture = texture, renderQueue = 3900 };
+                    var mat = ink[i] = new Material(blend.shader) { mainTexture = texture, renderQueue = 3900 };
                     mat.SetFloat("_DstBlend", (float)BlendMode.One);
                     mat.SetFloat("_ZWrite", 0);
                     letters[i] = Sheet("Hikari type", mat, i == 6 ? Overlook : HikariField.Layer);
@@ -97,7 +98,7 @@ namespace HasuCampus
             if (t <= 285.6f) return;
             letters[6].localPosition = new Vector3(0, -432 * unit, z);
             letters[6].localScale = new Vector3(1920 * unit, 216 * unit, 1);
-            letters[6].GetComponent<MeshRenderer>().sharedMaterial.color = Color.white * Clamp01(t - 285.6f);
+            ink[6].color = Color.white * Clamp01(t - 285.6f);
         }
 
         public void Draw(float t)
@@ -153,12 +154,18 @@ namespace HasuCampus
         {
             for (int i = 0; i < letters.Length; i++)
             {
-                if (!letters[i]) continue;
-                var mat = letters[i].GetComponent<MeshRenderer>().sharedMaterial;
-                Object.Destroy(mat.mainTexture);
-                Object.Destroy(mat);
-                letters[i].gameObject.SetActive(false);
-                Object.Destroy(letters[i].gameObject);
+                // The camera and its child quads may already be gone during teardown.
+                if (ink[i])
+                {
+                    Object.Destroy(ink[i].mainTexture);
+                    Object.Destroy(ink[i]);
+                    ink[i] = null;
+                }
+                if (letters[i])
+                {
+                    letters[i].gameObject.SetActive(false);
+                    Object.Destroy(letters[i].gameObject);
+                }
                 letters[i] = null;
             }
         }

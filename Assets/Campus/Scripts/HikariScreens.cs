@@ -16,7 +16,7 @@ namespace HasuCampus
         readonly HikariMemories scenes;
         readonly RenderTexture solo = Target(640);
         readonly Panel single;
-        readonly Mesh[] shapes = { Shape(false,false), Shape(false,true), Shape(true,false), Shape(true,true) };
+        readonly Mesh[] shapes = { Shape(false, false), Shape(false, true), Shape(true, false), Shape(true, true) };
         readonly Texture2D edge = Border();
         int next;
 
@@ -35,7 +35,7 @@ namespace HasuCampus
             for (int i = 0; i < gallery.Length; i++)
             {
                 int j = i % 5 == 1 ? 2 : 0;
-                gallery[i] = new Panel(parent, shader, Target(224), shapes[j], shapes[j+1], edge);
+                gallery[i] = new Panel(parent, shader, Target(224), shapes[j], shapes[j + 1], edge);
             }
             single = new Panel(parent, shader, solo, shapes[0], shapes[1], edge);
         }
@@ -94,7 +94,7 @@ namespace HasuCampus
                     rotation = Quaternion.Slerp(rotation, Quaternion.Euler(10, -8, 0), lift);
                     width = Lerp(width, 7.4f, lift);
                 }
-                panel.Place(pos, rotation, width, aspect, enter * leave, 1 - SmoothStep(0, 1, (t-70.5f)/1.9f));
+                panel.Place(pos, rotation, width, aspect, enter * leave, 1 - SmoothStep(0, 1, (t - 70.5f) / 1.9f));
             }
             next = (next + 2) % gallery.Length;
         }
@@ -104,26 +104,26 @@ namespace HasuCampus
         static Mesh Shape(bool round, bool rim)
         {
             const int sides = 64;
-            var vertices = new Vector3[sides*2];
+            var vertices = new Vector3[sides * 2];
             var uv = new Vector2[vertices.Length];
-            var indices = new int[6*sides];
+            var indices = new int[6 * sides];
             for (int i = 0; i < sides; i++)
             {
-                float angle = i*2*PI/sides;
+                float angle = i * 2 * PI / sides;
                 var p = new Vector2(Cos(angle), Sin(angle));
                 if (!round) p /= Max(Abs(p.x), Abs(p.y));
-                int a = i*2, b = (a+2) % vertices.Length;
+                int a = i * 2, b = (a + 2) % vertices.Length;
                 vertices[a] = p * (rim ? 0.46f : 0);
-                vertices[a+1] = p * (rim ? 0.60f : 0.5f);
+                vertices[a + 1] = p * (rim ? 0.60f : 0.5f);
                 uv[a] = rim ? Vector2.up * 0.5f : Vector2.one * 0.5f;
-                uv[a+1] = rim ? new Vector2(1,0.5f) : (p+Vector2.one) * 0.5f;
-                int k = 6*i;
+                uv[a + 1] = rim ? new Vector2(1, 0.5f) : (p + Vector2.one) * 0.5f;
+                int k = 6 * i;
                 indices[k] = a;
-                indices[k+1] = b;
-                indices[k+2] = b+1;
-                indices[k+3] = a;
-                indices[k+4] = b+1;
-                indices[k+5] = a+1;
+                indices[k + 1] = b;
+                indices[k + 2] = b + 1;
+                indices[k + 3] = a;
+                indices[k + 4] = b + 1;
+                indices[k + 5] = a + 1;
             }
             return new Mesh { name = rim ? "Gold rim" : "Picture", vertices = vertices, uv = uv, triangles = indices };
         }
@@ -131,14 +131,14 @@ namespace HasuCampus
         static Texture2D Border()
         {
             var texture = new Texture2D(128, 1, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
-            for (int i=0; i<128; i++)
+            for (int i = 0; i < 128; i++)
             {
-                float d = Min(Abs(i-37), Abs(i-50));
-                float line = Clamp01(3.5f-d);
-                float glow = 0.78f*Exp(-d*0.079f);
-                texture.SetPixel(i,0,new Color(1,0.76f+line*0.24f,0.38f+line*0.53f,Clamp01(glow+line)));
+                float d = Min(Abs(i - 37), Abs(i - 50));
+                float line = Clamp01(3.5f - d);
+                float glow = 0.78f * Exp(-d * 0.079f);
+                texture.SetPixel(i, 0, new Color(1, 0.76f + line * 0.24f, 0.38f + line * 0.53f, Clamp01(glow + line)));
             }
-            texture.Apply(true,true);
+            texture.Apply(true, true);
             return texture;
         }
 
@@ -188,9 +188,9 @@ namespace HasuCampus
                 frame.localScale = new Vector3(width, width / aspect, 1);
                 float scale = aspect * 9 / 16;
                 image.mainTextureScale = new Vector2(scale, 1);
-                image.mainTextureOffset = new Vector2((1-scale)*0.5f, 0);
+                image.mainTextureOffset = new Vector2((1 - scale) * 0.5f, 0);
                 image.mainTexture = flash > 0.93f ? Texture2D.whiteTexture : target;
-                image.color = new Color(1+flash, 1+flash, 1+flash*0.6f, opacity);
+                image.color = new Color(1 + flash, 1 + flash, 1 + flash * 0.6f, opacity);
                 trim.color = new Color(1, 1, 1, opacity);
                 frame.gameObject.SetActive(true);
             }
