@@ -110,20 +110,14 @@ namespace HasuCampus
             if (uiFont != null || uiFontTried) return uiFont ?? Load();
             uiFontTried = true;
             var path = LocalFont(UiMedium);
-            if (path != null && (uiFont = FontAsset.CreateFontAsset(path, 0, UiSize, UiPadding, GlyphRenderMode.SDFAA, UiAtlas, UiAtlas)) != null)
+            if (path != null && (uiFont = UiFromFile(path, UiMedium)) != null)
                 UiSource = path;
             else if ((uiFont = FontAsset.CreateFontAsset("Helvetica Neue", "Medium", UiSize)) != null)
-                UiSource = "Helvetica Neue Medium (system: " + (path != null ? $"couldn't open {path}" : $"no Local/fonts/{UiMedium}.ttf, tools/make_game_fonts.py") + ")";
-            if (uiFont != null)
             {
-                uiFont.name = UiSource == path ? UiMedium : "HelveticaNeue-Medium";
-                var ja = LoadJapaneseUi();
-                if (ja != null)
-                {
-                    uiFont.fallbackFontAssetTable = new List<FontAsset> { ja };
-                    UiSource += $", falling back on {ja.name}";
-                }
+                uiFont.name = "HelveticaNeue-Medium";
+                UiSource = "Helvetica Neue Medium (system: " + (path != null ? $"couldn't open {path}" : $"no Local/fonts/{UiMedium}.ttf, tools/make_game_fonts.py") + ")";
             }
+            if (uiFont != null) UiSource += FallBackOnJapanese(uiFont);
             Debug.Log($"[campus] ui font: {UiSource ?? "none (the story font)"}");
             return uiFont ?? Load();
         }
@@ -136,22 +130,10 @@ namespace HasuCampus
         {
             if (uiFaces.TryGetValue(face, out var f)) return f ?? LoadUi();
             var path = LocalFont(face);
-            if (path != null) f = FontAsset.CreateFontAsset(path, 0, UiSize, UiPadding, GlyphRenderMode.SDFAA, UiAtlas, UiAtlas);
-            string source;
-            if (f != null)
-            {
-                f.name = face;
-                source = path;
-                var ja = LoadJapaneseUi();
-                if (ja != null)
-                {
-                    f.fallbackFontAssetTable = new List<FontAsset> { ja };
-                    source += $", falling back on {ja.name}";
-                }
-            }
-            else source = (path != null ? $"couldn't open {path}" : $"no Local/fonts/{face}.ttf (tools/make_game_fonts.py)") + $": {LoadUi()?.name ?? "none"} instead";
+            if (path != null) f = UiFromFile(path, face);
             uiFaces[face] = f;
-            Debug.Log($"[campus] ui font {face}: {source}");
+            Debug.Log($"[campus] ui font {face}: " + (f != null ? path + FallBackOnJapanese(f)
+                : (path != null ? $"couldn't open {path}" : $"no Local/fonts/{face}.ttf (tools/make_game_fonts.py)") + $": {LoadUi()?.name ?? "none"} instead"));
             return f ?? LoadUi();
         }
 
@@ -165,9 +147,28 @@ namespace HasuCampus
             if (jaUiFont != null || jaUiFontTried) return jaUiFont;
             jaUiFontTried = true;
             var path = LocalFont(JapaneseUi);
-            if (path != null) jaUiFont = FontAsset.CreateFontAsset(path, 0, UiSize, UiPadding, GlyphRenderMode.SDFAA, UiAtlas, UiAtlas);
-            if (jaUiFont != null) jaUiFont.name = JapaneseUi;
+            if (path != null) jaUiFont = UiFromFile(path, JapaneseUi);
             return jaUiFont;
+        }
+
+        /// <summary>A font file as one of the HUD's UI Toolkit faces (90 pt on 2048² pages), named, or null.</summary>
+        static FontAsset UiFromFile(string path, string name)
+        {
+            var f = FontAsset.CreateFontAsset(path, 0, UiSize, UiPadding, GlyphRenderMode.SDFAA, UiAtlas, UiAtlas);
+            if (f != null) f.name = name;
+            return f;
+        }
+
+        /// <summary>
+        /// Gives a Latin UI face the game's fallback, Noto Sans JP Medium (TMP Settings' default font asset: Poppins has no
+        /// fallback of its own); what to add to its log line.
+        /// </summary>
+        static string FallBackOnJapanese(FontAsset f)
+        {
+            var ja = LoadJapaneseUi();
+            if (ja == null) return "";
+            f.fallbackFontAssetTable = new List<FontAsset> { ja };
+            return $", falling back on {ja.name}";
         }
 
         static TMP_FontAsset tmp, uiTmp, jaUiTmp;

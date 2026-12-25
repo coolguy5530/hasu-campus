@@ -86,7 +86,7 @@ namespace HasuCampus
         internal VisualElement Root => root;
         internal Texture2D ButtonGradient => gradient;
         internal FontDefinition? JapaneseUiFontDef => japaneseUi;
-        internal FontDefinition? DateFontDef => dates;
+        internal FontDefinition? DateFontDef => dates ??= Definition(StoryFont.LoadUiFace(StoryFont.UiRegular));
         CampusMap map;
         bool fullMap;
 
@@ -192,15 +192,14 @@ namespace HasuCampus
         {
             // (without the story's font its texts take the UI font from the root)
             var storyFont = StoryFont.Load();
-            story = storyFont != null ? FontDefinition.FromSDFFont(storyFont) : (FontDefinition?)null;
+            story = Definition(storyFont);
             var uiFont = StoryFont.LoadUi();
             if (uiFont != null) ui = FontDefinition.FromSDFFont(uiFont);
             // the faces the game sets the nearest parts in (README, "The fonts"): Noto Sans JP Medium for the Japanese
             // under a name (Member's CharaNameText), Poppins Regular for dates (the activity record's YearText and Month),
             // Poppins Light for the clock (the home header's HeaderClock)
-            var japanese = StoryFont.LoadJapaneseUi();
-            japaneseUi = japanese != null ? FontDefinition.FromSDFFont(japanese) : story;
-            dates = Definition(StoryFont.LoadUiFace(StoryFont.UiRegular));
+            // (the dates' face is made when the picker first opens: DateFontDef)
+            japaneseUi = Definition(StoryFont.LoadJapaneseUi()) ?? story;
             clock = Definition(StoryFont.LoadUiFace(StoryFont.UiLight));
             gradient = Gradient(GradFrom, GradTo, horizontal: true);
             shade = Gradient(new Color(0, 0, 0, 0.55f), new Color(0, 0, 0, 0), horizontal: false);
