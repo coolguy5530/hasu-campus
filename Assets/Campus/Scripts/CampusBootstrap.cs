@@ -219,7 +219,7 @@ namespace HasuCampus
         CampusMember.Stride? runStride;
         readonly Dictionary<string, AnimationClip> idles = new Dictionary<string, AnimationClip>();
         readonly Dictionary<int, Vector3> spots = new Dictionary<int, Vector3>();
-        (float pitch, float distance)? beforeTalk;
+        (float pitch, float distance, float yaw)? beforeTalk;
         bool switching, moving;
         float nearCheck;
 
@@ -1041,11 +1041,20 @@ namespace HasuCampus
             if (talk == null) return;
             Talking = s;
             Living?.OnPlayerStartTalk(s);
-            beforeTalk ??= (Follow.pitch, Follow.distance);
-            var d = s.member.transform.position - Player.transform.position;
-            Follow.yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg + TalkView.turn;
+            beforeTalk ??= (Follow.pitch, Follow.distance, Follow.yaw);
             Follow.pitch = TalkView.pitch;
             Follow.distance = TalkView.distance;
+            if (s == resident)
+            {
+                // She stays seated. Look across the table instead of turning the chair.
+                Follow.speaker = s.member.Animator.GetBoneTransform(HumanBodyBones.Head);
+                Follow.yaw = s.member.transform.eulerAngles.y + 180;
+            }
+            else
+            {
+                var d = s.member.transform.position - Player.transform.position;
+                Follow.yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg + TalkView.turn;
+            }
             Hud.ShowTalk(s.data, talk);
             Debug.Log($"[campus] talking to {s.data.name}: {CampusTalks.ReaderLink(s.data, talk)}");
         }
@@ -1055,8 +1064,14 @@ namespace HasuCampus
         {
             if (Talking == null) return;
             var was = Talking;
+            if (beforeTalk.HasValue)
+            {
+                Follow.pitch = beforeTalk.Value.pitch;
+                Follow.distance = beforeTalk.Value.distance;
+                if (Talking == resident) Follow.yaw = beforeTalk.Value.yaw;
+            }
+            Follow.speaker = null;
             Talking = null;
-            if (beforeTalk.HasValue) (Follow.pitch, Follow.distance) = beforeTalk.Value;
             beforeTalk = null;
             Hud.HideTalk();
             Living?.OnPlayerEndTalk(was);
