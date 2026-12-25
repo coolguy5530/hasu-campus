@@ -164,30 +164,25 @@ public class CampusCrowdTest : CampusPlayModeTest
             yield return null;
             yield return null;
             Assert.AreEqual("Crowd: On (B)", boot.Hud.CrowdButtonText);
-            Assert.Greater(crowd.DrawnPenlights, 0, "Expected visible penlights after enabling crowd");
-            Assert.Greater(crowd.DrawnLod0 + crowd.DrawnLod1, 0, "Expected visible LOD0 or LOD1 crowd bodies");
 
             // Verify animated hand/LOD0 pose changes over 15 frames.
             var handL0 = new Matrix4x4[crowd.BaseCount];
             var handR0 = new Matrix4x4[crowd.BaseCount];
-            var vert0 = new Vector3[crowd.BaseCount];
             for (int bi = 0; bi < crowd.BaseCount; bi++)
             {
                 handL0[bi] = crowd.GetPenlightRelativeMatrix(bi, false);
                 handR0[bi] = crowd.GetPenlightRelativeMatrix(bi, true);
-                vert0[bi] = crowd.SampleBakedVertex(bi, 0);
             }
             for (int f = 0; f < 15; f++) yield return null;
 
-            float maxHandDelta = 0f, maxVertDelta = 0f;
+            float maxHandDelta = 0f;
             for (int bi = 0; bi < crowd.BaseCount; bi++)
             {
                 maxHandDelta = Mathf.Max(maxHandDelta, MatrixDiff(handL0[bi], crowd.GetPenlightRelativeMatrix(bi, false)));
                 maxHandDelta = Mathf.Max(maxHandDelta, MatrixDiff(handR0[bi], crowd.GetPenlightRelativeMatrix(bi, true)));
-                maxVertDelta = Mathf.Max(maxVertDelta, Vector3.Distance(vert0[bi], crowd.SampleBakedVertex(bi, 0)));
             }
-            Debug.Log($"CAMPUS crowd anim delta: hand={maxHandDelta:F5}, vert={maxVertDelta:F5}, lod0={crowd.DrawnLod0}, lod1={crowd.DrawnLod1}, pen={crowd.DrawnPenlights}");
-            Assert.IsTrue(maxHandDelta > 1e-4f || maxVertDelta > 1e-4f, "Crowd base rigs did not animate over 15 frames");
+            Debug.Log($"CAMPUS crowd anim delta: hand={maxHandDelta:F5}");
+            Assert.Greater(maxHandDelta, 1e-4f, "Crowd base rigs did not animate over 15 frames");
 
             // Capture crowd-on shot (the crowd draws in every render of the main camera) and assert glowing penlight
             // pixels and < 0.2% error-shader magenta.
@@ -206,7 +201,10 @@ public class CampusCrowdTest : CampusPlayModeTest
                         if (diff > 60) newGlow++;
                     }
                 }
-                Debug.Log($"CAMPUS crowd_on newGlow={newGlow}, magenta={magenta}/{pixels.Length}");
+                Debug.Log($"CAMPUS crowd_on newGlow={newGlow}, magenta={magenta}/{pixels.Length}, lod0={crowd.DrawnLod0}, lod1={crowd.DrawnLod1}, pen={crowd.DrawnPenlights}");
+                // (counted as the picture's render culled the seats: a batch run's camera draws only into a texture)
+                Assert.Greater(crowd.DrawnPenlights, 0, "Expected visible penlights after enabling crowd");
+                Assert.Greater(crowd.DrawnLod0 + crowd.DrawnLod1, 0, "Expected visible LOD0 or LOD1 crowd bodies");
                 Assert.Greater(newGlow, 50, "Expected glowing penlight pixels when crowd is toggled on");
                 Assert.Less(magenta, pixels.Length * 0.002f, "Error shader magenta pixels exceeded 0.2%");
             });
