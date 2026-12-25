@@ -263,7 +263,7 @@ public class CampusCouncilTest : CampusPlayModeTest
         AssetBundle bundle = null;
         bool acquired = false;
         // Fail after one real load without changing the user's manifest or scenario.
-        IEnumerator Interrupted(System.Action<CampusHallway> ready)
+        IEnumerator Interrupted(CampusRooms.StoryRoom.Built ready)
         {
             partial = new GameObject("Unfinished room");
             partial.AddComponent<BoxCollider>();

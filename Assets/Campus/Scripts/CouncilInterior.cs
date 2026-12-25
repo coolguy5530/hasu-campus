@@ -314,10 +314,16 @@ namespace HasuCampus
             Face(new Vector3(3.433f, 1.687f, z - 1.1f), back * 0.152f, up * 0.408f, Crop(1602, 122, 1688, 356));
         }
 
-        public void Seat(Vector3 backrest, Quaternion yaw)
+        public static Vector3 SeatCentre(Vector3 backrest, Quaternion yaw)
         {
             var centre = backrest + yaw * right * 0.256f;
             centre.y = 0;
+            return centre;
+        }
+
+        public void Seat(Vector3 backrest, Quaternion yaw)
+        {
+            var centre = SeatCentre(backrest, yaw);
             seats.Add(centre);
             Solid(centre + up * 0.47f, new Vector3(0.57f, 0.94f, 0.57f));
             solid.Box(centre + up * 0.405f, new Vector3(0.508f, 0.091f, 0.506f), 0x72351d, 0xc67d46);
