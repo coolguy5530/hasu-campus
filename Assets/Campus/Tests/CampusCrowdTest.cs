@@ -27,7 +27,7 @@ public class CampusCrowdTest : CampusPlayModeTest
         return false;
     }
 
-    static (Vector3 center, Vector3 forward, Vector3 walkStart, Vector3 walkDir) FindDenseCluster(CampusCrowd crowd)
+    static (Vector3 center, Vector3 forward, Vector3 walkStart, Vector3 walkDir, bool clear) FindDenseCluster(CampusCrowd crowd)
     {
         int total = crowd.SeatCount;
         int step = Mathf.Max(1, total / 400);
@@ -64,6 +64,7 @@ public class CampusCrowdTest : CampusPlayModeTest
         // Pick a clear walkable start 2.2 m before the dense seat with open floor through it.
         Vector3 walkStart = bestSeat - forward * 2.2f;
         Vector3 walkDir = forward;
+        bool clear = false;
         float[] angles = { 0f, 90f, -90f, 180f, 45f, -45f };
         foreach (float ang in angles)
         {
@@ -74,11 +75,12 @@ public class CampusCrowdTest : CampusPlayModeTest
             {
                 walkStart = startFloor;
                 walkDir = dir;
+                clear = true;
                 break;
             }
         }
 
-        return (bestSeat, forward, walkStart, walkDir);
+        return (bestSeat, forward, walkStart, walkDir, clear);
     }
 
     static float MatrixDiff(Matrix4x4 a, Matrix4x4 b)
@@ -115,7 +117,8 @@ public class CampusCrowdTest : CampusPlayModeTest
             yield return null;
             Assert.AreEqual("Crowd: Off (B)", boot.Hud.CrowdButtonText);
 
-            var (clusterCenter, forward, walkStart, walkDir) = FindDenseCluster(crowd);
+            var (clusterCenter, forward, walkStart, walkDir, clearPath) = FindDenseCluster(crowd);
+            Assert.IsTrue(clearPath, "No open floor through the crowd's densest seats to walk");
             var side = Vector3.Cross(Vector3.up, forward).normalized;
             var camOffPos = clusterCenter - forward * 9.5f + side * 2.5f + Vector3.up * 3.0f;
             var lookTarget = clusterCenter + forward * 3.5f + Vector3.up * 1.1f;
@@ -166,8 +169,8 @@ public class CampusCrowdTest : CampusPlayModeTest
             Debug.Log($"CAMPUS crowd anim delta: hand={maxHandDelta:F5}, vert={maxVertDelta:F5}, lod0={crowd.DrawnLod0}, lod1={crowd.DrawnLod1}, pen={crowd.DrawnPenlights}");
             Assert.IsTrue(maxHandDelta > 1e-4f || maxVertDelta > 1e-4f, "Crowd base rigs did not animate over 15 frames");
 
-            // Capture crowd-on shot and assert glowing penlight pixels and < 0.2% error-shader magenta.
-            crowd.Submit(cam);
+            // Capture crowd-on shot (the crowd draws in every render of the main camera) and assert glowing penlight
+            // pixels and < 0.2% error-shader magenta.
             Shot(cam, "unity_crowd_on", 1280, 720, image =>
             {
                 int newGlow = 0, magenta = 0;

@@ -152,8 +152,9 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
 - The Buds' crowd on the gate road (`CampusCrowd`, M7 #7): reads `live/crowd/3d_stage_38_audience.json` at run time from
   `AssetStore.Root` and clones Stage 38's 7 base character Animators with two URP instanced shaders
   (`HasuCampus/AudienceBody` and `HasuCampus/AudiencePenlight`). Kept off while roaming (and off by default on phones even
-  during performances), zero colliders (walk-through), toggled with **B** or the top-right Crowd pill, and wired with
-  M17 `#34` performance hooks (`SetPerformanceActive`, `SetBodyColor`, `SetPenlightColors`, `TriggerAnimation`).
+  during performances), zero colliders (walk-through), toggled with **B** or the top-right Crowd pill. Hooks for the
+  Stage 38 performance (#34: `SetPerformanceActive`, `SetBodyColor`, `SetPenlightColors`, `TriggerAnimation`) are in
+  place; nothing calls them yet, so the crowd plays its controller's default state in the venue's own colours.
 
 Not yet: touch controls,
 the show's lighting (its timeline's own tracks don't load). The message window can't set the game's line spacing (−26:

@@ -114,8 +114,6 @@ namespace HasuCampus
         float lod0Threshold = 0.08f;
         float lod1Threshold = 0.01f;
         bool lastVisible;
-        int lastSubmittedFrame = -1;
-        Camera lastSubmittedCam;
 
         // Pre-allocated scratch buffers so culling and DrawMeshInstanced allocate zero GC per frame.
         readonly Plane[] frustumPlanes = new Plane[6];
@@ -129,6 +127,23 @@ namespace HasuCampus
         readonly float[] packedLength = new float[MaxAreas];
         readonly float[] packedNextOffset = new float[MaxAreas];
         readonly float[] packedNextLength = new float[MaxAreas];
+
+        // The parsed crowd JSON, kept across visits to the campus (each return from a room builds the crowd again).
+        static string cachedPath;
+        static DateTime cachedTime;
+        static JObject cachedJson;
+
+        static JObject ReadJson(string path)
+        {
+            var time = File.GetLastWriteTimeUtc(path);
+            if (cachedJson == null || cachedPath != path || cachedTime != time)
+            {
+                cachedJson = JObject.Parse(File.ReadAllText(path));
+                cachedPath = path;
+                cachedTime = time;
+            }
+            return cachedJson;
+        }
 
         /// <summary>
         /// Build Stage 38's crowd from AssetStore.Root/live/crowd/3d_stage_38_audience.json and the loaded scene's
@@ -158,7 +173,7 @@ namespace HasuCampus
             JObject json;
             try
             {
-                json = JObject.Parse(File.ReadAllText(jsonPath));
+                json = ReadJson(jsonPath);
             }
             catch (Exception e)
             {
@@ -238,7 +253,6 @@ namespace HasuCampus
 
                     var origAnim = sceneAnimators[matchIdx];
                     sceneAnimators.RemoveAt(matchIdx);
-                    origAnim.fireEvents = false;
 
                     var clone = Instantiate(origAnim.gameObject, rigHolder.transform, false);
                     clone.name = $"Base_{i}_{rootName}";
@@ -333,6 +347,8 @@ namespace HasuCampus
                     if (areaObj == null) continue;
 
                     int areaSlot = defaultAreaColors.Count;
+                    if (areaSlot == MaxAreas)
+                        Debug.LogWarning($"[campus] Crowd has more than {MaxAreas} areas; the ones past it take area {MaxAreas - 1}'s penlight colours.");
                     float xMin = 0f, xMax = 0f, yMin = 0f, yMax = 0f, zMin = 0f, zMax = 0f;
                     var ax = areaObj["axisOffset"] as JArray;
                     if (ax != null && ax.Count >= 3)
@@ -529,32 +545,29 @@ namespace HasuCampus
 
         // ------------------------------------------------------------------ lifecycle & rendering
 
-        void Update()
-        {
-            SyncVisibility();
-        }
+        void OnEnable() => RenderPipelineManager.beginCameraRendering += BeforeCamera;
+        void OnDisable() => RenderPipelineManager.beginCameraRendering -= BeforeCamera;
 
-        void LateUpdate()
+        // (MobileOverride, a test's, can change behind the setters' backs)
+        void LateUpdate() => SyncVisibility();
+
+        /// <summary>
+        /// Every render of the main camera (its own each frame, and a test's picture): culled and drawn for where the
+        /// camera is now, after FollowCamera's LateUpdate has moved it, as the game culls each frame on the GPU.
+        /// </summary>
+        void BeforeCamera(ScriptableRenderContext context, Camera cam)
         {
-            SyncVisibility();
-            if (!Visible) return;
-            var cam = Camera.main;
-            if (cam == null) return;
-            if (lastSubmittedFrame == Time.frameCount && lastSubmittedCam == cam) return;
-            Submit(cam);
+            if (cam.cameraType == CameraType.Game && cam == Camera.main) Submit(cam);
         }
 
         /// <summary>
         /// Cull seats against `cam`, bake visible LOD0 rigs, update penlight hand matrices, and submit chunked
-        /// Graphics.DrawMeshInstanced batches for `cam`. Also callable right before manual Camera.Render() shots.
+        /// Graphics.DrawMeshInstanced batches for `cam`.
         /// </summary>
-        public void Submit(Camera cam)
+        void Submit(Camera cam)
         {
             SyncVisibility();
             if (!Visible || cam == null) return;
-
-            lastSubmittedFrame = Time.frameCount;
-            lastSubmittedCam = cam;
 
             GeometryUtility.CalculateFrustumPlanes(cam, frustumPlanes);
             Vector3 camPos = cam.transform.position;

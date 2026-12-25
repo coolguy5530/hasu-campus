@@ -328,7 +328,8 @@ namespace HasuCampus
             else if (!MenuOpen && OnCampus && Input.GetKeyDown(KeyCode.M)) ToggleMap();
 
             ShowPrompt(Talking || MenuOpen || fullMap ? null : boot.Prompt);
-            UpdateCrowdButton(OnCampus && boot.Crowd != null && boot.Crowd.Available);
+            // (hidden while talking or with a menu or the whole map open, when B doesn't toggle it either)
+            UpdateCrowdButton(!Talking && !MenuOpen && !fullMap && OnCampus && boot.Crowd != null && boot.Crowd.Available);
             UpdateMap();
         }
 
