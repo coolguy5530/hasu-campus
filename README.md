@@ -179,7 +179,8 @@ setting stays as it was), and the season's version comes back when the song ends
 **N**, **R** and **Esc** are as at The Buds' stage. None of the four has song lighting or crowd tracks in the data, so
 the hall keeps its own materials, its audience figures stand still, and the bar's chip says so. The 2023 recordings
 carry each limb's twist as the game showed it; their performers are posed through their costume's Avatar rebuilt to keep
-it (`LivePerformer.TwistKept`), as the browser's solver skips Unity's twist distribution for them. Where a recording
+it (`LivePerformer.TwistKept`), as the browser's solver skips Unity's twist distribution for them (for these four it
+changes nothing: their costumes keep 1, 0, 1, 0 and their forearms and shins carry no roll). Where a recording
 has a gap the performers hold their last frame under "No recording here" (no song has one). Run
 `tools/make_manifest.py` again for the concerts' costumes and props, and `tools/make_live_audio.py` for their songs.
 

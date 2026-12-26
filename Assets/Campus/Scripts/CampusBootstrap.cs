@@ -65,7 +65,7 @@ namespace HasuCampus
         public LiveShow Buds => Concert(BudsShow.LiveId);
         /// <summary>A recorded concert at a venue of the place she's in (M17a, M17d), by its id, or null.</summary>
         public LiveShow Concert(string liveId) => Performances?.Venues.All
-            .Where(v => v.Place == Place && (ReferenceEquals(v.Owner, null) || v.Owner))
+            .Where(v => v.Place == Place && v.Alive)
             .SelectMany(v => v.Shows).OfType<LiveShow>().FirstOrDefault(s => s && s.LiveId == liveId);
         public bool Performing => Performances != null && Performances.Active;
         public CampusCrowd Crowd { get; private set; }
@@ -610,8 +610,8 @@ namespace HasuCampus
         /// </summary>
         bool StartInHallVersion(IPerformanceShow show, int song)
         {
-            if (!(show is LiveShow live) || live.Stage == Place) return false;
-            if (Busy || state != State.Ready) return true;
+            if (!(show is LiveShow live) || live.Stage == Place || !HallConcerts.IsVersion(live.Stage)) return false;
+            if (Busy || state != State.Ready) return false; // (the session's Begin refuses or plays it here)
             var s = live.Songs[song];
             if (!live.HasAudio(s))
             {
@@ -629,20 +629,32 @@ namespace HasuCampus
             yield return Go(LogicalPlace, false, true, version, pose);
             if (Place != version) yield break; // (it didn't load: she's back on the campus)
             InConcertVersion = true;
+            // (the follow camera back on her first: the session keeps the camera's pose to give back)
+            yield return null;
+            yield return null;
+            if (Busy || Place != version) { HallVersionBack(); yield break; }
             var show = Concert(liveId);
             var venue = show != null ? Performances.Venues.All.FirstOrDefault(v => v.Place == Place && v.Shows.Contains(show)) : null;
             if (venue == null || !Performances.Begin(venue, show, song)) HallVersionBack();
         }
 
-        // The song's over, or never began: the season's version of the hall again, she where she stood.
+        // The song's over, or never began: the season's version of the hall again, she where she stood (once the walk is
+        // free: putting her outfit back, say, keeps it busy a moment).
         void HallVersionBack()
         {
-            if (!InConcertVersion) return;
+            if (!InConcertVersion || !this || !isActiveAndEnabled) return;
+            StartCoroutine(VersionBack());
+        }
+
+        IEnumerator VersionBack()
+        {
+            for (int i = 0; i < 6000 && InConcertVersion && (Busy || state != State.Ready); i++) yield return null;
+            if (!InConcertVersion || Busy || state != State.Ready) yield break;
             InConcertVersion = false;
-            if (!this || !isActiveAndEnabled || state != State.Ready) return;
+            if (!HallConcerts.IsVersion(Place)) yield break; // (she's somewhere else by now)
             var back = CampusSeason.Resolve(LogicalPlace, Season);
             if (back != Place && CampusPlaces.Of(back) != null)
-                StartCoroutine(Go(LogicalPlace, false, true, back, ((IPerformanceHost)this).Pose));
+                yield return Go(LogicalPlace, false, true, back, ((IPerformanceHost)this).Pose);
         }
 
         /// <summary>The season / date picker (T, or the top entry in Places).</summary>

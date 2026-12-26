@@ -84,8 +84,13 @@ namespace HasuCampus
                     Debug.LogWarning($"[campus] {id} unavailable: {e.Message}");
                     continue;
                 }
-                string stage = rec.Stage?.Substring(rec.Stage.LastIndexOf('_') + 1);
-                string date = id.Length >= 12 ? $"{id.Substring(4, 4)}-{id.Substring(8, 2)}-{id.Substring(10, 2)}" : null;
+                string stage = LiveShow.StageOf(rec);
+                if (!IsVersion(stage))
+                {
+                    Debug.LogWarning($"[campus] {id} unavailable here: its stage {rec.Stage} isn't a version of the 1st music hall");
+                    continue;
+                }
+                string date = LiveShow.DateOf(id);
                 string hall = CampusPlaces.Of(stage)?.en ?? $"stage {stage}";
                 var show = LiveShow.Create(scene, id, rec.Title, string.Join("  ·  ", new[] { date, hall }.Where(x => x != null)), rec.Title,
                     Note, false, reach, y);
@@ -94,8 +99,8 @@ namespace HasuCampus
                 shows.Add(show);
             }
             if (shows.Count == 0) return null;
-            var venue = venues.Add(VenueId, assetId, VenueName, p => reach.Contains(new Vector2(p.x, p.z)) && Mathf.Abs(p.y - y) < 2,
-                ((LiveShow)shows[0]).gameObject, shows.ToArray());
+            var first = (LiveShow)shows[0];
+            var venue = venues.Add(VenueId, assetId, VenueName, first.InReach, first.gameObject, shows.ToArray());
             venue.Start = start;
             Debug.Log($"[campus] the 1st music hall ({assetId}): {shows.Count} concerts, reach {reach} at y {y:F2}");
             return venue;
