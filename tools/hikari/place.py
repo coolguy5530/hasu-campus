@@ -72,8 +72,6 @@ SPANS = np.array([
 # Unity eye spacing of each member (m), from the HIKARI_MEASURE bones. On faces seen
 # from the front it gives the same depth as the head-to-foot span (median 0.98).
 EYES = np.array([0.080, 0.086, 0.082, 0.0842, 0.082, 0.078, 0.084, 0.0868])
-# The weight of a depth from a face alone.
-FACE = 0.5
 
 
 def frontal(k):
@@ -113,7 +111,7 @@ def sample(k, n, j, E, overhead=False):
     elif eyes and (spacing := frontal(k)):
         # A close-up face: the eye spacing gives the depth.
         depth = foc[n] * EYES[j] / spacing
-        return onto(n, mid(1, 2), depth, E), FACE, depth
+        return onto(n, mid(1, 2), depth, E), 0.5, depth
     else:
         return None
     if length < 8:
@@ -309,10 +307,6 @@ def apply(root, active):
                 gap = np.linalg.norm(a[:, 1:] - np.median(a[:, 1:], 0), axis=1)
                 ok = (gap < 1.2) | (gap == gap.min())
                 a, w = a[ok], w[ok]
-                if (w == FACE).all():
-                    # Only her face, close up: her feet are out of frame, so she
-                    # keeps one mark for the shot rather than wandering about.
-                    a[:, 1:] = np.average(a[:, 1:], axis=0, weights=w)
                 grid = np.zeros((hi - lo, 2))
                 mass = np.zeros(hi - lo)
                 np.add.at(grid, a[:, 0].astype(int), a[:, 1:] * w[:, None])
