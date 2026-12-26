@@ -11,6 +11,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { advice, metalErrors } from "./metal_cache.mjs";
 
 // the Mac's heavy lock lives in the hasu-web-reader checkout (HASU_WEB_READER, else ~/github/hasu-web-reader)
 const hasu = process.env.HASU_WEB_READER ?? resolve(homedir(), "github/hasu-web-reader");
@@ -56,5 +57,9 @@ stopServers();
 const child = spawn(unity, args, { stdio: "inherit", env: { ...process.env, TMPDIR: `${tmp}/` } });
 child.on("exit", (code) => {
   stopServers();
+  // Shaders Metal couldn't compile (a cold cache in a Claude session, tools/metal_cache.mjs): say so, Unity's code stays.
+  const log = args.includes("-logFile") ? resolve(args[args.indexOf("-logFile") + 1]) : null;
+  const n = log ? metalErrors(log) : 0;
+  if (n) console.error(`run_unity: ${advice(n, projectPath)}`);
   process.exit(code ?? 1);
 });
