@@ -11,9 +11,10 @@ What it takes: every mesh (not hidden, not one of stage 38's own, `campus_*`, wh
 site's sky) with triangles in the lake's region, only those triangles, instances expanded, in world space. A mesh draws
 only its draw range of its geometry's indices (`dr`: start, count, −1 for the rest; the terrain is one geometry drawn
 in 100 ranges), and the same geometry drawn twice in the same place is kept once. The site's space is stage 38 exported as glTF, x
-mirrored (its outfield track's centre is x −163.84 where Unity has +163.85), so each point becomes (−x, y, z); that
-alone turns three.js's counter-clockwise front faces into Unity's clockwise ones. Colour: the site's lake material (m3) shades from `tone` (rgb the colour, a the
-kind: 4 rippling water); meshes with another colour attribute (`tint`) use theirs, the rest a neutral grey. Its own
+mirrored (its outfield track's centre is x −163.84 where Unity has +163.85), so each point becomes (−x, y, z) and each
+triangle's winding is turned back (checked: every face's front then lies on its normals' side). Colour: the site's lake material (m3) shades from `tone` (rgb the colour, a the
+kind); meshes with another colour attribute (`tint`) use theirs, the rest a neutral grey. Water is the meshes named so
+(`water`, the lake, its kind 11; `water-stream`, the streams). Its own
 shaders (procedural stone, leaves, water bed) aren't ported: the walk draws the colours with the sun.
 
 Local/lake.bin, little-endian: "LAKE", u32 meshes; per mesh: u16 name length, name (utf-8), u8 kind (0 ground, 1
@@ -81,6 +82,7 @@ def main():
     x0, z0, x1, z1 = REGION
     out = []
     seen = set()
+    worlds: dict = {}
     for mesh in scene["meshes"]:
         if mesh.get("hidden") or mesh["name"].startswith("campus_") or mesh["name"] == "sky":
             continue
@@ -120,8 +122,12 @@ def main():
             if key in seen:
                 continue
             seen.add(key)
-            world = [mul(m, pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]) for i in range(n)]
-            inside = [x0 <= p[0] <= x1 and z0 <= p[2] <= z1 for p in world]
+            # (each geometry where it stands, once: the terrain is one geometry drawn in 100 ranges)
+            wkey = (mesh["geo"], key[3])
+            if wkey not in worlds:
+                world = [mul(m, pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]) for i in range(n)]
+                worlds = {wkey: (world, [x0 <= p[0] <= x1 and z0 <= p[2] <= z1 for p in world])}
+            world, inside = worlds[wkey]
             keep = [t for t in range(start - start % 3, end - 2, 3) if inside[idx[t]] or inside[idx[t + 1]] or inside[idx[t + 2]]]
             if not keep:
                 continue
@@ -129,8 +135,8 @@ def main():
             remap: dict[int, int] = {}
             tris = array("I")
             for t in keep:
-                # (three.js's front faces wind counter-clockwise, Unity's clockwise: mirroring x alone turns them so)
-                a, b, c = (remap.setdefault(idx[t + k], len(remap)) for k in (0, 1, 2))
+                # (mirrored: the winding turned back, so each face's front is still on the side its normals give)
+                a, b, c = (remap.setdefault(idx[t + k], len(remap)) for k in (0, 2, 1))
                 tris.extend((a, b, c))
             order = sorted(remap, key=remap.get)
             verts, norms, cols = array("f"), array("f"), bytearray()
@@ -146,12 +152,10 @@ def main():
                     norms.extend((0.0, 1.0, 0.0))
                 if col is not None:
                     r, g, bl = col[size * i], col[size * i + 1], col[size * i + 2]
-                    if size == 4 and col[size * i + 3] in (4.0, 15.0):
-                        water = True
                 else:
                     r, g, bl = GREY
                 cols += bytes((max(0, min(255, int(r * 255))), max(0, min(255, int(g * 255))), max(0, min(255, int(bl * 255))), 255))
-            water = water or mesh["name"] == "water"
+            water = mesh["name"] in ("water", "water-stream")
             out.append((mesh["name"], 1 if water else 0, verts, norms, bytes(cols), tris))
     LOCAL.mkdir(exist_ok=True)
     path = LOCAL / "lake.bin"

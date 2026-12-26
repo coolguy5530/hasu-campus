@@ -66,7 +66,7 @@ namespace HasuCampus
             cue.text = r.phase == FishRound.Phase.Waiting ? (r.nibbled > 0 ? string.Concat(System.Linq.Enumerable.Repeat("nibble… ", r.nibbled)).TrimEnd() : "Waiting for a bite…") :
                        r.phase == FishRound.Phase.Bite ? "A bite! Space!" :
                        r.phase == FishRound.Phase.Fight ? "Keep the line in the green" :
-                       r.phase == FishRound.Phase.Landing ? $"Caught! A {r.fish.name.ToLowerInvariant()} fish" : "It got away…";
+                       r.phase == FishRound.Phase.Landing ? $"Caught! {Article(r.fish.name)} {r.fish.name.ToLowerInvariant()} fish" : "It got away…";
             cue.color = r.phase == FishRound.Phase.Bite ? Fair : Color.white;
             bool fighting = r.phase == FishRound.Phase.Fight;
             fight.SetActive(fighting);
@@ -82,6 +82,8 @@ namespace HasuCampus
             }
             Stats($"Score {r.score}   Combo {r.combo}\nCaught {r.caught}   Level {r.level}   {Mathf.FloorToInt(r.timeLeft / 60)}:{Mathf.FloorToInt(r.timeLeft % 60):D2}");
         }
+
+        static string Article(string word) => "AEIOUaeiou".IndexOf(word[0]) >= 0 ? "An" : "A";
 
         protected override void HideOwn()
         {

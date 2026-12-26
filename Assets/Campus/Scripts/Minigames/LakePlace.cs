@@ -48,20 +48,37 @@ namespace HasuCampus
         {
             var path = Path.GetFullPath(PathOf);
             if (!File.Exists(path)) { Debug.LogWarning($"[campus] no {path}: run tools/make_lake.py"); return null; }
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Simple Lit") ?? Shader.Find("Universal Render Pipeline/Lit");
+            // (both draw each vertex's colour; the unlit one only if the lit one is missing)
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Simple Lit") ?? Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (shader == null) { Debug.LogWarning("[campus] no URP particles shader for the lake"); return null; }
             var built = new Built { root = new GameObject("Lake (蓮を散歩 mirror)") };
             built.root.transform.SetParent(parent, false);
             built.ground = new Material(shader) { name = "Lake ground" };
             built.water = new Material(shader) { name = "Lake water" };
-            built.water.SetFloat("_Smoothness", 0.8f);
             built.water.SetColor("_BaseColor", new Color(WaterBed.r, WaterBed.g, WaterBed.b, 1));
             built.leaves = new Material(shader) { name = "Lake leaves" };
             built.leaves.SetColor("_BaseColor", new Color(Leaves.r, Leaves.g, Leaves.b, 1));
             // (the site's lake material draws both sides, side 2: so its faces wind either way)
             foreach (var m in new[] { built.ground, built.water, built.leaves }) m.SetFloat("_Cull", 0);
+            try
+            {
+                Read(path, built);
+            }
+            catch (System.Exception e)
+            {
+                // (cut short or another layout: the place fails, as without the file)
+                Debug.LogWarning($"[campus] {path} can't be read ({e.Message}): run tools/make_lake.py again");
+                built.Destroy();
+                return null;
+            }
+            return built;
+        }
+
+        static void Read(string path, Built built)
+        {
             using (var r = new BinaryReader(File.OpenRead(path)))
             {
-                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "LAKE") { Debug.LogWarning($"[campus] {path} isn't a lake file"); built.Destroy(); return null; }
+                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "LAKE") throw new InvalidDataException("not a lake file");
                 int count = r.ReadInt32();
                 for (int k = 0; k < count; k++)
                 {
@@ -93,7 +110,6 @@ namespace HasuCampus
                     if (!water && !trees) go.AddComponent<MeshCollider>().sharedMesh = mesh;
                 }
             }
-            return built;
         }
 
         /// <summary>The site's sun on a light, and its sky as the ambient light.</summary>

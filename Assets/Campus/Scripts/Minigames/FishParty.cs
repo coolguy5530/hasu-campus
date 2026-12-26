@@ -37,7 +37,6 @@ namespace HasuCampus
 
         LakePlace.Built lake;
         Light sun;
-        Camera cam;
         FishHud hud;
         readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
         readonly Dictionary<string, (AnimationClip a, AnimationClip l)> motions = new Dictionary<string, (AnimationClip, AnimationClip)>();
@@ -46,9 +45,7 @@ namespace HasuCampus
         AudioSource biting;
         FishRound.Phase phaseWas;
         int endedWas;
-        float pitchWas, distanceWas;
-        CameraClearFlags clearWas;
-        Color backgroundWas;
+        bool heldUp;
 
         public override bool Running => Round != null;
 
@@ -64,7 +61,7 @@ namespace HasuCampus
             lake = LakePlace.Build(transform);
             if (lake == null) { done(false); yield break; }
             foreach (var id in new[] { rodStanding.id, rodFighting.id, fishItem.id }) if (!prefabs.ContainsKey(id)) yield return LoadProp(id, prefabs);
-            if (prefabs[rodStanding.id] == null || prefabs[fishItem.id] == null) { done(false); yield break; }
+            if (prefabs[rodStanding.id] == null || prefabs[rodFighting.id] == null || prefabs[fishItem.id] == null) { done(false); yield break; }
             foreach (var m in new[] { Stand, Snatch, Look, Show })
             {
                 bool ok = false;
@@ -79,14 +76,7 @@ namespace HasuCampus
 
         public override void Begin()
         {
-            cam = boot.Follow.GetComponent<Camera>();
-            (pitchWas, distanceWas) = (boot.Follow.pitch, boot.Follow.distance);
-            (clearWas, backgroundWas) = (cam.clearFlags, cam.backgroundColor);
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = LakePlace.Horizon;
-            boot.Follow.enabled = true;
-            boot.Follow.pitch = CameraPitch;
-            boot.Follow.distance = CameraDistance;
+            TakeCamera(true, CameraPitch, CameraDistance, LakePlace.Horizon);
             boot.Follow.yaw = PierYaw;
             hud = new FishHud(cam);
             boot.Player.held = true;
@@ -102,7 +92,7 @@ namespace HasuCampus
             float land = (motions[Look].a != null ? motions[Look].a.length : 1.5f) + (motions[Show].a != null ? motions[Show].a.length : 0.8f) + 0.6f;
             Round = new FishRound(land, FixedSeed ?? Environment.TickCount);
             hud.HideResult();
-            phaseWas = FishRound.Phase.Result;
+            phaseWas = FishRound.Phase.Waiting; // (OnWait now: not again on the first frame)
             endedWas = 0;
             OnWait();
         }
@@ -132,8 +122,12 @@ namespace HasuCampus
                 }
                 phaseWas = r.phase;
             }
-            if (r.phase == FishRound.Phase.Landing && fishOnLine != null && boot.Player.ActInLoop && r.phaseTime > 1f)
+            // (her look at the fish over, she holds it up: once)
+            if (r.phase == FishRound.Phase.Landing && !heldUp && fishOnLine != null && boot.Player.ActInLoop && r.phaseTime > 1f)
+            {
+                heldUp = true;
                 boot.Player.Act(motions[Show].a, motions[Show].l);
+            }
             if (r.phase != FishRound.Phase.Result)
             {
                 hud.Show(r);
@@ -174,6 +168,7 @@ namespace HasuCampus
             if (r.lastLoss == FishRound.Loss.None)
             {
                 CampusSound.Play(this, CatchSound);
+                heldUp = false;
                 fishOnLine = StoryScene.Attach(boot.Player, prefabs[fishItem.id], fishItem);
                 boot.Player.Act(motions[Look].a, motions[Look].l);
                 hud.Flash($"{r.fish.name}!  +{r.lastPoints}", r.fish.diff >= 4 ? MinigameHud.Fair : MinigameHud.Good);
@@ -205,8 +200,7 @@ namespace HasuCampus
             if (fishOnLine != null) Destroy(fishOnLine);
             rod = fishOnLine = null;
             if (boot.Player != null) boot.Player.ClearAct();
-            if (boot.Follow != null) (boot.Follow.pitch, boot.Follow.distance) = (pitchWas, distanceWas);
-            if (cam != null) (cam.clearFlags, cam.backgroundColor) = (clearWas, backgroundWas);
+            RestoreCamera();
             hud?.Destroy();
             hud = null;
             Round = null; // (its Update stops: the scene goes over the next frames)
