@@ -241,8 +241,8 @@ public class CampusHallConcertTest : CampusPlayModeTest
                 Assert.AreEqual(song.Title, boot.Hud.ConcertTitle);
                 Assert.IsTrue(boot.ActiveDoors.Count > 0 && boot.ActiveDoors.All(d => !d.marker.activeSelf), $"{live}: the walk's discs out of sight (the way out is on the stage)");
                 Assert.AreEqual(HallConcerts.Note, boot.Hud.ConcertNote);
-                Assert.AreEqual("Arena  (V)", boot.Hud.ConcertView);
-                Assert.AreEqual("Walk in the audience  (G)", boot.Hud.ConcertWalk);
+                Assert.AreEqual("Arena", boot.Hud.ConcertView);
+                Assert.AreEqual("Walk in the audience", boot.Hud.ConcertWalk);
                 Assert.Less(Vector3.Distance(cam.transform.position, show.Cameras[0].position), 1e-3f, $"{live}: the Arena camera");
                 foreach (var p in show.Performers)
                 {
@@ -387,7 +387,7 @@ public class CampusHallConcertTest : CampusPlayModeTest
                 boot.KeyDown = _ => false;
                 Assert.IsTrue(boot.Performances.Walking);
                 for (int i = 0; i < 45; i++) { clock.seconds = 40 + i / 30f; yield return null; }
-                Assert.AreEqual("Back to the view  (G)", boot.Hud.ConcertWalk);
+                Assert.AreEqual("Back to the view", boot.Hud.ConcertWalk);
                 boot.KeyDown = k => k == KeyCode.G;
                 yield return null;
                 boot.KeyDown = _ => false;
