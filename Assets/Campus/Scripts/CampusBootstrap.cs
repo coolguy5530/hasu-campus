@@ -1327,6 +1327,9 @@ namespace HasuCampus
         void Update()
         {
             if (state != State.Ready || Player == null) return;
+            // (the M4 discs are the walk's, not the venue's: out of sight while a show plays, the hall's way out on its stage)
+            foreach (var d in activeDoors)
+                if (d.marker && d.marker.activeSelf == Performing) d.marker.SetActive(!Performing);
             if (Performing)
             {
                 // (Esc, and R and N where a show has several songs, are the session's: PerformanceSession.Update)
