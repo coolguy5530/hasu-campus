@@ -40,6 +40,7 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         public int[] members = Array.Empty<int>();
         public IReadOnlyCollection<int> HiddenMembers(PerformanceSong song) => members;
         public bool Crowd { get; set; }
+        public bool Preparing { get; set; }
         public ViewLimits Limits => new ViewLimits(30, -5, 10, -1, 3);
         public Func<PerformanceSong, Track> open = _ => new Track();
         public readonly List<Track> tracks = new List<Track>();
@@ -223,7 +224,15 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         Assert.IsNull(session.VenueHere, "no second start");
         Assert.IsFalse(session.Interact());
 
-        // The clock drives the show; the audience's drag is clamped to the show's limits.
+        // While the show prepares (its performers loading) the clock waits; then it drives the show, the audience's drag
+        // clamped to the show's limits.
+        show.Preparing = true;
+        show.Last.seconds = 5;
+        float drawn = show.drawnAt;
+        yield return Frames(3);
+        Assert.AreEqual(0, session.Seconds, "the clock waits while the show prepares");
+        Assert.AreEqual(drawn, show.drawnAt);
+        show.Preparing = false;
         show.Last.seconds = 2;
         yield return null;
         Assert.AreEqual(2, session.Seconds);

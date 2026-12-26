@@ -131,12 +131,12 @@ namespace HasuCampus
         // The song's performers hidden, the audience's adjustment cleared, the show built and drawn at its start.
         void StartSong()
         {
-            Host.ShowMembers();
-            var members = Show.HiddenMembers(Song);
-            if (members != null && members.Count > 0) Host.HideMembers(members);
             turn = tilt = zoom = 0;
             dragging = false;
             Show.Begin(cam, Song);
+            Host.ShowMembers();
+            var members = Show.HiddenMembers(Song);
+            if (members != null && members.Count > 0) Host.HideMembers(members);
             View();
         }
 
@@ -173,7 +173,8 @@ namespace HasuCampus
 
         void LateUpdate()
         {
-            if (!Active) return;
+            // (while the show prepares the clock waits: the track isn't read, nor the view moved)
+            if (!Active || Show.Preparing) return;
             try
             {
                 (Seconds, Duration) = track.Read();

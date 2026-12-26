@@ -95,7 +95,9 @@ songs only in the picker at first; our own beam cylinders.
 M17.0 (PR #72): `PerformanceSession` (the walk locked and given back, the clock, failure, the drag, Leave and Esc,
 Replay and Next song, the members hidden, the crowd hook), `IPerformanceShow` (a show's songs, camera, visuals, End and
 Unload), `PerformanceVenues` (a place's venues, each a volume and its shows) and `IPerformanceHost` (CampusBootstrap, or a
-test's stand-in). M17a adds a show and registers its venue on stage 38; the session stays as it is. README,
+test's stand-in). Hikari's optional dance (#71) is its first user of the members hook (the eight's walking copies
+hidden while they dance), of `Preparing` (the clock waits for the dancers to load) and of `Unload` (their bundles and the
+character light). M17a adds a show and registers its venue on stage 38; the session stays as it is. README,
 "Performances in general", has the details.
 
 For a hasu-web-reader session: The Buds', 撫子祭's and Summer Light's `camera.json` (the On-air switcher) were

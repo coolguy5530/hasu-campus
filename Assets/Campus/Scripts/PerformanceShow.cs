@@ -42,8 +42,9 @@ namespace HasuCampus
     /// camera goes, what to hide on the living campus while it plays, and what to undo when it's left. The session does
     /// the rest (the walk locked and given back, the clock, failure, the audience's drag, Leave and Esc, Replay and Next
     /// song). Hikari (HikariPerformance) is the first.
-    /// A show that must load (performers, chunks) does it from Begin and reports it through its track: a track reads
-    /// zero length while preparing, and the bar says "Getting ready…".
+    /// A show that must load (performers, chunks) starts it from Begin and says so with Preparing: the session holds
+    /// the clock meanwhile, not reading the track (a file's audio waits too), and the bar says "Getting ready…". A track
+    /// still loading its file reads zero length, with the same effect.
     /// </summary>
     public interface IPerformanceShow
     {
@@ -51,14 +52,17 @@ namespace HasuCampus
         string Title { get; }
         string Subtitle { get; }
         IReadOnlyList<PerformanceSong> Songs { get; }
-        /// <summary>Members (character ids) whose walking copies the living campus hides during a song (its performers).</summary>
+        /// <summary>Members (character ids) whose walking copies the living campus hides during a song (its performers, as
+        /// Begin set them up).</summary>
         IReadOnlyCollection<int> HiddenMembers(PerformanceSong song);
         /// <summary>Whether The Buds' crowd shows while it plays (CampusCrowd.SetPerformanceActive).</summary>
         bool Crowd { get; }
+        /// <summary>Still loading what Begin started (Hikari's dancers): the clock waits.</summary>
+        bool Preparing { get; }
         ViewLimits Limits { get; }
         /// <summary>The song's clock (a file's audio: PerformanceAudio). Throws if it can't (a missing file).</summary>
         IPerformanceTrack OpenTrack(Camera camera, PerformanceSong song);
-        /// <summary>Build what the song shows, once the walk is locked.</summary>
+        /// <summary>Build what the song shows, once the walk is locked (what can be kept for a Replay may stay until Unload).</summary>
         void Begin(Camera camera, PerformanceSong song);
         /// <summary>Each frame: the camera at this time in the song, with the audience's adjustment, and what it shows.</summary>
         void Draw(Camera camera, float seconds, ViewAdjust view);
