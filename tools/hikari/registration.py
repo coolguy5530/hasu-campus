@@ -109,6 +109,10 @@ GUIDES = {
 }
 
 
+# Member-frames whose eyes come from a hand mark (set by subjects()).
+HAND = np.zeros((N, 8), bool)
+
+
 def subjects():
     """Associate primary actors across occlusions, before fitting any root motion.
 
@@ -138,6 +142,7 @@ def subjects():
                 continue
             detected[n, j] = 0
             detected[n, j, 1:3] = hx, hy, 0.9
+            HAND[n, j] = True
             if eyes and (turn is None or abs(turn) < 45):
                 # A face from the front: her left eye on the image's right.
                 detected[n, j, 1:3, 0] += np.array([0.5, -0.5]) * eyes[0]

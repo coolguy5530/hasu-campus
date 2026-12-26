@@ -8,6 +8,7 @@ import numpy as np
 import time
 
 from blocking import N, root, eye, rot, active, bounds, ratio, foc
+import registration
 from registration import subjects, camera_basis, contacts, dolly
 from gestures import setup
 import windmill
@@ -232,7 +233,9 @@ with th.no_grad():
     uv0, _, _, local = forward(V)
     pix = (F / local[:, 0:1, 2:].clamp_min(0.5) * scale).clamp(55, 970)
     rel = (J - uv0) / pix
-    weight = weight / (1 + (rel.norm(dim=-1) / (0.57 + 1.05 * leading[:, None])) ** 4)
+    # Detections far from the first guess are likely someone else; a hand mark is not.
+    robust = weight / (1 + (rel.norm(dim=-1) / (0.57 + 1.05 * leading[:, None])) ** 4)
+    weight = th.where(T(registration.HAND.reshape(-1, 1)) > 0, weight, robust)
     weight[local[:, :, 2] < 0.38] = 0
 print("tracked", int((weight.max(1).values > 0.11).sum()), "joints", int((weight > 0.15).sum()), flush=True)
 for iteration in range(175):
