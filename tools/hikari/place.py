@@ -197,10 +197,11 @@ def marked(s, root, E, pick, own):
     the eye height does; a marked eye spacing does for a face seen from the
     front. Otherwise the head takes the depth of the member's own
     nearest detection in the shot (own: member -> [(frame index, depth)]), else
-    the shot's measured marks, else the blocking's, and moves onto its own ray.
+    the shot's measured marks (not a close-up face's), else the blocking's, and
+    moves onto its own ray.
     """
     lo = bounds[s]
-    samples, facing, loose = {}, {}, []
+    samples, facing, loose, known = {}, {}, [], []
     for member, n, hx, hy, fx, fy, turn, *eyes in MARKS.get(s, []):
         j = cast.index(member)
         if pick[n, j] >= 0:
@@ -220,9 +221,9 @@ def marked(s, root, E, pick, own):
         got = sample(k, n, j, E, s in OVERHEAD)
         if got:
             samples.setdefault(j, []).append((n - lo, got[0], 1.0, got[2]))
+            known.append(got[2])
         else:
             loose.append((j, n, hx, hy))
-    known = [d for got in samples.values() for _, _, _, d in got]
     for j, n, hx, hy in loose:
         if own.get(j):
             depth = min(own[j], key=lambda x: abs(x[0] - (n - lo)))[1]
