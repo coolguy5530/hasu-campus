@@ -37,8 +37,12 @@ namespace HasuCampus
         /// <summary>The show the error is about.</summary>
         public IPerformanceShow FailedShow { get; private set; }
 
+        /// <summary>How long a show may prepare (real seconds) before it counts as failed.</summary>
+        public float PrepareTimeout = 120;
+
         IPerformanceTrack track;
         Camera cam;
+        float preparingSince = -1;
         readonly List<Renderer> hidden = new List<Renderer>();
         bool followEnabled, held, dragging, crowd;
         string outfit;
@@ -131,12 +135,13 @@ namespace HasuCampus
         // The song's performers hidden, the audience's adjustment cleared, the show built and drawn at its start.
         void StartSong()
         {
-            turn = tilt = zoom = 0;
-            dragging = false;
-            Show.Begin(cam, Song);
             Host.ShowMembers();
             var members = Show.HiddenMembers(Song);
             if (members != null && members.Count > 0) Host.HideMembers(members);
+            turn = tilt = zoom = 0;
+            dragging = false;
+            preparingSince = -1;
+            Show.Begin(cam, Song);
             View();
         }
 
@@ -173,8 +178,15 @@ namespace HasuCampus
 
         void LateUpdate()
         {
-            // (while the show prepares the clock waits: the track isn't read, nor the view moved)
-            if (!Active || Show.Preparing) return;
+            if (!Active) return;
+            // (while the show prepares the clock waits: the track isn't read, nor the view moved; not for ever)
+            if (Show.Preparing)
+            {
+                if (preparingSince < 0) preparingSince = Time.realtimeSinceStartup;
+                else if (Time.realtimeSinceStartup - preparingSince > PrepareTimeout)
+                    Fail(Show, new TimeoutException("The show took too long to load"));
+                return;
+            }
             try
             {
                 (Seconds, Duration) = track.Read();

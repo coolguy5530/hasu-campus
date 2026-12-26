@@ -23,9 +23,6 @@ namespace HasuCampus
             "3033104203", "3033104303", "3033105103", "3033105204"
         };
 
-        /// <summary>The eight's character ids, in the track's order.</summary>
-        public static readonly int[] Members = Outfits.Select(o => CampusBootstrap.CharacterOf("3d_costume_" + o)).ToArray();
-
         public bool Ready { get; private set; }
         public int Count { get; private set; }
         readonly Dancer[] cast = new Dancer[Outfits.Length];

@@ -408,6 +408,16 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         StringAssert.Contains("Playback stalled", session.Error);
         CollectionAssert.AreEqual(new[] { "3d_costume_1006103101" }, host.worn);
 
+        // A show that never finishes preparing fails after the timeout, and gives the walk back.
+        show.Preparing = true;
+        session.PrepareTimeout = 0.3f;
+        Assert.IsTrue(session.Interact());
+        for (float t = 0; t < 5 && session.Active; t += Time.unscaledDeltaTime) yield return null;
+        AssertWalkBack("stuck preparing");
+        StringAssert.Contains("too long", session.Error);
+        show.Preparing = false;
+        session.PrepareTimeout = 120;
+
         // The song's end leaves on its own.
         Assert.IsTrue(session.Interact());
         show.Last.seconds = show.Last.length;

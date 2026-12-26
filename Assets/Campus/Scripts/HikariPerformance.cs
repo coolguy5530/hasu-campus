@@ -55,11 +55,10 @@ namespace HasuCampus
         string IPerformanceShow.Title => Name;
         string IPerformanceShow.Subtitle => null;
         IReadOnlyList<PerformanceSong> IPerformanceShow.Songs => Song;
-        // (the dancers' walking copies, while they're on the deck; without the local dance the living campus is only
-        // frozen, as with a menu open)
-        IReadOnlyCollection<int> IPerformanceShow.HiddenMembers(PerformanceSong song) => dance != null ? HikariDance.Members : Nobody;
+        // (none hidden: the living campus is only frozen, as with a menu open. The dancers' walking copies stay as they
+        // were with #71, the campus shots included; hiding them, M17's recommendation D8, waits for the user's word)
+        IReadOnlyCollection<int> IPerformanceShow.HiddenMembers(PerformanceSong song) => Nobody;
         bool IPerformanceShow.Crowd => false;
-        bool IPerformanceShow.Preparing => Preparing;
         ViewLimits IPerformanceShow.Limits => new ViewLimits(42, -10, 24, -2, 6);
 
         IPerformanceTrack IPerformanceShow.OpenTrack(Camera camera, PerformanceSong song) => OpenTrack(camera);
@@ -68,8 +67,6 @@ namespace HasuCampus
         {
             field = new HikariField(camera, transform);
             field.Build(Flowers, CreditDirectory);
-            // (the dancers, once loaded, would stay for a Replay: Unload takes them)
-            if (dance != null) return;
             dance = HikariDance.Open(transform, DancePath);
             if (dance != null) loading = StartCoroutine(dance.Load());
         }
@@ -82,22 +79,21 @@ namespace HasuCampus
             field.Draw(seconds);
         }
 
+        // The dancers first (their loading stopped, their costumes and microphones going with their own scene, the
+        // character light given back its layer and mask), then the field, in #71's order.
         void IPerformanceShow.End()
-        {
-            field?.Dispose();
-            field = null;
-        }
-
-        // The dancers' costumes and microphones (their own scene) go, and the character light gets back its layer and
-        // mask. The M15 set, its flowers and its lighting stay with the campus; HikariStage.Release frees their bundles
-        // with the place.
-        void IPerformanceShow.Unload()
         {
             if (loading != null) StopCoroutine(loading);
             loading = null;
             dance?.Dispose();
             dance = null;
+            field?.Dispose();
+            field = null;
         }
+
+        // (End took down everything of the song's. The M15 set, its flowers and its lighting stay with the campus, and
+        // HikariStage.Release frees their bundles with the place)
+        void IPerformanceShow.Unload() { }
 
         string IPerformanceShow.Describe(Exception error) =>
             error is FileNotFoundException ? "Music missing. Add Local/hikari.ogg." : "Couldn’t play Hikari.";

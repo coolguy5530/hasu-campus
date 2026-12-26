@@ -132,10 +132,10 @@ A show (`IPerformanceShow`) brings its songs, its camera and what it draws. Wher
 several songs, the walk's menu picks first; such a show's bar gets **Replay** (R) and **Next song** (N). The bar's
 title, subtitle and note chip ("No song lighting in the data") are the song's. `PerformanceAudio` plays a segment of a
 file (from a start, for a length) and streams files over 8 MB (a concert's recording) instead of decoding them
-whole. A show that loads as it starts says so (`Preparing`) and the clock waits for it, as Hikari's dancers do. Hikari
-has one song and no crowd, so it starts at once and looks as it did; with the local dance its eight are its performers,
-so their walking copies on the campus are hidden until it's over, and the dancers' costumes, microphones and the
-character light's change go in its `Unload`.
+whole. A show that loads as it starts says so (`Preparing`): the clock waits for it (up to two minutes, then it
+fails). Hikari has one song and no crowd, so there's no picker and no Replay. With the local dance it prepares while the
+eight load, as before, and its `End` takes down the dancers (their bundles and the character light) and then the field.
+It hides no members: the eight's walking copies stay as they were, and hiding them (M17's D8) waits for the user.
 
 ## What's in it (2026-12-22)
 
@@ -168,8 +168,8 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   background or 3D set its lines are at in the story: `data/campus/npcs-<cid>.json`'s `at` and `meet`, from
   `tools/make_campus_npcs.py`), else one of theirs from elsewhere at school (the log says which); a line every 3.2 s,
   then 45 s before either chats again, overheard in a chip at the bottom when you're within 10 m. Talking to either ends
-  it, and the other walks on. The day waits while a show plays (members stop where they are; a show's performers,
-  Hikari's eight with the local dance, are hidden until it's over).
+  it, and the other walks on. The day waits while a show plays (members stop where they are; a show's performers
+  can be hidden until it's over; Hikari hides none).
 - Far members cost less: past 18 m (12 m on phones) their MagicaCloth is off and their helper bones and face shapes
   update every 2nd frame, every 4th past 35 m (each threshold with 1.5 m either way before it switches back; the face
   rig follows the body every frame). Members are built within 48 m and freed past 70 m, one at a time

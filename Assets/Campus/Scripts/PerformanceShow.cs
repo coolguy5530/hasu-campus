@@ -52,17 +52,16 @@ namespace HasuCampus
         string Title { get; }
         string Subtitle { get; }
         IReadOnlyList<PerformanceSong> Songs { get; }
-        /// <summary>Members (character ids) whose walking copies the living campus hides during a song (its performers, as
-        /// Begin set them up).</summary>
+        /// <summary>Members (character ids) whose walking copies the living campus hides during a song (its performers).</summary>
         IReadOnlyCollection<int> HiddenMembers(PerformanceSong song);
         /// <summary>Whether The Buds' crowd shows while it plays (CampusCrowd.SetPerformanceActive).</summary>
         bool Crowd { get; }
-        /// <summary>Still loading what Begin started (Hikari's dancers): the clock waits.</summary>
+        /// <summary>Still loading what Begin started (Hikari's dancers): the clock waits, up to PerformanceSession.PrepareTimeout.</summary>
         bool Preparing { get; }
         ViewLimits Limits { get; }
         /// <summary>The song's clock (a file's audio: PerformanceAudio). Throws if it can't (a missing file).</summary>
         IPerformanceTrack OpenTrack(Camera camera, PerformanceSong song);
-        /// <summary>Build what the song shows, once the walk is locked (what can be kept for a Replay may stay until Unload).</summary>
+        /// <summary>Build what the song shows, once the walk is locked.</summary>
         void Begin(Camera camera, PerformanceSong song);
         /// <summary>Each frame: the camera at this time in the song, with the audience's adjustment, and what it shows.</summary>
         void Draw(Camera camera, float seconds, ViewAdjust view);
