@@ -438,7 +438,7 @@ namespace HasuCampus
                 // (the guests went with the scene; their bundles a frame after)
                 yield return null;
                 yield return null;
-                CampusMinigame.Release(Place);
+                CampusMinigame.Release();
             }
             // Generated rooms' and story sets' bundles follow their scene, including on teardown or failed entry.
             if (currentPlaceDef != null && currentPlaceDef.kind == CampusPlaces.PlaceKind.StageScene) BundleStore.Release($"3d_stage_{Place}");
@@ -510,7 +510,7 @@ namespace HasuCampus
                 Follow.pitch = 6;
             }
             else if (Place == Campus) { Player.PlaceAt(returnAt, returnYaw); Follow.yaw = returnYaw; }
-            else if (Tea != null) { } // (TeaParty puts her where Kaho pours)
+            else if (Game != null) { } // (the minigame puts her where it plays: its Begin)
             else if (story != null)
             {
                 Player.PlaceAt(story.entry, story.yaw);

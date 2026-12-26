@@ -83,6 +83,24 @@ public class BoxRulesTest
     }
 
     [Test]
+    public void AMissLeavesAShakyStackShaky()
+    {
+        var r = new BoxRound(2.4f, 2.5f, 17);
+        // off-centre boxes, each on its own stack, until one stack is over 30% (0.4 off adds 16, 24 for a double)
+        int s = -1;
+        for (int n = 0; n < 6 && s < 0; n++)
+        {
+            Box(r, 0.4f);
+            if (r.wobble[r.lastStack] > 30) s = r.lastStack;
+        }
+        Assert.GreaterOrEqual(s, 0, "a stack over 30%");
+        float before = r.wobble[s];
+        Box(r, BoxRules.Swing, s); // (a miss on it, or the wrong stack: neither steadies it)
+        Assert.That(r.lastGrade == BoxRules.Grade.Miss || r.lastGrade == BoxRules.Grade.WrongStack);
+        Assert.AreEqual(before, r.wobble[s], 1e-3, "a miss doesn't steady it");
+    }
+
+    [Test]
     public void ThreeMissesEndTheRound()
     {
         var r = new BoxRound(2.4f, 2.5f, 5);

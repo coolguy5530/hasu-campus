@@ -27,6 +27,9 @@ namespace HasuCampus
         /// <summary>Its place's id (CampusPlaces), reached from the dorm's corridor (CampusDoors).</summary>
         public const string PlaceId = "boxes";
         const string Sayaka = "さやか", Rurino = "瑠璃乃", Kozue = "梢";
+        const string Room = "ppadv202_kahoroom";
+        /// <summary>The turn Sayaka and Rurino come into her room with their boxes.</summary>
+        const int HelpersTurn = 9;
         const string Lift = "mot_00_02160", Put = "mot_00_02161", HoldBox = "mot_00_04490";
         public const string Single = "ppadv320_cardboard", Double = "ppadv365_cardboard_doble";
         public const string LiftSound = "se_adv_materials_lift_0001", PutSound = "se_adv_materials_put_0002";
@@ -48,8 +51,6 @@ namespace HasuCampus
         const string BestKey = "campus.boxes.best";
         /// <summary>A test's seed for the boxes (else the clock's).</summary>
         public static int? FixedSeed;
-
-        static readonly List<string> Loaded = new List<string>();
 
         public BoxRound Round { get; private set; }
         public Func<KeyCode, bool> KeyDown = Input.GetKeyDown;
@@ -81,43 +82,22 @@ namespace HasuCampus
         Material markerMaterial;
         BoxRound.Phase phaseWas;
         int gradedWas, boxWas = -1;
-        bool lifted, put, menuWas;
+        bool lifted;
         float yaw;
         float pitchWas, distanceWas;
 
-        public static void Release()
+        protected override IEnumerator Build(Action<bool> done)
         {
-            foreach (var n in Loaded) BundleStore.Release(n);
-            Loaded.Clear();
-        }
-
-        static IEnumerator LoadGroup(string name, Action<AssetBundle> done)
-        {
-            Loaded.Add(name);
-            yield return BundleStore.LoadGroup(name, done);
-        }
-
-        static GameObject PrefabOf(AssetBundle b, string name) =>
-            b == null ? null : b.LoadAsset<GameObject>(name) ?? b.LoadAllAssets<GameObject>().FirstOrDefault();
-
-        public static IEnumerator Load(CampusBootstrap boot, Action<BoxParty> ready)
-        {
-            var scene = StoryScene.Load(Slug);
-            if (scene == null) { ready(null); yield break; }
-            var party = new GameObject("Boxes").AddComponent<BoxParty>();
-            party.boot = boot;
-            party.scene = scene;
-            bool ok = false;
-            yield return party.Build(b => ok = b);
-            if (!ok) { Destroy(party.gameObject); party = null; }
-            ready(party);
-        }
-
-        IEnumerator Build(Action<bool> done)
-        {
+            scene = StoryScene.Load(Slug);
+            if (scene == null) { done(false); yield break; }
             var set = scene.Props(0, 999);
             var held = scene.ItemOf(Sayaka, "cardboard_sa");
-            var helperAt = new[] { (Sayaka, 1032), (Rurino, 1033) }.Select(h => (h.Item2, scene.PlaceOf(h.Item1, 9, 99), scene.ItemOf(h.Item1, h.Item1 == Sayaka ? "cardboard_sa" : "cardboard_ru"))).ToList();
+            // (Sayaka and Rurino come in at turn 9, where the scene shows her room again a little further forward: their
+            // places taken into turn 0's room, which is the one built)
+            Vector3 RoomAt(int turn) => scene.Props(turn, 999).FirstOrDefault(p => p.id == Room).pose.position;
+            var shift = RoomAt(0) - RoomAt(HelpersTurn);
+            var helperAt = new[] { (Sayaka, 1032, "cardboard_sa"), (Rurino, 1033, "cardboard_ru") }
+                .Select(h => (cid: h.Item2, at: scene.PlaceOf(h.Item1, HelpersTurn, 99), item: scene.ItemOf(h.Item1, h.Item3))).ToList();
             var lift = StoryScene.Load(LiftScene);
             var putScene = StoryScene.Load(PutScene);
             if (set.Count == 0 || held == null)
@@ -132,12 +112,7 @@ namespace HasuCampus
             putAt = (putScene?.SoundAt(PutTurn, PutSound) ?? 6.5f) - (putScene?.MotionAt(PutTurn, Kozue, Put) ?? 4f);
 
             foreach (var id in set.Select(p => p.id).Concat(new[] { Single, Double }).Distinct())
-            {
-                AssetBundle b = null;
-                yield return LoadGroup(id, x => b = x);
-                prefabs[id] = PrefabOf(b, id);
-                if (prefabs[id] == null) Debug.LogWarning($"[campus] {id} didn't load (run tools/make_manifest.py again?)");
-            }
+                yield return LoadProp(id, prefabs);
             if (prefabs[Single] == null || prefabs[Double] == null)
             {
                 Debug.LogError("[campus] the boxes didn't load (run tools/make_manifest.py again?)");
@@ -146,11 +121,9 @@ namespace HasuCampus
             }
             foreach (var m in new[] { Lift, Put, HoldBox })
             {
-                AssetBundle b = null;
-                yield return LoadGroup(m, x => b = x);
-                string c = m.Replace("mot_", "m_");
-                motions[m] = (CampusMember.Clip(b, c + "@a"), CampusMember.Clip(b, c + "@l"));
-                if (motions[m].a == null && motions[m].l == null) { Debug.LogError($"[campus] {m} didn't load (run tools/make_manifest.py again?)"); done(false); yield break; }
+                bool ok = false;
+                yield return LoadMotion(m, motions, x => ok = x);
+                if (!ok) { done(false); yield break; }
             }
             yield return CampusSound.Load(LiftSound, PutSound);
 
@@ -162,10 +135,7 @@ namespace HasuCampus
                     go.transform.localScale = p.pose.scale;
                 }
             var light = scene.LightAt(0, 999);
-            sun = new GameObject("Story light").AddComponent<Light>();
-            sun.transform.SetParent(transform, false);
-            sun.type = LightType.Directional;
-            sun.intensity = 1; // (the story's light: StoryScene.directionalLight, intensity 1; story-reader.md)
+            sun = StoryLight();
             sun.color = light?.colour ?? Color.white;
             sun.transform.rotation = Quaternion.Euler(light?.rotation ?? new Vector3(20, 0, 0));
             foreach (var kind in new[] { Single, Double }) sizes[kind] = SizeOf(kind);
@@ -187,16 +157,13 @@ namespace HasuCampus
             // Sayaka and Rurino by the door with boxes, as they come in (whoever you aren't)
             foreach (var (cid, at, item) in helperAt)
             {
-                if (cid == boot.PlayerCid || at == null || item == null || !BundleStore.Has(CampusBootstrap.CostumeOf(cid))) continue;
-                var costume = CampusBootstrap.CostumeOf(cid);
+                if (cid == boot.PlayerCid || at == null || item == null) continue;
                 GameObject go = null;
-                Loaded.Add(costume);
-                yield return boot.Spawn(costume, g => go = g);
+                yield return Cast(cid, g => go = g);
                 if (go == null) continue;
-                go.transform.SetParent(transform, true);
                 var m = go.AddComponent<CampusMember>();
-                m.Init(costume, motions[HoldBox].l ?? motions[HoldBox].a, boot.Breathing, null, null, moves: false);
-                m.PlaceAt(at.Value.position, at.Value.rotation.y);
+                m.Init(CampusBootstrap.CostumeOf(cid), motions[HoldBox].l ?? motions[HoldBox].a, boot.Breathing, null, null, moves: false);
+                m.PlaceAt(at.Value.position + shift, at.Value.rotation.y);
                 StoryScene.Attach(m, prefabs[Single], item.Value);
                 helpers.Add(m);
             }
@@ -273,11 +240,7 @@ namespace HasuCampus
             UpdateFalling();
             UpdateCarrying();
             UpdateWobble();
-            // (no keys while a list or the member menu is open, nor the frame one closes: its Esc or Enter was its own)
-            bool menu = (boot.Menu != null && boot.Menu.Open) || boot.Hud.MenuOpen || boot.Busy;
-            bool blocked = menu || menuWas;
-            menuWas = menu;
-            if (blocked) return;
+            if (KeysBlocked()) return;
             if (KeyDown(KeyCode.Escape)) { boot.LeaveGame(); return; }
             if (Round.phase == BoxRound.Phase.Result)
             {
@@ -305,14 +268,8 @@ namespace HasuCampus
                 }
                 phaseWas = r.phase;
             }
-            if (r.phase == BoxRound.Phase.Lifting && !lifted && r.phaseTime >= liftAt)
-            {
-                lifted = true;
-                nextBox.SetActive(false);
-                carriedKind = Kind;
-                inHand = StoryScene.Attach(boot.Player, prefabs[carriedKind], carried);
-                CampusSound.Play(this, LiftSound);
-            }
+            if (!lifted && (r.phase == BoxRound.Phase.Lifting ? r.phaseTime >= liftAt : r.phase == BoxRound.Phase.Aiming || r.phase == BoxRound.Phase.Placing))
+                TakeUp();
             // she faces the stack she's picked (straight ahead between them while she lifts)
             float want = r.phase == BoxRound.Phase.Aiming || r.phase == BoxRound.Phase.Placing ? Bearing(StandAt, StackAt[r.stack]) : StandYaw;
             yaw = Mathf.MoveTowardsAngle(yaw, want, 200 * Time.deltaTime);
@@ -330,24 +287,27 @@ namespace HasuCampus
 
         string Kind => Round.doubled ? Double : Single;
 
-        static float Bearing(Vector3 from, Vector3 to) => Mathf.Atan2(to.x - from.x, to.z - from.z) * Mathf.Rad2Deg;
-
-        /// <summary>The top of a stack (where the next box's bottom goes), and the stack's across (right) in the world.</summary>
-        Vector3 TopOf(int s) => StackAt[s] + Vector3.up * (stacks[s].Count * sizes[s == 0 ? Single : Double].size.y);
+        /// <summary>
+        /// Where on a stack a box of a kind goes, `offset` of its width off the middle, in the stack's own frame (it sways):
+        /// on its top, as many boxes up as stand on it, its pivot its bottom's height above that.
+        /// </summary>
+        Vector3 OnStack(int s, string kind, float offset) =>
+            new Vector3(offset * sizes[kind].size.x, stacks[s].Count * sizes[s == 0 ? Single : Double].size.y + sizes[kind].bottom, 0);
 
         void PlaceMarker(int s, float offset)
         {
             var size = sizes[Kind].size;
             marker.SetActive(true);
-            marker.transform.position = TopOf(s) + stackRoots[s].right * (offset * size.x) + Vector3.up * 0.01f;
-            marker.transform.rotation = stackRoots[s].rotation;
+            marker.transform.SetParent(stackRoots[s], false);
+            marker.transform.localPosition = OnStack(s, Kind, offset) - Vector3.up * (sizes[Kind].bottom - 0.01f);
+            marker.transform.localRotation = Quaternion.identity;
             marker.transform.localScale = new Vector3(size.x, 0.02f, size.z);
         }
 
         void OnReady()
         {
             boxWas = Round.boxIndex;
-            lifted = put = false;
+            lifted = false;
             boot.Player.EndAct();
             if (inHand != null) { Destroy(inHand); inHand = null; }
             if (nextBox != null) Destroy(nextBox);
@@ -357,6 +317,16 @@ namespace HasuCampus
         }
 
         void OnLift() => boot.Player.Act(motions[Lift].a, motions[Lift].l);
+
+        /// <summary>The box off the floor and into her hands (where the lift takes its load up, or late if a frame skipped it).</summary>
+        void TakeUp()
+        {
+            lifted = true;
+            nextBox.SetActive(false);
+            carriedKind = Kind;
+            inHand = StoryScene.Attach(boot.Player, prefabs[carriedKind], carried);
+            CampusSound.Play(this, LiftSound);
+        }
 
         void OnAim() => boot.Player.Act(motions[HoldBox].a, motions[HoldBox].l);
 
@@ -372,11 +342,11 @@ namespace HasuCampus
             CampusSound.Play(this, PutSound);
             bool kept = g == BoxRules.Grade.Perfect || g == BoxRules.Grade.Good;
             // where it lands: on the stack it was set down on, as far off its middle as the marker was
-            // (on the stack's top, as many boxes up as stand on it: a box set on the wrong stack lands there before it falls)
-            var size = sizes[kind].size;
-            var foot = StackAt[s] + Vector3.up * (stacks[s].Count * sizes[s == 0 ? Single : Double].size.y) + stackRoots[s].right * (r.placedAt * size.x);
-            var box = Instantiate(prefabs[kind], Standing(kind, foot), stackRoots[s].rotation, kept ? stackRoots[s] : transform);
+            // (a box set on the wrong stack lands there before it falls)
+            var box = Instantiate(prefabs[kind], stackRoots[s], false);
+            box.transform.localPosition = OnStack(s, kind, r.placedAt);
             box.transform.localScale = carried.pose.scale;
+            if (!kept) box.transform.SetParent(transform, true);
             box.name = kind;
             if (kept) stacks[s].Add(box);
             else falling.Add(box);
@@ -450,10 +420,8 @@ namespace HasuCampus
             if (inHand != null) { Destroy(inHand); inHand = null; }
             if (nextBox != null) nextBox.SetActive(false);
             marker.SetActive(false);
-            int best = PlayerPrefs.GetInt(BestKey, 0);
-            bool newBest = Round.score > best;
-            if (newBest) { PlayerPrefs.SetInt(BestKey, Round.score); PlayerPrefs.Save(); }
-            hud.ShowResult(BoxRules.Rank(Round.score), Round.score, Math.Max(best, Round.score), newBest,
+            var (best, newBest) = SaveBest(BestKey, Round.score);
+            hud.ShowResult(BoxRules.Rank(Round.score), Round.score, best, newBest,
                 $"Perfect {Round.perfects}   Good {Round.goods}{(Round.cleared ? "   ·   every box in! +" + BoxRules.ClearBonus : "")}", "the dorm");
             hud.Hint("");
         }
@@ -475,6 +443,7 @@ namespace HasuCampus
             }
             hud?.Destroy();
             hud = null;
+            Round = null; // (its Update stops: the scene goes over the next frames)
             foreach (var h in helpers) if (h != null) Destroy(h.gameObject);
             helpers.Clear();
         }

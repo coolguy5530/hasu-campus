@@ -168,7 +168,9 @@ namespace HasuCampus
             else
             {
                 lives--;
-                wobble[s] = 30;
+                // (a toppled stack loses its top and settles at 30%; a miss or the wrong stack leaves it as shaky as it was,
+                // and at least 30%: open-stack-game's reset, which mustn't make a miss a way to steady a stack)
+                wobble[s] = g == BoxRules.Grade.Collapse ? 30 : Math.Max(wobble[s], 30);
             }
             lastPoints = BoxRules.Points(g, doubled);
             score += lastPoints;
