@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Counts the shaders a Unity run couldn't compile because Metal's cache was cold for it (#90): each is a log line
+// Counts the shader compiles a Unity run lost because Metal's cache was cold for it (#90): each is a log line
 // "unable to open output file '…/com.apple.metalfe/…/monolithic_metal.pcm': 'Operation not permitted'", the rule
 // CampusWalkTest's MetalCacheUnwritable reads too. A Claude session runs inside the Meta launcher's Seatbelt sandbox
 // (META_3PAI_SANDBOX_RUNTIME=seatbelt; the Bash tool's sandbox switch doesn't lift it), every Unity it starts inherits
@@ -13,13 +13,11 @@ import { fileURLToPath } from "node:url";
 
 export function metalErrors(log) {
   if (!existsSync(log)) return 0;
-  return readFileSync(log, "utf8")
-    .split("\n")
-    .filter((line) => line.includes("monolithic_metal.pcm") && line.includes("Operation not permitted")).length;
+  return (readFileSync(log, "utf8").match(/^.*monolithic_metal\.pcm.*Operation not permitted.*$/gm) ?? []).length;
 }
 
 export const advice = (n, worktree) =>
-  `${n} shader${n === 1 ? "" : "s"} couldn't compile: Metal's cache is cold for this run (a Claude session's sandbox ` +
+  `${n} shader compile${n === 1 ? "" : "s"} failed: Metal's cache is cold for this run (a Claude session's sandbox ` +
   `can't write it). Stop and ask the user to run "node tools/warm_metal.mjs ${worktree}" from Terminal.app; ` +
   `magenta, black or failing pictures from this run aren't the change's.`;
 

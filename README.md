@@ -451,9 +451,9 @@ bundle group the user warms it from Terminal.app:
     node tools/warm_metal.mjs [worktree…]
 
 It runs the whole PlayMode suite with `CAMPUS_HUD_SHOTS=1` in each worktree given (default: its own checkout), through
-`run_unity.mjs`, into `out/warm-metal.log` and `out/warm-metal.xml`, and prints the tests run and the shaders that
-couldn't compile (0 from Terminal.app; it won't start inside a session). `run_unity.mjs` counts those lines in every
-run's `-logFile` and says so when there are any, and `node tools/metal_cache.mjs out/unity.log` counts them in a log
+`run_unity.mjs`, into `out/warm-metal.log` and `out/warm-metal.xml`, and prints the tests run and the shader compiles
+that failed (0 from Terminal.app; it won't start inside a sandbox). `run_unity.mjs` counts those lines in every run's
+log (its `-logFile`, else Unity's `Editor.log`) and says so when there are any, and `node tools/metal_cache.mjs out/unity.log` counts them in a log
 already written: then the run's pictures aren't to be trusted, and a session stops and asks for the warm-up.
 
 `CampusFieldStageTest` approaches on foot, sends E through the walk’s interaction handler, checks the curtain,

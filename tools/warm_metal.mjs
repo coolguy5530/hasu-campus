@@ -5,14 +5,15 @@
 // checkout this script is in) it runs the whole PlayMode suite with CAMPUS_HUD_SHOTS=1, which draws every shader the
 // walk and its tests draw, through tools/run_unity.mjs (the Mac's heavy lock), then says what it warmed.
 //   node tools/warm_metal.mjs [worktree…]
-// Failing tests don't make a failed warm-up (their shaders were drawn all the same); shaders that couldn't compile do.
+// Failing tests don't make a failed warm-up (their shaders were drawn all the same); shader compiles that failed do.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { metalErrors } from "./metal_cache.mjs";
 
-if (process.env.CLAUDECODE || process.env.META_3PAI_SANDBOX_RUNTIME) {
+// Inside a sandbox (a Claude session's, tools/metal_cache.mjs), applying another one fails: then nothing would be warmed.
+if (spawnSync("/usr/bin/sandbox-exec", ["-p", "(version 1)(allow default)", "/usr/bin/true"]).status !== 0) {
   console.error("warm_metal: run this from Terminal.app: inside a Claude session Metal can't write its cache, so it warms nothing");
   process.exit(2);
 }
@@ -26,7 +27,7 @@ for (const wt of worktrees) {
   }
 }
 
-const git = (wt, ...a) => spawnSync("git", ["-C", wt, ...a], { encoding: "utf8" }).stdout.trim();
+const git = (wt, ...a) => (spawnSync("git", ["-C", wt, ...a], { encoding: "utf8" }).stdout ?? "").trim();
 const runs = [];
 for (const wt of worktrees) {
   mkdirSync(resolve(wt, "out"), { recursive: true });
@@ -40,18 +41,21 @@ for (const wt of worktrees) {
       "-testResults", results, "-logFile", log],
     { stdio: "inherit", env: { ...process.env, CAMPUS_HUD_SHOTS: "1" } },
   );
-  // the run's own results: <test-run … total passed failed …>, if it wrote them
+  // the run's own results (<test-run … total passed failed duration …>) and log, if it wrote them
   const fresh = existsSync(results) && statSync(results).mtimeMs >= start;
+  const logFresh = existsSync(log) && statSync(log).mtimeMs >= start;
   const head = fresh ? (readFileSync(results, "utf8").match(/<test-run\b[^>]*>/) ?? [""])[0] : "";
-  const attr = (k) => Number(head.match(new RegExp(`\\b${k}="(\\d+)"`))?.[1] ?? NaN);
+  const attr = (k) => Number(head.match(new RegExp(`\\b${k}="([\\d.]+)"`))?.[1] ?? NaN);
   runs.push({ wt, code: run.status, fresh, total: attr("total"), passed: attr("passed"), failed: attr("failed"),
-    errors: metalErrors(log), minutes: (Date.now() - start) / 60000, log });
+    errors: logFresh ? metalErrors(log) : 0, minutes: attr("duration") / 60, log });
 }
 
 console.log("\nwarm_metal: what it warmed");
 for (const r of runs) {
-  const tests = r.fresh ? `${r.total} tests, ${r.passed} passed, ${r.failed} failed` : `no results (Unity exited ${r.code})`;
-  console.log(`  ${r.wt}: ${tests}, ${r.minutes.toFixed(1)} min; shaders that couldn't compile: ${r.errors}`);
+  const tests = r.fresh
+    ? `${r.total} tests, ${r.passed} passed, ${r.failed} failed, ${r.minutes.toFixed(1)} min`
+    : `no results (Unity exited ${r.code})`;
+  console.log(`  ${r.wt}: ${tests}; shader compiles that failed: ${r.errors}`);
   if (r.errors) console.log(`    the warm-up itself couldn't write Metal's cache: was it run from a session? (${r.log})`);
 }
 process.exit(runs.every((r) => r.fresh && !r.errors) ? 0 : 1);

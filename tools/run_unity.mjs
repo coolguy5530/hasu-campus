@@ -58,8 +58,11 @@ const child = spawn(unity, args, { stdio: "inherit", env: { ...process.env, TMPD
 child.on("exit", (code) => {
   stopServers();
   // Shaders Metal couldn't compile (a cold cache in a Claude session, tools/metal_cache.mjs): say so, Unity's code stays.
-  const log = args.includes("-logFile") ? resolve(args[args.indexOf("-logFile") + 1]) : null;
-  const n = log ? metalErrors(log) : 0;
+  // Without -logFile, batch mode logs to ~/Library/Logs/Unity/Editor.log; "-logFile -" (stdout) can't be checked.
+  const i = args.indexOf("-logFile");
+  const log = i < 0 ? resolve(homedir(), "Library/Logs/Unity/Editor.log") : args[i + 1];
+  if (!log || log === "-") console.error("run_unity: the log went to stdout, so it can't be checked for a cold Metal cache");
+  const n = log && log !== "-" ? metalErrors(resolve(log)) : 0;
   if (n) console.error(`run_unity: ${advice(n, projectPath)}`);
   process.exit(code ?? 1);
 });
