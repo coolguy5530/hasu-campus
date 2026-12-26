@@ -54,7 +54,8 @@ public class CampusHallConcertTest : CampusPlayModeTest
         var boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
         boot.spawnMembers = false;
         CampusBootstrap.VirtualStick = Vector2.zero;
-        for (int i = 0; i < 27000 && boot.state == CampusBootstrap.State.Loading; i++) yield return null;
+        // (by the clock, not frames: a first boot in a run compiles shaders and loads bundles at any frame rate)
+        for (float t0 = Time.realtimeSinceStartup; boot.state == CampusBootstrap.State.Loading && Time.realtimeSinceStartup - t0 < 900;) yield return null;
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state);
         done(boot);
     }
@@ -205,6 +206,7 @@ public class CampusHallConcertTest : CampusPlayModeTest
                 Assert.AreEqual(lens, cam.fieldOfView, 0.01f, $"{when}: the lens");
                 Assert.IsFalse(boot.Player.GetComponentsInChildren<Renderer>().Any(r => r.forceRenderingOff), $"{when}: she's shown");
                 Assert.AreEqual(HallConcerts.VenueId, boot.Performances.VenueHere?.Id, $"{when}: in reach again");
+                Assert.IsTrue(boot.ActiveDoors.All(d => d.marker.activeSelf), $"{when}: the discs back");
             }
 
             var errors = new List<string>();
@@ -237,6 +239,7 @@ public class CampusHallConcertTest : CampusPlayModeTest
                 Assert.IsFalse(show.Preparing, $"{live}: the performers loaded");
                 yield return Frames(2);
                 Assert.AreEqual(song.Title, boot.Hud.ConcertTitle);
+                Assert.IsTrue(boot.ActiveDoors.Count > 0 && boot.ActiveDoors.All(d => !d.marker.activeSelf), $"{live}: the walk's discs out of sight (the way out is on the stage)");
                 Assert.AreEqual(HallConcerts.Note, boot.Hud.ConcertNote);
                 Assert.AreEqual("Arena  (V)", boot.Hud.ConcertView);
                 Assert.AreEqual("Walk in the audience  (G)", boot.Hud.ConcertWalk);
