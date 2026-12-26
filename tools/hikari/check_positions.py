@@ -1,12 +1,15 @@
 """Frame-by-frame position check of rendered Unity bones against the audited names.
-uv run --with numpy --with scipy --with opencv-python python -B tools/hikari/check_positions.py BONES.bin [BEFORE.bin]   (from the project root; bones from the HIKARI_MEASURE pass)
+uv run --with numpy --with scipy --with opencv-python python -B tools/hikari/check_positions.py BONES.bin [BEFORE.bin]   (bones from the HIKARI_MEASURE pass)
 Per shot: median eye error (px at 768x432) over every named detection and hand mark, and the
 share of member-frames more than 40 px off. Lists the worst stretches."""
 import sys
 import numpy as np
-sys.path.insert(0, 'tools/hikari')
 from blocking import N, bounds, cast
+from check_alignment import read
 from labels import MARKS, identities, keypoints
+
+if len(sys.argv) not in (2, 3):
+    raise SystemExit(__doc__)
 
 pick, _ = identities()
 k = keypoints(pick)
@@ -16,11 +19,12 @@ eyes_ok = (k[:, :, 1, 2] > 0.5) & (k[:, :, 2, 2] > 0.5) & (pick >= 0)
 ref[eyes_ok] = k[eyes_ok][:, 1:3, :2].mean(1)
 for s, ms in MARKS.items():
     for m, n, hx, hy, *_ in ms:
-        ref[n, cast.index(m)] = (hx, hy)
+        if pick[n, cast.index(m)] < 0:   # a mark yields to a named detection
+            ref[n, cast.index(m)] = (hx, hy)
 
 
 def errors(path):
-    b = np.fromfile(path, np.float32).reshape(N, 8, 18, 5)
+    b = read(path)
     eye = b[:, :, 1:3, 3:5].mean(2)
     vis = b[:, :, 17, 1] > 0.2
     has = ~np.isnan(ref[..., 0])
@@ -29,8 +33,8 @@ def errors(path):
 
 
 runs = [errors(p) for p in sys.argv[1:]]
-names = ['after', 'before'][:len(runs)] if len(runs) == 1 else ['after', 'before']
-print('shot frames       ' + '   '.join(f'{n:>18}' for n in names[:len(runs)]))
+names = ['after', 'before'][:len(runs)]
+print('shot frames       ' + '   '.join(f'{n:>18}' for n in names))
 worst = []
 for s in range(len(bounds) - 1):
     lo, hi = bounds[s:s + 2]

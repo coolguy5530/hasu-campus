@@ -247,7 +247,10 @@ AUDIT_MARKS = {
         ('H', 2664, 230, 113, None, None, None), ('H', 2688, 293, 170, None, None, None),
         ('H', 2706, 316, 206, None, None, None), ('C', 2712, 293, 239, None, None, None)],
 }
-MARKS.update(AUDIT_MARKS)
+# The curated shots name everyone the film shows; an audit shot may leave a dancer unnamed.
+COMPLETE = set(MARKS)
+for _shot, _marks in AUDIT_MARKS.items():
+    MARKS.setdefault(_shot, []).extend(_marks)
 
 # Every shot with names, from detections or by hand.
 NAMED_SHOTS = sorted(set(ANCHORS) | set(MARKS))
