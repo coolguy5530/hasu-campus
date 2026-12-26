@@ -8,7 +8,7 @@
 // It only reads the lock's files, never writes them: the heavy lock's own rules clear what a killed job leaves (a holder
 // that's gone is taken over by the first in line, gone waiters' tickets are swept). Kill stops only a job that holds or
 // waits for the lock, and only the process that took the ticket (its start time checked, so a reused pid is safe), with
-// everything under it: SIGTERM, then SIGKILL after 5 s. HEAVY_LOCK_DIR points it at another lock folder (for trying it).
+// everything under it: what it runs first, so it finishes with its own cleanup, then the job, then SIGKILL (kill()). HEAVY_LOCK_DIR points it at another lock folder (for trying it).
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { closeSync, openSync, readFileSync, readSync, readdirSync, statSync } from "node:fs";
@@ -35,12 +35,28 @@ const readJson = (file) => {
 /** Every process: pid → { pid, ppid, cpu, rss (KB), started (ps's lstart, as heavy_lock.mjs stamps it), comm }. */
 function processes() {
   const out = new Map();
-  const text = execFileSync("ps", ["-A", "-o", "pid=,ppid=,pcpu=,rss=,lstart=,comm="], { encoding: "utf8", maxBuffer: 1 << 26 });
+  // the C locale's layout ("Fri Dec  5 10:49:05 2026": five words, a decimal point), which the sessions' and an English
+  // Terminal's match; comm can have spaces
+  const text = execFileSync("ps", ["-A", "-o", "pid=,ppid=,pcpu=,rss=,lstart=,comm="],
+    { encoding: "utf8", maxBuffer: 1 << 26, env: { ...process.env, LC_ALL: "C" } });
   for (const line of text.split("\n")) {
-    // lstart is five words ("Fri Dec 26 10:49:05 2026"); comm can have spaces
     const m = line.trim().match(/^(\d+)\s+(\d+)\s+([\d.]+)\s+(\d+)\s+(\S+\s+\S+\s+\S+\s+\S+\s+\S+)\s+(.*)$/);
-    if (m) out.set(Number(m[1]), { pid: Number(m[1]), ppid: Number(m[2]), cpu: Number(m[3]), rss: Number(m[4]),
-      started: m[5].replace(/\s+/g, " "), comm: m[6] });
+    if (m) out.set(Number(m[1]), { pid: Number(m[1]), ppid: Number(m[2]), cpu: Number(m[3]), rss: Number(m[4]), started: m[5], comm: m[6] });
+  }
+  return out;
+}
+
+/** Whether two lstart stamps are the same (days 1-9 come padded with a second space, kept or not). */
+const sameStart = (a, b) => !!a && !!b && a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+
+/** heavy_lock.mjs's watchdog under a job (an sh polling with sleep, forking pgrep and grep, some seen as "(grep)"
+ *  while they exit): its pids. */
+function watchdogOf(procs, pid) {
+  const out = new Set();
+  const name = (c) => basename(c.comm).replace(/^\((.*)\)$/, "$1");
+  for (const k of [...procs.values()].filter((c) => c.ppid === pid && name(c) === "sh")) {
+    const tree = [k, ...descendants(procs, k.pid)];
+    if (tree.every((c) => ["sh", "bash", "sleep", "pgrep", "grep"].includes(name(c)))) tree.forEach((c) => out.add(c.pid));
   }
   return out;
 }
@@ -81,7 +97,11 @@ function session(procs, pid, started) {
   }
   const s = sessionOf.get(key);
   // a session that moved into a worktree writes its transcript under that worktree's project folder from then on
-  if (s.id && !exists(s.transcript)) s.transcript = findTranscript(s.id) ?? s.transcript;
+  // (looked for at most once a minute)
+  if (s.id && !exists(s.transcript) && !(Date.now() - (s.searched ?? 0) < 60000)) {
+    s.searched = Date.now();
+    s.transcript = findTranscript(s.id) ?? s.transcript;
+  }
   return { ...s, ...transcriptInfo(s.transcript) };
 }
 
@@ -142,35 +162,14 @@ function firstPrompt(path) {
   return null;
 }
 
-/** The holder and the waiters in line order, each with its processes and session. */
-function state() {
-  const procs = processes();
-  const job = (rec, role, place) => {
-    const p = rec ? procs.get(rec.pid) : null;
-    const alive = !!p && p.started === rec.started;
-    // heavy_lock.mjs's watchdog (an sh polling with sleep) is under every job: not worth a line
-    const all = alive ? descendants(procs, rec.pid) : [];
-    // (its loop forks pgrep and grep, seen for a moment, some as "(grep)" while they exit)
-    const watchdog = new Set();
-    const name = (c) => basename(c.comm).replace(/^\((.*)\)$/, "$1");
-    for (const k of all.filter((c) => c.ppid === rec.pid && name(c) === "sh")) {
-      const tree = [k, ...descendants(procs, k.pid)];
-      if (tree.every((c) => ["sh", "bash", "sleep", "pgrep", "grep"].includes(name(c)))) tree.forEach((c) => watchdog.add(c.pid));
-    }
-    const kids = all.filter((k) => !watchdog.has(k.pid));
-    return {
-      role, place, pid: rec?.pid ?? null, started: rec?.started ?? null, what: rec?.what ?? "a run just starting",
-      cwd: rec?.cwd ?? null, since: rec?.since ?? null, alive,
-      self: alive ? { comm: basename(p.comm), cpu: p.cpu, rss: p.rss } : null,
-      children: kids.map((k) => ({ pid: k.pid, comm: basename(k.comm), cpu: k.cpu, rss: k.rss })),
-      session: alive ? session(procs, rec.pid, rec.started) : null,
-    };
-  };
-  const jobs = [];
+/** The lock's holder and its waiters in line order, as their files say ({ pid } only, or null for the lock, while
+ *  their owner is still writing them), and when the lock was taken. */
+function records() {
+  const out = [];
   let holderSince = null;
   try {
     holderSince = statSync(LOCK).mtimeMs; // heavy_lock.mjs times a hold by the lock file's mtime
-    jobs.push(job(readJson(LOCK), "holding", 0));
+    out.push({ rec: readJson(LOCK), role: "holding", place: 0 });
   } catch {}
   let names = [];
   try {
@@ -181,44 +180,81 @@ function state() {
     .filter(Boolean)
     .map(([name, n, pid]) => ({ file: join(QUEUE, name), n: Number(n), pid: Number(pid) }))
     .sort((a, b) => a.n - b.n || a.pid - b.pid)
-    .forEach((t, i) => jobs.push(job(readJson(t.file) ?? { pid: t.pid }, "waiting", i + 1)));
+    .forEach((t, i) => out.push({ rec: readJson(t.file) ?? { pid: t.pid }, role: "waiting", place: i + 1 }));
+  return { list: out, holderSince };
+}
+
+/** The holder and the waiters in line order, each with its processes and session. */
+function state() {
+  const procs = processes();
+  const { list, holderSince } = records();
+  const jobs = list.map(({ rec, role, place }) => {
+    const p = rec ? procs.get(rec.pid) : null;
+    const alive = !!p && sameStart(p.started, rec.started);
+    // a lock or ticket its owner hasn't finished writing (no start time yet): not gone
+    const starting = !rec?.started && (!rec || !!p);
+    const watchdog = alive ? watchdogOf(procs, rec.pid) : new Set(); // under every job: not worth a line
+    const kids = alive ? descendants(procs, rec.pid).filter((k) => !watchdog.has(k.pid)) : [];
+    return {
+      role, place, pid: rec?.pid ?? null, started: rec?.started ?? null, what: rec?.what ?? "a run just starting",
+      cwd: rec?.cwd ?? null, since: rec?.since ?? null, alive, starting,
+      self: alive ? { comm: basename(p.comm), cpu: p.cpu, rss: p.rss } : null,
+      children: kids.map((k) => ({ pid: k.pid, comm: basename(k.comm), cpu: k.cpu, rss: k.rss })),
+      session: alive ? session(procs, rec.pid, rec.started) : null,
+    };
+  });
   return { now: Date.now(), dir: DIR, home: homedir(), holderSince, longHoldMin: LONG_HOLD_MIN, jobs };
 }
 
-/** Stops a job that holds or waits for the lock, and everything under it. */
+/** Stops a job that holds or waits for the lock, and everything under it. First what it runs (Unity, Chrome…), deepest
+ *  first: the job sees it end and finishes by itself, with its own cleanup (run_unity.mjs stops its compiler servers,
+ *  the lock goes with the process). Then the job, if it's still there after 3 s; then, 5 s on, SIGKILL for whatever is
+ *  left of everything signalled and what's under the job by then. */
 async function kill(pid, started) {
-  const before = state().jobs.find((j) => j.pid === pid && j.started === started && j.alive);
-  if (!before) return { ok: false, error: "not a live job in the queue (finished already?)" };
-  const procs = processes();
-  const targets = [procs.get(pid), ...descendants(procs, pid)].filter(Boolean);
-  const living = () => {
-    const now = processes();
-    return targets.filter((t) => now.get(t.pid)?.started === t.started);
-  };
-  let refused = false;
-  const signal = (sig) => {
-    const left = living();
-    // children first, so the job's watchdog and exit handlers don't race them
-    for (const t of [...left].reverse()) {
+  const isJob = () => sameStart(processes().get(pid)?.started, started);
+  if (!records().list.some(({ rec }) => rec?.pid === pid && sameStart(rec.started, started)) || !isJob())
+    return { ok: false, error: "not a live job in the queue (finished already?)" };
+  const signalled = new Map(); // pid → its start time
+  const send = (list, sig) => {
+    let refused = false;
+    for (const p of list) {
       try {
-        process.kill(t.pid, sig);
+        process.kill(p.pid, sig);
+        signalled.set(p.pid, p.started);
       } catch (e) {
         if (e.code === "EPERM") refused = true;
       }
     }
-    return left.map((t) => t.pid);
+    return refused;
   };
-  const termed = signal("SIGTERM");
-  if (refused && living().some((t) => t.pid === pid))
-    return { ok: false, error: "the signal was refused (a sandbox?): run queue_ui.mjs from Terminal.app" };
-  for (let i = 0; i < 25; i++) {
-    await sleep(200);
-    if (!living().length) return { ok: true, termed, killed: [] };
+  const waitUntil = async (done, ms) => {
+    for (let t = 0; t < ms && !done(); t += 200) await sleep(200);
+  };
+  const left = () => {
+    const now = processes();
+    return [...signalled].filter(([p, s]) => sameStart(now.get(p)?.started, s)).map(([p]) => p);
+  };
+  const refusedMsg = "the signal was refused (a sandbox?): run queue_ui.mjs from Terminal.app";
+
+  let procs = processes();
+  const watchdog = watchdogOf(procs, pid);
+  const runs = descendants(procs, pid).filter((p) => !watchdog.has(p.pid)).reverse();
+  send(runs, "SIGTERM");
+  if (runs.length) await waitUntil(() => !isJob(), 3000);
+  if (isJob() && send([processes().get(pid)], "SIGTERM") && isJob()) return { ok: false, error: refusedMsg };
+  const termed = [...signalled.keys()];
+  await waitUntil(() => !isJob() && !left().length, 5000);
+
+  procs = processes();
+  const rest = sameStart(procs.get(pid)?.started, started) ? [...descendants(procs, pid).reverse(), procs.get(pid)] : [];
+  const stuck = [...left().map((p) => procs.get(p)).filter(Boolean), ...rest];
+  const killed = [...new Set(stuck.map((p) => p.pid))];
+  if (stuck.length) {
+    send(stuck, "SIGKILL");
+    await sleep(500);
   }
-  const killed = signal("SIGKILL");
-  await sleep(500);
-  const left = living().map((t) => t.pid);
-  return left.length ? { ok: false, error: `still running after SIGKILL: ${left.join(", ")}` } : { ok: true, termed, killed };
+  const still = [...new Set([...left(), ...(isJob() ? [pid] : [])])];
+  return still.length ? { ok: false, error: `still running after SIGKILL: ${still.join(", ")}` } : { ok: true, termed, killed };
 }
 
 const PAGE = `<!doctype html>
@@ -275,7 +311,8 @@ async function refresh() {
     const long = held != null && held > s.longHoldMin * 60000;
     const status = j.role === "holding" ? "holding · " + dur(held) : "#" + j.place + " · waiting " + (j.since ? dur(s.now - Date.parse(j.since)) : "");
     const ses = j.session;
-    let sessionCell = el("td", { className: "muted" }, j.alive ? "not from a Claude session" : "gone (the lock's rules clear it)");
+    let sessionCell = el("td", { className: "muted" },
+      j.alive ? "not from a Claude session" : j.starting ? "starting…" : "gone (the lock's rules clear it)");
     if (ses && (ses.id || ses.codex)) {
       const who = ses.id ? el("span", { className: "mono", title: ses.id + (ses.transcript ? "\\n" + ses.transcript : "") }, ses.id.slice(0, 8)) : el("span", {}, "Codex");
       const copy = ses.id ? el("button", { className: "copy", textContent: "copy id", onclick: () => navigator.clipboard.writeText(ses.id) }) : null;
@@ -294,7 +331,7 @@ async function refresh() {
       g.comm + (g.pids.length > 1 ? " ×" + g.pids.length : "") + " ",
       el("span", { className: "muted" }, (g.pids.length > 1 ? "" : g.pids[0] + " · ") + g.cpu.toFixed(0) + "% · " + mb(g.rss))));
     const btn = j.alive ? el("button", { textContent: "Kill", onclick: () => killJob(j) }) : null;
-    return el("tr", { className: [j.role, long ? "long" : "", j.alive ? "" : "gone"].join(" ") },
+    return el("tr", { className: [j.role, long ? "long" : "", j.alive || j.starting ? "" : "gone"].join(" ") },
       el("td", { className: "status" }, status), el("td", {}, j.what),
       el("td", { className: "mono", title: j.cwd || "" }, place(j.cwd)), sessionCell,
       el("td", { className: "procs" }, ...procs), el("td", {}, btn));
@@ -307,9 +344,13 @@ async function killJob(j) {
   const yes = confirm("Kill " + j.what + " (pid " + j.pid + ")" + kids + "?\\n\\nIts session will see the job fail.");
   busy = false;
   if (!yes) return;
-  const r = await (await fetch("/api/kill", { method: "POST", headers: { "Content-Type": "application/json", "X-Token": TOKEN },
-    body: JSON.stringify({ pid: j.pid, started: j.started }) })).json();
-  if (!r.ok) alert("Not killed: " + r.error);
+  let r;
+  try {
+    r = await (await fetch("/api/kill", { method: "POST", headers: { "Content-Type": "application/json", "X-Token": TOKEN },
+      body: JSON.stringify({ pid: j.pid, started: j.started }) })).json();
+  } catch (e) { r = { ok: false, error: "can't reach queue_ui.mjs (stopped?)" }; }
+  if (!r.ok && r.error === "bad token") alert("queue_ui.mjs was restarted since this page loaded: reload the page");
+  else if (!r.ok) alert("Not killed: " + r.error);
   else if (r.killed.length) alert("Stopped; needed SIGKILL for " + r.killed.join(", "));
   refresh();
 }
