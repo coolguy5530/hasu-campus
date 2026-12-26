@@ -176,8 +176,9 @@ against the 1080p frames, then sets each mark and facing from those names. Again
 (90th percentile 195 to 44 px; elbows and wrists 36.2 to 11.1 px). Kaho is back in the windmill line,
 and the overhead rings keep all eight. The last five shots followed: the Rurino and Sayaka close-ups
 from their detections, and the opening huddle, the ring from above and the far line under the gallery
-from heads marked by hand where the detector finds no dancers. Unity's eyes now land 12.6, 0.5 and 7.8 px
-from those marks (31.3, 29.6 and 72.9 px before). In the opening wide shot, apparent size, the floor and
+from heads marked by hand where the detector finds no dancers. Unity's eyes now land 15.6, 0.7 and 10.3 px
+from those marks (31.3, 29.6 and 72.9 px before). In the two wide shots the camera moves about 0.25 m to
+meet them, so the stage there sits about 10 px off the film. In the opening wide shot, apparent size, the floor and
 the eye line give 15, 19 and 24–30 m for the huddle: relative to its dancers, the film draws the stage
 about 1.2 times smaller than the game's, so the dancers keep their size and stand about 10 px low.
 Hands and fingers (Rurino's reach at 1:23.75) are not fitted yet.
