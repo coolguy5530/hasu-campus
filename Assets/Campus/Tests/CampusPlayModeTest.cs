@@ -35,8 +35,20 @@ public abstract class CampusPlayModeTest
         NUnit.Framework.Assert.IsTrue(done(), what);
     }
 
+    /// <summary>
+    /// The HUD's panel drawn into a texture of its own for the pictures and clips (only with CAMPUS_HUD_SHOTS=1: its
+    /// shaders need the Metal cache warm), or null; the teardown lets it go.
+    /// </summary>
+    RenderTexture panelTexture;
+
+    protected RenderTexture HudShots(CampusBootstrap boot)
+    {
+        if (CampusPictures.HudShots && panelTexture == null) boot.Hud.Panel.targetTexture = panelTexture = new RenderTexture(1280, 720, 24);
+        return panelTexture;
+    }
+
     /// <summary>A 1280 × 720 picture that must show something drawn: not mostly dark, not the error shader's magenta.</summary>
-    protected static void Drawn(Camera cam, string name) => Shot(cam, name, 1280, 720, image =>
+    protected static void Drawn(Camera cam, string name, RenderTexture hud = null) => CampusPictures.Shot(cam, name, 1280, 720, hud, image =>
     {
         int lit = 0, magenta = 0;
         foreach (var p in image.GetPixels32())
@@ -67,6 +79,7 @@ public abstract class CampusPlayModeTest
         if (Camera.main != null) Object.Destroy(Camera.main.gameObject);
         // CampusBootstrap.OnDestroy unloads its place and destroys the members.
         for (int i = 0; i < 5; i++) yield return null;
+        if (panelTexture != null) { panelTexture.Release(); Object.Destroy(panelTexture); panelTexture = null; }
         yield return TearDownMore();
     }
 }
