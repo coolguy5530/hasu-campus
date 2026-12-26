@@ -18,7 +18,7 @@ namespace HasuCampus
     /// None has song lighting or crowd tracks in the data (the hall keeps its own materials, and its own audience figures
     /// stand as the scene has them), and the chip says so.
     ///
-    /// Every version of the hall (01, 18, 19, 22, 25) lists all four (D7): picking a concert of another version reloads
+    /// Every version of the hall (01, 18, 19, 22, 25) lists all four (D7, the user's decision of 2026-12-25 on #85): picking a concert of another version reloads
     /// the hall in that version for it, the season / date setting left as it is, and leaving puts the season's version
     /// back (CampusBootstrap). Start performance is on the hall's floor in front of the stage where the scene's own
     /// audience figures stand, from the stage's edge to the Stand camera.

@@ -139,9 +139,9 @@ campus's crowd plays given), and `HallConcerts` registers the 1st music hall's f
 19, 22, 25): 10月度 第1部 on 19, 第2部 on 18 (its timelines name a stage 20 the game hasn't; the viewer's 18), 12月度 on 22,
 2月度 on 25. Start performance is on the hall floor where the scene's own audience figures stand, from the stage's edge
 to the Stand camera. A concert of another version reloads the hall in its version, she where she stood and the season
-unchanged, and the season's version comes back after (D7, as recommended; not yet confirmed). None has song lighting or
+unchanged, and the season's version comes back after (D7: the user, 2026-12-25, on #85). None has song lighting or
 crowd tracks, so the chip says "No song lighting or crowd tracks in the data" and the hall's own 436 audience figures
-stand as the scene has them (D10, as recommended; not yet confirmed). The 2023 recordings (`twistDistribution: false`)
+stand still as the scene has them (D10, corrected: the user, 2026-12-25, on #85). The 2023 recordings (`twistDistribution: false`)
 pose through the costume's Avatar rebuilt from its `HumanDescription` keeping each limb's roll; measured, it changes
 nothing for these four (their costumes keep 1, 0, 1, 0 and the recordings carry no forearm or shin roll), and matters for
 11月度's and 1月度's costumes that keep half (M17e's venues). One song a concert matches the browser's LiveStage within
