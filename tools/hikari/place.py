@@ -85,6 +85,21 @@ def frontal(k):
     return spacing
 
 
+def nearer(k, n, j, length, span, E):
+    """Whether her head says she is much nearer than her head-to-foot span does:
+    then the feet found are not hers (someone behind, or a guess at the edge).
+    Nose to the farther ear is 0.119 m across the members' heads (IQR 0.105-0.138);
+    turned to the lens it reads short, so it can only make her look farther."""
+    ears = [i for i in (3, 4) if k[i, 2] > 0.6]
+    if k[0, 2] <= 0.6 or not ears:
+        return False
+    head = max(np.linalg.norm(k[0, :2] - k[i, :2]) for i in ears)
+    if head < 6:
+        return False
+    at = k[1:3, :2].mean(0)
+    return size_depth(n, at, length, span, E) > 1.6 * foc[n] * 0.119 * ratio[j] / head
+
+
 def sample(k, n, j, E, overhead=False):
     """Stage x/z, weight and depth for one named detection.
 
@@ -102,7 +117,7 @@ def sample(k, n, j, E, overhead=False):
     whole = standing(k)
     if overhead and (eyes or shoulders):
         length, span, weight = 99, 1, 1.0
-    elif whole:
+    elif whole and not nearer(k, n, j, np.linalg.norm(whole[0] - whole[1]), SPANS[j, 0], E):
         length, span, weight = np.linalg.norm(whole[0] - whole[1]), SPANS[j, 0], 1.0
     elif eyes and hips:
         length, span, weight = np.linalg.norm(mid(1, 2) - mid(11, 12)), SPANS[j, 1], 0.6
