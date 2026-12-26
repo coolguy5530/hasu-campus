@@ -17,6 +17,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | Unity walk (2026-12-25, `m4-places-seasons`): doors from #54's halls, the campus and the club room; the halls and story sets by season / date; the browser's not started | #4 |
 | M4 | Student council room (生徒会室) at warm dusk | Unity walk (2026-12-24) | #33 |
 | M3/M4 | Walk through the school entrances and along the corridors to all twelve rooms | Unity walk (2026-12-24) | #52 |
+| M3/M4 | Sachi seated in the council room; a member's room starts just inside its front door | Unity walk (2026-12-25) | #58 |
 | M5 | Lines with their motions and expressions | planned | #3 |
 | M6 | A living campus: members walking on a day's schedule | Unity walk (2026-12-25, #50): NavMesh walking on a 4-slot, 48-minute school day, pair meetings with the story's exchanges at that place, LOD; the browser's version not yet (it needs the new `data/campus/` copied over from a hasu-web-reader session) | #5 |
 | M7 | Performances on the campus; The Buds' crowd | in progress: The Buds' crowd (#7, Unity `CampusCrowd`: off while roaming, `B`/HUD opt-in, walk-through, off by default on phones; user's decisions 2026-12-25); performances (#6 / #34) left, which will call its performance hook | #6, #7 |
@@ -27,7 +28,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23) | #14 |
 | M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23) | #19 |
 | M15 | Hikari no Naka de Hana Saite at the outdoor amphitheater | Unity walk (2026-12-24) | #28 |
-| M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), movie camera, 3D gallery and optional eight-member dance (2026-12-25) | #35, #53 |
+| M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), movie camera, 3D gallery and eight-member dance with planted feet and fitted framing (2026-12-25) | #35, #53 |
 | M17 | Start recorded Fes×LIVE performances at their own walkable stages | M17.0 done (2026-12-25, #72): the shared performance framework, Hikari its first show; scoped (2026-12-25): seven steps, Otome Anthology first, off-campus venues reachable | #34, #63–#69 |
 
 ## M17 — Walk to a Fes×LIVE and start it there (#34)
@@ -147,6 +148,13 @@ It loads the eight series 3033 humanoid avatars into a separate scene when the s
 the muscles through `HumanPoseHandler` as in the game's `MotionController.UpdateHumanoidParameters`
 (5.1.0, RVA 0x4FD0150). The actor layer is visible on both sides of the dissolve. The gallery keeps
 its miniature sets. The actor scene and its bundle references go away on exit, including exits during loading.
+
+The revised track fits camera motion separately from foot placement. Between 1:23.878 and 1:26.047,
+the windmill turn uses individual arm and pivot cues. On 2026-12-25, against the #71 render, the median
+projection error over 9,245 held-back joint detections went from 29.57 to 15.74 px at 768 × 432.
+Both ankles moved horizontally faster than 10 cm/s in 9,463 of 16,624 active member-frame pairs
+before and zero after, excluding cuts. This measures foot support. Step timing and occluded limb
+positions are still estimates.
 
 ## M6 — A living campus (#5)
 
@@ -298,6 +306,13 @@ to the two occupied edges. Only the back (`semotare`) is active in 079. The seat
 The three window seats keep their story order and angles, with at least 0.60 m between centres for the
 full-size chairs. The scene releases its bundles on exit. Subsequent visits reuse the prop layout, shell
 geometry and carpet pixels held in memory.
+
+**Sachi and the rooms' front doors (#58).** The same scene labels chair 01 as Sachi's. She sits there in its
+costume (`3d_costume_1001900701`) and seated loop, with her hips over the seat. The cushions sit at the height
+her loop rests on (`CouncilInterior.SeatTop`). Talking to her keeps her seated and looks across the table;
+her line is the scene's first one (line 53). In a member's room the walk now starts about a metre inside
+the front door, facing in, from the hall or from Places. The door back is the front door itself (x 3.73), not
+the inner end of the passage.
 
 **Doors, the halls' versions and the season / date (#4, Unity, `m4-places-seasons`; the user's choices, 2026-12-25).**
 The campus outside stays one season: stage 38 is December (The Buds, snow), unchanged (option A: no snow-off version; a
