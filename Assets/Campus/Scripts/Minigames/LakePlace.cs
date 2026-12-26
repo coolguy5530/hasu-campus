@@ -10,8 +10,9 @@ namespace HasuCampus
     /// Local/lake.bin, git-ignored; never committed). Not the game's: the game has the lake only as 2D story backgrounds,
     /// so by the user's source order (CLAUDE.md) it comes from the mirror (docs/data-not-from-the-dump.md, "outside the
     /// game"). In Unity's space, beyond stage 38's track (x 100 to 305, z −265 to −40). Drawn with each vertex's colour (the
-    /// site's lake material's `tone`) under the scene's light, by URP's Particles/Simple Lit; the site's own shaders
-    /// (procedural stone, leaves and water bed) aren't ported. Ground meshes get colliders, for her feet on the pier.
+    /// site's lake material's `tone`) under the scene's light, by URP's Particles/Simple Lit, the water and the trees
+    /// tinted by the colours the site's shaders give them (WaterBed, Leaves); its shaders themselves (procedural stone,
+    /// leaves and water bed) aren't ported. Ground meshes get colliders, for her feet on the pier.
     /// </summary>
     public static class LakePlace
     {
@@ -20,17 +21,24 @@ namespace HasuCampus
         /// <summary>The site's daylight (its m3 material's uniforms), mirrored into Unity's space: sun direction and colour, sky, horizon.</summary>
         public static readonly Vector3 SunDir = new Vector3(0.5618f, 0.7249f, 0.3987f);
         public static readonly Color Sun = new Color(0.86f, 0.8f, 0.66f), Sky = new Color(0.325f, 0.426f, 0.57f), Horizon = new Color(0.694f, 0.855f, 0.956f);
+        /// <summary>
+        /// The colours the site's shaders give what its vertex colours don't: the water's bed (its m3 shader's `bed`, the
+        /// deep teal it shades the lake from) and the trees' leaves (its leaf shader's greens, between dark and light).
+        /// They tint those meshes' vertex colours, which are a near-white blue and a grey.
+        /// </summary>
+        public static readonly Color WaterBed = new Color(0.060f, 0.205f, 0.255f) * 2.2f, Leaves = Color.Lerp(new Color(0.085f, 0.255f, 0.030f), new Color(0.270f, 0.520f, 0.070f), 0.5f) * 2.2f;
 
         public sealed class Built
         {
             public GameObject root;
             public readonly List<Mesh> meshes = new List<Mesh>();
-            public Material ground, water;
+            public Material ground, water, leaves;
             public void Destroy()
             {
                 foreach (var m in meshes) Object.Destroy(m);
                 if (ground != null) Object.Destroy(ground);
                 if (water != null) Object.Destroy(water);
+                if (leaves != null) Object.Destroy(leaves);
                 if (root != null) Object.Destroy(root);
             }
         }
@@ -46,6 +54,11 @@ namespace HasuCampus
             built.ground = new Material(shader) { name = "Lake ground" };
             built.water = new Material(shader) { name = "Lake water" };
             built.water.SetFloat("_Smoothness", 0.8f);
+            built.water.SetColor("_BaseColor", new Color(WaterBed.r, WaterBed.g, WaterBed.b, 1));
+            built.leaves = new Material(shader) { name = "Lake leaves" };
+            built.leaves.SetColor("_BaseColor", new Color(Leaves.r, Leaves.g, Leaves.b, 1));
+            // (the site's lake material draws both sides, side 2: so its faces wind either way)
+            foreach (var m in new[] { built.ground, built.water, built.leaves }) m.SetFloat("_Cull", 0);
             using (var r = new BinaryReader(File.OpenRead(path)))
             {
                 if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "LAKE") { Debug.LogWarning($"[campus] {path} isn't a lake file"); built.Destroy(); return null; }
@@ -74,9 +87,10 @@ namespace HasuCampus
                     var go = new GameObject(name);
                     go.transform.SetParent(built.root.transform, false);
                     go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                    go.AddComponent<MeshRenderer>().sharedMaterial = water ? built.water : built.ground;
+                    bool trees = name == "forest" || name == "leaf";
+                    go.AddComponent<MeshRenderer>().sharedMaterial = water ? built.water : trees ? built.leaves : built.ground;
                     // (her feet on the ground and the pier; not in the water or the trees)
-                    if (!water && name != "forest" && name != "leaf") go.AddComponent<MeshCollider>().sharedMesh = mesh;
+                    if (!water && !trees) go.AddComponent<MeshCollider>().sharedMesh = mesh;
                 }
             }
             return built;
