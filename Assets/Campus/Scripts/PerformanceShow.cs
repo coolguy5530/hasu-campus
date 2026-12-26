@@ -82,6 +82,11 @@ namespace HasuCampus
         IReadOnlyList<string> Views { get; }
         /// <summary>Whether the audience may leave the show's camera to walk in the crowd (G and the bar's button).</summary>
         bool Walkable { get; }
+        /// <summary>
+        /// Whether she's hidden while she watches (Hikari, its camera all over the stage), or stays where she stands, one of
+        /// the crowd (The Buds: the user, 2026-12-25, even when her recorded self is on stage).
+        /// </summary>
+        bool HidesPlayer { get; }
         /// <summary>The song's clock (a file's audio: PerformanceAudio). Throws if it can't (a missing file).</summary>
         IPerformanceTrack OpenTrack(Camera camera, PerformanceSong song);
         /// <summary>Build what the song shows, once the walk is locked.</summary>
@@ -115,8 +120,6 @@ namespace HasuCampus
         bool KeyDown(KeyCode key);
         /// <summary>Where she stands and the follow camera looks from, and putting them back (after walking in a show's crowd).</summary>
         WalkPose Pose { get; set; }
-        /// <summary>Her character id (1031 Kaho), for a show she's in (she stays hidden while she walks in its crowd).</summary>
-        int PlayerCharacter { get; }
         /// <summary>Her costume, and putting her back in one.</summary>
         string Outfit { get; }
         void Wear(string costume);

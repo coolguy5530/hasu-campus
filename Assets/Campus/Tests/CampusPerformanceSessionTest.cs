@@ -46,6 +46,7 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         public string[] views;
         public IReadOnlyList<string> Views => views;
         public bool Walkable { get; set; }
+        public bool HidesPlayer { get; set; } = true;
         public Func<PerformanceSong, Track> open = _ => new Track();
         public readonly List<Track> tracks = new List<Track>();
         public readonly List<PerformanceSong> begun = new List<PerformanceSong>();
@@ -113,7 +114,6 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         }
         public float viewYaw;
         public int poseSet;
-        public int PlayerCharacter { get; set; } = 1031;
         public bool PointerOnUi() => false;
         public KeyCode? key;
         public bool KeyDown(KeyCode k) => key == k;
@@ -359,12 +359,10 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         Assert.IsTrue(body.forceRenderingOff, "hidden again watching");
         Assert.IsTrue(session.SetWalking(true));
 
-        // A song she's in: she walks hidden. Next song keeps her walking.
-        host.PlayerCharacter = 1041;
+        // Next song keeps her walking, shown.
         Assert.IsTrue(session.NextSong());
         Assert.IsTrue(session.Walking);
-        Assert.IsTrue(body.forceRenderingOff, "a performer watches hidden, walking too");
-        host.PlayerCharacter = 1031;
+        Assert.IsFalse(body.forceRenderingOff, "shown, walking on into the next song");
 
         // Leave: back where she stood when it started, the follow camera's angle too.
         session.Leave();
@@ -373,6 +371,16 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         Assert.AreEqual(1, host.poseSet);
         Assert.Less(Vector3.Distance(new Vector3(1, 0, 0), host.Player.position), 1e-4f, "where she stood");
         Assert.AreEqual(0, host.viewYaw, 1e-4f);
+
+        // A show that leaves her where she stands, one of the crowd (The Buds): shown while she watches, and after.
+        var crowdShow = new Show("Only") { Title = "In the crowd", HidesPlayer = false, members = new[] { 1031 } };
+        session.Venues.Add("fake", "38", "Fake venue", p => true, null, crowdShow);
+        Assert.IsTrue(session.Interact());
+        Assert.IsTrue(session.Active);
+        Assert.IsTrue(host.Held);
+        Assert.IsFalse(body.forceRenderingOff, "she watches as herself");
+        session.Leave();
+        AssertWalkBack("Leave a show she watched as herself");
 
         // A show without views or walking: V and G do nothing, and its pose isn't touched.
         var plain = new Show("Only") { Title = "Plain" };

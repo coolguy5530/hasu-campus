@@ -220,6 +220,8 @@ namespace HasuCampus
         public bool Preparing => loading != null && failure == null;
         IReadOnlyList<string> IPerformanceShow.Views => viewNames;
         bool IPerformanceShow.Walkable => true;
+        // (she stays where she stands, one of the crowd, even in a song her recorded self sings: the user, 2026-12-25)
+        bool IPerformanceShow.HidesPlayer => false;
 
         ViewLimits IPerformanceShow.Limits
         {

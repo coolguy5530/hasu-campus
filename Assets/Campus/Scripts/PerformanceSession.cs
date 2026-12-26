@@ -9,13 +9,13 @@ namespace HasuCampus
     /// <summary>
     /// A show watched where it stands, the campus loaded throughout (M16, M17): at a venue in reach (PerformanceVenues), E
     /// or the prompt starts its show, or a picker first where the venue has several shows or the show several songs. The
-    /// walk is locked (the follow camera off, her held and hidden, the living campus frozen by CampusBootstrap and the
+    /// walk is locked (the follow camera off, her held, and hidden where the show asks, the living campus frozen by CampusBootstrap and the
     /// show's performers hidden on it, the crowd on if the show asks), the song's track is the clock, the show draws, and
     /// the audience may drag or scroll the view, which eases back onto the show's camera 1.5 s after they let go. The
     /// song's end, Leave, Esc or a failure give the walk back as it was: the camera's pose and lens, her, her outfit and
     /// the members. Replay and Next song keep the walk locked. A show with views (the game's Arena and Stand cameras)
     /// cycles them with V; a walkable one lets the audience leave its camera and walk in the crowd with G (the follow
-    /// camera and her steps back, her shown unless she's one of the song's performers), and G again, or V, back to the
+    /// camera and her steps back, her shown), and G again, or V, back to the
     /// show's camera. Leaving puts her back where she stood when it started.
     /// </summary>
     public sealed class PerformanceSession : MonoBehaviour
@@ -55,7 +55,7 @@ namespace HasuCampus
         Camera cam;
         float preparingSince = -1;
         readonly List<Renderer> hidden = new List<Renderer>();
-        bool followEnabled, held, dragging, crowd, walked, playerPerforms;
+        bool followEnabled, held, dragging, crowd, walked;
         WalkPose pose;
         string outfit;
         Vector3 at;
@@ -138,7 +138,7 @@ namespace HasuCampus
                 Host.FollowEnabled = false;
                 Host.StandStill();
                 Host.Held = true;
-                if (Host.Player) HideRenderers(Host.Player, hidden);
+                if (show.HidesPlayer && Host.Player) HideRenderers(Host.Player, hidden);
                 crowd = show.Crowd;
                 if (crowd) Host.SetCrowd(true);
                 StartSong();
@@ -153,9 +153,6 @@ namespace HasuCampus
             Host.ShowMembers();
             var members = Show.HiddenMembers(Song);
             if (members != null && members.Count > 0) Host.HideMembers(members);
-            // (she watches hidden if she's one of this song's performers, walking in the crowd too)
-            playerPerforms = members != null && members.Contains(Host.PlayerCharacter);
-            if (Walking) ShowPlayer(!playerPerforms);
             turn = tilt = zoom = 0;
             dragging = false;
             preparingSince = -1;
@@ -207,7 +204,7 @@ namespace HasuCampus
             return true;
         }
 
-        /// <summary>Walk in the crowd (the walk's follow camera and steps, her shown unless she performs), or back to the show's camera.</summary>
+        /// <summary>Walk in the crowd (the walk's follow camera and steps, her shown), or back to the show's camera.</summary>
         public bool SetWalking(bool on)
         {
             if (on && !CanWalk) return false;
@@ -222,14 +219,14 @@ namespace HasuCampus
                 if (cam) cam.fieldOfView = walkLens;
                 Host.FollowEnabled = true;
                 Host.Held = false;
-                ShowPlayer(!playerPerforms);
+                ShowPlayer(true);
             }
             else
             {
                 Host.StandStill();
                 Host.Held = true;
                 Host.FollowEnabled = false;
-                ShowPlayer(false);
+                ShowPlayer(!Show.HidesPlayer);
             }
             return true;
         }

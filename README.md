@@ -149,7 +149,8 @@ from its recording. Walk up the gate road to the front block of the crowd's seat
 **E** or **Start performance**, then pick a song: Overture, Otome Anthology, Vital Sign, Garando Flash, Theater
 Ikizama or Yuki Mau Sora to Nibyou no Eien. The members on stage are the recording's: their motion, helper bones,
 faces, lips, costumes and microphones, at the places the game spawned them, to each song's own cut of the show's audio.
-Their walking copies on the campus are hidden while it plays (and she watches hidden if she's one of them). The crowd
+Their walking copies on the campus are hidden while it plays; she stays where she stands, one of the crowd, even in a
+song her recorded self sings (playing as Kaho, there are two Kahos: one on stage, you in the crowd). The crowd
 on the gate road shows and plays the show's own penlight colours and moves. The view is the game's: its Arena camera
 (**V** for its Stand camera and back), which a drag turns and the wheel zooms, within the game's limits, and which stays
 where you leave it. **G** (or the bar's button) leaves the camera to walk among the crowd, and **G** again goes back;

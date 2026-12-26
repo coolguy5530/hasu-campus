@@ -81,7 +81,8 @@ the crowd; concerts without song lighting play with the venue's materials and a 
 (no made-up cues); the off-campus concerts get a way to reach them (M17e, a composed route, so a row). Recommended
 and not yet confirmed: the hall picker lists every concert in the hall and reloads its version; walking copies of
 the performers hidden during a show; a player who's a performer watches hidden; missing audio refuses to start;
-songs only in the picker at first; our own beam cylinders.
+songs only in the picker at first; our own beam cylinders. (On #76, 2026-12-25, the user confirmed the hidden walking
+copies and songs only, and changed the performer player: she stays in the crowd as herself; M17a below.)
 
 | Step | Scope | Waits for | Size | Issue |
 | --- | --- | --- | --- | --- |
@@ -108,8 +109,10 @@ output, `tools/live_reference.mjs`). `LivePerformer` poses each costume with `Hu
 root (hips and head at the five fixed times of Otome Anthology within 0.01 cm of the browser's LiveStage). `LiveAudience`
 plays the show's crowd tracks, and `tools/make_live_audio.py` cuts each song's Ogg locally (Unity's decode 0 samples
 off the show's audio). The session gained views (V: the game's Arena and Stand cameras, whose drag stays put) and walking
-in the crowd (G). Recommended and not yet confirmed, as implemented: the walking copies of a song's performers hidden,
-a player who's one of them watching hidden, songs only in the picker, Start performance on the crowd's front block.
+in the crowd (G). The user's decisions on #76 (2026-12-25): the walking copies of a song's performers hidden (D8,
+as built); a player who's one of them stays in the crowd as herself while her recorded self performs, at The Buds'
+show (D9, changed from watching hidden; Hikari still hides her); songs only in the picker (D12); Start performance only
+on the crowd's front block.
 
 For a hasu-web-reader session: The Buds', 撫子祭's and Summer Light's `camera.json` (the On-air switcher) were
 never exported, and fes-20231228 / fes-20240131 say `camera: true` (fes-20240131 also `props: 1`) with no file in

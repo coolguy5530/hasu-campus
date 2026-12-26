@@ -1423,7 +1423,6 @@ namespace HasuCampus
                 Follow.distance = value.ViewDistance;
             }
         }
-        int IPerformanceHost.PlayerCharacter => PlayerCid;
         string IPerformanceHost.Outfit => playerCostume;
         void IPerformanceHost.Wear(string costume) { if (isActiveAndEnabled) StartCoroutine(Wear(costume)); }
 

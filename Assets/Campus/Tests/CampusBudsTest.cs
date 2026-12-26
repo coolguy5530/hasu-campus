@@ -155,7 +155,10 @@ public class CampusBudsTest : CampusPlayModeTest
             Assert.AreSame(buds, boot.Performances.Show);
             Assert.IsTrue(boot.Player.held);
             CollectionAssert.AreEquivalent(otome.Performers, boot.HiddenMembers, "the performers' walking copies hidden");
-            Assert.IsTrue(boot.Player.GetComponentsInChildren<Renderer>().All(r => r.forceRenderingOff), "Kaho performs: she watches hidden");
+            // (the user, 2026-12-25: she's Kaho, and stays in the crowd as herself while her recorded self sings)
+            Assert.AreEqual(1031, boot.PlayerCid, "playing as Kaho");
+            Assert.IsFalse(boot.Player.GetComponentsInChildren<Renderer>().Any(r => r.forceRenderingOff), "Kaho watches as herself, in the crowd");
+            Assert.IsFalse(boot.HiddenMembers.Contains(boot.PlayerCid) && boot.Slots.Any(x => x.data.cid == boot.PlayerCid), "she isn't one of the walking copies"); 
             if (boot.Crowd != null) Assert.IsTrue(boot.Crowd.PerformanceActive, "the crowd's hook");
 
             // The performers load (the clock waits), then the song plays from its start.
@@ -254,6 +257,11 @@ public class CampusBudsTest : CampusPlayModeTest
             for (int i = 0; i < 90; i++) { clock.seconds = 34 + i / 30f; yield return null; }
             Assert.AreEqual("Stand", boot.Performances.ViewName);
             Assert.Less(Vector3.Distance(cam.transform.position, buds.Cameras[1].position), 1e-3f, "the Stand camera");
+            // both Kahos: the recorded one on stage, and her, playing as Kaho, in the crowd in front of the Stand camera
+            Assert.IsTrue(kaho.Shown, "the recorded Kaho on stage");
+            Assert.IsFalse(boot.Player.GetComponentsInChildren<Renderer>().Any(r => r.forceRenderingOff), "Kaho in the crowd");
+            var seen = cam.WorldToViewportPoint(boot.Player.transform.position + Vector3.up * 1.4f);
+            Assert.IsTrue(seen.z > 0 && seen.x > 0 && seen.x < 1 && seen.y > 0 && seen.y < 1, $"Kaho in the crowd in view ({seen})");
             Shot(cam, "unity_buds_stand", 1280, 720, t => CheckPicture(t, "stand"));
             // a drag turns it, and it stays turned (the game's fixed camera keeps the angle)
             boot.Performances.MoveView(-20, 6, 0);
@@ -267,7 +275,7 @@ public class CampusBudsTest : CampusPlayModeTest
             Assert.IsTrue(boot.Performances.Walking);
             Assert.IsTrue(boot.Follow.enabled);
             Assert.IsFalse(boot.Player.held);
-            Assert.IsTrue(boot.Player.GetComponentsInChildren<Renderer>().All(r => r.forceRenderingOff), "a performer walks hidden");
+            Assert.IsFalse(boot.Player.GetComponentsInChildren<Renderer>().Any(r => r.forceRenderingOff), "she walks in the crowd as herself");
             boot.Follow.yaw = 180;
             boot.Follow.pitch = 6;
             CampusBootstrap.VirtualStick = new Vector2(0.4f, 1);
