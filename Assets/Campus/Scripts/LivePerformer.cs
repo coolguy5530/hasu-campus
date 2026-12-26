@@ -97,9 +97,24 @@ namespace HasuCampus
             face = FaceRig.Load(costume.id, model);
             if (face != null) ableBlink = (n, l) => face.AbleBlink(n) && face.AbleBlink(l);
             (subMove, subRotate) = HelperBones(costume.id, model);
-            PoseAvatar = twistDistribution ? Body.avatar : rebuilt = TwistKept(Body);
-            handler = new HumanPoseHandler(PoseAvatar, Body.transform);
-            handler.GetHumanPose(ref pose);
+            if (!twistDistribution)
+            {
+                // (an Avatar Unity won't rebuild leaves her on her own: the game's costumes keep 1, 0, 1, 0, which changes
+                // nothing where a recording's forearms and shins carry no roll, as the 1st hall's four)
+                try { rebuilt = TwistKept(Body); }
+                catch (Exception e) { Debug.LogWarning($"[campus] {model.name}: posed through her own Avatar, its twist distributed: {e.Message}"); }
+            }
+            PoseAvatar = rebuilt ? rebuilt : Body.avatar;
+            try
+            {
+                handler = new HumanPoseHandler(PoseAvatar, Body.transform);
+                handler.GetHumanPose(ref pose);
+            }
+            catch
+            {
+                if (rebuilt) Object.Destroy(rebuilt);
+                throw;
+            }
             foreach (var item in recording.Items(member.cid))
             {
                 if (item.bone is not HumanBodyBones b || !itemPrefabs.TryGetValue(item.item, out var prefab) || !prefab) continue;

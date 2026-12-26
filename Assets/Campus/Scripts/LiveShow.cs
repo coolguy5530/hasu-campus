@@ -149,7 +149,6 @@ namespace HasuCampus
             show.viewNames = cams.Select(c => c.name).ToArray();
             show.reach = reach;
             show.reachY = reachY;
-            string date = show.Date;
             foreach (var seg in rec.Songs) show.songs.Add(show.SongOf(seg));
             Debug.Log($"[campus] {title} ({liveId}, stage {show.Stage}): {show.songs.Count} songs ({string.Join(", ", show.songs.Select(s => $"{s.Title} {s.Performers.Length}"))}), " +
                       $"reach {show.reach} at y {show.reachY:F2}, cameras {string.Join(", ", cams.Select(c => c.name))}" +
@@ -179,8 +178,9 @@ namespace HasuCampus
             return songs.Count - 1;
         }
 
-        static string StageOf(LiveRecording rec) => rec.Stage?.Substring(rec.Stage.LastIndexOf('_') + 1);
-        static string DateOf(string id) => id.Length >= 12 ? $"{id.Substring(4, 4)}-{id.Substring(8, 2)}-{id.Substring(10, 2)}" : null;
+        /// <summary>A recording's stage as a place id ("19": index.json stage's number), and its date from its id.</summary>
+        internal static string StageOf(LiveRecording rec) => rec.Stage?.Substring(rec.Stage.LastIndexOf('_') + 1);
+        internal static string DateOf(string id) => id.Length >= 12 ? $"{id.Substring(4, 4)}-{id.Substring(8, 2)}-{id.Substring(10, 2)}" : null;
 
         static string Capitalize(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
 
@@ -196,6 +196,10 @@ namespace HasuCampus
             return c.rec;
         }
 
+        // (stageCameras.json, parsed once while it's unchanged: each load of a hall version reads it for five)
+        static JObject stageCameras;
+        static DateTime stageCamerasTime;
+
         /// <summary>The stage's Arena and Stand cameras from hasu-web-reader's stageCameras.json (its checkout, read-only).</summary>
         public static List<FixedCamera> ReadCameras(string stage)
         {
@@ -203,7 +207,13 @@ namespace HasuCampus
             var file = Path.Combine(HasuPaths.Checkout, "src", "live", "stageCameras.json");
             var id = stage?.Substring(stage.LastIndexOf('_') + 1);
             if (!File.Exists(file) || id == null) return list;
-            if (!(JObject.Parse(File.ReadAllText(file))[id] is JObject views)) return list;
+            var time = File.GetLastWriteTimeUtc(file);
+            if (stageCameras == null || stageCamerasTime != time)
+            {
+                stageCameras = JObject.Parse(File.ReadAllText(file));
+                stageCamerasTime = time;
+            }
+            if (!(stageCameras[id] is JObject views)) return list;
             foreach (var name in new[] { "arena", "stand" })
             {
                 var c = views[name];
@@ -221,7 +231,6 @@ namespace HasuCampus
         /// <summary>Whether a point (in its place) is in the venue: over the floor it starts from.</summary>
         public bool InReach(Vector3 p) => reach.Contains(new Vector2(p.x, p.z)) && Mathf.Abs(p.y - reachY) < 2;
         public Rect ReachArea => reach;
-        public float ReachY => reachY;
 
         // ------------------------------------------------------------------ the show
 
