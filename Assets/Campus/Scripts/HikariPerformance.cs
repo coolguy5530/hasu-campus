@@ -107,7 +107,7 @@ namespace HasuCampus
             var shot = HikariCamera.Sample(Seconds, field.HasCredits);
             float weight = InputWeight;
             shot.Apply(cam, transform, turn * weight, tilt * weight, zoom * weight);
-            dance?.Draw(Seconds);
+            dance?.Draw(Seconds, cam);
             field.Draw(Seconds);
         }
 
