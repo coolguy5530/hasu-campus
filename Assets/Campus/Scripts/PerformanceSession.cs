@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using static UnityEngine.Mathf;
 
@@ -12,7 +13,10 @@ namespace HasuCampus
     /// show's performers hidden on it, the crowd on if the show asks), the song's track is the clock, the show draws, and
     /// the audience may drag or scroll the view, which eases back onto the show's camera 1.5 s after they let go. The
     /// song's end, Leave, Esc or a failure give the walk back as it was: the camera's pose and lens, her, her outfit and
-    /// the members. Replay and Next song keep the walk locked.
+    /// the members. Replay and Next song keep the walk locked. A show with views (the game's Arena and Stand cameras)
+    /// cycles them with V; a walkable one lets the audience leave its camera and walk in the crowd with G (the follow
+    /// camera and her steps back, her shown unless she's one of the song's performers), and G again, or V, back to the
+    /// show's camera. Leaving puts her back where she stood when it started.
     /// </summary>
     public sealed class PerformanceSession : MonoBehaviour
     {
@@ -31,6 +35,13 @@ namespace HasuCampus
         public bool HasNextSong => Active && SongIndex + 1 < Show.Songs.Count;
         /// <summary>Replay and Next song are offered (the bar's buttons, R and N) where the show has more than one song.</summary>
         public bool OffersSongs => Active && Show.Songs.Count > 1;
+        /// <summary>The show's view picked (IPerformanceShow.Views) and its name, and whether there are several to cycle.</summary>
+        public int ViewIndex { get; private set; }
+        public string ViewName => Active && Show.Views != null && Show.Views.Count > 0 ? Show.Views[ViewIndex] : null;
+        public bool OffersViews => Active && Show.Views != null && Show.Views.Count > 1;
+        /// <summary>Whether the audience walks in the crowd now (the walk's camera and steps), and whether the show allows it.</summary>
+        public bool Walking { get; private set; }
+        public bool CanWalk => Active && Show.Walkable;
         public float Seconds { get; private set; }
         public float Duration { get; private set; }
         public string Error => Time.unscaledTime < errorUntil ? message : null;
@@ -44,7 +55,8 @@ namespace HasuCampus
         Camera cam;
         float preparingSince = -1;
         readonly List<Renderer> hidden = new List<Renderer>();
-        bool followEnabled, held, dragging, crowd;
+        bool followEnabled, held, dragging, crowd, walked, playerPerforms;
+        WalkPose pose;
         string outfit;
         Vector3 at;
         Quaternion rotation;
@@ -116,10 +128,13 @@ namespace HasuCampus
                 followEnabled = Host.FollowEnabled;
                 held = Host.Held;
                 outfit = Host.Outfit;
+                pose = Host.Pose;
                 track = show.OpenTrack(cam, show.Songs[song]);
                 Show = show;
                 Venue = venue;
                 SongIndex = song;
+                ViewIndex = 0;
+                Walking = walked = false;
                 Host.FollowEnabled = false;
                 Host.StandStill();
                 Host.Held = true;
@@ -138,6 +153,9 @@ namespace HasuCampus
             Host.ShowMembers();
             var members = Show.HiddenMembers(Song);
             if (members != null && members.Count > 0) Host.HideMembers(members);
+            // (she watches hidden if she's one of this song's performers, walking in the crowd too)
+            playerPerforms = members != null && members.Contains(Host.PlayerCharacter);
+            if (Walking) ShowPlayer(!playerPerforms);
             turn = tilt = zoom = 0;
             dragging = false;
             preparingSince = -1;
@@ -174,6 +192,51 @@ namespace HasuCampus
             if (Host.KeyDown(KeyCode.Escape)) Leave();
             else if (OffersSongs && Host.KeyDown(KeyCode.R)) Replay();
             else if (OffersSongs && Host.KeyDown(KeyCode.N)) NextSong();
+            else if (OffersViews && Host.KeyDown(KeyCode.V)) NextView();
+            else if (CanWalk && Host.KeyDown(KeyCode.G)) SetWalking(!Walking);
+        }
+
+        /// <summary>The show's next view (back to its camera if she was walking in the crowd).</summary>
+        public bool NextView()
+        {
+            if (!OffersViews) return false;
+            if (Walking) SetWalking(false);
+            ViewIndex = (ViewIndex + 1) % Show.Views.Count;
+            turn = tilt = zoom = 0;
+            dragging = false;
+            return true;
+        }
+
+        /// <summary>Walk in the crowd (the walk's follow camera and steps, her shown unless she performs), or back to the show's camera.</summary>
+        public bool SetWalking(bool on)
+        {
+            if (on && !CanWalk) return false;
+            if (!Active || on == Walking) return Active;
+            Walking = on;
+            turn = tilt = zoom = 0;
+            dragging = false;
+            if (on)
+            {
+                walked = true;
+                Host.FollowEnabled = true;
+                Host.Held = false;
+                ShowPlayer(!playerPerforms);
+            }
+            else
+            {
+                Host.StandStill();
+                Host.Held = true;
+                Host.FollowEnabled = false;
+                ShowPlayer(false);
+            }
+            return true;
+        }
+
+        // Her model shown or hidden (only what the session hid comes back).
+        void ShowPlayer(bool shown)
+        {
+            if (shown) ShowRenderers(hidden);
+            else if (hidden.Count == 0 && Host.Player) HideRenderers(Host.Player, hidden);
         }
 
         void LateUpdate()
@@ -191,6 +254,8 @@ namespace HasuCampus
             {
                 (Seconds, Duration) = track.Read();
                 if (Duration > 0 && Seconds >= Duration) { Leave(); return; }
+                // (walking in the crowd, the follow camera takes the drag and the wheel)
+                if (Walking) { View(); return; }
                 if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1)) dragging = !Host.PointerOnUi();
                 if (!Input.GetMouseButton(0) && !Input.GetMouseButton(1)) dragging = false;
                 if (dragging) MoveView(Input.GetAxis("Mouse X") * 4, -Input.GetAxis("Mouse Y") * 3, 0);
@@ -212,8 +277,8 @@ namespace HasuCampus
             lastInput = Seconds;
         }
 
-        // Keep the audience's adjustment while dragging, then ease back to the song.
-        float InputWeight => SmoothStep(1, 0, (Seconds - lastInput - 1.5f) / 1.5f);
+        // Keep the audience's adjustment while dragging, then ease back to the song (where the show's view does).
+        float InputWeight => Show != null && !Show.Limits.EaseBack ? 1 : SmoothStep(1, 0, (Seconds - lastInput - 1.5f) / 1.5f);
 
         // (a song that fails to come down is logged, not ended twice: the walk still comes back)
         static void EndSong(IPerformanceShow show)
@@ -225,7 +290,7 @@ namespace HasuCampus
         void View()
         {
             float weight = InputWeight;
-            Show.Draw(cam, Seconds, new ViewAdjust(turn * weight, tilt * weight, zoom * weight));
+            Show.Draw(cam, Seconds, new ViewAdjust(turn * weight, tilt * weight, zoom * weight, ViewIndex, Walking));
         }
 
         void Fail(IPerformanceShow show, Exception e)
@@ -246,6 +311,7 @@ namespace HasuCampus
             if (!Active) return;
             track.Dispose();
             track = null;
+            Walking = false;
             var show = Show;
             Show = null;
             Venue = null;
@@ -264,8 +330,11 @@ namespace HasuCampus
                 if (crowd) Host.SetCrowd(false);
                 Host.FollowEnabled = followEnabled;
                 Host.Held = held;
+                // (where she stood, if she walked in the crowd)
+                if (walked) Host.Pose = pose;
                 if (outfit != null && Host.Outfit != outfit) Host.Wear(outfit);
             }
+            walked = false;
             crowd = false;
             Seconds = Duration = 0;
         }

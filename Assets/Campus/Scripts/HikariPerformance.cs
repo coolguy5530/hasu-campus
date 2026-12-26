@@ -60,6 +60,9 @@ namespace HasuCampus
         IReadOnlyCollection<int> IPerformanceShow.HiddenMembers(PerformanceSong song) => Nobody;
         bool IPerformanceShow.Crowd => false;
         ViewLimits IPerformanceShow.Limits => new ViewLimits(42, -10, 24, -2, 6);
+        // (one camera, its cuts; no walking about: the field's visuals are the camera's)
+        IReadOnlyList<string> IPerformanceShow.Views => null;
+        bool IPerformanceShow.Walkable => false;
 
         IPerformanceTrack IPerformanceShow.OpenTrack(Camera camera, PerformanceSong song) => OpenTrack(camera);
 
