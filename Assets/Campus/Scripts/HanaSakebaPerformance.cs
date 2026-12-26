@@ -16,9 +16,8 @@ namespace HasuCampus
     {
         const string Name = "Hana Sakeba Yume Kakeru";
         static readonly PerformanceSong[] Song = { new PerformanceSong { Title = Name } };
-        static readonly int[] Nobody = Array.Empty<int>();
-        /// <summary>The camera keeps above the field (the stage's space: the deck is 1.26 m up).</summary>
-        const float Floor = 0.15f - FieldStage.DeckHeight;
+        /// <summary>How far above the deck or field under it the camera keeps (m), whatever the audience's tilt and zoom.</summary>
+        const float Clearance = 0.12f;
 
         public static string MusicPath => HasuPaths.PerformanceMedia("hanasakeba.ogg");
 
@@ -34,10 +33,12 @@ namespace HasuCampus
         public GameObject Yard { get; private set; }
         /// <summary>The campus's renderers hidden while the yard stands in for it, and the night's fog.</summary>
         readonly List<Renderer> campus = new List<Renderer>();
+        /// <summary>The Buds' crowd if the user had it on (drawn without renderers: switched off for the song).</summary>
+        CampusCrowd crowd;
         bool fog;
+        /// <summary>The yard's load under way (Preparing), and which song it's for: one left half-way isn't put up.</summary>
         Coroutine loading;
-        /// <summary>How many times the yard's set was loaded and not yet released (once a song).</summary>
-        int yardLoads;
+        int generation;
         internal PerformanceSession Session;
         public Func<Camera, IPerformanceTrack> OpenTrack = cam => new PerformanceAudio(cam, MusicPath);
         public bool Active => Session != null && ReferenceEquals(Session.Show, this);
@@ -68,10 +69,10 @@ namespace HasuCampus
 
         /// <summary>
         /// Load the school yard set and lay its track on the campus track: the yard's middle on the track's middle, its
-        /// gym (−z) the way the stage faces, at scale 1 as the story shows its sets. The campus's own renderers are
-        /// hidden while it stands (the field stage and the members kept), and the night's fog is off, as for the story's sets.
+        /// gym (−z) the way the stage faces, at scale 1 as the story shows its sets. Its bundles belong to the campus's
+        /// scene (BundleStore.LoadGroup's owner, as BudsShow's), so a load left half-way is accounted for when it goes.
         /// </summary>
-        IEnumerator LoadYard()
+        IEnumerator LoadYard(int forGeneration)
         {
             if (!BundleStore.Has(YardSet))
             {
@@ -80,39 +81,47 @@ namespace HasuCampus
                 yield break;
             }
             AssetBundle bundle = null;
-            yardLoads++;
-            yield return BundleStore.LoadGroup(YardSet, b => bundle = b);
+            yield return BundleStore.LoadGroup(YardSet, b => bundle = b, Stage.gameObject.scene);
+            if (forGeneration != generation) yield break;
+            try { PutUpYard(bundle); }
+            catch (Exception e) { Debug.LogWarning($"[campus] {YardSet}: {e.Message}. Hana Sakeba stays at night."); PutBackCampus(); }
+            finally { loading = null; }
+        }
+
+        /// <summary>
+        /// The yard in place, the campus's own renderers hidden while it stands (the field stage kept), the crowd off
+        /// and the night's fog off, as for the story's sets.
+        /// </summary>
+        void PutUpYard(AssetBundle bundle)
+        {
             var prefab = bundle == null ? null : bundle.LoadAsset<GameObject>(YardSet)
                 ?? bundle.GetAllAssetNames().Select(n => bundle.LoadAsset<GameObject>(n)).FirstOrDefault(g => g != null);
-            if (prefab == null)
-            {
-                Debug.LogWarning($"[campus] {YardSet} didn't load: Hana Sakeba stays at night.");
-                loading = null;
-                yield break;
-            }
+            if (prefab == null) throw new InvalidOperationException("didn't load");
             Yard = Instantiate(prefab, FieldStage.TrackCentre, Quaternion.LookRotation(-FieldStage.TrackForward));
             Yard.name = "Hana Sakeba yard";
             foreach (var c in Yard.GetComponentsInChildren<Camera>(true)) c.gameObject.SetActive(false);
             foreach (var l in Yard.GetComponentsInChildren<Light>(true)) l.enabled = false;
             foreach (var m in Yard.GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials))
-                if (m != null && !m.shader.isSupported) Debug.LogWarning($"[campus] {YardSet}: {m.name}'s {m.shader.name} isn't supported here");
+                if (m != null && m.shader != null && !m.shader.isSupported)
+                    Debug.LogWarning($"[campus] {YardSet}: {m.name}'s {m.shader.name} isn't supported here");
             campus.Clear();
             foreach (var r in Stage.gameObject.scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Renderer>()))
-                if (r.enabled && !r.transform.IsChildOf(Stage.transform) && !r.transform.IsChildOf(Yard.transform)
-                    && r.GetComponentInParent<CampusMember>() == null)
+                if (r.enabled && !r.transform.IsChildOf(Stage.transform) && !r.transform.IsChildOf(Yard.transform))
                 {
                     r.enabled = false;
                     campus.Add(r);
                 }
+            crowd = FindObjectOfType<CampusCrowd>();
+            if (crowd != null && crowd.gameObject.activeSelf) crowd.gameObject.SetActive(false);
+            else crowd = null;
             fog = RenderSettings.fog;
             RenderSettings.fog = false;
             Debug.Log($"[campus] Hana Sakeba's day: {YardSet} on the campus track, {campus.Count} campus renderers hidden");
-            loading = null;
         }
 
         void PutBackCampus()
         {
-            if (loading != null) StopCoroutine(loading);
+            generation++;
             loading = null;
             if (Yard != null)
             {
@@ -123,6 +132,8 @@ namespace HasuCampus
             foreach (var r in campus)
                 if (r != null) r.enabled = true;
             campus.Clear();
+            if (crowd != null) crowd.gameObject.SetActive(true);
+            crowd = null;
         }
 
         // ------------------------------------------------------------------ the show
@@ -130,8 +141,8 @@ namespace HasuCampus
         string IPerformanceShow.Title => Name;
         string IPerformanceShow.Subtitle => null;
         IReadOnlyList<PerformanceSong> IPerformanceShow.Songs => Song;
-        // (as Hikari: the living campus is only frozen while it plays)
-        IReadOnlyCollection<int> IPerformanceShow.HiddenMembers(PerformanceSong song) => Nobody;
+        // (all the walking members: the campus they stand on is hidden under the school yard, which doesn't match it)
+        IReadOnlyCollection<int> IPerformanceShow.HiddenMembers(PerformanceSong song) => CampusSchedule.Members;
         bool IPerformanceShow.Crowd => false;
         // (the clock waits for the school yard)
         bool IPerformanceShow.Preparing => loading != null;
@@ -146,12 +157,13 @@ namespace HasuCampus
         void IPerformanceShow.Begin(Camera camera, PerformanceSong song)
         {
             Cue(0);
-            loading = StartCoroutine(LoadYard());
+            loading = StartCoroutine(LoadYard(generation));
         }
 
         void IPerformanceShow.Draw(Camera camera, float seconds, ViewAdjust view)
         {
-            HanaSakebaCamera.Sample(seconds).Apply(camera, Stage.transform, view.Yaw, view.Pitch, view.Distance, Floor);
+            HanaSakebaCamera.Sample(seconds).Apply(camera, Stage.transform, view.Yaw, view.Pitch, view.Distance,
+                eye => Stage.FloorUnder(eye) + Clearance);
             Cue(seconds);
         }
 
@@ -161,13 +173,9 @@ namespace HasuCampus
             Stage.EndShow();
         }
 
-        // (the stage stays with the campus, FieldStage.Release freeing its bundles with the place; the yard's set goes now,
-        // the yard destroyed by End)
-        void IPerformanceShow.Unload()
-        {
-            PutBackCampus();
-            for (; yardLoads > 0; yardLoads--) BundleStore.Release(YardSet);
-        }
+        // (the stage stays with the campus, FieldStage.Release freeing its bundles with the place, and the yard's bundles
+        // go with the campus's scene)
+        void IPerformanceShow.Unload() => PutBackCampus();
 
         string IPerformanceShow.Describe(Exception error) =>
             error is FileNotFoundException ? "Music missing. Add Local/hanasakeba.ogg." : "Couldn’t play Hana Sakeba.";

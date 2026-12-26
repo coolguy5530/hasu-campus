@@ -33,7 +33,7 @@ namespace HasuCampus
         AnimationPlayableOutput output;
         AnimationClipPlayable open, close;
         BoxCollider barrier;
-        Collider[] platforms;
+        Collider[] platforms, floors;
         Material scenery, velvet;
         Texture2D colours, folds;
         Mesh stageMesh, screenMesh, padMesh;
@@ -89,6 +89,7 @@ namespace HasuCampus
             stageMesh = set.Build(scenery);
             Attach(gameObject, stageMesh);
             platforms = set.Platforms.ToArray();
+            floors = set.Platforms.Concat(set.Treads).ToArray();
             screen = new GameObject("Floral opening");
             screen.transform.SetParent(transform, false);
             screenMesh = set.Opening();
@@ -156,6 +157,20 @@ namespace HasuCampus
         }
 
         Set? walkSet;
+        (Set set, float progress)? shown;
+
+        /// <summary>
+        /// The height of the deck, runway, round end or stair under a point of the stage's space, or the field's where
+        /// there's none (a show's camera keeps above it, whatever the audience's drag).
+        /// </summary>
+        public float FloorUnder(Vector3 local)
+        {
+            var ray = new Ray(transform.TransformPoint(new Vector3(local.x, 20, local.z)), -transform.up);
+            float top = -DeckHeight;
+            foreach (var c in floors)
+                if (c.Raycast(ray, out var hit, 40)) top = Mathf.Max(top, transform.InverseTransformPoint(hit.point).y);
+            return top;
+        }
 
         /// <summary>The set a show last put up (Show), and whether the floral panel stands.</summary>
         public Set ShowSet { get; private set; }
@@ -173,11 +188,15 @@ namespace HasuCampus
                 Moving = false;
                 walkSet = Current;
             }
+            // (each frame of a show: only a change moves the rig)
+            progress = set == Set.Opening ? 0 : Mathf.Clamp01(progress);
+            if (shown == (set, progress)) return;
+            shown = (set, progress);
             // (the floral panel stands open before the curtain closes over it; the open clip's end is the curtain drawn back)
             var clip = set == Set.Closed ? close : open;
             float length = clip.GetAnimationClip().length;
             output.SetSourcePlayable(clip);
-            clip.SetTime(set == Set.Opening ? length : Mathf.Clamp01(progress) * length);
+            clip.SetTime(set == Set.Opening ? length : progress * length);
             graph.Evaluate(0);
             screen.SetActive(set != Set.Open);
             ShowSet = set;
@@ -189,6 +208,7 @@ namespace HasuCampus
             if (walkSet == null) return;
             Current = walkSet.Value;
             walkSet = null;
+            shown = null;
             var clip = Current == Set.Closed ? close : open;
             output.SetSourcePlayable(clip);
             clip.SetTime(clip.GetAnimationClip().length);

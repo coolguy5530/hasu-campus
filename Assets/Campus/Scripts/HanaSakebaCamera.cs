@@ -234,16 +234,11 @@ namespace HasuCampus
             new Take(K(851.601, 0, 1, 12, 0, 12, 14, 40), K(855.56, 0, 1, 12, 0, 12, 14, 40)),
         };
 
-        public static int Count => Shots.Length;
-
         /// <summary>The camera at this song time.</summary>
         public static MovieTakes.Shot Sample(float songSeconds)
         {
             float t = (float)(songSeconds + SongStart);
             return Shots[MovieTakes.Find(Shots, t)].Sample(t);
         }
-
-        /// <summary>The take playing at this song time (0 before the second cut).</summary>
-        public static int TakeAt(float songSeconds) => MovieTakes.Find(Shots, (float)(songSeconds + SongStart));
     }
 }

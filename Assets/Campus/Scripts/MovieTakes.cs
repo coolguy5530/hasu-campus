@@ -32,13 +32,17 @@ namespace HasuCampus
 
             public Vector3 Eye => target + Quaternion.Euler(pitch, yaw, roll) * Vector3.back * distance;
 
-            public void Apply(Camera cam, Transform stage, float pan, float tilt, float zoom, float floor = -10)
+            /// <summary>
+            /// The camera on this shot with the audience's pan, tilt and zoom; `floor` gives the lowest the eye may be at a
+            /// point of the stage's space (the deck or field under it), so no drag takes it inside the set.
+            /// </summary>
+            public void Apply(Camera cam, Transform stage, float pan, float tilt, float zoom, System.Func<Vector3, float> floor = null)
             {
                 float elevation = Clamp(pitch + tilt, -58, 90);
                 var angle = Quaternion.Euler(elevation, yaw + pan, roll);
                 float range = distance * Pow(1.08f, zoom);
                 var eye = target + angle * Vector3.back * range;
-                if (eye.y < floor) eye.y = floor;
+                if (floor != null) eye.y = Max(eye.y, floor(eye));
                 cam.transform.SetPositionAndRotation(stage.TransformPoint(eye), stage.rotation * angle);
                 // Keep a landscape shot's horizontal coverage on narrower windows.
                 float fit = Max(1, (16f / 9) / cam.aspect);

@@ -7,7 +7,6 @@ marks.json: {"size": [960, 540], "depth": 12, "frames": {"650.965": {"emblem": [
 "depth" is how far in front of the camera the key's target sits (a member, say); "guess" an optional starting key.
 """
 import json
-import math
 import sys
 
 import numpy as np
@@ -16,7 +15,6 @@ from scipy.optimize import least_squares
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 import wire  # noqa: E402
 
-S = 1.0
 POINTS = {
     "emblem": (0, 10.15, 1.04),
     "arch": (0, 8.95, 0.79),

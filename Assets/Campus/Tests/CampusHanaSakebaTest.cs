@@ -89,6 +89,14 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
         // Megumi, then up over the middle runway.
         yield return Watch(664.6, 36);
         Assert.Less(cam.transform.forward.y, -0.8f, "overhead above the runway");
+        // Feet on the middle runway, low: no drag takes the eye into the runway.
+        yield return Watch(703.8, 6);
+        show.MoveView(0, -30, 30);
+        for (int i = 0; i < 3; i++) yield return null;
+        var low = stage.transform.InverseTransformPoint(cam.transform.position);
+        Assert.GreaterOrEqual(low.y, stage.FloorUnder(low) + 0.1f, "above the runway");
+        Assert.AreEqual(0, stage.FloorUnder(new Vector3(0, 0, 10)), 0.01f, "the middle runway's deck");
+        Assert.AreEqual(field, stage.FloorUnder(new Vector3(5, 0, 10)), 0.01f, "the field beside it");
         // Kosuzu facing the field: the camera looks out at the gym.
         yield return Watch(705.7, 6);
         Assert.Greater(Vector3.Dot(cam.transform.forward, stage.transform.forward), 0.5f, "facing the field");

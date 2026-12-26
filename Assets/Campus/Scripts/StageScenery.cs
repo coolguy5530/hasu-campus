@@ -21,6 +21,8 @@ namespace HasuCampus
         readonly GameObject flowers;
         readonly StageMesh m = new StageMesh();
         public readonly List<Collider> Platforms = new List<Collider>();
+        /// <summary>The staircase's treads and landing (a show's camera keeps above them: FieldStage.FloorUnder).</summary>
+        public readonly List<Collider> Treads = new List<Collider>();
         public readonly Mesh Pad;
         public Texture2D Palette() => m.Palette();
 
@@ -140,14 +142,14 @@ namespace HasuCampus
                 var centre = new Vector3(0, (h - Height) / 2, z - Tread / 2);
                 m.Box(centre, new Vector3(width, Height + h, Tread), 0xca772d, Gold);
                 m.Panel(0, h - 0.03f, z + 0.004f, width, 0.03f, LightGold);
-                Solid(centre, new Vector3(width, Height + h, Tread));
+                Treads.Add(Solid(centre, new Vector3(width, Height + h, Tread)));
             }
             float top = Steps * Rise;
             float back = start - Tread * Steps;
             var landing = new Vector3(0, (top - Height) / 2, back - 0.6f);
             var size = new Vector3(10, top + Height, 1.2f);
             m.Box(landing, size, Wine, Gold);
-            Solid(landing, size);
+            Treads.Add(Solid(landing, size));
             for (int s = -1; s <= 1; s += 2)
             {
                 var a = new Vector3(6.89f * s, 0, start);

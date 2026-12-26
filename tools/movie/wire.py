@@ -23,7 +23,7 @@ def takes(path=CAMERA):
     """The takes as lists of keys (t, x, y, z, yaw, pitch, range, lens, bank)."""
     text = path.read_text(encoding="utf-8")
     out = []
-    for take in re.findall(r"new Take\((.*?)\),\n", text, re.S):
+    for take in re.findall(r"new Take\((.*?\))\),\n", text, re.S):
         keys = []
         for k in re.findall(r"K\(([^)]*)\)", take):
             v = [float(a.strip().rstrip("f")) for a in k.split(",")]
