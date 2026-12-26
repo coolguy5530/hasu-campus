@@ -507,7 +507,8 @@ namespace HasuCampus
             var views = viewWords != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (viewButton.style.display != views) viewButton.style.display = views;
             if (viewWords != null && viewLabel.text != viewWords) viewLabel.text = viewWords;
-            string walkWords = show.CanWalk ? (show.Walking ? "Back to the view  (G)" : "Walk in the crowd  (G)") : null;
+            // (among the campus's crowd where the show has it, else among the hall's own seats and figures)
+            string walkWords = show.CanWalk ? (show.Walking ? "Back to the view  (G)" : show.Show.Crowd ? "Walk in the crowd  (G)" : "Walk in the audience  (G)") : null;
             var walk = walkWords != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (walkButton.style.display != walk) walkButton.style.display = walk;
             if (walkWords != null && walkLabel.text != walkWords) walkLabel.text = walkWords;
