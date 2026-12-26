@@ -20,7 +20,7 @@ namespace HasuCampus
     /// order below). The rules are TeaRound's (borrowed: docs/data-not-from-the-dump.md). Space pours while held, A/D
     /// picks who to serve, Space serves; Esc goes back to the campus.
     /// </summary>
-    public sealed class TeaParty : MonoBehaviour
+    public sealed class TeaParty : CampusMinigame
     {
         public const string Slug = "104-ep13-part11";
         /// <summary>Its place's id (CampusPlaces), reached from the club room (CampusDoors).</summary>
@@ -50,7 +50,6 @@ namespace HasuCampus
         public IReadOnlyList<GameObject> InHand => held;
         public Func<KeyCode, bool> KeyHeld = Input.GetKey, KeyDown = Input.GetKeyDown;
 
-        CampusBootstrap boot;
         StoryScene scene;
         Camera cam;
         Light sun;
@@ -231,7 +230,9 @@ namespace HasuCampus
         }
 
         /// <summary>Start: her where Kaho pours, the story's camera, the HUD, a round.</summary>
-        public void Begin()
+        public override bool Running => Round != null;
+
+        public override void Begin()
         {
             cam = boot.Follow.GetComponent<Camera>();
             boot.Follow.enabled = false;
@@ -285,7 +286,7 @@ namespace HasuCampus
             bool blocked = menu || menuWas;
             menuWas = menu;
             if (blocked) return;
-            if (KeyDown(KeyCode.Escape)) { boot.LeaveTea(); return; }
+            if (KeyDown(KeyCode.Escape)) { boot.LeaveGame(); return; }
             if (Round.phase == TeaRound.Phase.Result)
             {
                 if (KeyDown(KeyCode.Space) || KeyDown(KeyCode.Return)) NewRound();
@@ -462,7 +463,7 @@ namespace HasuCampus
         }
 
         /// <summary>Done here (she's going back): her hand props, her motion, the camera as it was, the HUD.</summary>
-        public void Cleanup()
+        public override void Cleanup()
         {
             DropHeld();
             // (at once: the motions' bundles are let go right after)
