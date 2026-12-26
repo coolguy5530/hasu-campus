@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
+using Unity.Animations.SpringBones;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using static UnityEngine.Vector3;
@@ -17,6 +18,8 @@ namespace HasuCampus
         public const string Id = "council";
         /// <summary>The chairs' cushion top (CouncilInterior.SeatTop).</summary>
         public const float SeatTop = CouncilInterior.SeatTop;
+        /// <summary>The cushion's underside.</summary>
+        public const float SeatUnderside = CouncilInterior.SeatTop - CouncilInterior.Cushion;
         public static Vector3 Entry => CouncilInterior.Entry;
         public static bool ByDoor(Vector3 p) => CouncilInterior.ByDoor(p);
 
@@ -155,7 +158,25 @@ namespace HasuCampus
             member.PlaceAt(centre, yaw);
             var shift = Vector3.Scale(centre - hips.position, new Vector3(1, 0, 1));
             member.PlaceAt(centre + shift, yaw);
+            SeatHerSkirt(model, centre);
             Sachi = new CampusBootstrap.Slot { member = member, spot = centre, data = sachi };
+        }
+
+        /// <summary>
+        /// Her skirt's springs collide with her body only, as the game's do, and the game's chair has no seat, so its back
+        /// hung down through ours to 0.2 m (#79, the user's OK, 2026-12-25): one UTJ panel at the cushion's top, facing up,
+        /// for them. The skirt's own angle limits (5° to 20° a bone, applied after collisions) don't let it fold flat on
+        /// the seat, so it stops inside the cushion, and the back chains' tips just behind it.
+        /// </summary>
+        void SeatHerSkirt(GameObject model, Vector3 centre)
+        {
+            var panel = new GameObject("Seat for her skirt");
+            panel.transform.SetParent(transform, false);
+            panel.transform.SetPositionAndRotation(centre + up * CouncilInterior.SeatTop, Quaternion.LookRotation(up, forward));
+            var seat = panel.AddComponent<SpringPanelCollider>();
+            (seat.width, seat.height) = (CouncilInterior.SeatWidth, CouncilInterior.SeatDepth); // (its local x and y: room x and z)
+            foreach (var bone in model.GetComponentsInChildren<SpringBone>(true))
+                if (bone.name.Contains("Skirt")) bone.panelColliders = bone.panelColliders.Append(seat).ToArray();
         }
 
         Bounds Furnish(CouncilInterior shell, Dictionary<string, UnityEngine.Object> assets)
