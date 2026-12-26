@@ -232,6 +232,14 @@ needs about 1.0–1.1 times. Their fit error fell from 8.2, 10.2 and 10.2 px to 
 the real render's held-back median from 12.85 to 12.10 px. Shots 27 and 42
 need a tilt as well (height alone made them worse), and in 12, 17 and 31 the camera is too near the
 deck for the feet to tell; those wait for the deck rim, as in the opening shot.
+
+A frame-by-frame audit (2026-12-26) went through every dancer shot at every sixth frame and named every
+detector track again, with hand marks for 180 dancers the detector never found (big close-ups, backs,
+the overhead rings). The spot-checked names had been wrong in places, e.g. the Ceras close-up at 1:35
+named on Rurino, with Kaho behind her unnamed. Against the audited names, member-frames more than
+40 px off fell from 11% to 6% and missing members from 1.3% to 0.6%. Still open: close-ups marked by
+hand take the depth of the shot's other dancers (too small), and a member stays drawn through a shot
+the camera sweeps past her in.
 Hands and fingers (Rurino's reach at 1:23.75) are not fitted yet.
 
 ## M6 — A living campus (#5)
