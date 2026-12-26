@@ -208,10 +208,12 @@ the marks. Comparing floor and size depth for every named detection with both fe
 farther) and 39 (0.8) show the same kind of camera error and are next.
 
 `tools/hikari/camera_lift.py` measures that error from the named feet: at the depth her apparent size
-gives, each dancer's feet must reach the deck. Shots 10, 11 and the start of 18 had the eye 1.0–1.4 m
+gives, each dancer's feet must reach the deck. Shots 10, 11 and the start of 18 had the eye 0.9–1.2 m
 too high with the orientation right (height alone explains the feet within 2–4 cm), so their keys
-drop by that much and the horizon and gallery stay put. Their fit error fell from 8.2, 10.2 and 10.2 px
-to 4.8, 3.3 and 7.5 px, and the real render's held-back median from 12.85 to 12.11 px. Shots 27 and 42
+drop by that much and the horizon and gallery stay put. The fit had been hiding the error by zooming
+1.28–1.59 times and dropping the camera about 0.5 m, which moved the scenery too; with the keys down it
+needs about 1.0–1.1 times. Their fit error fell from 8.2, 10.2 and 10.2 px to 4.8, 3.3 and 7.5 px, and
+the real render's held-back median from 12.85 to 12.10 px. Shots 27 and 42
 need a tilt as well (height alone made them worse), and in 12, 17 and 31 the camera is too near the
 deck for the feet to tell; those wait for the deck rim, as in the opening shot.
 Hands and fingers (Rurino's reach at 1:23.75) are not fitted yet.
