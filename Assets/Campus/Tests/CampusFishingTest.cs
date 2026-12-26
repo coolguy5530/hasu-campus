@@ -63,7 +63,7 @@ public class CampusFishingTest : CampusPlayModeTest
         FishParty.FixedSeed = 2512;
         bestWas = PlayerPrefs.HasKey(BestKey) ? PlayerPrefs.GetInt(BestKey) : (int?)null;
         PlayerPrefs.DeleteKey(BestKey);
-        MinigameHud.ForgetTips(FishParty.TipWait, FishParty.TipLine);
+        ForgetTips(FishParty.TipWait, FishParty.TipLine);
         new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
         boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
         boot.spawnMembers = false;

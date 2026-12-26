@@ -71,7 +71,7 @@ public class CampusTeaTest : CampusPlayModeTest
         TeaParty.FixedSeed = 2412;
         bestWas = PlayerPrefs.HasKey(BestKey) ? PlayerPrefs.GetInt(BestKey) : (int?)null;
         PlayerPrefs.DeleteKey(BestKey);
-        MinigameHud.ForgetTips(TeaParty.TipBand, TeaParty.TipNumbers, TeaParty.TipFade);
+        ForgetTips(TeaParty.TipBand, TeaParty.TipNumbers, TeaParty.TipFade);
         new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
         boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
         boot.spawnMembers = false;

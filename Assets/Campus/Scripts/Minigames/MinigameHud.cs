@@ -24,12 +24,20 @@ namespace HasuCampus
         const string TipKey = "campus.tip.";
 
         protected readonly VisualElement layer, play;
+        readonly VisualElement corner;
         readonly VisualElement scorePill, combo, clockPill, clockIcon, leave, flash, flashWord, callout, hintRow, hint, tip, result, rows, buttons, rank;
         readonly HudText scoreLabel, scoreText, counter, clockText, flashPoints, flashCause, calloutText, tipText, rankLetter, resultLabel, resultScore, record;
         readonly Digits scoreDigits, comboDigits;
         readonly List<VisualElement> pulsing = new List<VisualElement>();
         float flashAt = -99, calloutUntil, tipUntil;
         string hintShown;
+        /// <summary>Tips waiting for the one showing to go (a second within its time comes after it).</summary>
+        readonly Queue<string> tipsWaiting = new Queue<string>();
+        /// <summary>The tips seen, as far as this run knows (PlayerPrefs read once each).</summary>
+        static readonly HashSet<string> tipsSeen = new HashSet<string>();
+
+        /// <summary>What the result's buttons and [Esc] Leave do when clicked (the keys do the same: the game reads them).</summary>
+        public System.Action Again, Back;
 
         /// <summary>The prompt as words (key caps in brackets: "Hold [Space] Reel in"), or null; for the tests.</summary>
         public string HintText { get; private set; }
@@ -71,7 +79,7 @@ namespace HasuCampus
             combo.style.marginLeft = 30;
             comboDigits = new Digits("combo", 66);
             combo.Add(comboDigits);
-            var comboWord = Image("ui_sc2_ingame_combo", 33);
+            var comboWord = Sprite("ui_sc2_ingame_combo") != null ? Image("ui_sc2_ingame_combo", 33) : Text("COMBO", 27, Teal, heavy: true);
             comboWord.style.marginLeft = 9;
             comboWord.style.marginBottom = 6;
             combo.Add(comboWord);
@@ -85,7 +93,7 @@ namespace HasuCampus
             play.Add(counter);
 
             // the clock, top right (the cool-time pill's icon), and the way out under it
-            var right = Box(play);
+            var right = corner = Box(play);
             right.style.right = 36;
             right.style.top = 33;
             right.style.alignItems = Align.FlexEnd;
@@ -99,7 +107,8 @@ namespace HasuCampus
             clockPill.Add(clockText);
             clockPill.style.display = DisplayStyle.None;
             right.Add(clockPill);
-            leave = new VisualElement { pickingMode = PickingMode.Ignore };
+            leave = new VisualElement();
+            leave.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); Back?.Invoke(); });
             leave.style.flexDirection = FlexDirection.Row;
             leave.style.alignItems = Align.Center;
             leave.style.marginTop = 15;
@@ -124,6 +133,13 @@ namespace HasuCampus
             var calloutRow = Centred(play, 210);
             callout = Image("bubble", 120);
             callout.style.justifyContent = Justify.Center;
+            if (Sprite("bubble") == null)
+            {
+                // (without Local/hud: a blue pill in its place)
+                callout.style.width = 343;
+                callout.style.backgroundColor = Blue;
+                Radius(callout, 50);
+            }
             calloutText = Text("", 66, Blue, heavy: true);
             calloutText.style.marginBottom = 12; // (over its tail)
             callout.Add(calloutText);
@@ -147,7 +163,8 @@ namespace HasuCampus
             result = Full(new VisualElement { pickingMode = PickingMode.Ignore });
             result.style.backgroundColor = new Color(0, 0, 0, 0.43f);
             var title = Centred(result, 96);
-            foreach (char ch in "RESULT")
+            if (Sprite("Fx_ResultGradeLiveClear_R") == null) title.Add(Text("RESULT", 96, Pink, heavy: true));
+            else foreach (char ch in "RESULT")
             {
                 var l = Image($"Fx_ResultGradeLiveClear_{ch}", 105);
                 l.style.marginLeft = l.style.marginRight = -4;
@@ -200,6 +217,9 @@ namespace HasuCampus
             foreach (var (key, word) in new[] { ("Space", "Again"), ("Esc", "Back") })
             {
                 var b = Pill(Color.white, Rule, 90);
+                b.pickingMode = PickingMode.Position;
+                bool again = key == "Space";
+                b.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); (again ? Again : Back)?.Invoke(); });
                 b.style.minWidth = 300;
                 b.style.paddingLeft = 27;
                 b.style.marginLeft = b.style.marginRight = 22;
@@ -213,6 +233,9 @@ namespace HasuCampus
             result.style.display = DisplayStyle.None;
             layer.Add(result);
         }
+
+        /// <summary>A game's own pill top right, in the clock's place over [Esc] Leave (the boxes' lives).</summary>
+        protected void InCorner(VisualElement e) => corner.Insert(0, e);
 
         static VisualElement Across()
         {
@@ -316,8 +339,11 @@ namespace HasuCampus
         public void Hint(params Part[] parts)
         {
             string text = parts.Length == 0 ? null : string.Join(" ", parts.Select(p => p.key != null ? $"[{p.key}]" : p.words ?? ""));
-            if (text == hintShown) return;
-            hintShown = HintText = text;
+            // (a key that starts or stops pulsing is a change too)
+            string shown = text == null ? null : text + string.Concat(parts.Select(p => p.pulse ? "~" : "."));
+            if (shown == hintShown) return;
+            hintShown = shown;
+            HintText = text;
             Show(hint, text != null);
             pulsing.Clear();
             if (text == null) { hint.Clear(); return; }
@@ -329,7 +355,8 @@ namespace HasuCampus
         public void Judge(string hantei, int points, string cause = null)
         {
             flashWord.Clear();
-            flashWord.Add(Image($"ui_sc2_ingame_hantei_{hantei}", 117));
+            string sprite = $"ui_sc2_ingame_hantei_{hantei}";
+            flashWord.Add(Sprite(sprite) != null ? Image(sprite, 117) : Text(hantei.ToUpperInvariant(), 90, Pink, heavy: true));
             Flashed(hantei.ToUpperInvariant(), points, cause);
         }
 
@@ -365,18 +392,31 @@ namespace HasuCampus
         /// <summary>A tip shown once ever (remembered in PlayerPrefs under its id), at the moment it's wanted.</summary>
         public void Tip(string id, string text)
         {
-            if (PlayerPrefs.GetInt(TipKey + id, 0) == 1) return;
+            if (!tipsSeen.Add(id) || PlayerPrefs.GetInt(TipKey + id, 0) == 1) return;
             PlayerPrefs.SetInt(TipKey + id, 1);
             PlayerPrefs.Save();
+            if (Time.time < tipUntil) tipsWaiting.Enqueue(text);
+            else ShowTip(text);
+        }
+
+        void ShowTip(string text)
+        {
             Set(tipText, text);
             Show(tip, true);
             tipUntil = Time.time + TipTime;
         }
 
+        /// <summary>A tip's PlayerPrefs key (the tests keep the user's own as it was).</summary>
+        public static string TipPref(string id) => TipKey + id;
+
         /// <summary>Every tip shown again (the tests' clips, which show them).</summary>
         public static void ForgetTips(params string[] ids)
         {
-            foreach (var id in ids) PlayerPrefs.DeleteKey(TipKey + id);
+            foreach (var id in ids)
+            {
+                PlayerPrefs.DeleteKey(TipKey + id);
+                tipsSeen.Remove(id);
+            }
         }
 
         /// <summary>Each frame: the judgement popping in and fading, the callout and tip timing out, a pulsing key cap.</summary>
@@ -391,7 +431,11 @@ namespace HasuCampus
             }
             Show(flash, t < FlashTime);
             if (Time.time >= calloutUntil) Show(callout, false);
-            if (Time.time >= tipUntil) Show(tip, false);
+            if (Time.time >= tipUntil)
+            {
+                if (tipsWaiting.Count > 0) ShowTip(tipsWaiting.Dequeue());
+                else Show(tip, false);
+            }
             float s = 1 + 0.14f * Mathf.Abs(Mathf.Sin(Time.time * Mathf.PI * 3));
             foreach (var e in pulsing) e.style.scale = new Scale(new Vector3(s, s, 1));
         }
@@ -442,7 +486,9 @@ namespace HasuCampus
                 r.style.height = 72;
                 r.style.borderBottomWidth = 1.5f;
                 r.style.borderBottomColor = Rule;
-                r.Add(line.hantei != null ? Image($"ui_sc2_ingame_hantei_{line.hantei}", 48) : (VisualElement)Text(line.label, 33, heavy: true, ink: Lilac));
+                string sprite = line.hantei != null ? $"ui_sc2_ingame_hantei_{line.hantei}" : null;
+                r.Add(sprite != null && Sprite(sprite) != null ? Image(sprite, 48)
+                    : (VisualElement)Text(line.label ?? line.hantei.ToUpperInvariant(), 33, heavy: true, ink: Lilac));
                 r.Add(Text(line.value, 45, ink: Grey));
                 rows.Add(r);
             }

@@ -102,7 +102,7 @@ namespace HasuCampus
         {
             TakeCamera(true, CameraPitch, CameraDistance, LakePlace.Horizon);
             boot.Follow.yaw = StartYaw;
-            hud = new RaftHud(boot.Hud);
+            hud = new RaftHud(boot.Hud) { Again = NewRound, Back = () => boot.LeaveGame() };
             boot.Player.held = true;
             boot.Player.wantSpeed = 0;
             boot.Player.Stand();

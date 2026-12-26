@@ -76,8 +76,11 @@ namespace HasuCampus
                 ShowResult(RaftRules.Rank(r.time, true), "TIME", Stopwatch(r.time), best, newBest,
                     Row.Of("CAPSIZED", Number(r.capsizes)), Row.Of("BRANCH", r.snapped ? "Snapped" : $"{Mathf.CeilToInt(r.branch)}%"));
             else
-                ShowResult(null, "TIME", Stopwatch(r.time), "TIME UP", Orange,
-                    Row.Of("LEFT", $"{Mathf.Max(0, r.Left):F0} m"), Row.Of("CAPSIZED", Number(r.capsizes)));
+            {
+                var lines = new System.Collections.Generic.List<Row> { Row.Of("LEFT", $"{Mathf.Max(0, r.Left):F0} m"), Row.Of("CAPSIZED", Number(r.capsizes)) };
+                if (best != null) lines.Add(Row.Of("BEST", best));
+                ShowResult(null, "TIME", Stopwatch(r.time), "TIME UP", Orange, lines.ToArray());
+            }
         }
 
         protected override void HideOwn() => Show(bars, false);

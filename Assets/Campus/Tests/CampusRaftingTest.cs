@@ -55,7 +55,7 @@ public class CampusRaftingTest : CampusPlayModeTest
         Time.captureFramerate = 30;
         bestWas = PlayerPrefs.HasKey(BestKey) ? PlayerPrefs.GetInt(BestKey) : (int?)null;
         PlayerPrefs.DeleteKey(BestKey);
-        MinigameHud.ForgetTips(RaftParty.TipSides, RaftParty.TipBranch);
+        ForgetTips(RaftParty.TipSides, RaftParty.TipBranch);
         new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
         boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
         boot.spawnMembers = false;

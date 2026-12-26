@@ -199,7 +199,7 @@ namespace HasuCampus
         public override void Begin()
         {
             TakeCamera(true, CameraPitch, CameraDistance, Color.black);
-            hud = new BoxHud(boot.Hud);
+            hud = new BoxHud(boot.Hud) { Again = NewRound, Back = () => boot.LeaveGame() };
             boot.Player.held = true;
             boot.Player.wantSpeed = 0;
             boot.Player.Stand();

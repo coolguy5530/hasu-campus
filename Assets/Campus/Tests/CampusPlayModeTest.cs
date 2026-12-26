@@ -40,6 +40,19 @@ public abstract class CampusPlayModeTest
     /// shaders need the Metal cache warm), or null; the teardown lets it go.
     /// </summary>
     RenderTexture panelTexture;
+    /// <summary>The user's own tip flags, as they were before a test forgot them (restored at teardown).</summary>
+    readonly System.Collections.Generic.Dictionary<string, int?> tipsWere = new System.Collections.Generic.Dictionary<string, int?>();
+
+    /// <summary>The minigame's tips shown again for the test's clip; the user's own flags come back at teardown.</summary>
+    protected void ForgetTips(params string[] ids)
+    {
+        foreach (var id in ids)
+        {
+            string key = MinigameHud.TipPref(id);
+            if (!tipsWere.ContainsKey(id)) tipsWere[id] = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key) : (int?)null;
+        }
+        MinigameHud.ForgetTips(ids);
+    }
 
     protected RenderTexture HudShots(CampusBootstrap boot)
     {
@@ -80,6 +93,13 @@ public abstract class CampusPlayModeTest
         // CampusBootstrap.OnDestroy unloads its place and destroys the members.
         for (int i = 0; i < 5; i++) yield return null;
         if (panelTexture != null) { panelTexture.Release(); Object.Destroy(panelTexture); panelTexture = null; }
+        foreach (var kv in tipsWere)
+        {
+            if (kv.Value is int v) PlayerPrefs.SetInt(MinigameHud.TipPref(kv.Key), v);
+            else PlayerPrefs.DeleteKey(MinigameHud.TipPref(kv.Key));
+        }
+        if (tipsWere.Count > 0) PlayerPrefs.Save();
+        tipsWere.Clear();
         yield return TearDownMore();
     }
 }

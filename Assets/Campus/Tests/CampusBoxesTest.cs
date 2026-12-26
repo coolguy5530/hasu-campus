@@ -68,7 +68,7 @@ public class CampusBoxesTest : CampusPlayModeTest
         BoxParty.FixedSeed = 1225;
         bestWas = PlayerPrefs.HasKey(BestKey) ? PlayerPrefs.GetInt(BestKey) : (int?)null;
         PlayerPrefs.DeleteKey(BestKey);
-        MinigameHud.ForgetTips(BoxParty.TipCentre);
+        ForgetTips(BoxParty.TipCentre);
         new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
         boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
         boot.spawnMembers = false;

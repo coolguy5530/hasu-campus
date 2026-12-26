@@ -49,6 +49,26 @@ namespace HasuCampus
             return Textures[name] = t;
         }
 
+        static Dictionary<string, (int left, int bottom, int right, int top)> borders;
+
+        /// <summary>
+        /// A sprite's nine-slice border in pixels, from Local/hud/borders.json (tools/make_hud_assets.py: the Sprite's
+        /// m_Border, left, bottom, right, top); the key cap's as 5.1.0 has it (28, 40, 28, 28 of 60 × 72) without it.
+        /// </summary>
+        static (int left, int bottom, int right, int top) Border(string name)
+        {
+            if (borders == null)
+            {
+                borders = new Dictionary<string, (int, int, int, int)>();
+                var path = Path.Combine(Application.dataPath, "..", "Local", "hud", "borders.json");
+                if (File.Exists(path))
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(path),
+                                 @"""([^""]+)"":\s*\[\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\s*\]"))
+                        borders[m.Groups[1].Value] = (int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value), int.Parse(m.Groups[4].Value), int.Parse(m.Groups[5].Value));
+            }
+            return borders.TryGetValue(name, out var b) ? b : (28, 40, 28, 28);
+        }
+
         /// <summary>FOT-RODIN Pro B and EB, the rhythm game's face (Poppins Medium without them).</summary>
         public static FontDefinition Rodin => rodin ??= FontDefinition.FromSDFFont(StoryFont.LoadUiFace("FOT-RODINPRO-B"));
         public static FontDefinition RodinHeavy => rodinHeavy ??= FontDefinition.FromSDFFont(StoryFont.LoadUiFace("FOT-RODINPRO-EB"));
@@ -168,10 +188,12 @@ namespace HasuCampus
             if (t != null)
             {
                 cap.style.backgroundImage = new StyleBackground(t);
-                // (its nine-slice border, Local/hud/borders.json: left 28, bottom 40, right 28, top 28 of its 60 × 72 px,
-                // scaled with the cap)
-                cap.style.unitySliceLeft = cap.style.unitySliceRight = cap.style.unitySliceTop = 28;
-                cap.style.unitySliceBottom = 40;
+                // (its nine-slice border, scaled with the cap)
+                var b = Border("ui_sukusute_btn_02_blue");
+                cap.style.unitySliceLeft = b.left;
+                cap.style.unitySliceBottom = b.bottom;
+                cap.style.unitySliceRight = b.right;
+                cap.style.unitySliceTop = b.top;
                 float k = height / t.height;
                 cap.style.unitySliceScale = k;
             }
@@ -235,6 +257,8 @@ namespace HasuCampus
                 {
                     string name = ch == ',' ? $"ui_sc2_ingame_num_{kind}_10" : char.IsDigit(ch) ? $"ui_sc2_ingame_num_{kind}_{ch}" : null;
                     if (name == null) continue;
+                    // (without Local/hud: the number in Rodin, in the digits' colour)
+                    if (Sprite(name) == null) { Add(Text(ch.ToString(), height * 0.9f, kind == "combo" ? Teal : Pink, heavy: true)); continue; }
                     var d = Image(name, ch == ',' ? height * 0.9f : height);
                     d.style.marginLeft = -height * 0.06f;
                     Add(d);
@@ -261,7 +285,16 @@ namespace HasuCampus
                 generateVisualContent += Draw;
             }
 
-            public void Changed() => MarkDirtyRepaint();
+            (float, float, float, float, float, float, float, Color?, Color?) drawn;
+
+            /// <summary>Drawn again if anything moved since it was last.</summary>
+            public void Changed()
+            {
+                var now = (zoneCentre, zoneWidth, bandCentre, bandWidth, fill, fadeAbove, marker, fillColour, cap);
+                if (now.Equals(drawn)) return;
+                drawn = now;
+                MarkDirtyRepaint();
+            }
 
             void Draw(MeshGenerationContext ctx)
             {

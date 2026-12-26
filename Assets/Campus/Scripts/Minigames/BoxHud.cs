@@ -30,12 +30,9 @@ namespace HasuCampus
             row.Add(next);
 
             // the lives, where the other games have their clock
-            var lives = Box(play);
-            lives.style.right = 36;
-            lives.style.top = 33;
             pips = Pill(new Color(0, 0, 0, 0.3f), Cyan, 75);
             pips.style.paddingLeft = pips.style.paddingRight = 27;
-            lives.Add(pips);
+            InCorner(pips);
 
             bars = Box(play);
             bars.style.right = 60;

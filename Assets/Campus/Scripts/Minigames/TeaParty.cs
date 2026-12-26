@@ -191,7 +191,7 @@ namespace HasuCampus
         public override void Begin()
         {
             TakeCamera(false, 0, 0, Color.black);
-            hud = new TeaHud(boot.Hud);
+            hud = new TeaHud(boot.Hud) { Again = NewRound, Back = () => boot.LeaveGame() };
             boot.Player.held = true;
             boot.Player.wantSpeed = 0;
             // (she came in walking: standing now, or her walk's loop would leave her metres off)
@@ -352,7 +352,7 @@ namespace HasuCampus
             var g = r.lastGrade.Value;
             if (g == TeaRules.Grade.Perfect) hud.Judge("perfect", r.lastPoints);
             else if (g == TeaRules.Grade.Good) hud.Judge("good", r.lastPoints);
-            else hud.Judge("miss", 0, g == TeaRules.Grade.Miss ? $"{Mathf.Abs(r.lastOff):F0} ml {(r.lastOff > 0 ? "over" : "short")}" :
+            else hud.Judge("miss", 0, g == TeaRules.Grade.Miss ? $"{Mathf.CeilToInt(Mathf.Abs(r.lastOff))} ml {(r.lastOff > 0 ? "over" : "short")}" :
                 g == TeaRules.Grade.Spilled ? "Spilled" : g == TeaRules.Grade.Late ? "Too slow" : "Wrong guest");
             if (streaming) { Swap(teapot); streaming = false; }
             CampusSound.Stop(this, pouring, PourFadeOut);
