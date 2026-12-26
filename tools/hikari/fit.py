@@ -106,6 +106,10 @@ R = T(np.repeat(rot, 8, axis=0))
 E = T(np.repeat(eye + advance[:, None] * rot[:, :, 2], 8, axis=0))[:, None, :]
 F = T(np.repeat(foc, 8))[:, None, None]
 scale = T(np.tile(ratio, N))[:, None, None]
+# The calibration's head is Kaho's, scaled by height; the others' eyes sit a
+# little lower on their own heads in Unity (median over the rendered frames).
+head = th.zeros((N * 8, 15, 3))
+head[:, :3, 1] = T(np.tile([0, -0.006, -0.002, -0.010, -0.011, -0.026, -0.017, -0.009], N))[:, None]
 step = th.ones((N - 1, 1, 1))
 step[np.array(bounds[1:-1]) - 1] = 0
 second = step[1:] * step[:-1]
@@ -177,7 +181,7 @@ def forward(V):
     h = 0.079 - z[:, 13:, 1].min(1).values
     xyz = placement(V)
     P = th.stack([xyz[:, 0], h * scale[:, 0, 0], xyz[:, 1]], 1)
-    joints = moving(z * scale, Y + V[:, 24:25]) + P[:, None, :]
+    joints = moving(z * scale, Y + V[:, 24:25]) + P[:, None, :] + head
     adjust = camera_offset().repeat_interleave(8, dim=0)[:, None, :]
     lens = E + adjust[:, :, :2].bmm(R[:, :, :2].transpose(1, 2))
     lens = th.cat([lens[..., :1], lens[..., 1:2].clamp_min(0.12), lens[..., 2:]], -1)
