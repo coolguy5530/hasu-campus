@@ -84,11 +84,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--song", required=True)
     s = song(parser.parse_args().song)
-    raw, data = track(s)
+    raw, data, lengths = track(s)
     if (s.work / "measured-track.bin").read_bytes() != raw:
         raise ValueError("The measured poses belong to a different track. Rerun the Unity measurement.")
     updated = refine(s, data, bones(s))
     temp = s.work / "refined.bin"
-    temp.write_bytes(b"HSD2" + updated.astype("<f4").tobytes())
+    tail = b"" if lengths is None else lengths.astype("<f4").tobytes()
+    temp.write_bytes(raw[:4] + updated.astype("<f4").tobytes() + tail)
     temp.replace(s.destination)
     print("wrote", s.destination)
