@@ -272,7 +272,14 @@ public class CampusCouncilTest : CampusPlayModeTest
         Assert.IsNotNull(visitor.member.Face);
         // Her story costume's hair and skirt are UTJ SpringBone (#75): let them settle at its 30 Hz first.
         Assert.AreEqual(96, visitor.member.SpringBoneCount);
+        var side = new GameObject("Council side camera").AddComponent<Camera>(); // (enabled: the recorder takes what it draws)
+        side.fieldOfView = 43;
+        side.transform.position = visitor.spot + new Vector3(1.4f, 0.9f, 0.3f);
+        side.transform.LookAt(visitor.spot + Vector3.up * 0.75f);
+        var settle = ClipRecorder.Begin("sachi-side", side); // (for the PR: her skirt and hair settle on entry)
         for (int i = 0; i < 60; i++) yield return null;
+        settle.End();
+        Object.Destroy(side.gameObject);
         var rig = visitor.member.Animator;
         Vector3 Bone(HumanBodyBones bone) => rig.GetBoneTransform(bone).position;
         var hips = Bone(HumanBodyBones.Hips);
