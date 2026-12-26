@@ -38,11 +38,11 @@ namespace HasuCampus
         /// <summary>Every venue of a place (it's being unloaded).</summary>
         public void RemovePlace(string place) => venues.RemoveAll(v => v.Place == place);
 
-        /// <summary>The venue in reach of a point in a place, or null.</summary>
+        /// <summary>The venue in reach of a point in a place (with a show that has songs), or null.</summary>
         public Venue At(string place, Vector3 at)
         {
             foreach (var v in venues)
-                if (v.Place == place && v.Alive && v.Shows.Count > 0 && v.InReach(at)) return v;
+                if (v.Place == place && v.Alive && v.Shows.Exists(s => s.Songs.Count > 0) && v.InReach(at)) return v;
             return null;
         }
 

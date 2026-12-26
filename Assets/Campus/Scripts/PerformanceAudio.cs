@@ -22,8 +22,11 @@ namespace HasuCampus
     /// </summary>
     public sealed class PerformanceAudio : IPerformanceTrack
     {
-        /// <summary>Files larger than this are streamed unless asked otherwise (Hikari's 4:48 Ogg is 3.9 MB).</summary>
-        public const long StreamAbove = 32 << 20;
+        /// <summary>
+        /// Files larger than this are streamed unless asked otherwise: about 8 minutes of Ogg at 128 kbit/s, 90 MB as
+        /// 16-bit stereo PCM (Hikari's 4:48 Ogg is 3.9 MB, decoded whole).
+        /// </summary>
+        public const long StreamAbove = 8 << 20;
 
         UnityWebRequest request;
         readonly Camera camera;

@@ -578,6 +578,9 @@ namespace HasuCampus
             Menu.Show("Season / Date", items, Hud.DateFontDef);
         }
 
+        /// <summary>Something has the walk now (loading, moving, a show, a talk, a list open, the tea): E does nothing.</summary>
+        bool Taken => Busy || state != State.Ready || Player == null || Talking != null || (Menu != null && Menu.Open) || Tea != null;
+
         /// <summary>What E, or the HUD's prompt button, does where she is.</summary>
         public enum Act { None, Talk, Curtain, IntoRoom, Exit, Wardrobe, Perform }
 
@@ -587,7 +590,7 @@ namespace HasuCampus
         /// curtain, a door into a hall or room, the way back, her wardrobe in her own room.
         /// </summary>
         public Act Here =>
-            Busy || state != State.Ready || Player == null || Talking != null || (Menu != null && Menu.Open) || Tea != null ? Act.None :
+            Taken ? Act.None :
             Near != null && Near.member != null ? Act.Talk :
             Performances != null && Performances.VenueHere != null ? Act.Perform :
             AtStage ? Act.Curtain :
@@ -1335,15 +1338,7 @@ namespace HasuCampus
         /// <summary>The members hidden for a show (character ids): their walking copies, and any built while it plays.</summary>
         public IReadOnlyCollection<int> HiddenMembers => hiddenMembers;
 
-        void HideMember(CampusMember m)
-        {
-            foreach (var r in m.GetComponentsInChildren<Renderer>(true))
-            {
-                if (r.forceRenderingOff) continue;
-                r.forceRenderingOff = true;
-                hiddenRenderers.Add(r);
-            }
-        }
+        void HideMember(CampusMember m) => PerformanceSession.HideRenderers(m.transform, hiddenRenderers);
 
         Camera IPerformanceHost.Camera => Follow != null ? Follow.GetComponent<Camera>() : null;
         bool IPerformanceHost.FollowEnabled
@@ -1359,8 +1354,8 @@ namespace HasuCampus
         void IPerformanceHost.StandStill() { if (Player != null) Player.StandStill(); }
         Transform IPerformanceHost.Player => Player != null ? Player.transform : null;
         string IPerformanceHost.Place => Place;
-        bool IPerformanceHost.Blocked => Busy || state != State.Ready || Player == null || Talking != null || Tea != null
-            || (Menu != null && Menu.Open) || (Hud != null && (Hud.MenuOpen || Hud.MapOpen));
+        // (Here's guard, and the HUD's character menu or whole map, as Interact refuses)
+        bool IPerformanceHost.Blocked => Taken || (Hud != null && (Hud.MenuOpen || Hud.MapOpen));
         bool IPerformanceHost.PointerOnUi() => Hud != null && Hud.PointerOnUi();
         bool IPerformanceHost.KeyDown(KeyCode key) => KeyDown(key);
         string IPerformanceHost.Outfit => playerCostume;
@@ -1374,8 +1369,7 @@ namespace HasuCampus
 
         void IPerformanceHost.ShowMembers()
         {
-            foreach (var r in hiddenRenderers) if (r != null) r.forceRenderingOff = false;
-            hiddenRenderers.Clear();
+            PerformanceSession.ShowRenderers(hiddenRenderers);
             hiddenMembers.Clear();
         }
 

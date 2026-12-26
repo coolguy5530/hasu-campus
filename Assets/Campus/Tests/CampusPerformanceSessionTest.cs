@@ -45,7 +45,7 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         public readonly List<Track> tracks = new List<Track>();
         public readonly List<PerformanceSong> begun = new List<PerformanceSong>();
         public int ended, unloaded;
-        public bool failBegin;
+        public bool failBegin, failEnd;
         public float drawnAt = -1;
         public ViewAdjust view;
         public Vector3 centre = new Vector3(0, 0, 20);
@@ -81,7 +81,11 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
             camera.transform.LookAt(centre + Vector3.up * 1.2f);
         }
 
-        public void End() => ended++;
+        public void End()
+        {
+            ended++;
+            if (failEnd) throw new InvalidOperationException("the set wouldn't come down");
+        }
         public void Unload() => unloaded++;
         public string Describe(Exception error) => "Fake failed: " + error.Message;
     }
@@ -328,6 +332,17 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         Assert.IsNull(session.VenueHere, "destroyed stage");
         session.Venues.RemovePlace("38");
         Assert.IsEmpty(session.Venues.All);
+
+        // A show without songs (yet) is no show: no venue of only such shows, and the picker leaves it out.
+        var empty = new Show() { Title = "Not loaded" };
+        session.Venues.Add("fake", "38", "Fake venue", p => true, null, empty);
+        Assert.IsNull(session.VenueHere, "a venue whose shows have no songs");
+        session.Venues.Add("fake", "38", "Fake venue", p => true, null, empty, single);
+        host.picker = null;
+        Assert.IsTrue(session.Interact());
+        Assert.IsNull(host.picker, "only one show with songs: it starts");
+        Assert.AreSame(single, session.Show);
+        session.Leave();
     }
 
     [UnityTest, Timeout(60000)]
@@ -356,6 +371,7 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         show.open = _ => throw new FileNotFoundException("no song.ogg");
         Assert.IsFalse(session.Interact());
         Assert.AreEqual("Fake failed: no song.ogg", session.Error);
+        Assert.AreSame(show, session.FailedShow);
         Assert.IsEmpty(host.calls);
         Assert.IsEmpty(host.crowd);
         AssertWalkBack("missing file");
@@ -398,6 +414,19 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         Assert.IsFalse(session.NextSong());
         AssertWalkBack("failed Next song");
         Assert.AreEqual(1, two.unloaded);
+
+        // A song that throws coming down is logged and ended once; Next song goes on, Leave still gives the walk back.
+        two.open = _ => new Track();
+        two.failEnd = true;
+        Assert.IsTrue(session.Interact());
+        host.picker[0].pick();
+        int ended = two.ended;
+        Assert.IsTrue(session.NextSong());
+        Assert.AreEqual(ended + 1, two.ended);
+        Assert.AreEqual(1, session.SongIndex);
+        session.Leave();
+        Assert.AreEqual(ended + 2, two.ended, "each song ended once");
+        AssertWalkBack("End throwing");
     }
 
     static string SilentWave(string name, int seconds)

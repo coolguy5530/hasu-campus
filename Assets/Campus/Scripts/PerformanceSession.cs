@@ -34,6 +34,8 @@ namespace HasuCampus
         public float Seconds { get; private set; }
         public float Duration { get; private set; }
         public string Error => Time.unscaledTime < errorUntil ? message : null;
+        /// <summary>The show the error is about.</summary>
+        public IPerformanceShow FailedShow { get; private set; }
 
         IPerformanceTrack track;
         Camera cam;
@@ -54,10 +56,11 @@ namespace HasuCampus
         {
             var venue = VenueHere;
             if (venue == null) return false;
-            if (venue.Shows.Count > 1)
+            var shows = venue.Shows.FindAll(s => s.Songs.Count > 0);
+            if (shows.Count > 1)
             {
                 var items = new List<CampusMenu.Item>();
-                foreach (var show in venue.Shows)
+                foreach (var show in shows)
                 {
                     var s = show;
                     items.Add(new CampusMenu.Item { label = s.Title, sub = s.Subtitle, pick = () => PickShow(venue, s) });
@@ -65,7 +68,7 @@ namespace HasuCampus
                 Host.ShowPicker(venue.Name, items);
                 return true;
             }
-            return PickShow(venue, venue.Shows[0]);
+            return PickShow(venue, shows[0]);
         }
 
         bool PickShow(PerformanceVenues.Venue venue, IPerformanceShow show)
@@ -98,15 +101,17 @@ namespace HasuCampus
         {
             if (Active || Host == null) return false;
             errorUntil = 0;
-            cam = Host.Camera;
-            at = cam.transform.position;
-            rotation = cam.transform.rotation;
-            walkLens = cam.fieldOfView;
-            followEnabled = Host.FollowEnabled;
-            held = Host.Held;
-            outfit = Host.Outfit;
+            FailedShow = null;
             try
             {
+                cam = Host.Camera;
+                if (!cam) throw new InvalidOperationException("The walk has no camera");
+                at = cam.transform.position;
+                rotation = cam.transform.rotation;
+                walkLens = cam.fieldOfView;
+                followEnabled = Host.FollowEnabled;
+                held = Host.Held;
+                outfit = Host.Outfit;
                 track = show.OpenTrack(cam, show.Songs[song]);
                 Show = show;
                 Venue = venue;
@@ -114,13 +119,7 @@ namespace HasuCampus
                 Host.FollowEnabled = false;
                 Host.StandStill();
                 Host.Held = true;
-                if (Host.Player)
-                    foreach (var r in Host.Player.GetComponentsInChildren<Renderer>(true))
-                    {
-                        if (r.forceRenderingOff) continue;
-                        r.forceRenderingOff = true;
-                        hidden.Add(r);
-                    }
+                if (Host.Player) HideRenderers(Host.Player, hidden);
                 crowd = show.Crowd;
                 if (crowd) Host.SetCrowd(true);
                 StartSong();
@@ -156,7 +155,7 @@ namespace HasuCampus
                 track.Dispose();
                 track = next;
                 Seconds = Duration = 0;
-                show.End();
+                EndSong(show);
                 SongIndex = song;
                 StartSong();
                 return true;
@@ -203,6 +202,13 @@ namespace HasuCampus
         // Keep the audience's adjustment while dragging, then ease back to the song.
         float InputWeight => SmoothStep(1, 0, (Seconds - lastInput - 1.5f) / 1.5f);
 
+        // (a song that fails to come down is logged, not ended twice: the walk still comes back)
+        static void EndSong(IPerformanceShow show)
+        {
+            try { show.End(); }
+            catch (Exception e) { Debug.LogWarning("[campus] ending the song: " + e); }
+        }
+
         void View()
         {
             float weight = InputWeight;
@@ -217,6 +223,7 @@ namespace HasuCampus
             try { words = show?.Describe(e); }
             catch (Exception d) { Debug.LogWarning("[campus] " + d); }
             message = words ?? "Couldn’t play the performance.";
+            FailedShow = show;
             errorUntil = Time.unscaledTime + 4;
         }
 
@@ -229,12 +236,10 @@ namespace HasuCampus
             var show = Show;
             Show = null;
             Venue = null;
-            try { show.End(); }
-            catch (Exception e) { Debug.LogWarning("[campus] ending the song: " + e); }
+            EndSong(show);
             try { show.Unload(); }
             catch (Exception e) { Debug.LogWarning("[campus] unloading the show: " + e); }
-            foreach (var r in hidden) if (r) r.forceRenderingOff = false;
-            hidden.Clear();
+            ShowRenderers(hidden);
             if (cam)
             {
                 cam.transform.SetPositionAndRotation(at, rotation);
@@ -253,5 +258,23 @@ namespace HasuCampus
         }
 
         void OnDisable() => Leave();
+
+        /// <summary>Hide what's drawn under a model, noting what this hid (not what was hidden already).</summary>
+        public static void HideRenderers(Transform model, List<Renderer> hid)
+        {
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.forceRenderingOff) continue;
+                r.forceRenderingOff = true;
+                hid.Add(r);
+            }
+        }
+
+        /// <summary>Show again what HideRenderers hid (those still there).</summary>
+        public static void ShowRenderers(List<Renderer> hid)
+        {
+            foreach (var r in hid) if (r) r.forceRenderingOff = false;
+            hid.Clear();
+        }
     }
 }

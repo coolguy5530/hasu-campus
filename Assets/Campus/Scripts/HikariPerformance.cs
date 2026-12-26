@@ -24,7 +24,7 @@ namespace HasuCampus
         public bool Active => Session != null && ReferenceEquals(Session.Show, this);
         public float Seconds => Active ? Session.Seconds : 0;
         public float Duration => Active ? Session.Duration : 0;
-        public string Error => Session != null ? Session.Error : null;
+        public string Error => Session != null && ReferenceEquals(Session.FailedShow, this) ? Session.Error : null;
 
         HikariField field;
 

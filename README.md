@@ -131,7 +131,7 @@ the members, after the show has taken down its song and unloaded what it loaded 
 A show (`IPerformanceShow`) brings its songs, its camera and what it draws. Where a venue has several shows or a show
 several songs, the walk's menu picks first; such a show's bar gets **Replay** (R) and **Next song** (N). The bar's
 title, subtitle and note chip ("No song lighting in the data") are the song's. `PerformanceAudio` plays a segment of a
-file (from a start, for a length) and streams files over 32 MB (a whole concert's recording) instead of decoding them
+file (from a start, for a length) and streams files over 8 MB (a concert's recording) instead of decoding them
 whole. Hikari has one song, no performers and no crowd, so it starts at once and looks as it did.
 
 ## What's in it (2026-12-22)
