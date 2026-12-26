@@ -167,6 +167,71 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
         }
     }
 
+    // The eleven series 3033 outfits in tools/movie/song.py's cast order (KZGSTCRMHIE).
+    static readonly string[] Outfits = {
+        "3033103110", "3033102111", "3033104104", "3033103211", "3033102210", "3033104203",
+        "3033103310", "3033102310", "3033104303", "3033105103", "3033105204"
+    };
+
+    /// <summary>
+    /// Each member's size for the offline dance fit (tools/movie/stage.py), as tools/hikari/place.py's SPANS: her
+    /// avatar's humanScale, eye to ankle in the rest pose (legs straight: at zero muscles the knees bend), and eye to hip
+    /// and shoulder to hip with every muscle at zero. With HANASAKEBA_SPANS=1 it writes them to
+    /// Local/hanasakeba-fit/spans.txt.
+    /// </summary>
+    [UnityTest, Timeout(300000)]
+    public IEnumerator MemberSpans()
+    {
+        LogAssert.ignoreFailingMessages = true; // Missing scripts in the game bundles.
+        var lines = new System.Collections.Generic.List<string>();
+        foreach (string outfit in Outfits)
+        {
+            string group = "3d_costume_" + outfit;
+            AssetBundle bundle = null;
+            yield return BundleStore.LoadGroup(group, b => bundle = b);
+            Assert.IsNotNull(bundle, $"{group}: run uv run tools/make_manifest.py");
+            var prefab = System.Linq.Enumerable.First(
+                System.Linq.Enumerable.Select(bundle.GetAllAssetNames(), n => bundle.LoadAsset<GameObject>(n)), g => g);
+            var instance = UnityEngine.Object.Instantiate(prefab);
+            var animators = instance.GetComponentsInChildren<Animator>(true);
+            foreach (var a in animators) { a.fireEvents = false; a.enabled = false; }
+            var body = System.Linq.Enumerable.First(animators, a => a.avatar && a.avatar.isHuman);
+            Vector3 Mid(HumanBodyBones l, HumanBodyBones r) =>
+                (body.GetBoneTransform(l).position + body.GetBoneTransform(r).position) / 2;
+            float eyeAnkle = Vector3.Distance(Mid(HumanBodyBones.LeftEye, HumanBodyBones.RightEye),
+                Mid(HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot));
+            using (var handler = new HumanPoseHandler(body.avatar, body.transform))
+            {
+                var pose = new HumanPose();
+                handler.GetHumanPose(ref pose);
+                pose.bodyRotation = Quaternion.identity;
+                pose.bodyPosition = Vector3.up;
+                Array.Clear(pose.muscles, 0, pose.muscles.Length);
+                handler.SetHumanPose(ref pose);
+            }
+            var eyes = Mid(HumanBodyBones.LeftEye, HumanBodyBones.RightEye);
+            var hips = Mid(HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg);
+            var shoulders = Mid(HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm);
+            float eyeHip = Vector3.Distance(eyes, hips);
+            float shoulderHip = Vector3.Distance(shoulders, hips);
+            Assert.That(body.humanScale, Is.InRange(0.75f, 1.1f), outfit);
+            Assert.That(eyeAnkle, Is.InRange(0.9f, 1.7f), outfit);
+            Assert.That(eyeHip / eyeAnkle, Is.InRange(0.35f, 0.55f), outfit);
+            lines.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:F5} {2:F3} {3:F3} {4:F3}",
+                outfit, body.humanScale, eyeAnkle, eyeHip, shoulderHip));
+            UnityEngine.Object.Destroy(instance);
+            yield return null;
+            BundleStore.Release(group);
+        }
+        Debug.Log("CAMPUS member spans\n" + string.Join("\n", lines));
+        if (Environment.GetEnvironmentVariable("HANASAKEBA_SPANS") == "1")
+        {
+            string work = System.IO.Path.GetFullPath(System.IO.Path.Combine("Local", "hanasakeba-fit"));
+            System.IO.Directory.CreateDirectory(work);
+            System.IO.File.WriteAllLines(System.IO.Path.Combine(work, "spans.txt"), lines);
+        }
+    }
+
     /// <summary>Every film frame of the song, drawn for comparing with the movie (HANASAKEBA_FILM=1).</summary>
     [UnityTest, Timeout(7200000)]
     public IEnumerator FilmFrames()
