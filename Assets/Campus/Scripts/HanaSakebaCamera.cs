@@ -12,10 +12,13 @@ namespace HasuCampus
     /// </summary>
     public static class HanaSakebaCamera
     {
-        /// <summary>The song's first sample in the film (s): where the clip M14 was modelled on starts.</summary>
-        public const double SongStart = 649.506;
-        /// <summary>The song's length (s): the clip's.</summary>
-        public const float Length = 205.0f;
+        /// <summary>
+        /// The song's first sample in the film (s): the supplied Ogg (the fandom wiki's, 204.693 s) against the movie's
+        /// stereo track, 25 six-second windows at 8 kHz all at 650.82001 (r 0.94 to 0.99), with no edit between.
+        /// </summary>
+        public const double SongStart = 650.820;
+        /// <summary>The song's length (s): the supplied Ogg's.</summary>
+        public const float Length = 204.693f;
 
         /// <summary>The curtain in the film: closing over the floral panel, then drawn back from the staircase.</summary>
         public const double CloseFrom = 764.98, CloseTo = 765.45, OpenFrom = 766.0, OpenTo = 767.85;

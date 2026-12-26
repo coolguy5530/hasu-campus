@@ -82,7 +82,7 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
         float Range() => Vector3.Distance(cam.transform.position, At(0, 3, 0));
 
         // Over the crowd, the whole set.
-        yield return Watch(649.6, 40);
+        yield return Watch(650.84, 4);
         Assert.Greater(Range(), 25, "the opening view from the crowd");
         Assert.Greater(cam.transform.position.y, At(0, field, 0).y, "above the field");
         Shot(cam, "hanasakeba_crowd", 1280, 720);
@@ -131,6 +131,36 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
         Assert.IsNull(show.Yard, "the school yard gone with the song");
         Assert.AreEqual(walkSet, stage.Current, "the walk's set back");
         Assert.AreEqual(walkSet == FieldStage.Set.Opening, stage.PanelShown);
+    }
+
+    /// <summary>The supplied song, if it's here: it loads, its clock runs, and it's as long as the film's song.</summary>
+    [UnityTest, Timeout(60000)]
+    public IEnumerator SongFile()
+    {
+        string path = HanaSakebaPerformance.MusicPath;
+        if (!System.IO.File.Exists(path))
+        {
+            Assert.Ignore($"No {path}: the song is the user's local file");
+            yield break;
+        }
+        var cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
+        using (var music = new PerformanceAudio(cam, path))
+        {
+            var sample = music.Read();
+            while (sample.length == 0)
+            {
+                yield return null;
+                sample = music.Read();
+            }
+            cam.GetComponent<AudioSource>().mute = true;
+            Assert.AreEqual(HanaSakebaCamera.Length, sample.length, 0.05f, "the film's song");
+            while (sample.position < 0.25f)
+            {
+                yield return null;
+                sample = music.Read();
+            }
+            Debug.Log($"CAMPUS hanasakeba.ogg {sample.position:F3}/{sample.length:F3}s");
+        }
     }
 
     /// <summary>Every film frame of the song, drawn for comparing with the movie (HANASAKEBA_FILM=1).</summary>
