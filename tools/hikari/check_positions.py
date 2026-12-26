@@ -6,7 +6,7 @@ face seen from the front over the member's own, place.EYES) against Unity's (ren
 over the eyes' world spacing across the camera, so a turned head doesn't count), as the median
 ratio and the share more than 25% off. Extra: member-frames Unity draws in the picture where the film
 has no name of hers within 6 frames (the audit's step; a curated shot's marks hold for the shot) and
-no detected person within 40 px of her eyes. Lists the worst stretches."""
+no detected person within 40 px of her eyes, if she stands at least 100 px tall. Lists the worst stretches."""
 import sys
 import numpy as np
 from blocking import N, bounds, cast, rot
@@ -61,7 +61,9 @@ def errors(path):
     drawn = np.linalg.norm(b[:, :, 1, 3:5] - b[:, :, 2, 3:5], axis=-1)
     width = np.linalg.norm(across, axis=-1)
     size = np.where(vis & (width > 0.3 * EYES), scale * width / np.maximum(drawn, 1e-3), np.nan)
-    shown = vis & (eye[..., 0] > 0) & (eye[..., 0] < 768) & (eye[..., 1] > 0) & (eye[..., 1] < 432) & ~present
+    # Far dancers (under 100 px eye to ankle) are often missed by the detector, so they don't count.
+    tall = np.linalg.norm(eye - b[:, :, 13:15, 3:5].mean(2), axis=-1) >= 100
+    shown = vis & tall & (eye[..., 0] > 0) & (eye[..., 0] < 768) & (eye[..., 1] > 0) & (eye[..., 1] < 432) & ~present
     extra = np.zeros((N, 8), bool)
     for n, j in zip(*np.nonzero(shown)):
         extra[n, j] = not len(heads[n]) or np.hypot(*(heads[n] - eye[n, j]).T).min() > 40

@@ -211,6 +211,9 @@ def camera_basis():
     return shots, start, idx.astype(int), mix
 
 
+REACH = 0.36
+
+
 def contacts(pos, muscles):
     """Fixed marks separated by alternating swing phases, in stage meters.
 
@@ -267,6 +270,13 @@ def contacts(pos, muscles):
                     foot[a : b + 1] = foot[a] + (to - foot[a]) * u * u * (3 - 2 * u)
                     foot[a : b + 1, 2] = height * np.sin(np.pi * u[:, 0]) ** 2
                     foot[b:] = to
+            # No foot further than a stride from the hips: when she travels faster
+            # than the steps (a depth that jumps, a dash), the leg would bend to
+            # the floor to reach a planted ankle. The foot slides along instead.
+            for side in range(2):
+                off = feet[l:r, j, side, :2] - track[:, :2]
+                far = np.linalg.norm(off, axis=1, keepdims=True)
+                feet[l:r, j, side, :2] = track[:, :2] + off * np.minimum(1, REACH * ratio[j] / np.maximum(far, 1e-6))
     return feet.reshape(N, 8, 8)
 
 
