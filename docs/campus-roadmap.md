@@ -102,7 +102,9 @@ the crowd; concerts without song lighting play with the venue's materials and a 
 and not yet confirmed: the hall picker lists every concert in the hall and reloads its version; walking copies of
 the performers hidden during a show; a player who's a performer watches hidden; missing audio refuses to start;
 songs only in the picker at first; our own beam cylinders. (On #76, 2026-12-25, the user confirmed the hidden walking
-copies and songs only, and changed the performer player: she stays in the crowd as herself; M17a below.)
+copies and songs only, and changed the performer player: she stays in the crowd as herself; M17a below. On #85, 2026-12-25,
+the user confirmed the hall picker listing every concert and reloading its version (D7), and, corrected, the 1st hall's
+own audience figures left standing still with no crowd tracks (D10); M17d below.)
 
 | Step | Scope | Waits for | Size | Issue |
 | --- | --- | --- | --- | --- |
