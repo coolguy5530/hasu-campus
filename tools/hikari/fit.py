@@ -100,7 +100,7 @@ init = T(motion).reshape(-1, 22)
 X = T(root[:, :, :2]).reshape(-1, 2)
 Y = T(np.deg2rad(root[:, :, 2])).reshape(-1, 1)
 R = T(np.repeat(rot, 8, axis=0))
-E = T(np.repeat(eye + advance[:, None] * rot[:, :, 2], 8, axis=0))[:, None, :]
+E = T(np.repeat(place.camera(advance), 8, axis=0))[:, None, :]
 F = T(np.repeat(foc, 8))[:, None, None]
 scale = T(np.tile(ratio, N))[:, None, None]
 step = th.ones((N - 1, 1, 1))

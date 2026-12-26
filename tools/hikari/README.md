@@ -30,7 +30,8 @@ uv run --python 3.14 tools/hikari/reconstruct.py /path/to/movie.mkv \
 # The 1080p stills the tracks read their hair colors from.
 mkdir -p Local/hd && ffmpeg -ss 4206.241 -i /path/to/movie.mkv -an -sn -frames:v 2772 \
   -fps_mode passthrough -q:v 3 -start_number 0 Local/hd/%04d.jpg
-# Optional: a second, top-down pose pass on the 1080p frames (local ViTPose+ checkpoint).
+# A second, top-down pose pass on the 1080p frames (local ViTPose+ checkpoint). The name
+# anchors in labels.py were checked against its head points, so the tracks need it.
 uv run --with torch --with transformers python -B tools/hikari/landmarks.py /path/to/movie.mkv --device mps
 (cd tools/hikari && uv run --with numpy --with scipy --with opencv-python python -B tracks.py \
   && uv run --with numpy --with scipy --with opencv-python python -B labels.py)

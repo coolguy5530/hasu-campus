@@ -233,9 +233,11 @@ def apply(track):
     for m, a in zip("SKR", [25, 0, -25]):
         yaw[:, cast.index(m)] = a
     phase = [1.1, 0.6, 0, -0.55, -1.2]
+    # The camera yaw wraps from 0 to 360 inside the shot; playback lerps yaw.
+    lens = np.rad2deg(np.unwrap(np.deg2rad(cam[SHOT, 6]))) + 180
     for m in FRONT:
         side, turn = TURNS[m]
-        yaw[:, cast.index(m)] = cam[SHOT, 6] + 180 - side * path(turn)[:, 0]
+        yaw[:, cast.index(m)] = lens - side * path(turn)[:, 0]
     pos, adjust = formation(yaw)
     rows[:, :, :2] = pos
     # All eight are marked here. Kaho stays visible behind Ginko even where

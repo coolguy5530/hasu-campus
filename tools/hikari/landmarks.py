@@ -1,7 +1,8 @@
 """Second, top-down pass over each actor in the original movie frames.
 
-The local ViTPose+ checkpoint is optional. Its outputs are indexed by the
-same detector boxes used for assignment, so swapping methods cannot swap IDs.
+It needs a local ViTPose+ checkpoint. Its outputs are indexed by the same
+detector boxes used for assignment, so swapping methods cannot swap IDs.
+The name anchors in labels.py were checked against these head points.
 """
 import argparse
 import subprocess

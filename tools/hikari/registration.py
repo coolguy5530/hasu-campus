@@ -119,10 +119,14 @@ def subjects():
     detected, cost = observe()
     pick, _ = identities()
     named = keypoints(pick)
+    # Overhead and close-up stretches that observe() leaves out stay out.
+    skipped = np.zeros(N, bool)
+    skipped[:310] = skipped[2378:2455] = skipped[2527:2584] = True
     for shot in ANCHORS:
         lo, hi = bounds[shot : shot + 2]
-        detected[lo:hi] = named[lo:hi]
-        cost[lo:hi] = np.where(pick[lo:hi] >= 0, 0.2, 10.0)
+        f = np.arange(lo, hi)[~skipped[lo:hi]]
+        detected[f] = named[f]
+        cost[f] = np.where(pick[f] >= 0, 0.2, 10.0)
     focus = np.zeros((N, 8))
     anchors = np.zeros((N, 8, 2))
     for shot, guides in GUIDES.items():

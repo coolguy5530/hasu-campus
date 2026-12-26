@@ -19,8 +19,11 @@ OVERHEAD = {1, 37, 40}
 YAWS = np.arange(0, 360, 15)
 
 
-def camera():
-    return eye + dolly()[:, None] * rot[:, :, 2]
+def camera(advance=None):
+    """Camera eyes after the forward shift, kept 0.12 m above the deck as in HikariDance."""
+    E = eye + (dolly() if advance is None else advance)[:, None] * rot[:, :, 2]
+    E[:, 1] = np.maximum(E[:, 1], 0.12)
+    return E
 
 
 def ray(n, uv, E):
@@ -161,14 +164,16 @@ def apply(root, active):
         named = (pick[lo:hi] >= 0).any(0)
         samples = {}
         for j in np.flatnonzero(named):
-            got = [(i, *sample(k[n, j], n, j, E, s in OVERHEAD)) for i, n in enumerate(frames)
-                   if pick[n, j] >= 0 and sample(k[n, j], n, j, E, s in OVERHEAD)]
+            got = [(i, *r) for i, n in enumerate(frames)
+                   if pick[n, j] >= 0 and (r := sample(k[n, j], n, j, E, s in OVERHEAD))]
             if got:
                 samples[j] = got
         if samples and s not in OVERHEAD:
             ahead = rot[lo:hi, [0, 2], 2]
             num = den = 0.0
             for j, got in samples.items():
+                if not active[lo, j]:
+                    continue
                 for i, xz, w, _ in got:
                     num += w * (root[lo + i, j, :2] - xz) @ ahead[i]
                     den += w * ahead[i] @ ahead[i]
@@ -194,15 +199,15 @@ def apply(root, active):
                     if seen.mean() > 0.5 and not unnamed_near(pick, lo, uv, seen):
                         active[lo:hi, j] = 0
                 continue
-            active[lo:hi, j] = 1
             depth = np.full(hi - lo, np.nan)
             if j in samples:
                 a = np.array([(i, *xz) for i, xz, _, _ in samples[j]])
                 w = np.array([w for _, _, w, _ in samples[j]])
                 for i, _, _, d in samples[j]:
                     depth[i] = d
-                # Drop samples far from the shot's median mark.
-                ok = np.linalg.norm(a[:, 1:] - np.median(a[:, 1:], 0), axis=1) < 1.2
+                # Drop samples far from the shot's median mark (keep the nearest if all are).
+                gap = np.linalg.norm(a[:, 1:] - np.median(a[:, 1:], 0), axis=1)
+                ok = (gap < 1.2) | (gap == gap.min())
                 a, w = a[ok], w[ok]
                 grid = np.zeros((hi - lo, 2))
                 mass = np.zeros(hi - lo)
@@ -215,6 +220,11 @@ def apply(root, active):
                 path = np.stack([np.interp(idx, idx[has], g[has, c] / m[has]) for c in range(2)], 1)
                 r = np.linalg.norm(path, axis=1, keepdims=True)
                 root[lo:hi, j, :2] = path * np.minimum(1, 3.8 / np.maximum(r, 1e-6))
+            elif not active[lo, j]:
+                # Named, but never measurable and absent from the blocking:
+                # there is no mark to show her at.
+                continue
+            active[lo:hi, j] = 1
             if s in OVERHEAD:
                 continue
             costs = np.array([facing_cost(k[n, j], n, j, None if np.isnan(depth[i]) else depth[i])

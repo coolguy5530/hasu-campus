@@ -5,6 +5,7 @@ track, and tracks never cross a cut.
 """
 
 import json
+from functools import lru_cache
 
 import cv2
 import numpy as np
@@ -14,15 +15,15 @@ from blocking import bounds
 from paths import local, work
 
 
+@lru_cache(maxsize=None)
 def detections(n):
     with np.load(work / "poses" / f"{n:04}.npz") as d:
         b, k = d["b"], d["k"]
-    path = work / "landmarks" / f"{n:04}.npy"
-    if path.exists():
-        # The optional 1080p pass covers the larger people. Keep the first pass elsewhere.
-        fine = np.load(path)
-        better = fine[:, :, 2].mean(1) > 0
-        k = np.where(better[:, None, None], fine, k)
+    # The 1080p pass covers the larger people. Keep the first pass elsewhere.
+    # The head points in labels.py were checked with it, so it is required.
+    fine = np.load(work / "landmarks" / f"{n:04}.npy")
+    better = fine[:, :, 2].mean(1) > 0
+    k = np.where(better[:, None, None], fine, k)
     keep = (b[:, 4] >= 0.3) & (b[:, 3] - b[:, 1] >= 22)
     return np.flatnonzero(keep), b, k
 
