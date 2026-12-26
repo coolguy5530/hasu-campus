@@ -195,7 +195,7 @@ against the 1080p frames, then sets each mark and facing from those names. Again
 (90th percentile 195 to 44 px; elbows and wrists 36.2 to 11.1 px). Kaho is back in the windmill line,
 and the overhead rings keep all eight. The last five shots followed: the Rurino and Sayaka close-ups
 from their detections, and the opening huddle, the ring from above and the far line under the gallery
-from heads marked by hand where the detector finds no dancers. Unity's eyes now land 15.6, 0.7 and 10.3 px
+from heads marked by hand where the detector finds no dancers. Unity's eyes now land 5.4, 0.7 and 10.3 px
 from those marks (31.3, 29.6 and 72.9 px before). In the far line the camera moves about 0.2 m to meet
 them, so the scenery there sits a few px off the film.
 
