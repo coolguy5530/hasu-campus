@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using HasuCampus;
@@ -281,6 +282,41 @@ public class CampusCouncilTest : CampusPlayModeTest
         settle.End();
         Object.Destroy(side.gameObject);
         var rig = visitor.member.Animator;
+        // Jitter: each chain tip against its root bone (hips for the skirt, head for the hair), 60 frames held.
+        var hipsT = rig.GetBoneTransform(HumanBodyBones.Hips);
+        var headT = rig.GetBoneTransform(HumanBodyBones.Head);
+        var tipT = rig.GetComponentsInChildren<Transform>().Where(jt => jt.name.EndsWith("_End") && (jt.name.Contains("Skirt") || jt.name.Contains("Hair"))).ToArray();
+        float worstJerk = 0;
+        IEnumerator Track(string jLabel)
+        {
+            var jTrack = tipT.Select(jt => new List<Vector3>()).ToArray();
+            for (int jf = 0; jf < 60; jf++)
+            {
+                yield return null;
+                for (int jk = 0; jk < tipT.Length; jk++)
+                {
+                    var jRoot = tipT[jk].name.Contains("Skirt") ? hipsT : headT;
+                    jTrack[jk].Add(jRoot.InverseTransformPoint(tipT[jk].position));
+                }
+            }
+            foreach (var jGroup in new[] { "Skirt", "Hair" })
+            {
+                var jRows = Enumerable.Range(0, tipT.Length).Where(jk => tipT[jk].name.Contains(jGroup)).Select(jk =>
+                {
+                    var jq = jTrack[jk];
+                    float jSpeed = 0, jJerk = 0;
+                    for (int ji = 1; ji < jq.Count - 1; ji++) { jSpeed += (jq[ji] - jq[ji - 1]).magnitude; jJerk += (jq[ji + 1] - 2 * jq[ji] + jq[ji - 1]).magnitude; }
+                    return (name: tipT[jk].name, speed: jSpeed / (jq.Count - 2) * 1000, jerk: jJerk / (jq.Count - 2) * 1000);
+                }).OrderByDescending(jr => jr.jerk).ToArray();
+                worstJerk = Mathf.Max(worstJerk, jRows[0].jerk);
+                Debug.Log($"SACHI jitter {jLabel} {jGroup}: mean speed {jRows.Average(jr => jr.speed):F2} mm/frame, mean jerk {jRows.Average(jr => jr.jerk):F2} mm/frame²; worst "
+                    + string.Join(", ", jRows.Take(3).Select(jr => $"{jr.name} {jr.speed:F1}/{jr.jerk:F1}")));
+            }
+        }
+        yield return Track("held");
+        // (a held pose: her tips swing smoothly with her breathing, not back and forth a frame at a time, as one at the
+        // seat panel's edge did at 37.7 mm/frame²; the rest stay under 0.2)
+        Assert.Less(worstJerk, 2f, "a skirt or hair tip shakes");
         Vector3 Bone(HumanBodyBones bone) => rig.GetBoneTransform(bone).position;
         var hips = Bone(HumanBodyBones.Hips);
         Debug.Log($"SACHI seat {visitor.spot:F3} hips {hips:F3} head {Bone(HumanBodyBones.Head):F3} foot {Bone(HumanBodyBones.LeftFoot):F3} knee {Bone(HumanBodyBones.LeftLowerLeg):F3}");
