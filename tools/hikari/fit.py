@@ -290,14 +290,14 @@ with th.no_grad():
     np.save(work / "preview.npy", forward(V)[0].numpy().reshape(N, 8, 15, 2))
     data = V.numpy().reshape(N, 8, 25)
     for a, b in zip(bounds, bounds[1:]):
-        data[a:b] = gaussian_filter1d(data[a:b], 1.54, axis=0, mode="nearest")
+        data[a:b] = gaussian_filter1d(data[a:b], 0.8, axis=0, mode="nearest")
     muscles = np.clip(motion + data[:, :, :22], low.numpy(), high.numpy())
     pos = root.copy()
     pos[:, :, :2] = placement(V).numpy().reshape(N, 8, 2)
     pos[:, :, 2] += np.rad2deg(data[:, :, 24])
     adjust = camera_offset().numpy()
     for l, r in zip(bounds, bounds[1:]):
-        adjust[l:r] = gaussian_filter1d(adjust[l:r], 1.85, axis=0, mode="nearest")
+        adjust[l:r] = gaussian_filter1d(adjust[l:r], 1.0, axis=0, mode="nearest")
     adjust = np.c_[adjust, advance]
     feet = contacts(pos, muscles)
     # Off the picture's people: hide her where the film shows nobody.
