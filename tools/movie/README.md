@@ -43,14 +43,20 @@ depend on the song; copy them into `Local/<song>-fit/`.
    Sakeba's 110 takes are named. The rest are wide shots whose heads are too small to tell apart, close-ups nobody
    was tracked in, or backup dancers only. Izumi and Ceras were told apart by the game's own face icons.
 3. `stage.py` reads the camera and each member's size. `CampusHanaSakebaTest.MemberSpans` measures the sizes from the
-   game's avatars: humanScale, and eye to ankle (rest pose), eye to hip and shoulder to hip.
-4. `place.py` sets each named member's mark from her apparent size through the camera, corrected for foreshortening,
-   and her facing from the shoulder line and a visible face, with a penalty on turning (Hikari's place.py). Hikari
-   began from a formation blocked by hand; here there is none.
+   game's avatars: humanScale, eye to ankle (rest pose), eye to hip, shoulder to hip and the eyes' spacing.
+4. `place.py` sets each named member's mark from her apparent size through the camera, and her facing from the
+   shoulder line and a visible face, with a penalty on turning (Hikari's place.py). Hikari began from a formation
+   blocked by hand; here there is none.
+   - Size: a face at least 12 px wide is measured by the spacing of the eyes, taking the widest within half a second,
+     since a turned head only narrows it. In a close-up the hips the detector reports are often guesses at the frame's
+     edge. Otherwise the body's length is used, corrected for foreshortening.
+   - Facing: a close, frontal face (the nose between the eyes) pulls her body to face the lens. There the shoulders
+     are often cut off, and Hikari's shoulder model read narrow drawn shoulders as a turn.
    - In 32 takes the film draws the members larger than the camera fitted to the set allows. There, the camera moves
      along its axis, and up or down, until every measured member stands on a floor at her own eye height (the user's
      choice, 2026-12-26). The floor can be the deck, a runway, the stairs or the gallery, but not the field. The
-     dancers stay the film's size, and the set behind them is framed tighter than in the film.
+     dancers stay the film's size, and the set behind them is framed tighter than in the film. A mark less than 0.75 m
+     past a deck's edge is put on the edge.
    - A member not named in a take keeps her nearest mark from up to ten seconds away. She is hidden where that mark
      would show empty deck.
 5. `fit.py` fits each member's 22 muscles, one mark adjustment per take and a shared camera correction to the named
