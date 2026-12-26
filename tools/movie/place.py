@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from camera import floor_under  # noqa: E402
@@ -27,6 +27,9 @@ from stage import H, W, Stage  # noqa: E402
 from tracks import Detections, head  # noqa: E402
 
 YAWS = np.arange(0, 360, 15)
+# A face this wide (px between the eyes) is measured by it: in a close-up the hips the detector reports are often
+# guessed at the frame's edge, which shortens the body and pushes her back.
+FACE = 12
 CARRY = 240  # ten seconds of film
 DOLLY = np.arange(-30, 30.01, 0.25)
 
@@ -69,7 +72,7 @@ def ground(st, n, uv, height):
     return p[[0, 2]], t
 
 
-def sample(st, k, n, j, overhead=False):
+def sample(st, k, n, j, overhead=False, face=None):
     """Stage x/z, weight, depth and eye height (nan looking down) for one named detection.
 
     Depth comes from apparent size: the camera often sits at deck height,
@@ -83,8 +86,12 @@ def sample(st, k, n, j, overhead=False):
     shoulders = ok(5) and ok(6)
     hips = ok(11) and ok(12)
     whole = standing(k)
+    level = False
     if overhead and (eyes or shoulders):
         length, span, weight = 99, 1, 1.0
+    elif eyes and face is not None and face >= FACE:
+        # (the eyes' spacing is level: looking up or down doesn't foreshorten it)
+        length, span, weight, level = face, st.eyes[j], 1.0, True
     elif whole:
         length, span, weight = np.linalg.norm(whole[0] - whole[1]), st.spans[j, 0], 1.0
     elif eyes and hips:
@@ -100,7 +107,7 @@ def sample(st, k, n, j, overhead=False):
         hit = ground(st, n, mid(1, 2) if eyes else mid(5, 6), st.eye_height(j) * (1 if eyes else 1.12 / 1.33))
         return (hit[0], weight, hit[1], np.nan) if hit else None
     at = mid(1, 2) if eyes else mid(5, 6)
-    depth = size_depth(st, n, at, length, span)
+    depth = st.foc[n] * span / length if level else size_depth(st, n, at, length, span)
     f = st.foc[n]
     p = st.eye[n] + st.rot[n] @ np.array([(at[0] - W / 2) / f * depth, -(at[1] - H / 2) / f * depth, depth])
     # The measured eye (or shoulder) height, to check against the floor under her.
@@ -133,6 +140,12 @@ def facing_cost(st, k, n, j, depth):
         cost += ((fz * half - span) / half) ** 2
         cost += (((k[0, 0] - mid) - 0.55 * half * fx) / half) ** 2
         cost += 2.0 * (fz > 0.25)
+        eyes = np.linalg.norm(k[1, :2] - k[2, :2])
+        turn = abs(k[0, 0] - (k[1, 0] + k[2, 0]) / 2) / max(eyes, 1)
+        if eyes >= FACE and turn < 0.35 and k[1:3, 2].min() > 0.6:
+            # A close, frontal face (the nose between the eyes): there the shoulders are often cut off and say
+            # little, and a body turned from the lens would show her eyes closer together than the film does.
+            cost += 6.0 * (1 + fz)
     elif face < 0.25:
         cost += 1.5 * (fz < -0.25)
     return np.minimum(cost, 4)
@@ -173,8 +186,12 @@ def measure(st, pick, k, take):
     overhead = st.looking_down(lo, hi)
     marks, yaws, rises = {}, {}, {}
     for j in np.flatnonzero((pick[lo:hi] >= 0).any(0)):
+        # The eyes' widest spacing nearby: turning the head only ever narrows it.
+        seen = (pick[lo:hi, j] >= 0) & (k[lo:hi, j, 1:3, 2].min(-1) > 0.5)
+        span = np.where(seen, np.linalg.norm(k[lo:hi, j, 1, :2] - k[lo:hi, j, 2, :2], axis=-1), 0)
+        face = maximum_filter1d(span, 13, mode="nearest")
         got = [(i, *r) for i, n in enumerate(range(lo, hi))
-               if pick[n, j] >= 0 and (r := sample(st, k[n, j], n, j, overhead))]
+               if pick[n, j] >= 0 and (r := sample(st, k[n, j], n, j, overhead, face[i]))]
         depth = np.full(hi - lo, np.nan)
         if got:
             a = np.array([(i, *xz) for i, xz, _, _, _ in got])
@@ -203,6 +220,18 @@ def measure(st, pick, k, take):
             yaw = np.unwrap(np.deg2rad(track_yaw(costs)))
             yaws[j] = np.rad2deg(gaussian_filter1d(yaw, 2.0, mode="nearest"))
     return marks, yaws, rises
+
+
+def onto_deck(xz, reach=0.75):
+    """The nearest point on a floor (not the field) within reach of a mark measured just past an edge, or the mark."""
+    if floor_under(*xz) >= 0:
+        return xz
+    for r in np.arange(0.05, reach + 0.01, 0.05):
+        ring = [xz + r * np.array([np.cos(a), np.sin(a)]) for a in np.linspace(0, 2 * np.pi, 48, endpoint=False)]
+        on = [q for q in ring if floor_under(*q) >= 0]
+        if on:
+            return on[0]
+    return xz
 
 
 def solve_shift(st, take, rises):
@@ -264,6 +293,9 @@ def place(s):
             shift[lo:hi] = v
             for j in marks:
                 marks[j] = marks[j] + v[[0, 2]]
+                # A mark a few centimetres past an edge is the measurement's error, not a dancer in the audience.
+                mid = marks[j][len(marks[j]) // 2]
+                marks[j] = marks[j] + (onto_deck(mid) - mid)
                 fixed[take, j] = (rises[j][1] + v[1] - floor_under(*(rises[j][0] + v[[0, 2]]))) / st.eye_height(j)
         for j, path in marks.items():
             root[lo:hi, j, :2] = path
