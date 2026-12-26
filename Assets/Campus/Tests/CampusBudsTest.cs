@@ -139,7 +139,8 @@ public class CampusBudsTest : CampusPlayModeTest
             CampusPictures.Shot(cam, "unity_buds_walk_before", 1280, 720, ui);
 
             var clock = new Clock { length = otome.Length };
-            buds.OpenTrack = (c, s) => clock;
+            // (each song's own length, as its Ogg gives it)
+            buds.OpenTrack = (c, s) => { clock.length = s.Length; return clock; };
             // (frames while the performers load are left out: the clock waits meanwhile)
             var clip = ClipRecorder.Begin("buds-otome", cam, ui, () => buds.Preparing);
             yield return Frames(20);
