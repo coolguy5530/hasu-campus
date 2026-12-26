@@ -121,9 +121,8 @@ def subjects():
     named = keypoints(pick)
     # Overhead and close-up stretches that observe() leaves out stay out.
     skipped = np.zeros(N, bool)
-    skipped[:310] = skipped[2378:2455] = skipped[2527:2584] = True
-    # Kosuzu's close-up (shot 2) is one named face, and its eyes give the size.
-    skipped[bounds[2] : bounds[3]] = False
+    # Not Kosuzu's close-up (shot 2): one named face, whose eyes give the size.
+    skipped[: bounds[2]] = skipped[bounds[3] : 310] = skipped[2378:2455] = skipped[2527:2584] = True
     for shot in ANCHORS:
         lo, hi = bounds[shot : shot + 2]
         f = np.arange(lo, hi)[~skipped[lo:hi]]

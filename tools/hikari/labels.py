@@ -295,22 +295,22 @@ def identities(anchors=None):
                     pick[frame, j] = det
                     which[frame, j] = i
         stitch(tracks[s], pick, which, *bounds[s : s + 2])
-    # A hand mark on a detection nobody was named for (a face rushing past the
-    # lens, too fast to track) names it in that frame: it brings the eyes, and
-    # with them a size.
-    for s, marks in MARKS.items():
-        if s in COMPLETE:
-            continue
-        for member, frame, x, y, *_ in marks:
-            j = cast.index(member)
-            if pick[frame, j] >= 0:
-                continue
-            ids, b, k = detections(frame)
-            ids = ids[~np.isin(ids, pick[frame])]
-            if len(ids):
-                gap = np.hypot(*(head(b[ids], k[ids]) - (x, y)).T)
-                if gap.min() <= 12:
-                    pick[frame, j] = ids[gap.argmin()]
+    # A hand mark on the eyes of a detection nobody was named for (a face
+    # rushing past the lens, too fast to track) names it in that frame: it
+    # brings the eyes, and with them a size. A marked foot keeps its mark.
+    for frame in sorted({m[1] for s, marks in MARKS.items() if s not in COMPLETE for m in marks}):
+        ids, b, k = detections(frame)
+        ids = ids[k[ids, 1:3, 2].min(1) > 0.4]
+        for s, marks in MARKS.items():
+            for member, n, x, y, fx, fy, *_ in marks:
+                j = cast.index(member)
+                if n != frame or s in COMPLETE or fy is not None or pick[n, j] >= 0:
+                    continue
+                free = ids[~np.isin(ids, pick[n])]
+                if len(free):
+                    gap = np.hypot(*(k[free, 1:3, :2].mean(1) - (x, y)).T)
+                    if gap.min() <= 12:
+                        pick[n, j] = free[gap.argmin()]
     return pick, which
 
 

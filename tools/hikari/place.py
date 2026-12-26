@@ -192,7 +192,8 @@ def unnamed_near(pick, lo, uv, seen):
 def marked(s, root, E, pick, own):
     """Samples and facings from the hand marks of one shot.
 
-    A mark yields to a named detection of the same member in its frame. With a
+    A mark yields to a named detection of the same member in its frame, but for
+    its facing. With a
     foot the head-to-foot span gives the depth, as for a detection; from above
     the eye height does; a marked eye spacing does for a face seen from the
     front. Otherwise the head takes the depth of the member's own
@@ -204,12 +205,12 @@ def marked(s, root, E, pick, own):
     samples, facing, loose, known = {}, {}, [], []
     for member, n, hx, hy, fx, fy, turn, *eyes in MARKS.get(s, []):
         j = cast.index(member)
-        if pick[n, j] >= 0:
-            continue
         if turn is not None:
             # Measured from her own line of sight to the lens, not the optical axis.
             bearing = np.rad2deg(np.arctan((hx - 384) / foc[n]))
             facing.setdefault(j, []).append((n - lo, cam[n, 6] + bearing + 180 - turn))
+        if pick[n, j] >= 0:
+            continue
         if eyes:
             depth = foc[n] * EYES[j] / eyes[0]
             samples.setdefault(j, []).append((n - lo, onto(n, (hx, hy), depth, E), 1.0, depth))
@@ -232,8 +233,7 @@ def marked(s, root, E, pick, own):
         else:
             q = (np.array([root[n, j, 0], 1.33 * ratio[j], root[n, j, 1]]) - E[n]) @ rot[n]
             depth = max(q[2], 0.5)
-        p = E[n] + rot[n] @ np.array([(hx - 384) / foc[n] * depth, -(hy - 216) / foc[n] * depth, depth])
-        samples.setdefault(j, []).append((n - lo, p[[0, 2]], 0.6, depth))
+        samples.setdefault(j, []).append((n - lo, onto(n, (hx, hy), depth, E), 0.6, depth))
     return samples, facing
 
 
