@@ -82,6 +82,10 @@ namespace HasuCampus
         public int ClothCount => clothComponents?.Length ?? 0;
         /// <summary>How many SpringBones her costume's SpringManagers move (a story costume's hair and skirt; 0 for a uniform).</summary>
         public int SpringBoneCount => springs?.Sum(m => m.springBones?.Length ?? 0) ?? 0;
+        /// <summary>The seat under her skirt while she sits (SeatedCloth), or null.</summary>
+        public GameObject Seat { get; private set; }
+        /// <summary>Where she sits (world y): her body's lowest point under her, once seated.</summary>
+        public float? SeatHeight { get; private set; }
 
         /// <summary>
         /// A stride, sampled: its hips' sway across and forward of her in the Animator's space (the hips less their
@@ -131,6 +135,7 @@ namespace HasuCampus
         FaceRig.BlinkTiming? blinkTiming;
         Behaviour[] clothComponents;
         SpringManager[] springs;
+        int sitIn;
         int rigStride = 1;
         int lodPhase;
         /// <summary>Her story-mode blink at her clock's time t (0 open, 1 shut; 0 without blink data).</summary>
@@ -445,6 +450,9 @@ namespace HasuCampus
             runP.SetTime(run.from + runAt * run.Length);
         }
 
+        /// <summary>She sits (a seated motion, on a chair, bench or bed): her skirt gets a seat under her once her pose is on.</summary>
+        public void Sit() => sitIn = 2;
+
         /// <summary>
         /// Animation and cloth LOD for NPCs (0 = near: full cloth and every-frame face/helper bones;
         /// 1 = mid: cloth off, every 2nd frame; 2 = far: cloth off, every 4th frame). Never called on the player.
@@ -490,6 +498,8 @@ namespace HasuCampus
                     face.Apply(slot, slot, 1, FaceRig.RestMouth, BlinkAt(clock));
                 }
             }
+            if (sitIn > 0 && --sitIn == 0 && (SeatHeight = SeatedCloth.BottomOf(this)) is float bottom)
+                Seat = SeatedCloth.Seat(this, bottom);
             if (ClothEnabled)
                 foreach (var m in springs)
                     if (m.isActiveAndEnabled) m.UpdateDynamics();
