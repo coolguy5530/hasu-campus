@@ -15,7 +15,6 @@ public class CampusRaftingTest : CampusPlayModeTest
 {
     CampusBootstrap boot;
     RaftParty game;
-    readonly HashSet<KeyCode> down = new HashSet<KeyCode>();
     bool recording = true;
     const string BestKey = "campus.rafting.best";
     int? bestWas;
@@ -28,18 +27,7 @@ public class CampusRaftingTest : CampusPlayModeTest
         PlayerPrefs.Save();
     }
 
-    IEnumerator Press(KeyCode k)
-    {
-        down.Add(k);
-        yield return null;
-        down.Remove(k);
-    }
 
-    IEnumerator Until(System.Func<bool> done, int frames, string what)
-    {
-        for (int i = 0; i < frames && !done(); i++) yield return null;
-        Assert.IsTrue(done(), what);
-    }
 
     /// <summary>Paddle for up to `seconds`: a stroke when the last is done, on `only`'s side or in turn, resting below `rest`.</summary>
     IEnumerator Paddle(float seconds, int only = 0, float rest = 0, System.Func<bool> until = null)
@@ -58,17 +46,7 @@ public class CampusRaftingTest : CampusPlayModeTest
         }
     }
 
-    void Picture(string name) => Shot(Camera.main, "unity_rafting_" + name, 1280, 720, image =>
-    {
-        int lit = 0, magenta = 0;
-        foreach (var p in image.GetPixels32())
-        {
-            if (p.r + p.g + p.b > 90) lit++;
-            if (p.r > 200 && p.g < 60 && p.b > 200) magenta++;
-        }
-        Assert.Greater(lit, image.width * image.height / 5, name + " is mostly dark");
-        Assert.Less(magenta, image.width * image.height / 20, name + " draws the error shader");
-    });
+    void Picture(string name) => Drawn(Camera.main, "unity_rafting_" + name);
 
     [UnityTest, Timeout(1800000)]
     public IEnumerator CrossTheLake()
@@ -111,7 +89,7 @@ public class CampusRaftingTest : CampusPlayModeTest
         yield return null;
         Picture("start");
 
-        // a few strokes in turn, then four on the right: she tips over
+        // a few strokes in turn, then on the right again and again: she tips over
         yield return Paddle(6);
         Assert.Greater(game.Round.across, 2, "under way");
         Picture("paddling");
@@ -119,7 +97,7 @@ public class CampusRaftingTest : CampusPlayModeTest
         Assert.AreEqual(1, game.Round.capsizes, "over she went");
         yield return Until(() => game.Round.phase == RaftRound.Phase.Floating, 300, "in the water");
         Assert.IsNull(game.Raft, "the raft gone while she floats");
-        Assert.Less(boot.Player.transform.position.y, -19.4f - 1, "in the water to her chest");
+        Assert.Less(boot.Player.transform.position.y, LakePlace.WaterY - 1, "in the water to her chest");
         for (int i = 0; i < 20; i++) yield return null;
         Picture("floating");
         for (int i = 0; i < 300 && game.Round.phase == RaftRound.Phase.Floating; i++) yield return Press(KeyCode.Space);

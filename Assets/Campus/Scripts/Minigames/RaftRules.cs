@@ -78,7 +78,7 @@ namespace HasuCampus
         public bool finished { get; private set; }
         public float Left => course - across;
 
-        int lastSide, sameRun;
+        int lastSide, sameRun, pending;
         float floatLeft;
 
         /// <summary>A crossing `course` m long in a lane `halfWidth` m either side; capsizing and the finish take as long as their motions.</summary>
@@ -99,13 +99,15 @@ namespace HasuCampus
         /// <summary>One step: dt (s), a stroke asked for (-1 A, +1 D, 0 none), whether Space was just pressed.</summary>
         public void Update(float dt, int stroke, bool space)
         {
-            if (phase == Phase.Result) return;
             phaseTime += dt;
+            if (phase == Phase.Result) return;
             if (phase != Phase.Finished) time += dt;
             switch (phase)
             {
                 case Phase.Paddling:
-                    if (stroke != 0 && strokeSide == 0) Stroke(stroke);
+                    // (a stroke asked for while one is under way comes next, so quick A/D in turn isn't lost)
+                    if (stroke != 0) pending = stroke;
+                    if (pending != 0 && strokeSide == 0) { Stroke(pending); pending = 0; }
                     Move(dt);
                     if (balance >= 1) { Capsize(); break; }
                     if (across >= course) { finished = true; To(Phase.Finished); }
@@ -193,6 +195,7 @@ namespace HasuCampus
             speed = sideways = turning = 0;
             strokeSide = 0;
             sameRun = 0;
+            pending = 0;
             To(Phase.Capsized);
         }
     }

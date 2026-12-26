@@ -44,7 +44,7 @@ namespace HasuCampus
         readonly Dictionary<string, (AnimationClip a, AnimationClip l)> motions = new Dictionary<string, (AnimationClip, AnimationClip)>();
         StoryScene.Item raftItem, wakeItem, branchItem;
         StoryScene.Item? brokenItem;
-        float standing, floating;
+        float standing;
         GameObject raft, wake, oar;
         RaftRound.Phase phaseWas;
         int strokesWas;
@@ -56,7 +56,8 @@ namespace HasuCampus
         {
             var scene = StoryScene.Load(Slug);
             if (scene == null) { done(false); yield break; }
-            var raftAt = scene.HeldAt(Kosuzu, "raft", 0, 99) ?? scene.ItemOf(Sayaka, "raft");
+            // (in the scene only Sayaka's raft is shown as an item; Kosuzu's offsets are the same kind of thing)
+            var raftAt = scene.ItemOf(Sayaka, "raft");
             var wakeAt = scene.ItemOf(Sayaka, "watersplash_rack");
             var branchAt = scene.ItemOf(Kosuzu, "woodstick");
             var spawn = scene.PlaceOf(Kosuzu, 0, 2.5f);
@@ -68,12 +69,12 @@ namespace HasuCampus
                 yield break;
             }
             (raftItem, wakeItem, branchItem) = (raftAt.Value, wakeAt.Value, branchAt.Value);
-            brokenItem = scene.HeldAt(Kosuzu, "woodstick_broke1", 1, 99);
+            // (the broken branch is hers at turn 2, as she goes in)
+            brokenItem = scene.HeldAt(Kosuzu, "woodstick_broke1", 2, 0);
             // her height over the water as the scene stands her on the raft; in it, her chest at the waterline (ours: the
             // scene's own height, 0.015 m, left her standing on our water, its water plane's height in its prefab not
             // being in our data, and the floating motion treads water upright)
             standing = spawn.Value.position.y - water.pose.position.y;
-            floating = FloatDepth;
             lake = LakePlace.Build(transform);
             if (lake == null) { done(false); yield break; }
             var ids = new List<string> { raftItem.id, wakeItem.id, branchItem.id, Splash };
@@ -91,9 +92,6 @@ namespace HasuCampus
             LakePlace.Light(sun);
             done(true);
         }
-
-        /// <summary>The water's height (the mirror's lake surface, under the start).</summary>
-        static float WaterY => -19.4f;
 
         public override void Begin()
         {
@@ -146,9 +144,9 @@ namespace HasuCampus
             var r = Round;
             var forward = Quaternion.Euler(0, StartYaw, 0) * Vector3.forward;
             var right = Quaternion.Euler(0, StartYaw, 0) * Vector3.right;
-            float up = r.phase == RaftRound.Phase.Floating ? floating : standing;
+            float up = r.phase == RaftRound.Phase.Floating ? FloatDepth : standing;
             var at = Start + forward * r.across + right * r.off;
-            at.y = WaterY + up;
+            at.y = LakePlace.WaterY + up;
             float yaw = StartYaw + r.heading * Mathf.Rad2Deg;
             boot.Player.transform.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0));
             boot.Follow.yaw = Mathf.MoveTowardsAngle(boot.Follow.yaw, yaw, 90 * Time.deltaTime);
@@ -163,7 +161,9 @@ namespace HasuCampus
             var r = Round;
             if (r.phase == RaftRound.Phase.Result)
             {
-                if (KeyDown(KeyCode.Space) || KeyDown(KeyCode.Return)) NewRound();
+                // (not the first second: Space may still be being pressed from climbing back on)
+                if (r.phaseTime >= 1 && (KeyDown(KeyCode.Space) || KeyDown(KeyCode.Return))) NewRound();
+                r.Update(Time.deltaTime, 0, false);
                 return;
             }
             int stroke = (KeyDown(KeyCode.D) || KeyDown(KeyCode.RightArrow) ? 1 : 0) - (KeyDown(KeyCode.A) || KeyDown(KeyCode.LeftArrow) ? 1 : 0);
@@ -193,7 +193,7 @@ namespace HasuCampus
             {
                 hud.Show(r);
                 hud.Hint(r.phase == RaftRound.Phase.Floating ? "Space, Space, Space…" :
-                         r.phase == RaftRound.Phase.Paddling ? "A / D: paddle left and right in turn (three on one side tips her)" : "");
+                         r.phase == RaftRound.Phase.Paddling ? "A / D: paddle left and right in turn (on one side again and again, she tips over)" : "");
             }
         }
 
@@ -224,13 +224,14 @@ namespace HasuCampus
         void OnResult()
         {
             var r = Round;
-            boot.Player.Act(motions[Paddle].a, motions[Paddle].l);
-            // (the best is the quickest crossing, in hundredths of a second)
-            int best = PlayerPrefs.GetInt(BestKey, int.MaxValue), mine = Mathf.RoundToInt(r.time * 100);
-            bool newBest = r.finished && mine < best;
-            if (newBest) { PlayerPrefs.SetInt(BestKey, mine); PlayerPrefs.Save(); best = mine; }
-            hud.ShowResult(RaftRules.Rank(r.time, r.finished), r.finished ? Mathf.RoundToInt(r.time) : 0, best == int.MaxValue ? 0 : best / 100, newBest,
-                r.finished ? $"Across in {r.time:F1} s   ·   capsized {r.capsizes}" : "Out of time", "the campus", "s");
+            // (back on the raft for the result, if time ran out while she was in the water)
+            OnBoard();
+            // (the best is the quickest crossing, in hundredths of a second; one not finished isn't kept)
+            var (best, newBest) = r.finished ? SaveBest(BestKey, Mathf.RoundToInt(r.time * 100), lowerIsBetter: true)
+                : (PlayerPrefs.GetInt(BestKey, int.MaxValue), false);
+            string Seconds(int hundredths) => $"{hundredths / 100f:F1} s";
+            hud.ShowResult(RaftRules.Rank(r.time, r.finished), r.finished ? Seconds(Mathf.RoundToInt(r.time * 100)) : "Out of time",
+                best == int.MaxValue ? null : Seconds(best), newBest, r.finished ? $"capsized {r.capsizes}" : $"{Mathf.Max(0, r.Left):F0} m short", "the campus");
             hud.Hint("");
         }
 

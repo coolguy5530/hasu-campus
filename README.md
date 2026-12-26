@@ -110,8 +110,8 @@ the fish, the motions and the sounds are the story's (103-ep17-part5, 104-ep6-pa
 [borrowed](docs/data-not-from-the-dump.md).
 
 **Rafting across Lake Hasu** (M10d): the disc "Go rafting on the lake" beside the fishing's (or P). **A** and **D**
-paddle on the left and right: in turn she goes straight, three on one side tips her over (then **Space** climbs back
-on), and paddling when spent wears the branch till it snaps. Cross to the far shore against the clock. The lake is the
+paddle on the left and right: in turn she goes straight, on one side again and again she tips over (then **Space**
+climbs back on), and paddling when spent wears the branch till it snaps. Cross to the far shore against the clock. The lake is the
 fishing's; the raft, the branch, the motions and the sounds are the story's (104-ep1-part8); its rules are
 [borrowed](docs/data-not-from-the-dump.md).
 

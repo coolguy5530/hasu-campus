@@ -51,7 +51,14 @@ namespace HasuCampus
             Fill(balance, r.balance);
             Fill(branch, r.branch / 100);
             stamina.color = r.stamina < RaftRules.Tired ? Bad : Good;
-            Stats($"Time {Mathf.FloorToInt(r.time / 60)}:{r.time % 60:00.0}   {r.speed:F1} m/s\nCapsized {r.capsizes}{(r.snapped ? "   ·   the branch snapped" : "")}");
+            Stats($"Time {Clock(r.time)}   {r.speed:F1} m/s\nCapsized {r.capsizes}{(r.snapped ? "   ·   the branch snapped" : "")}");
+        }
+
+        /// <summary>A time as m:ss.s, its tenths counted first (so 59.97 s is 1:00.0, not 0:60.0).</summary>
+        public static string Clock(float seconds)
+        {
+            int tenths = Mathf.FloorToInt(seconds * 10);
+            return $"{tenths / 600}:{tenths % 600 / 10:00}.{tenths % 10}";
         }
 
         protected override void HideOwn()
