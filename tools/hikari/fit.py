@@ -10,6 +10,7 @@ import time
 from blocking import N, root, eye, rot, active, bounds, ratio, foc
 from registration import subjects, camera_basis, contacts, dolly
 from gestures import setup
+import windmill
 from paths import work, destination
 from scipy.ndimage import gaussian_filter1d
 
@@ -275,6 +276,7 @@ with th.no_grad():
     feet = contacts(pos, muscles)
     body = np.concatenate((pos, muscles, active[:, :, None], feet), -1)
     out = np.concatenate([body.reshape(N, -1), adjust], axis=1).astype("<f4")
+    windmill.apply(out)
     if not np.isfinite(out).all():
         raise ValueError("Non-finite fit")
     print("camera range", adjust.min(0), adjust.max(0))

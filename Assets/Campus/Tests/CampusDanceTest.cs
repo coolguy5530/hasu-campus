@@ -159,6 +159,47 @@ public class CampusDanceTest : CampusPlayModeTest
         return path;
     }
 
+    // Optional second pass for tools/hikari/refine.py. Export what the
+    // real rigs did after leg placement, in the same order as the fit.
+    static IEnumerator Measure(Camera cam, HikariPerformance show, Transform stage, Song clock)
+    {
+        cam.aspect = 16f / 9;
+        Directory.CreateDirectory(Work);
+        var ids = new[] {
+            HumanBodyBones.Head, HumanBodyBones.LeftEye, HumanBodyBones.RightEye,
+            HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm,
+            HumanBodyBones.LeftLowerArm, HumanBodyBones.RightLowerArm,
+            HumanBodyBones.LeftHand, HumanBodyBones.RightHand,
+            HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg,
+            HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg,
+            HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot,
+            HumanBodyBones.LeftToes, HumanBodyBones.RightToes, HumanBodyBones.Hips
+        };
+        var bones = GameObject.Find("Hikari cast").GetComponentsInChildren<Animator>(true)
+            .Where(a => a.avatar && a.avatar.isHuman).OrderBy(a => a.transform.parent.name)
+            .SelectMany(a => ids.Select(a.GetBoneTransform)).ToArray();
+        Assert.AreEqual(ids.Length * 8, bones.Length);
+        using var output = new BinaryWriter(File.Create(Path.Combine(Work, "bones.bin")));
+        for (int frame = 0; frame < 2772; frame++)
+        {
+            clock.time = HikariCamera.Seconds(frame);
+            yield return null;
+            Assert.IsTrue(show.Active);
+            foreach (var bone in bones)
+            {
+                bool visible = bone && bone.gameObject.activeInHierarchy;
+                var pos = visible ? stage.InverseTransformPoint(bone.position) : Vector3.zero;
+                var screen = visible ? cam.WorldToViewportPoint(bone.position) : Vector3.zero;
+                output.Write(pos.x);
+                output.Write(pos.y);
+                output.Write(pos.z);
+                output.Write(screen.x * 768);
+                output.Write((1 - screen.y) * 432);
+            }
+        }
+        File.Copy(show.DancePath, Path.Combine(Work, "measured-track.bin"), true);
+    }
+
     [UnityTest, Timeout(600000)]
     public IEnumerator StartAndStop()
     {
@@ -176,6 +217,18 @@ public class CampusDanceTest : CampusPlayModeTest
         var track = new Song();
         show.OpenTrack = _ => track;
         show.CreditDirectory = null;
+        if (System.Environment.GetEnvironmentVariable("HIKARI_MEASURE") == "1")
+        {
+            Assert.IsTrue(File.Exists(show.DancePath));
+            Assert.IsTrue(boot.Interact());
+            while (show.Preparing) yield return null;
+            Assert.AreEqual(8, show.PerformerCount);
+            yield return null;
+            yield return Measure(cam, show, stage, track);
+            show.Leave();
+            for (int i = 0; i < 8; i++) yield return null;
+            track.time = 0;
+        }
         show.DancePath = Fixture();
         var light = GameObject.Find("ChLight").GetComponent<Light>();
         int originalMask = light.cullingMask, originalLayer = light.gameObject.layer;
