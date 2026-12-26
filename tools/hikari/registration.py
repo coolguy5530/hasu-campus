@@ -110,8 +110,19 @@ GUIDES = {
 
 
 def subjects():
-    """Associate primary actors across occlusions, before fitting any root motion."""
+    """Associate primary actors across occlusions, before fitting any root motion.
+
+    In a shot with names (labels.py) only the named detections count. The
+    formation assignment and the guides' reassignment stay for the rest."""
+    from labels import ANCHORS, identities, keypoints
+
     detected, cost = observe()
+    pick, _ = identities()
+    named = keypoints(pick)
+    for shot in ANCHORS:
+        lo, hi = bounds[shot : shot + 2]
+        detected[lo:hi] = named[lo:hi]
+        cost[lo:hi] = np.where(pick[lo:hi] >= 0, 0.2, 10.0)
     focus = np.zeros((N, 8))
     anchors = np.zeros((N, 8, 2))
     for shot, guides in GUIDES.items():
@@ -122,6 +133,12 @@ def subjects():
             f = np.arange(frames[0], frames[-1] + 1)
             focus[f, j] = 1
             anchors[f, j] = PchipInterpolator(frames, np.c_[x, y])(f)
+        if shot in ANCHORS:
+            # Named eyes replace the hand guides wherever both are clear.
+            both = detected[lo:hi, :, 1:3, 2].min(-1) > 0.45
+            eyes = detected[lo:hi, :, 1:3, :2].mean(-2)
+            anchors[lo:hi] = np.where((both & (focus[lo:hi] > 0))[..., None], eyes, anchors[lo:hi])
+            continue
         for n in range(lo, hi):
             ids = np.flatnonzero(focus[n])
             if not len(ids):
