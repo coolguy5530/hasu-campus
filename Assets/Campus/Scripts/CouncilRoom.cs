@@ -15,6 +15,8 @@ namespace HasuCampus
     public sealed class CouncilRoom : MonoBehaviour
     {
         public const string Id = "council";
+        /// <summary>The chairs' cushion top (CouncilInterior.SeatTop).</summary>
+        public const float SeatTop = CouncilInterior.SeatTop;
         public static Vector3 Entry => CouncilInterior.Entry;
         public static bool ByDoor(Vector3 p) => CouncilInterior.ByDoor(p);
 

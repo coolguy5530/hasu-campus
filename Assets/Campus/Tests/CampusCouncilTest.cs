@@ -284,6 +284,32 @@ public class CampusCouncilTest : CampusPlayModeTest
         still.transform.LookAt(visitor.spot + Vector3.up * 0.75f);
         Shot(still, "sachi_seat", 1280, 720);
         Object.Destroy(still.gameObject);
+        // Her seated loop is the story's, the cushion is ours: she sits on it, not in it. Measure under her bottom,
+        // the seat's back half, where her calves and shoes (tucked under its front) don't reach. Not the skirt: it's the
+        // game's MagicaCloth, which has no collider for our cushion, so it falls through the seat.
+        float bottom = float.MaxValue;
+        string lowest = null;
+        var baked = new Mesh();
+        var forward = Vector3.ProjectOnPlane(Bone(HumanBodyBones.LeftLowerLeg) - visitor.spot, Vector3.up).normalized; // to her knee
+        var right = Vector3.Cross(Vector3.up, forward);
+        foreach (var skin in visitor.member.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            if (!skin.enabled || skin.sharedMesh == null || skin.name == "Skirt") continue;
+            skin.BakeMesh(baked, true);
+            foreach (var v in baked.vertices)
+            {
+                var d = skin.transform.TransformPoint(v) - visitor.spot;
+                float ahead = Vector3.Dot(d, forward), aside = Vector3.Dot(d, right);
+                if (d.y > 0.3f && ahead > -0.2f && ahead < 0.05f && Mathf.Abs(aside) < 0.2f && d.y < bottom)
+                    (bottom, lowest) = (d.y, $"{skin.name} {ahead:F2} ahead, {aside:F2} aside");
+            }
+        }
+        Object.Destroy(baked);
+        var backrest = room.transform.Find("seitokaichair01").GetComponentsInChildren<Renderer>()
+            .Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; });
+        Debug.Log($"SACHI lowest under her on the seat {bottom:F3} ({lowest}), cushion top {CouncilRoom.SeatTop:F3}, backrest {backrest.min.y:F3} to {backrest.max.y:F3}");
+        Assert.That(CouncilRoom.SeatTop - bottom, Is.InRange(0f, 0.015f), "the cushion's top meets her seated loop");
+        Assert.LessOrEqual(backrest.min.y, CouncilRoom.SeatTop, "no gap under the backrest");
         Assert.Less(Mathf.Abs(hips.x - visitor.spot.x), 0.12f);
         Assert.Less(Mathf.Abs(hips.z - visitor.spot.z), 0.12f);
         Assert.That(hips.y, Is.InRange(0.40f, 0.68f));
