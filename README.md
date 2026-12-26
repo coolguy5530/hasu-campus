@@ -543,6 +543,14 @@ compile then fails with "Cannot open … `Library/Bee/artifacts/…/HasuCampus.d
 copied `HasuCampus.*` there: files the editor wrote (with `com.apple.provenance`) could be read but not rewritten by
 the batch run's compiler (2026-12-23).
 
+**The heavy lock's queue**: `node tools/queue_ui.mjs`, from Terminal.app, opens a page (http://127.0.0.1:7391) that
+refreshes every 2 s. It shows who holds the lock and for how long, who's waiting and in what order, the processes under
+each job (Unity, its shader compilers, Chrome) with their CPU and memory, and the Claude session each job came from
+(its id, first prompt and when it was last active, from the session's environment and transcript). Each job has a Kill
+button: it stops that job and everything under it, and the lock's own rules pass the lock on. The page only reads the
+lock's files. Start it from Terminal.app rather than a Claude session, whose sandbox may refuse the signals (the page
+says so if it does).
+
 It prints `CAMPUS` lines: how far she went, the gaits' speeds, how far her hips get ahead of her, how far her pose
 moves per frame (a seam or a hard blend shows as a maximum well over the median: the run must stay under twice it),
 where the hedge stopped her.
