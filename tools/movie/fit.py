@@ -6,8 +6,9 @@ tools/hikari/fit.py).
 Starts from place.py's marks, facings and camera moves and gestures.py's resting motion. All losses are local to a
 take; every sixth frame's landmarks are held back for check_alignment.py. Each member stands on the floor under her
 mark (deck, runway, stairs or gallery). Writes Local/<song>-dance.bin (HSD2: per frame and member x, z, yaw, 22
-muscles, shown, both feet's x, z, lift and yaw; then the camera's right, up, log focal and forward shifts in its own
-space; then each member's torso, upper arm, forearm, thigh and shin lengths against her avatar's, as HSD3) and
+muscles, shown, both feet's x, z, lift and yaw; then the whole picture's right, up and log focal corrections and the
+members' camera's right, up and forward move, in the camera's own space; then each member's torso, upper arm, forearm,
+thigh and shin lengths against her avatar's, as HSD3) and
 Local/<song>-fit/preview.npy, the projected joints.
 """
 
@@ -211,6 +212,12 @@ def fit(s, iterations=800):
     print("tracked", int((weight.max(1).values > 0.11).sum()), "joints", int((weight > 0.15).sum()), flush=True)
     show = T(active)
     for iteration in range(iterations):
+        if iteration and iteration % 100 == 0:
+            # Her floor where the fit has her now (a hip may stray a quarter metre over a tread's or the deck's edge),
+            # as Unity finds it under her hips.
+            with th.no_grad():
+                at = placement(V).numpy().reshape(N, M, 2)
+            ground = T(np.array([[floor_under(*at[n, j]) for j in range(M)] for n in range(N)]).reshape(-1))
         if iteration in [int(iterations * f) for f in (0.43, 0.71, 0.9)]:
             for group in optim.param_groups:
                 group["lr"] *= 0.4
@@ -283,13 +290,15 @@ def fit(s, iterations=800):
         pos[:, :, 2] += np.rad2deg(data[:, :, 24])
         # (as fitted, as the body: the loss already holds the camera's speed and acceleration down)
         adjust = camera_offset().numpy()
-        # place.py's move, in the camera's own space, joins the fitted right and up shifts; forward is its own value.
+        # The fitted correction moves the whole picture (the set too, so the members stay on its deck); place.py's
+        # leftover move, in the camera's own space, moves only the members' camera (where the film cheats).
         moved = np.einsum("tc,tcd->td", shift, st.rot)
-        values = np.c_[adjust[:, 0] + moved[:, 0], adjust[:, 1] + moved[:, 1], adjust[:, 2], moved[:, 2]]
+        values = np.c_[adjust, moved]
         # The feet where the fitted ankles put them, with the smoothed channels (the film's feet, held still in stance).
         _, _, joints, _ = forward(T(data.reshape(N2, 25)))
         ankles = joints.numpy().reshape(N, M, 15, 3)[:, :, 13:15]
-        feet = contacts_from_ankles(bounds, active, ankles, floor, st.sole, pos[:, :, 2])
+        floor = np.array([[floor_under(*pos[n, j, :2]) for j in range(M)] for n in range(N)])
+        feet = contacts_from_ankles(bounds, active, ankles, floor, st.sole, pos[:, :, 2], floor_under)
         body = np.concatenate((pos, muscles, active[:, :, None], feet), -1)
         out = np.concatenate([body.reshape(N, -1), values], axis=1).astype("<f4")
         if not np.isfinite(out).all():

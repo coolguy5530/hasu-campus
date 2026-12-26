@@ -40,7 +40,6 @@ def floor_under(x, z):
 # guessed at the frame's edge, which shortens the body and pushes her back.
 FACE = 12
 CARRY = 240  # ten seconds of film
-DOLLY = np.arange(-30, 30.01, 0.25)
 
 
 def inside(p):
@@ -217,7 +216,49 @@ def dolly(st, lo, hi, samples, least=0.5):
     idx = np.arange(hi - lo)
     # Seen farther along the axis than she stands: the camera was nearer, and travels forward by as much.
     travel = -gaussian_filter1d(np.interp(idx, idx[has], change[has]), 4.0, mode="nearest")
-    return travel if np.ptp(travel) >= least else np.zeros(hi - lo)
+    if np.ptp(travel) < least:
+        return np.zeros(hi - lo)
+    # A group walking toward a still lens drifts the same way: only a camera that moved grows or shrinks the set.
+    if background_zoom(st.s, lo, hi) < 0.02:
+        return np.zeros(hi - lo)
+    return travel
+
+
+def background_zoom(s, lo, hi, every=4):
+    """How much the set behind the members grows or shrinks through a take (the range of its log scale): features
+    tracked outside every detected person's box in the film's frames, frame to frame."""
+    import cv2
+
+    def gray(n):
+        im = cv2.imread(str(s.work / "frames" / f"{n:04}.jpg"), cv2.IMREAD_GRAYSCALE)
+        return cv2.resize(im, (480, 270), interpolation=cv2.INTER_AREA)
+
+    def mask(n):
+        m = np.full((270, 480), 255, np.uint8)
+        with np.load(s.work / "poses" / f"{n:04}.npz") as d:
+            for x0, y0, x1, y1, *_ in d["b"]:
+                m[max(0, int(y0 * 0.625) - 8) : int(y1 * 0.625) + 8, max(0, int(x0 * 0.625) - 8) : int(x1 * 0.625) + 8] = 0
+        return m
+
+    frames = list(range(lo, hi, every))
+    if len(frames) < 2:
+        return 0.0
+    scale, path = 0.0, [0.0]
+    prev = gray(frames[0])
+    for a, b in zip(frames, frames[1:]):
+        cur = gray(b)
+        pts = cv2.goodFeaturesToTrack(prev, 300, 0.01, 6, mask=mask(a))
+        if pts is not None and len(pts) >= 12:
+            nxt, ok, _ = cv2.calcOpticalFlowPyrLK(prev, cur, pts, None)
+            back, ok2, _ = cv2.calcOpticalFlowPyrLK(cur, prev, nxt, None)
+            good = (ok[:, 0] == 1) & (ok2[:, 0] == 1) & (np.linalg.norm((back - pts)[:, 0], axis=1) < 1.0)
+            if good.sum() >= 12:
+                m, _ = cv2.estimateAffinePartial2D(pts[good], nxt[good], method=cv2.RANSAC, ransacReprojThreshold=2.0)
+                if m is not None:
+                    scale += np.log(np.hypot(m[0, 0], m[1, 0]))
+        path.append(scale)
+        prev = cur
+    return float(np.ptp(path))
 
 
 def measure(st, pick, k, take):
@@ -239,8 +280,8 @@ def measure(st, pick, k, take):
     ahead = st.rot[lo:hi, :, 2]
     for j, got in samples.items():
         # Where she stands seen from the camera as it travelled: her depth back by the travel.
-        got = [(i, xz + travel[i] * ahead[i, [0, 2]], w, d - travel[i], r + travel[i] * ahead[i, 1])
-               for i, xz, w, d, r in got]
+        # (her depth stays as measured: it's her distance from the camera that drew her, and what her size says)
+        got = [(i, xz + travel[i] * ahead[i, [0, 2]], w, d, r + travel[i] * ahead[i, 1]) for i, xz, w, d, r in got]
         depth = np.full(hi - lo, np.nan)
         a = np.array([(i, *xz) for i, xz, _, _, _ in got])
         w = np.array([w for _, _, w, _, _ in got])
@@ -358,9 +399,11 @@ def place(s):
             shift[lo:hi] += v
             for j in marks:
                 marks[j] = marks[j] + v[[0, 2]]
-                # A mark a few centimetres past an edge is the measurement's error, not a dancer in the audience:
-                # every frame of her path kept on the floor.
-                marks[j] = np.array([onto_deck(q) for q in marks[j]])
+                # A mark a few centimetres past an edge is the measurement's error, not a dancer in the audience: her
+                # path moved onto the floor by one offset, and a frame still off it on its own.
+                middle = np.median(marks[j], 0)
+                marks[j] = marks[j] + (onto_deck(middle) - middle)
+                marks[j] = np.array([q if on_floor(q) else onto_deck(q) for q in marks[j]])
                 fixed[take, j] = (rises[j][1] + v[1] - floor_under(*(rises[j][0] + v[[0, 2]]))) / st.eye_height(j)
         for j, path in marks.items():
             root[lo:hi, j, :2] = path

@@ -31,31 +31,6 @@ def steady(s, obs, ok, half=2):
     return ref, sure
 
 
-def keypoints(s):
-    """Where the detector would mark Unity's joints: each bone moved by fit.py's offset (keypoint-bias.npy) in her own
-    turned frame, projected through the recorded performers' camera. None without both files."""
-    bias, lens = s.work / "keypoint-bias.npy", s.work / "cast-camera.bin"
-    if not (bias.exists() and lens.exists()):
-        return None
-    from scipy.spatial.transform import Rotation
-    M = len(s.cast)
-    b = bones(s)[:, :, 1:15, :3]
-    cam = np.fromfile(lens, "<f4").reshape(s.frames, 8)
-    measured = np.frombuffer((s.work / "measured-track.bin").read_bytes()[4:], "<f4")
-    stride = M * 34 + 4
-    yaw = np.deg2rad(measured[: s.frames * stride].reshape(s.frames, stride)[:, : M * 34].reshape(s.frames, M, 34)[..., 2])
-    off = np.load(bias)
-    off = (off if off.ndim == 3 else np.broadcast_to(off, (M,) + off.shape))[:, 1:15]
-    c, sn = np.cos(yaw)[..., None], np.sin(yaw)[..., None]
-    world = b + np.stack([c * off[None, :, :, 0] + sn * off[None, :, :, 2], np.broadcast_to(off[None, :, :, 1], c.shape[:2] + (14,)),
-                          c * off[None, :, :, 2] - sn * off[None, :, :, 0]], -1)
-    rot = Rotation.from_quat(cam[:, 3:7]).as_matrix()
-    local = np.einsum("tmjc,tcd->tmjd", world - cam[:, None, None, :3], rot)
-    f = 216 / np.tan(np.deg2rad(cam[:, 7]) / 2)
-    z = np.maximum(local[..., 2], 1e-3)
-    return np.stack([384 + local[..., 0] * f[:, None, None] / z, 216 - local[..., 1] * f[:, None, None] / z], -1)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--song", required=True)
@@ -93,17 +68,15 @@ def main():
     every = ((obs[..., 2] > 0.58) & named[..., None] & (obs[..., 0] > 1) & (obs[..., 0] < 767) & (obs[..., 1] > 1)
              & (obs[..., 1] < 431))
     # What's drawn: Unity's bones as they are (fit.py's keypoint offsets are a couple of centimetres).
-    marks = None
     for name, p in captures.items():
-        error = np.linalg.norm((marks if marks is not None and name == "after" else p[:, :, 1:15, 3:]) - obs[..., :2], axis=-1)
+        error = np.linalg.norm(p[:, :, 1:15, 3:] - obs[..., :2], axis=-1)
         # The overlay as a share of the picture's width (768 px), every named frame and the held-back ones.
         print(f"{name}: overlay error, median {np.median(error[every]) / 768 * 100:.2f}% of the width over every named "
               f"frame, {np.median(error[keep]) / 768 * 100:.2f}% held back")
         # The same against the film's joints smoothed over five frames within a take (the detector's frame-to-frame
         # jitter, about 0.5% of the width, out of the reference; a joint must be confident in all five).
         ref, sure = steady(s, obs, every)
-        mark = marks if marks is not None and name == "after" else p[:, :, 1:15, 3:]
-        off = np.linalg.norm(mark - ref, axis=-1)
+        off = np.linalg.norm(p[:, :, 1:15, 3:] - ref, axis=-1)
         print(f"{name}: overlay error against the smoothed film, median {np.median(off[sure]) / 768 * 100:.2f}% "
               f"({np.median(off[sure]):.2f} px over {sure.sum()} joints)")
         for label, values in (("all joints", error[keep]), ("eyes", error[:, :, :2][eyes].ravel()),

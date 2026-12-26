@@ -184,7 +184,7 @@ namespace HasuCampus
             {
                 Name = "Hana Sakeba", Outfits = Outfits, Frames = HanaSakebaCamera.Frames,
                 Seconds = HanaSakebaCamera.FrameSeconds, IsCut = HanaSakebaCamera.IsCut,
-                FloorUnder = Stage.FloorUnder
+                FloorUnder = Stage.FloorUnder, Clearance = Clearance
             });
             if (dance != null) dancing = StartCoroutine(dance.Load());
         }

@@ -87,7 +87,8 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
         // Over the crowd, the whole set.
         // (the song starts 0.2 s before the wide shot's cut to Cerise: one frame in its middle)
         yield return Watch(650.92, 1);
-        Assert.Greater(Range(), 25, "the opening view from the crowd");
+        // (solved from the set's landmarks as the film frames it: tools/movie/solve.py, 20.7 m)
+        Assert.Greater(Range(), 18, "the opening view from the crowd");
         Assert.Greater(cam.transform.position.y, At(0, field, 0).y, "above the field");
         Shot(cam, "hanasakeba_crowd", 1280, 720);
         // Megumi, then up over the middle runway.
@@ -310,7 +311,7 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
     // low, every frame the camera one metre forward along its axis.
     static string Fixture()
     {
-        int members = HanaSakebaPerformance.Outfits.Length, stride = members * 34 + 4;
+        int members = HanaSakebaPerformance.Outfits.Length, stride = members * 34 + 6;
         var data = new float[HanaSakebaCamera.Frames * stride];
         for (int i = 0; i < HanaSakebaCamera.Frames; i++)
         {
@@ -334,7 +335,8 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
                 data[p + 31] = z;
                 data[p + 33] = 8;
             }
-            data[i * stride + members * 34 + 3] = 1;
+            // (HSD3's camera: the whole picture's right, up and log focal, then the members' right, up and forward)
+            data[i * stride + members * 34 + 5] = 1;
         }
         string path = System.IO.Path.Combine(BundleStore.OutDir, "hanasakeba-dance-test.bin");
         using var stream = new System.IO.BinaryWriter(System.IO.File.Create(path));

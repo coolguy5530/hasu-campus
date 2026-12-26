@@ -1,4 +1,5 @@
-"""Camera controls and foot contacts for a movie song's dance fit (M18; from Hikari's tools/hikari/registration.py).
+"""Camera controls and foot contacts for a movie song's dance fit (M18; from Hikari's tools/hikari/registration.py,
+whose contacts were planned from the marks; these follow the fitted ankles).
 
 Hikari's eye-line guides and dolly keys are its own film's; here every take with dancers is named (names.py) and the
 camera's moves come from place.py.
@@ -20,59 +21,6 @@ def camera_basis(bounds, interval=14):
         start += count
     idx, mix = np.asarray(rows).T
     return shots, start, idx.astype(int), mix
-
-
-def contacts(bounds, active, ratio, pos, muscles):
-    """Fixed marks separated by alternating swing phases, in stage meters.
-
-    Rotation is a reason to step even when the center stays in place.
-    Keep the supporting ankle fixed until the opposite heel lands. Never
-    generate a foot trajectory across a camera cut.
-    """
-    N, M = active.shape
-    feet = np.zeros((N, M, 2, 4))
-    for l, r in zip(bounds, bounds[1:]):
-        for j in np.flatnonzero(active[l]):
-            track = pos[l:r, j]
-            yaw = np.unwrap(np.deg2rad(track[:, 2]))
-            # Fit stance width to the observed hip abduction; use a constant
-            # stance over a hold instead of following noisy knee estimates.
-            width = np.clip(0.061 + 0.64 * np.median(muscles[l:r, j, [9, 13]]), 0.1, 0.225) * ratio[j]
-            path = np.c_[track[:, :2], 0.26 * yaw]
-            travel = np.linalg.norm(np.diff(path, axis=0), axis=1).cumsum() if r - l > 1 else np.zeros(1)
-            # Ignore small weight transfers around the same support.
-            span = np.linalg.norm(np.ptp(path, axis=0))
-            moves = span > 0.18
-            steps = max(2, int(np.ceil(travel[-1] / 0.27))) if moves else 0
-            steps = min(steps, (r - l) // 6)
-            if steps:
-                cuts = np.round(np.linspace(0, r - l - 1, steps + 1)).astype(int)
-            for side, sign in enumerate([-1, 1]):
-
-                def mark(k):
-                    angle = yaw[k]
-                    return np.array(
-                        [
-                            *(track[k, :2] + sign * width * np.array([np.cos(angle), -np.sin(angle)])),
-                            0,
-                            np.rad2deg(angle) + sign * 8,
-                        ]
-                    )
-
-                foot = feet[l:r, j, side]
-                foot[:] = mark(0)
-                for s in range(steps):
-                    if (s + j) % 2 != side:
-                        continue
-                    a, b = cuts[s : s + 2]
-                    k = (b + cuts[s + 2]) // 2 if s + 2 < steps else r - l - 1
-                    to = mark(k)
-                    u = np.linspace(0, 1, b - a + 1)[:, None]
-                    height = min(0.115, 0.034 + 0.16 * np.linalg.norm(foot[a, :2] - to[:2]))
-                    foot[a : b + 1] = foot[a] + (to - foot[a]) * u * u * (3 - 2 * u)
-                    foot[a : b + 1, 2] = height * np.sin(np.pi * u[:, 0]) ** 2
-                    foot[b:] = to
-    return feet.reshape(N, M, 8)
 
 
 def stances(speed, lift, still=0.3, low=0.04, least=3):
@@ -98,12 +46,14 @@ def stances(speed, lift, still=0.3, low=0.04, least=3):
     return [r for r in merged if r[1] - r[0] >= least]
 
 
-def contacts_from_ankles(bounds, active, ankles, floor, rest, yaw, fps=24000 / 1001):
+def contacts_from_ankles(bounds, active, ankles, floor, rest, yaw, floor_at, fps=24000 / 1001, step=0.2):
     """Foot marks from the fitted ankles, which follow the film: each stance held still on its median spot (no foot
     slides while it stands), and each swing on the fitted path, bent to leave and land on those spots.
 
     ankles: (frames, members, 2, 3) left and right in stage metres; floor: the floor's height under each member;
-    rest: each member's ankle height standing; yaw: her facing (degrees). Returns (frames, members, 8) as contacts().
+    rest: each member's ankle height standing; yaw: her facing (degrees); floor_at(x, z): the floor's height there. A
+    foot stands on the floor under it when that's within a stair rise of hers (MovieDance's rule), else on hers.
+    Returns (frames, members, 8): each foot's x, z, lift and yaw.
     """
     N, M = active.shape
     feet = np.zeros((N, M, 2, 4))
@@ -111,7 +61,9 @@ def contacts_from_ankles(bounds, active, ankles, floor, rest, yaw, fps=24000 / 1
         for j in np.flatnonzero(active[l]):
             for side, sign in enumerate([-1, 1]):
                 xz = ankles[l:r, j, side][:, [0, 2]].copy()
-                lift = np.maximum(0, ankles[l:r, j, side, 1] - floor[l:r, j] - rest[j])
+                under = np.array([floor_at(*q) for q in xz])
+                own = np.where(np.abs(under - floor[l:r, j]) <= step, under, floor[l:r, j])
+                lift = np.maximum(0, ankles[l:r, j, side, 1] - own - rest[j])
                 speed = np.r_[0, np.linalg.norm(np.diff(xz, axis=0), axis=1) * fps] if r - l > 1 else np.zeros(1)
                 runs = stances(speed, lift)
                 if not runs and np.linalg.norm(np.ptp(xz, axis=0)) < 0.1:
