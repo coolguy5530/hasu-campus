@@ -109,13 +109,13 @@ namespace HasuCampus
 
         public void Tick() => flash.gameObject.SetActive(Time.time < flashUntil);
 
-        /// <summary>The result: its rank, its points and best, a line of its own, and the keys (Esc back to `back`).</summary>
-        public void ShowResult(string grade, int score, int best, bool newBest, string line, string back)
+        /// <summary>The result: its rank, its score and best (in `unit`), a line of its own, and the keys (Esc back to `back`).</summary>
+        public void ShowResult(string grade, int score, int best, bool newBest, string line, string back, string unit = "points")
         {
             HideOwn();
             resultBox.SetActive(true);
             rank.text = grade;
-            resultText.text = $"{score} points{(newBest ? "  ·  a new best!" : $"  ·  best {best}")}\n{line}\n\nSpace: again   ·   Esc: back to {back}";
+            resultText.text = $"{score} {unit}{(newBest ? "  ·  a new best!" : $"  ·  best {best} {unit}")}\n{line}\n\nSpace: again   ·   Esc: back to {back}";
         }
 
         public void HideResult() => resultBox.SetActive(false);

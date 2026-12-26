@@ -22,6 +22,7 @@ namespace HasuCampus
                 [TeaParty.PlaceId] = (boot, ready) => Build<TeaParty>("Tea party", boot, ready),
                 [BoxParty.PlaceId] = (boot, ready) => Build<BoxParty>("Boxes", boot, ready),
                 [FishParty.PlaceId] = (boot, ready) => Build<FishParty>("Fishing", boot, ready),
+                [RaftParty.PlaceId] = (boot, ready) => Build<RaftParty>("Rafting", boot, ready),
             };
 
         /// <summary>What the place loaded (each once per load; Release lets them go). One minigame is loaded at a time.</summary>
