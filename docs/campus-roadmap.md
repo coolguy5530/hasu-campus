@@ -27,8 +27,8 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23) | #14 |
 | M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23) | #19 |
 | M15 | Hikari no Naka de Hana Saite at the outdoor amphitheater | Unity walk (2026-12-24) | #28 |
-| M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), full-length empty stage, 3D gallery and camera fit to movie motion (2026-12-25) | #35, #53 |
-| M17 | Start recorded Fes×LIVE performances at their own walkable stages | scoped again (2026-12-25): seven steps, Otome Anthology first, off-campus venues reachable | #34, #63–#69 |
+| M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), movie camera, 3D gallery and optional eight-member dance (2026-12-25) | #35, #53 |
+| M17 | Start recorded Fes×LIVE performances at their own walkable stages | M17.0 done (2026-12-25, #72): the shared performance framework, Hikari its first show; scoped (2026-12-25): seven steps, Otome Anthology first, off-campus venues reachable | #34, #63–#69 |
 
 ## M17 — Walk to a Fes×LIVE and start it there (#34)
 
@@ -84,13 +84,21 @@ songs only in the picker at first; our own beam cylinders.
 
 | Step | Scope | Waits for | Size | Issue |
 | --- | --- | --- | --- | --- |
-| M17.0 | Shared performance framework, Hikari unchanged; venue registry, show/song picker, replay | #61 | M | #63 |
+| M17.0 | Shared performance framework, Hikari unchanged; venue registry, show/song picker, replay: **done**, #72 | #61 | M | #63 |
 | M17a | The Buds on stage 38: performers, faces, props, audio, cameras, crowd; venue materials | M17.0 | L | #64 |
 | M17b | Original lighting and timelines, after a one-session spike | M17a | L–XL | #65 |
 | M17c | 2nd music hall, eight concerts (37 and 39 with original lighting) | M17b | L | #66 |
 | M17d | 1st music hall, four MRS concerts, the 2023 twist fix, gaps shown | M17a | M | #67 |
 | M17e | The off-campus venues, through a Places entry loading the game's own stage scenes | M17a | M | #68 |
 | M17f | With×MEETS streams in their rooms (#6): **on hold** (the user, 2026-12-25) | M17a | M–L | #69 |
+
+M17.0 (PR #72): `PerformanceSession` (the walk locked and given back, the clock, failure, the drag, Leave and Esc,
+Replay and Next song, the members hidden, the crowd hook), `IPerformanceShow` (a show's songs, camera, visuals, End and
+Unload), `PerformanceVenues` (a place's venues, each a volume and its shows) and `IPerformanceHost` (CampusBootstrap, or a
+test's stand-in). Hikari's optional dance (#71) uses `Preparing` (the clock waits while the dancers load) and `End`
+(their bundles and the character light, in #71's order); it hides no members, as #71 didn't (hiding the walking copies is
+D8, not yet confirmed). M17a adds a show and registers its venue on stage 38; the session stays as it is. README,
+"Performances in general", has the details.
 
 For a hasu-web-reader session: The Buds', 撫子祭's and Summer Light's `camera.json` (the On-air switcher) were
 never exported, and fes-20231228 / fes-20240131 say `camera: true` (fes-20240131 also `props: 1`) with no file in
@@ -133,8 +141,12 @@ during a shot. It eases back onto the song’s camera path. Leave or Esc returns
 
 The three cards titled 光の中で花咲いて have the usual acquisition music. No matching song turned up in the
 236 song entries and banks, 114 live music rows, 48 surviving timelines or the available live recordings.
-The [approved arrangement](data-not-from-the-dump.md) covers a spectator view. There is no recorded Hikari
-dance to play. Adding performers would need a motion source and a separate decision.
+The [approved reconstruction](data-not-from-the-dump.md) uses the supplied movie as its motion source.
+`HikariDance` plays a [locally fitted track](../tools/hikari/README.md) for 2,772 frames (about 1:55.6).
+It loads the eight series 3033 humanoid avatars into a separate scene when the show starts. Unity applies
+the muscles through `HumanPoseHandler` as in the game's `MotionController.UpdateHumanoidParameters`
+(5.1.0, RVA 0x4FD0150). The actor layer is visible on both sides of the dissolve. The gallery keeps
+its miniature sets. The actor scene and its bundle references go away on exit, including exits during loading.
 
 ## M6 — A living campus (#5)
 
