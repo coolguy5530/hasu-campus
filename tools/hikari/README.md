@@ -67,8 +67,8 @@ particular edit. The song starts at 1:10:06.241. Decoding preserves the movie's 
    not in the overhead rings, the distant shots or beside an unnamed dancer.
 3. `gestures.py` provides poses for obscured limbs and overhead shots. `fit.py` fits shared camera
    motion, one stage mark per member per shot, and individual muscle channels together. The marks
-   follow formation changes in `blocking.py`. Each hip can shift up to 5.5 cm along each horizontal
-   axis about its mark, and up to 0.6 m more, eased in and out, while the film doesn't show her, so
+   follow formation changes in `blocking.py`. Each hip can shift up to 15 cm along each horizontal
+   axis about its mark, and up to 0.5 m more, eased in and out, while the film doesn't show her, so
    keeping clear of the others doesn't move her whole shot. Camera curves stop at edits. Every sixth frame's detected landmarks are
    omitted from the fitting losses.
 4. `registration.py` plans alternating contacts for travel or a turn. During a hold both feet

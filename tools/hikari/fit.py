@@ -118,7 +118,7 @@ second = step[1:] * step[:-1]
 shot, count, left, mix = camera_basis()
 blend = T(mix[:, None])
 # Where the film doesn't show a member the shot names elsewhere, nothing holds
-# her to the formation's guess: she may step aside (up to 0.6 m more, eased in
+# her to the formation's guess: she may step aside (up to 0.5 m more, eased in
 # and out) to keep clear of the others rather than move her whole shot. The
 # curated shots (the huddle, the ring, the far line) keep their marks.
 seen = (conf > 0.1).any(-1)
@@ -126,7 +126,7 @@ unseen = np.zeros((N, 8))
 for i, (a, b) in enumerate(zip(bounds, bounds[1:])):
     if i not in COMPLETE:
         unseen[a:b] = gaussian_filter1d((~seen[a:b] & seen[a:b].any(0)).astype(float), 4.0, axis=0, mode="nearest")
-slack = T(0.055 + 0.6 * unseen).reshape(-1, 1)
+slack = T(0.15 + 0.5 * unseen).reshape(-1, 1)
 mark = th.zeros((len(bounds) - 1, 8, 2), requires_grad=True)
 camera = th.zeros((count, 3), requires_grad=True)
 # Quarter-second samples of the principal subjects. Thin out their
