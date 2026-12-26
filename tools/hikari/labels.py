@@ -431,6 +431,11 @@ def keypoints(pick):
         _, b, k = detections(n)
         for j in np.flatnonzero(pick[n] >= 0):
             out[n, j] = k[pick[n, j]]
+    # On a big face the detector puts the eyes on the upper lids: the irises sit
+    # about a tenth of the eye spacing lower (hand-measured on six close-ups).
+    spacing = np.linalg.norm(out[:, :, 1, :2] - out[:, :, 2, :2], axis=-1)
+    big = (out[:, :, 1, 2] > 0.5) & (out[:, :, 2, 2] > 0.5) & (spacing >= 30)
+    out[:, :, 1:3, 1] += np.where(big, 0.1 * spacing, 0)[..., None]
     return out
 
 
