@@ -193,7 +193,7 @@ def marked(s, root, E, pick, own):
     """Samples and facings from the hand marks of one shot.
 
     A mark yields to a named detection of the same member in its frame, but for
-    its facing. With a
+    its facing and a measured eye spacing. With a
     foot the head-to-foot span gives the depth, as for a detection; from above
     the eye height does; a marked eye spacing does for a face seen from the
     front. Otherwise the head takes the depth of the member's own
@@ -209,11 +209,12 @@ def marked(s, root, E, pick, own):
             # Measured from her own line of sight to the lens, not the optical axis.
             bearing = np.rad2deg(np.arctan((hx - 384) / foc[n]))
             facing.setdefault(j, []).append((n - lo, cam[n, 6] + bearing + 180 - turn))
-        if pick[n, j] >= 0:
-            continue
         if eyes:
+            # A measured size stands even beside a named detection, which may give none.
             depth = foc[n] * EYES[j] / eyes[0]
             samples.setdefault(j, []).append((n - lo, onto(n, (hx, hy), depth, E), 1.0, depth))
+            continue
+        if pick[n, j] >= 0:
             continue
         k = np.zeros((17, 3))
         k[1:3] = hx, hy, 1
