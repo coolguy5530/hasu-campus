@@ -211,7 +211,7 @@ def camera_basis():
     return shots, start, idx.astype(int), mix
 
 
-REACH = 0.36
+REACH = 0.28
 
 
 def contacts(pos, muscles):
