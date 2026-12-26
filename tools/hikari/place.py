@@ -304,8 +304,11 @@ def apply(root, active):
                 w = np.array([w for _, _, w, _ in samples[j]])
                 for i, _, _, d in samples[j]:
                     depth[i] = d
-                # Drop samples far from the shot's median mark (keep the nearest if all are).
-                gap = np.linalg.norm(a[:, 1:] - np.median(a[:, 1:], 0), axis=1)
+                # Drop samples far from the median mark of the half second around them
+                # (keep the nearest if all are): where the camera orbits, a dancer's
+                # mark drifts, and one median for the shot froze her at one end.
+                local = np.array([np.median(a[np.abs(a[:, 0] - t) <= 12, 1:], 0) for t in a[:, 0]])
+                gap = np.linalg.norm(a[:, 1:] - local, axis=1)
                 ok = (gap < 1.2) | (gap == gap.min())
                 a, w = a[ok], w[ok]
                 grid = np.zeros((hi - lo, 2))
@@ -338,6 +341,41 @@ def apply(root, active):
             yaw = np.unwrap(np.deg2rad(track_yaw(costs)))
             root[lo:hi, j, 2] = np.rad2deg(gaussian_filter1d(yaw, 2.0, mode="nearest"))
     return pick, k, shift
+
+
+def absent(face, depth, pick):
+    """Frames to hide a member: Unity would draw her in the picture where the film
+    has nobody, no name of hers within 6 frames (the audit's step) and no detected
+    person within 40 px of her eyes. Not in the overhead or curated shots, nor
+    where she is small (the detector misses whole far dancers); runs under 4
+    frames stay drawn, so nobody flickers."""
+    named = pick >= 0
+    for s, marks in MARKS.items():
+        for member, n, *_ in marks:
+            named[n, cast.index(member)] = True
+    inside = (face[..., 0] > 0) & (face[..., 0] < 768) & (face[..., 1] > 0) & (face[..., 1] < 432) & (depth > 0.3)
+    big = foc[:, None] * 1.3 / np.maximum(depth, 1e-3) >= 110
+    hide = np.zeros((N, 8), bool)
+    for s, (lo, hi) in enumerate(zip(bounds, bounds[1:])):
+        if s in OVERHEAD or s in COMPLETE or not named[lo:hi].any():
+            continue
+        near = named[lo:hi].copy()
+        for j in range(8):
+            for i in np.flatnonzero(named[lo:hi, j]):
+                near[max(0, i - 6):i + 7, j] = True
+        for i in range(hi - lo):
+            n = lo + i
+            ids, b, k = detections(n)
+            heads = head(b[ids], k[ids])
+            for j in np.flatnonzero(inside[n] & big[n] & ~near[i]):
+                hide[n, j] = not len(heads) or np.hypot(*(heads - face[n, j]).T).min() > 40
+        for j in range(8):
+            run = np.r_[0, hide[lo:hi, j].astype(int), 0]
+            edges = np.flatnonzero(np.diff(run))
+            for a, b_ in zip(edges[::2], edges[1::2]):
+                if b_ - a < 4:
+                    hide[lo + a:lo + b_, j] = False
+    return hide
 
 
 if __name__ == "__main__":

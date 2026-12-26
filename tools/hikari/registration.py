@@ -132,13 +132,13 @@ def subjects():
     # mark yields to a named detection in its frame; in the stretches observe()
     # leaves out, only the curated complete shots' marks count.
     for shot, marks in MARKS.items():
-        for member, n, hx, hy, fx, fy, _, *eyes in marks:
+        for member, n, hx, hy, fx, fy, turn, *eyes in marks:
             j = cast.index(member)
             if pick[n, j] >= 0 or (skipped[n] and shot not in COMPLETE):
                 continue
             detected[n, j] = 0
             detected[n, j, 1:3] = hx, hy, 0.9
-            if eyes:
+            if eyes and (turn is None or abs(turn) < 45):
                 # A face from the front: her left eye on the image's right.
                 detected[n, j, 1:3, 0] += np.array([0.5, -0.5]) * eyes[0]
             if fy is not None:
@@ -234,14 +234,21 @@ def contacts(pos, muscles):
             steps = max(2, int(np.ceil(travel[-1] / 0.27))) if moves else 0
             steps = min(steps, (r - l) // 6)
             if steps:
-                cuts = np.round(np.linspace(0, r - l - 1, steps + 1)).astype(int)
+                # Step as she travels: equal shares of the travel, half-way to even
+                # timing, so the support foot doesn't stay behind while the hips go on.
+                even = np.linspace(0, r - l - 1, steps + 1)
+                share = np.interp(np.linspace(0, travel[-1], steps + 1), np.r_[0, travel], np.arange(r - l))
+                cuts = np.round((even + share) / 2).astype(int)
+                cuts[1:-1] = np.maximum.accumulate(np.maximum(cuts[1:-1], cuts[:-2] + 3))
             for side, sign in enumerate([-1, 1]):
 
                 def mark(k):
-                    angle = yaw[k]
+                    # A hold stands about its middle, so the sway reaches both ways.
+                    angle = yaw[k] if steps else np.median(yaw)
+                    at = track[k, :2] if steps else track[:, :2].mean(0)
                     return np.array(
                         [
-                            *(track[k, :2] + sign * width * np.array([np.cos(angle), -np.sin(angle)])),
+                            *(at + sign * width * np.array([np.cos(angle), -np.sin(angle)])),
                             0,
                             np.rad2deg(angle) + sign * 8,
                         ]

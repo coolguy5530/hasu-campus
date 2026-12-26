@@ -84,7 +84,7 @@ def moving(x, yaw):
 motion = setup(N)
 # Marks and facing from the named detections; the shift moves each shot's
 # camera along its axis so the formation keeps its place on the deck.
-_, _, shift = place.apply(root, active)
+pick, _, shift = place.apply(root, active)
 advance = dolly() + shift
 observed, cost, focus, targets = subjects()
 o = observed[:, :, [0, 1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]]
@@ -292,7 +292,12 @@ with th.no_grad():
         adjust[l:r] = gaussian_filter1d(adjust[l:r], 1.85, axis=0, mode="nearest")
     adjust = np.c_[adjust, advance]
     feet = contacts(pos, muscles)
-    body = np.concatenate((pos, muscles, active[:, :, None], feet), -1)
+    # Off the picture's people: hide her where the film shows nobody.
+    uv, _, _, local = forward(V)
+    face = uv[:, 1:3].mean(1).numpy().reshape(N, 8, 2)
+    hide = place.absent(face, local[:, 1:3, 2].mean(1).numpy().reshape(N, 8), pick)
+    print("hidden member-frames", int((hide & (active > 0)).sum()))
+    body = np.concatenate((pos, muscles, (active * ~hide)[:, :, None], feet), -1)
     out = np.concatenate([body.reshape(N, -1), adjust], axis=1).astype("<f4")
     windmill.apply(out)
     if not np.isfinite(out).all():
