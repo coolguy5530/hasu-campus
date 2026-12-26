@@ -14,7 +14,8 @@ namespace HasuCampus
     {
         /// <summary>
         /// The song's first sample in the film (s): the supplied Ogg (the fandom wiki's, 204.693 s) against the movie's
-        /// stereo track, 25 six-second windows at 8 kHz all at 650.82001 (r 0.94 to 0.99), with no edit between.
+        /// stereo track, 25 six-second windows at 8 kHz (interpolated between samples, so about ±0.06 ms) all at 650.820
+        /// (r 0.94 to 0.99), with no edit between.
         /// </summary>
         public const double SongStart = 650.820;
         /// <summary>The song's length (s): the supplied Ogg's.</summary>
