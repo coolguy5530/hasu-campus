@@ -112,8 +112,11 @@ namespace HasuCampus
         static readonly Take[] Shots =
         {
             // Terraces. Slow track across the wall, then a straight overhead push.
-            new Take(new Key(0, 0, 6, 16.6f, 35, 0, 1.23f, 0.435f),
-                new Key(79, 0, 6, 16.6f, 35, 0, 1.23f, -0.435f)),
+            // The deck rim fixes the eye: 407 px wide and 43 px deep at 0:01.67
+            // (768 x 432), so 15.2 m from the deck's centre and 6.1 degrees above
+            // it. The speakers drift 21 px right over the shot.
+            new Take(new Key(0, 0, 3.4f, 15.1f, 35, 0, 0.72f, 0.65f),
+                new Key(79, 0, 3.4f, 15.1f, 35, 0, 0.72f, 0.13f)),
             // Looking straight down.
             new Take(new Key(80, 0, 90, 7.7f, 32, 0, 0),
                 new Key(132, 0, 90, 7.02f, 32, 0, 0)),
