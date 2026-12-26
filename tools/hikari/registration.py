@@ -114,7 +114,7 @@ def subjects():
 
     In a shot with names (labels.py) only the named detections count. The
     formation assignment and the guides' reassignment stay for the rest."""
-    from labels import ANCHORS, identities, keypoints
+    from labels import ANCHORS, MARKS, identities, keypoints
 
     detected, cost = observe()
     pick, _ = identities()
@@ -127,6 +127,15 @@ def subjects():
         f = np.arange(lo, hi)[~skipped[lo:hi]]
         detected[f] = named[f]
         cost[f] = np.where(pick[f] >= 0, 0.2, 10.0)
+    # Hand marks are reliable even where the detector is not: eyes and feet.
+    for shot, marks in MARKS.items():
+        for member, n, hx, hy, fx, fy, _ in marks:
+            j = cast.index(member)
+            detected[n, j] = 0
+            detected[n, j, 1:3] = hx, hy, 0.9
+            if fy is not None:
+                detected[n, j, 15:17] = fx, fy, 0.9
+            cost[n, j] = 0.2
     focus = np.zeros((N, 8))
     anchors = np.zeros((N, 8, 2))
     for shot, guides in GUIDES.items():
@@ -174,6 +183,11 @@ def subjects():
                 cost[n, j] = min(0.59, d[a, b] * 0.44)
                 if min(poses[b, 1:3, 2]) > 0.45:
                     anchors[n, j] += np.clip(eyes[b] - anchors[n, j], -63, 63) * 0.85
+    # Marked heads also lead like the hand guides: the camera follows them.
+    for shot, marks in MARKS.items():
+        for member, n, hx, hy, *_ in marks:
+            focus[n, cast.index(member)] = 1
+            anchors[n, cast.index(member)] = hx, hy
     return detected, cost, focus, anchors
 
 
