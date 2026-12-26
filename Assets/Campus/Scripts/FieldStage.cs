@@ -15,6 +15,12 @@ namespace HasuCampus
         public Set Current { get; private set; }
         public bool Moving { get; private set; }
         public const float DeckHeight = 1.26f;
+        /// <summary>
+        /// The middle of Ground_outfield_track_inside at its surface (Unity, mirrored x; the straights are 27.9 m apart),
+        /// and across it towards the gym, the way the stage faces.
+        /// </summary>
+        public static readonly Vector3 TrackCentre = new Vector3(163.845f, -16.6248f, 29.236f);
+        public static readonly Vector3 TrackForward = new Vector3(-0.966f, 0, -0.2585f);
         const string Curtain = "__curtain_anm.fbx", Flowers = "ppadv089_flower";
         const float PlaybackSpeed = 5f;
         const float Reach = 3f;
@@ -70,10 +76,8 @@ namespace HasuCampus
 
         void Build(GameObject curtain, GameObject flowers, Shader shader, AnimationClip opening, AnimationClip closing)
         {
-            // Ground_outfield_track_inside, Unity (mirrored x). The straights are 27.9 m apart.
-            var centre = new Vector3(163.845f, -16.6248f, 29.236f);
-            transform.rotation = Quaternion.LookRotation(new Vector3(-0.966f, 0, -0.2585f));
-            transform.position = centre - transform.forward * 4.5f - transform.right * 2f + Vector3.up * DeckHeight;
+            transform.rotation = Quaternion.LookRotation(TrackForward);
+            transform.position = TrackCentre - transform.forward * 4.5f - transform.right * 2f + Vector3.up * DeckHeight;
             scenery = new Material(shader);
             velvet = new Material(shader);
             scenery.SetFloat("_Cull", 0);
@@ -138,6 +142,59 @@ namespace HasuCampus
             foreach (var deck in platforms)
                 if ((at - deck.ClosestPoint(at)).sqrMagnitude <= Reach * Reach) return true;
             return false;
+        }
+
+        /// <summary>
+        /// Where the audience stands to start Hana Sakeba (M18): the field in front of the runways' round ends, past the
+        /// curtain's reach (InReach) with a metre between them, so E still works the curtain on the decks.
+        /// </summary>
+        public bool InAudience(Vector3 at)
+        {
+            var local = transform.InverseTransformPoint(at);
+            return local.z > 16 + Reach + 1 && local.z < 28 && Mathf.Abs(local.x) < 15 &&
+                local.y > -DeckHeight - 0.6f && local.y < -DeckHeight + 0.8f;
+        }
+
+        Set? walkSet;
+
+        /// <summary>The set a show last put up (Show), and whether the floral panel stands.</summary>
+        public Set ShowSet { get; private set; }
+        public bool PanelShown => screen.activeSelf;
+
+        /// <summary>
+        /// A show's own cue (M18): the set as the song has it, the curtain `progress` (0 to 1) of the way through closing
+        /// (Closed) or opening (Open). The walk's set comes back with EndShow.
+        /// </summary>
+        public void Show(Set set, float progress)
+        {
+            if (walkSet == null)
+            {
+                StopAllCoroutines();
+                Moving = false;
+                walkSet = Current;
+            }
+            // (the floral panel stands open before the curtain closes over it; the open clip's end is the curtain drawn back)
+            var clip = set == Set.Closed ? close : open;
+            float length = clip.GetAnimationClip().length;
+            output.SetSourcePlayable(clip);
+            clip.SetTime(set == Set.Opening ? length : Mathf.Clamp01(progress) * length);
+            graph.Evaluate(0);
+            screen.SetActive(set != Set.Open);
+            ShowSet = set;
+        }
+
+        /// <summary>Put the walk's set back as it was before the show.</summary>
+        public void EndShow()
+        {
+            if (walkSet == null) return;
+            Current = walkSet.Value;
+            walkSet = null;
+            var clip = Current == Set.Closed ? close : open;
+            output.SetSourcePlayable(clip);
+            clip.SetTime(clip.GetAnimationClip().length);
+            graph.Evaluate(0);
+            screen.SetActive(Current == Set.Opening);
+            barrier.enabled = Current != Set.Open;
         }
 
         public void Cycle()
