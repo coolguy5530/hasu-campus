@@ -49,6 +49,7 @@ namespace HasuCampus
         readonly float[] subPos = new float[LiveChunks.SubMove * 3], subRot = new float[LiveChunks.SubRotate * 4];
         readonly float[] mouth = new float[LiveChunks.Mouth];
         readonly bool twistDistribution;
+        readonly Func<int, int, bool> ableBlink;
         readonly List<(LiveRecording.Item item, Transform bone, Transform holder)> props = new List<(LiveRecording.Item, Transform, Transform)>();
 
         /// <summary>
@@ -81,6 +82,7 @@ namespace HasuCampus
             helpers = SubBones.Create(model);
             faceBones = FaceBones.Create(model, Body);
             face = FaceRig.Load(costume.id, model);
+            if (face != null) ableBlink = (n, l) => face.AbleBlink(n) && face.AbleBlink(l);
             (subMove, subRotate) = HelperBones(costume.id, model);
             handler = new HumanPoseHandler(Body.avatar, Body.transform);
             handler.GetHumanPose(ref pose);
@@ -167,7 +169,7 @@ namespace HasuCampus
             {
                 var track = recording.Expressions(Member.cid);
                 var (next, last, w) = LiveFaceTiming.ExpressionAt(track, t);
-                float blink = LiveFaceTiming.SwitchBlink(track, t, (n, l) => face.AbleBlink(n) && face.AbleBlink(l));
+                float blink = LiveFaceTiming.SwitchBlink(track, t, ableBlink);
                 chunks.SampleLip(Member.cid, t, mouth);
                 // (ExpressionController.CrossFadeExpression's EaseInOut on the weight, as face.ts apply)
                 face.Apply(next, last, LiveFaceTiming.EaseInOut(w), mouth, blink);

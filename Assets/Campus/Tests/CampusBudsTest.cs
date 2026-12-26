@@ -180,7 +180,7 @@ public class CampusBudsTest : CampusPlayModeTest
                 foreach (var m in ((JObject)reference["members"]).Properties())
                 {
                     var pose = m.Value["poses"].First(p => Mathf.Abs((float)p["t"] - t) < 1e-3f);
-                    var performer = buds.Performers[int.Parse(m.Name)];
+                    var performer = buds.PerformerOf(int.Parse(m.Name));
                     Assert.AreEqual((bool)pose["visible"], performer.Shown, $"{m.Value["name"]} on stage at {t:F2}");
                     if (!(bool)pose["visible"]) continue;
                     var hips = performer.Bone(HumanBodyBones.Hips);
@@ -197,8 +197,8 @@ public class CampusBudsTest : CampusPlayModeTest
             Assert.IsEmpty(errors, "hips and head within 2 cm of the browser's");
 
             // Play from 24 s: faces and lips move, microphones in hand, feet on the stage, the crowd's tracks.
-            var kaho = buds.Performers[1031];
-            var ginko = buds.Performers[1041];
+            var kaho = buds.PerformerOf(1031);
+            var ginko = buds.PerformerOf(1041);
             var faces = new List<float>();
             float lowestFoot = float.MaxValue, highestFoot = float.MinValue;
             for (int i = 0; i < 300; i++)
@@ -291,7 +291,7 @@ public class CampusBudsTest : CampusPlayModeTest
             for (float waited = 0; buds.Preparing && waited < 60; waited += Time.unscaledDeltaTime) yield return null;
             for (int i = 0; i < 90; i++) { clock.seconds = 60 + i / 30f; yield return null; }
             Assert.IsFalse(kaho.Shown, "Kaho isn't in Vital Sign");
-            Assert.IsTrue(buds.Performers[1033].Shown && buds.Performers[1043].Shown, "Rurino and Hime");
+            Assert.IsTrue(buds.PerformerOf(1033).Shown && buds.PerformerOf(1043).Shown, "Rurino and Hime");
             Shot(cam, "unity_buds_vital_sign", 1280, 720, t => CheckPicture(t, "vital sign"));
             clip.End();
 
@@ -320,9 +320,9 @@ public class CampusBudsTest : CampusPlayModeTest
                 if (boot.Performances.ViewIndex != 1) boot.Performances.NextView();
                 float began = Time.realtimeSinceStartup;
                 for (int i = 0; i < 75; i++) { clock.seconds = at0 + i / 30f; yield return null; }
-                Debug.Log($"CAMPUS buds frame {(Time.realtimeSinceStartup - began) * 1000 / 75:F1} ms with {buds.Performers.Values.Count(p => p.Shown)} " +
+                Debug.Log($"CAMPUS buds frame {(Time.realtimeSinceStartup - began) * 1000 / 75:F1} ms with {buds.Performers.Count(p => p.Shown)} " +
                           $"performers drawn in {title} (batch mode, a clip recording)");
-                foreach (int cid in singers) Assert.IsTrue(buds.Performers[cid].Shown, $"{title}: {cid} on stage");
+                foreach (int cid in singers) Assert.IsTrue(buds.PerformerOf(cid).Shown, $"{title}: {cid} on stage");
                 Shot(cam, "unity_buds_song_" + title.Split(' ')[0].ToLowerInvariant(), 1280, 720, t => CheckPicture(t, title));
             }
             Assert.IsTrue(boot.Performances.NextSong());

@@ -343,6 +343,14 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         Assert.IsFalse(body.forceRenderingOff, "she walks in the crowd as herself");
         yield return null;
         Assert.IsTrue(show.view.Walking, "the show leaves the camera alone");
+        Assert.AreEqual(WalkLens, host.Camera.fieldOfView, 1e-4f, "the walk's own lens while she walks");
+        // V while walking: back to the view she left, not the next one
+        host.key = KeyCode.V;
+        yield return null;
+        host.key = null;
+        Assert.IsFalse(session.Walking);
+        Assert.AreEqual(0, session.ViewIndex, "the view she left");
+        Assert.IsTrue(session.SetWalking(true));
         host.Player.position = new Vector3(4, 0, 9);
         host.viewYaw = 77;
         Assert.IsTrue(session.SetWalking(false));

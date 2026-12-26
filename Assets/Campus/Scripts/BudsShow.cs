@@ -62,7 +62,9 @@ namespace HasuCampus
 
         readonly List<LiveSong> songs = new List<LiveSong>();
         readonly List<FixedCamera> cameras = new List<FixedCamera>();
-        readonly Dictionary<int, LivePerformer> performers = new Dictionary<int, LivePerformer>();
+        /// <summary>Each costume a performer wears in the songs played so far, by its id (a costume change is another model).</summary>
+        readonly Dictionary<string, LivePerformer> performers = new Dictionary<string, LivePerformer>();
+        string[] viewNames = Array.Empty<string>();
         readonly Dictionary<int, GameObject> itemPrefabs = new Dictionary<int, GameObject>();
         Rect reach;
         float reachY;
@@ -78,7 +80,15 @@ namespace HasuCampus
 
         public bool Active => Session != null && ReferenceEquals(Session.Show, this);
         public LiveSong Song => song;
-        public IReadOnlyDictionary<int, LivePerformer> Performers => performers;
+        public IReadOnlyCollection<LivePerformer> Performers => performers.Values;
+
+        /// <summary>A member's performer in the costume she wears at the time drawn last, or null if it isn't loaded.</summary>
+        public LivePerformer PerformerOf(int cid)
+        {
+            var member = Recording.Members.FirstOrDefault(m => m.cid == cid);
+            var costume = member?.CostumeAt(ShowTime);
+            return costume != null && performers.TryGetValue(costume.id, out var p) ? p : null;
+        }
         public LiveChunks.Window Chunks => chunks;
         public LiveAudience Audience => audience;
         /// <summary>The show time drawn last (s on the show's clock).</summary>
@@ -91,18 +101,27 @@ namespace HasuCampus
         public static BudsShow Create(Scene place)
         {
             LiveRecording rec;
-            try { rec = Cached(LiveId); }
+            JToken front;
+            List<FixedCamera> cams;
+            Rect reach;
+            float reachY;
+            // (anything unreadable leaves the concert out, never the campus unloaded)
+            try
+            {
+                rec = Cached(LiveId);
+                var layout = CampusCrowd.Layout();
+                front = (layout?["areas"] as JArray)?.FirstOrDefault(a => (int?)a["area"] == 0);
+                cams = ReadCameras(rec.Stage);
+                if (front == null || cams.Count == 0)
+                {
+                    Debug.LogWarning($"[campus] The Buds' concert unavailable: {(front == null ? "no crowd layout for its reach" : "no stage cameras")}");
+                    return null;
+                }
+                reach = SeatBounds(front, out reachY);
+            }
             catch (Exception e)
             {
                 Debug.LogWarning($"[campus] The Buds' concert unavailable: {e.Message}");
-                return null;
-            }
-            var layout = CampusCrowd.Layout();
-            var front = (layout?["areas"] as JArray)?.FirstOrDefault(a => (int?)a["area"] == 0);
-            var cams = ReadCameras(rec.Stage);
-            if (front == null || cams.Count == 0)
-            {
-                Debug.LogWarning($"[campus] The Buds' concert unavailable: {(front == null ? "no crowd layout for its reach" : "no stage cameras")}");
                 return null;
             }
             var go = new GameObject("The Buds after Snowmelt");
@@ -110,7 +129,9 @@ namespace HasuCampus
             var show = go.AddComponent<BudsShow>();
             show.Recording = rec;
             show.cameras.AddRange(cams);
-            show.reach = SeatBounds(front, out show.reachY);
+            show.viewNames = cams.Select(c => c.name).ToArray();
+            show.reach = reach;
+            show.reachY = reachY;
             string date = rec.Id.Length >= 12 ? $"{rec.Id.Substring(4, 4)}-{rec.Id.Substring(8, 2)}-{rec.Id.Substring(10, 2)}" : null;
             foreach (var seg in rec.Songs)
             {
@@ -197,14 +218,15 @@ namespace HasuCampus
         IReadOnlyCollection<int> IPerformanceShow.HiddenMembers(PerformanceSong s) => ((LiveSong)s).Performers;
         bool IPerformanceShow.Crowd => true;
         public bool Preparing => loading != null && failure == null;
-        IReadOnlyList<string> IPerformanceShow.Views => cameras.Select(c => c.name).ToArray();
+        IReadOnlyList<string> IPerformanceShow.Views => viewNames;
         bool IPerformanceShow.Walkable => true;
 
         ViewLimits IPerformanceShow.Limits
         {
             get
             {
-                var c = cameras[Mathf.Clamp(view, 0, cameras.Count - 1)];
+                // (the session's view, which a switch changes before the next Draw)
+                var c = cameras[Mathf.Clamp(Active ? Session.ViewIndex : view, 0, cameras.Count - 1)];
                 return new ViewLimits(c.rotateAngleLimit, -c.rotateAngleLimit, c.rotateAngleLimit,
                     (c.fovMin - c.fov) / ZoomStep, (c.fovMax - c.fov) / ZoomStep, easeBack: false);
             }
@@ -233,11 +255,11 @@ namespace HasuCampus
                 loadingRoot.SetParent(root, false);
                 SceneManager.MoveGameObjectToScene(root.gameObject, scene);
             }
-            foreach (int cid in s.Performers)
+            foreach (var (member, costume) in s.Performers.SelectMany(cid =>
+                         Recording.Members.Where(m => m.cid == cid).SelectMany(m => m.CostumesDuring(s.Start, s.End).Select(c => (m, c)))))
             {
-                if (performers.ContainsKey(cid)) continue;
-                var member = Recording.Members.First(m => m.cid == cid);
-                var costume = member.CostumeAt(s.Start);
+                if (performers.ContainsKey(costume.id)) continue;
+                int cid = member.cid;
                 AssetBundle bundle = null;
                 yield return BundleStore.LoadGroup(costume.id, b => bundle = b, scene);
                 foreach (var item in Recording.Items(cid))
@@ -255,12 +277,12 @@ namespace HasuCampus
                     var go = Instantiate(prefab, loadingRoot, false);
                     go.SetActive(false);
                     go.transform.SetParent(root, false);
-                    performers[cid] = new LivePerformer(Recording, member, costume, go, itemPrefabs);
+                    performers[costume.id] = new LivePerformer(Recording, member, costume, go, itemPrefabs);
                 }
                 catch (Exception e) { failure = e; yield break; }
             }
             var window = new LiveChunks.Window(Recording.ChunkSeconds);
-            int first = Mathf.Max(0, window.ChunkAt(s.Start) - 1), last = window.ChunkAt(s.End) + 1;
+            var (first, last) = Recording.ChunkRange(s.Start, s.End);
             for (int i = first; i <= last; i++)
             {
                 try { window.Read(Recording.Directory, i); }

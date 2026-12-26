@@ -53,6 +53,14 @@ namespace HasuCampus
                 return false;
             }
 
+            /// <summary>The costumes she wears at some moment of [from, to) (CostumeAt anywhere in it).</summary>
+            public IEnumerable<Costume> CostumesDuring(float from, float to)
+            {
+                var first = CostumeAt(from);
+                foreach (var c in costumes)
+                    if (c == first || (c.from - 0.5f >= from && c.from - 0.5f < to)) yield return c;
+            }
+
             /// <summary>Her costume period at t (LiveStage.entryAt: 0.5 s early, else the first).</summary>
             public Costume CostumeAt(float t)
             {
@@ -214,11 +222,15 @@ namespace HasuCampus
         /// <summary>The members on stage at some moment of a stretch of the show (a song's performers).</summary>
         public IEnumerable<Member> OnStageDuring(float from, float to) => Members.Where(m => m.VisibleDuring(from, to));
 
-        /// <summary>The chunks covering [from, to) and a chunk either side (for the hold at the edges).</summary>
+        /// <summary>The chunk numbers covering [from, to) and one either side (for the hold at the edges).</summary>
+        public (int first, int last) ChunkRange(float from, float to) =>
+            (Math.Max(0, (int)Math.Floor(from / ChunkSeconds) - 1), (int)Math.Floor(to / ChunkSeconds) + 1);
+
+        /// <summary>The chunks of ChunkRange, read now (BudsShow reads the same a chunk a frame).</summary>
         public LiveChunks.Window ReadChunks(float from, float to)
         {
             var window = new LiveChunks.Window(ChunkSeconds);
-            int first = Mathf.Max(0, window.ChunkAt(from) - 1), last = window.ChunkAt(to) + 1;
+            var (first, last) = ChunkRange(from, to);
             for (int i = first; i <= last; i++) window.Read(Directory, i);
             return window;
         }

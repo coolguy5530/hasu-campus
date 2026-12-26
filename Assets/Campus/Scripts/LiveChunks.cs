@@ -194,6 +194,13 @@ namespace HasuCampus
             }
         }
 
+        /// <summary>subbones.ts / face.ts: the frames round t, both the first before it.</summary>
+        static void FrameAt(float[] times, double t, out int lo, out int hi)
+        {
+            if (t <= times[0]) lo = hi = 0;
+            else Bisect(times, t, out lo, out hi);
+        }
+
         /// <summary>
         /// motion.ts bracket: the frames round t, the blend between them and whether it blends (false: holding across a gap
         /// over MaxBlendGap or a teleport over MaxBlendSpeed, the earlier frame until the later arrives), or false if t is
@@ -270,14 +277,7 @@ namespace HasuCampus
         {
             if (tr == null || tr.times.Length == 0) return false;
             var times = tr.times;
-            int lo = 0, hi = times.Length - 1;
-            if (t <= times[0]) hi = 0;
-            while (hi - lo > 1)
-            {
-                int mid = (lo + hi) >> 1;
-                if (times[mid] <= t) lo = mid;
-                else hi = mid;
-            }
+            FrameAt(times, t, out int lo, out int hi);
             float span = times[hi] - times[lo];
             float k = blend && span > 0 && span <= MaxBlendGap ? (float)Math.Min(1, Math.Max(0, (t - times[lo]) / span)) : t < times[hi] ? 0 : 1;
             for (int c = 0; c < SubMove * 3; c++)
@@ -312,14 +312,7 @@ namespace HasuCampus
                 return;
             }
             var times = tr.times;
-            int lo = 0, hi = times.Length - 1;
-            if (t <= times[0]) hi = 0;
-            while (hi - lo > 1)
-            {
-                int mid = (lo + hi) >> 1;
-                if (times[mid] <= t) lo = mid;
-                else hi = mid;
-            }
+            FrameAt(times, t, out int lo, out int hi);
             float span = times[hi] - times[lo];
             float k = span > 0 && span < LipBlendGap ? (float)Math.Min(1, Math.Max(0, (t - times[lo]) / span)) : 0;
             for (int c = 0; c < Mouth; c++) mouth[c] = (tr.values[lo * 6 + c] * (1 - k) + tr.values[hi * 6 + c] * k) / 255f;
@@ -359,9 +352,13 @@ namespace HasuCampus
             public bool SampleMotion(int cid, double t, float[] muscles, out Vector3 pos, out Quaternion rot, out bool blend)
             {
                 int i = ChunkAt(t);
-                foreach (int j in new[] { i, i - 1, i + 1 })
+                // (the chunk under t, then the one before and after: ChunkStore.sample)
+                for (int k = 0; k < 3; k++)
+                {
+                    int j = k == 0 ? i : k == 1 ? i - 1 : i + 1;
                     if (motion.TryGetValue(j, out var c) && c.TryGetValue(cid, out var tr) && Sample(tr, t, muscles, out pos, out rot, out blend))
                         return true;
+                }
                 pos = default;
                 rot = Quaternion.identity;
                 blend = false;

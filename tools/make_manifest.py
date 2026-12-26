@@ -71,7 +71,7 @@ LIVES = ["fes-20251228"]
 
 def live_assets(live: str) -> list[str]:
     """A recorded concert's costumes and hand props (the live store's index.json and items.json), or none without them."""
-    base = MAIN / "public" / "assets" / "live" / live
+    base = Path(os.environ.get("HASU_ASSET_STORE", MAIN / "public" / "assets")) / "live" / live
     if not (base / "index.json").exists():
         print(f"{live}: not in the local live store")
         return []

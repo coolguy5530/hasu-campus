@@ -196,11 +196,11 @@ namespace HasuCampus
             else if (CanWalk && Host.KeyDown(KeyCode.G)) SetWalking(!Walking);
         }
 
-        /// <summary>The show's next view (back to its camera if she was walking in the crowd).</summary>
+        /// <summary>The show's next view; walking in the crowd, back to the view she left.</summary>
         public bool NextView()
         {
             if (!OffersViews) return false;
-            if (Walking) SetWalking(false);
+            if (Walking) return SetWalking(false);
             ViewIndex = (ViewIndex + 1) % Show.Views.Count;
             turn = tilt = zoom = 0;
             dragging = false;
@@ -218,6 +218,8 @@ namespace HasuCampus
             if (on)
             {
                 walked = true;
+                // (the walk's own lens: the follow camera doesn't set one, and the show's goes back on in its Draw)
+                if (cam) cam.fieldOfView = walkLens;
                 Host.FollowEnabled = true;
                 Host.Held = false;
                 ShowPlayer(!playerPerforms);
