@@ -120,6 +120,9 @@ MARKS = {
          ('H', 2440, 420, 218, None, None, 180), ('C', 2440, 446, 229, None, None, 180)],
 }
 
+# Every shot with names, from detections or by hand.
+NAMED_SHOTS = sorted(set(ANCHORS) | set(MARKS))
+
 
 def identities(anchors=None):
     """Detection index per frame and member (-1: not named), and the track ids."""
