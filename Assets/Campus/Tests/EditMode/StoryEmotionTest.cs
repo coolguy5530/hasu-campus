@@ -137,7 +137,7 @@ public class StoryEmotionTest
     public void LinesReadTheirCues()
     {
         var a = CampusTalks.ParseLine(JArray.Parse(
-            "[\"ja\",\"en\",\"mot_00_00270\",1041,{\"1041\":{\"m\":\"mot_00_30081\",\"e\":\"ADV_COOL\",\"ev\":[[2.0,\"e\",\"NORMAL_TUUJO-Close\",-1],[2.0,\"m\",\"mot_00_00270\",2,0,0]]}," +
+            "[\"ja\",\"en\",\"mot_00_00270\",1041,{\"1041\":{\"m\":\"mot_00_30081\",\"t\":1.3,\"e\":\"ADV_COOL\",\"ev\":[[2.0,\"e\",\"NORMAL_TUUJO-Close\",-1],[2.0,\"m\",\"mot_00_00270\",2,0,0,0.05]]}," +
             "\"1031\":{\"m\":\"mot_02_00550\",\"s\":1,\"p\":0,\"b\":0.05,\"n\":0.5,\"e\":\"ADV_AWATERU\",\"et\":0.7,\"ec\":\"emotion_kaho_x\"}}]"));
         Assert.AreEqual(1041, a.speaker);
         Assert.AreEqual(2, a.cues.Count);
@@ -147,6 +147,7 @@ public class StoryEmotionTest
         Assert.AreEqual(2, g.playType);
         Assert.IsNull(g.breathing);
         Assert.IsNull(g.normalizedTime);
+        Assert.AreEqual(1.3f, g.elapsed.Value, 1e-6f);
         Assert.AreEqual("ADV_COOL", g.emotion);
         Assert.IsNull(g.emotionSec);
         Assert.AreEqual(2, g.events.Count);
@@ -156,6 +157,8 @@ public class StoryEmotionTest
         Assert.IsTrue(g.events[1].isMotion);
         Assert.AreEqual(2f, g.events[1].at);
         Assert.AreEqual("mot_00_00270", g.events[1].name);
+        Assert.AreEqual(0.05f, g.events[1].breathing.Value, 1e-6f);
+        Assert.IsNull(g.events[0].breathing);
         var k = a.cues[1031];
         Assert.IsTrue(k.starts);
         Assert.AreEqual(0, k.playType);
@@ -163,6 +166,7 @@ public class StoryEmotionTest
         Assert.AreEqual(0.5f, k.normalizedTime.Value, 1e-6f);
         Assert.AreEqual(0.7f, k.emotionSec.Value, 1e-6f);
         Assert.AreEqual("emotion_kaho_x", k.controller);
+        Assert.IsNull(k.elapsed);
 
         var o = CampusTalks.ParseLine(JObject.Parse("{\"ja\":\"ja\",\"motion\":\"mot_00_00010\",\"cid\":1031,\"cues\":{\"1031\":{\"m\":\"mot_00_00010\",\"s\":1}}}"));
         Assert.AreEqual(1031, o.speaker);

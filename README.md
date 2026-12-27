@@ -372,8 +372,8 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
 - Each line plays as the story plays it (M5, `TalkStaging`): its cues (`make_campus_npcs.py` `line_cues`, from the
   story's snapshot of the line) put the story's motion and expression on her, and on you in an exchange. A motion that
   starts on the line crossfades in over the game's 0.5 s from the state its playType picks (`@i`, `@a` or `@l`), with
-  the breathing layer at the command's weight or 0.2; one she's been in since an earlier line starts in its `@l`; a
-  line's own commands run at their times. Her face is the story's for the talk (`StoryEmotion`, a port of
+  the breathing layer at the command's weight or 0.2; one she's been in since an earlier line crossfades in where the
+  game's skip seeks it (from its command's time); a line's own commands run at their times. Her face is the story's for the talk (`StoryEmotion`, a port of
   `Tecotec.EmotionHandler`: 0.2 s linear transitions, the story's blink), from what the live face drew. When the talk
   ends she goes back to standing over 0.5 s and her face to NORMAL_TUUJO, then the live face draws again (both composed,
   rows in `docs/data-not-from-the-dump.md`). The voices and the lip flap are M5b.

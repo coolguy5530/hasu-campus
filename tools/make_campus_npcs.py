@@ -125,8 +125,8 @@ SCHOOL_SET_GROUPS = ("School", "Club")
 NOT_SCHOOL_SET = re.compile(r"lounge|dorm|emptyroom")
 MAX_LINES = 3
 # talks kept per member (the first, by term): enough to come back to, small enough for a phone (npcs.json about 62 kB;
-# each per-player npcs-<cid>.json, the file a phone downloads, about 120 kB with the meetings' exchanges and the lines'
-# cues, 28 kB gzipped; 2026-12-27)
+# each per-player npcs-<cid>.json, the file a phone downloads, about 125 kB with the meetings' exchanges and the lines'
+# cues, 32 kB gzipped; 2026-12-27)
 MAX_TALKS = 20
 # a talk shorter than this in all (Japanese characters, less dots and marks) says too little alone ("……え？")
 MIN_CHARS = 12
@@ -143,15 +143,31 @@ USUAL_EMOTION = {
 }
 
 
-def line_cues(turn: dict, cids: set[int]) -> dict[str, dict]:
+def motion_times(turns: list[dict]) -> dict:
+    """When each motion command of a part runs (the game clock's timestampSec): by its motionCmd, from every turn's
+    events; and by turn index, each line's message (a line's opening commands, folded into its snapshot with no event
+    of their own, run as its message appears)."""
+    times: dict = {}
+    for turn in turns:
+        if turn.get("index") is not None and turn.get("timestampSec") is not None:
+            times[("turn", turn["index"])] = turn["timestampSec"]
+        for e in (turn.get("preEvents") or []) + (turn.get("intraEvents") or []):
+            if e.get("type") == "char_motion" and e.get("motionCmd") and e.get("timestampSec") is not None:
+                times.setdefault(e["motionCmd"], e["timestampSec"])
+    return times
+
+
+def line_cues(turn: dict, cids: set[int], times: dict) -> dict[str, dict]:
     """What the story has each of `cids` doing on a line, by character id (a string, for JSON), from the line's snapshot
     (stateBefore: as the line's message appears, its opening commands applied) and its own timed commands (intraEvents):
-      m  her motion; p its playType where it isn't 2 and s its start (1) where it starts on this line (motionStartTurn is
-         this turn, as the reader's StageCanvas tells), with n its normalized time where the command was 即時再生;
+      m  her motion and p its playType where it isn't 2; s 1 where it starts on this line (motionStartTurn is this turn,
+         as the reader's StageCanvas tells), with n its normalized time where the command was 即時再生; else t, how long
+         it has run at the line's message (s) where its command's time is known (motion_times, or the part's opening's
+         motionElapsedSec): where the game's skip seeks it (OnSkipAnimationCorrector.GetMotionState);
       b  the breathing layer's weight, where the command gave one (else the game's 0.2);
       e  her expression and et its transition (s) where the command gave one; ec her EmotionData where it isn't her usual;
-      ev her commands during the line, in order: [t, "m", motion, playType, immediate (0/1), normalizedTime] and
-         [t, "e", expression, transition s], t in seconds from the line's start (turnOffsetSec).
+      ev her commands during the line, in order: [t, "m", motion, playType, immediate (0/1), normalizedTime, breathing or
+         null] and [t, "e", expression, transition s or -1], t in seconds from the line's start (turnOffsetSec).
     Only characters shown at the line's start get m / e (a hidden one's snapshot is where she was last seen)."""
     sb = turn.get("stateBefore") or {}
     chars = sb.get("characters") or {}
@@ -163,12 +179,19 @@ def line_cues(turn: dict, cids: set[int]) -> dict[str, dict]:
         cue: dict = {}
         if c.get("motionId"):
             cue["m"] = c["motionId"]
+            if c.get("motionPlayType") not in (None, 2):
+                cue["p"] = c["motionPlayType"]
             if c.get("motionStartTurn") == turn.get("index"):
                 cue["s"] = 1
-                if c.get("motionPlayType") not in (None, 2):
-                    cue["p"] = c["motionPlayType"]
                 if c.get("motionImmediate"):
                     cue["n"] = round(c.get("motionNormalizedTime") or 0, 3)
+            else:
+                elapsed = c.get("motionElapsedSec")
+                started = times.get(c.get("motionCmd"), times.get(("turn", c.get("motionStartTurn"))))
+                if elapsed is None and started is not None and turn.get("timestampSec") is not None:
+                    elapsed = turn["timestampSec"] - started
+                if elapsed is not None and elapsed > 0:
+                    cue["t"] = round(elapsed, 2)
             if c.get("motionBreathing") is not None:
                 cue["b"] = round(c["motionBreathing"], 3)
         if c.get("emotion"):
@@ -185,7 +208,8 @@ def line_cues(turn: dict, cids: set[int]) -> dict[str, dict]:
         t = round(e.get("turnOffsetSec") or 0, 2)
         if e.get("type") == "char_motion" and e.get("motionId"):
             play_type = e["motionPlayType"] if e.get("motionPlayType") is not None else 2
-            ev = [t, "m", e["motionId"], play_type, 1 if e.get("immediate") else 0, round(e.get("motionNormalizedTime") or 0, 3)]
+            breathing = round(e["motionBreathing"], 3) if e.get("motionBreathing") is not None else None
+            ev = [t, "m", e["motionId"], play_type, 1 if e.get("immediate") else 0, round(e.get("motionNormalizedTime") or 0, 3), breathing]
         elif e.get("type") == "char_emotion" and e.get("emotion"):
             ev = [t, "e", e["emotion"], round(e["transitionSec"], 3) if e.get("transitionSec") is not None else -1]
         else:
@@ -241,7 +265,9 @@ def main():
         run: dict | None = None
         # dialogue turns in this part for pair exchanges; None marks a speaker outside cids or a non-dialogue turn
         dturns: list[tuple[int, str | None, str | None, int, list] | None] = []
-        for turn in json.loads(path.read_text(encoding="utf-8"))["turns"]:
+        turns = json.loads(path.read_text(encoding="utf-8"))["turns"]
+        times = motion_times(turns)
+        for turn in turns:
             text = (turn.get("textJp") or "").strip()
             if turn.get("type") != "dialogue":
                 dturns.append(None)
@@ -266,7 +292,7 @@ def main():
             standing = char.get("motionId")
             tr = turn.get("translations") or {}
             en = next((tr[k]["text"].strip() for k in EN_ORDER if tr.get(k, {}).get("text")), None)
-            cues = line_cues(turn, cids)
+            cues = line_cues(turn, cids, times)
             dturns.append((cid, place, zone, turn["lineNumber"], [text, en, motion or standing, cid, cues]))
             if not zone:
                 run = None  # elsewhere: a zone solo talk ends

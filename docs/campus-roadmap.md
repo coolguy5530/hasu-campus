@@ -790,10 +790,16 @@ browser's M5 (a hasu-web-reader session).
 **Done 2026-12-27** (PR #124), as planned, with these specifics:
 - The cues: 3,447 lines across `data/campus/` cue 598 motions; the manifest gained the 587 it lacked. A cue's `m` / `e`
   are only for characters shown at the line's start (a hidden one's snapshot is where she was last seen); `ev` lists her
-  commands during the line as `[t, "m", motion, playType, immediate, normalizedTime]` and `[t, "e", expression, sec]`.
-  The per-player files grew from about 65 kB to 120 kB (28 kB gzipped).
-- Next before a line's commands have run drops them: the next line's snapshot has them done, so its motion starts in
-  that motion's `@l` and its expression transitions in.
+  commands during the line as `[t, "m", motion, playType, immediate, normalizedTime, breathing]` and
+  `[t, "e", expression, sec]`.
+  The per-player files grew from about 65 kB to 125 kB (32 kB gzipped).
+- A motion under way since an earlier line carries `t`, how long it has run at the line's message (from its command's
+  time, or the line whose opening ran it): it crossfades in there, through in → action → loop, as the game's skip seeks
+  it (`OnSkipAnimationCorrector.GetMotionState`). Next before a line's commands have run drops them: the next line's
+  snapshot has them done.
+- A talk motion started during another's crossfade blends from the pose on screen (`CampusMember`'s act mixer has three
+  slots, the older ones keeping their shares as the newest rises), and a released motion's clips are forgotten only
+  once no one's pose has any weight of them.
 - When the talk ends, the story face goes to NORMAL_TUUJO over its transition before the live face takes over, so
   the hand-back doesn't jump (part of the face's composed row).
 - `CampusBootstrap.stageTalks` turns it off, for the PR's before clip (`CAMPUS_TALK_BEFORE=1`).

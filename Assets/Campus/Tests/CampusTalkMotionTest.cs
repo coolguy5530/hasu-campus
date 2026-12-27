@@ -9,8 +9,9 @@ using UnityEngine.TestTools;
 /// <summary>
 /// M5 (#3) in play mode: walking as Kaho, her first talk with Ginko at the gate (npcs-1031.json: 105-ep9-part8, line 9,
 /// "ぎ、吟子ちゃん？") plays each line's story motion and expression on both of them. On the first line Kaho starts
-/// mot_02_00550 from its @a (playType 2) with ADV_AWATERU, while Ginko, in mot_00_30081 since an earlier line, goes into
-/// its @l with ADV_COOL; on the second, 2 s in, Ginko's own commands start mot_00_00270 and NORMAL_TUUJO-Close. After
+/// mot_02_00550 from its @a (playType 2) with ADV_AWATERU, while Ginko, in mot_00_30081 since the line before, goes into
+/// it 1.3 s in (where the game's skip seeks it) with ADV_COOL; on the second, 2 s in, Ginko's own commands start
+/// mot_00_00270 and NORMAL_TUUJO-Close. After
 /// the talk both go back to standing over the crossfade and their live faces draw again. A clip of it for the PR in
 /// out/clips/talk-motion-ginko/ (with CAMPUS_TALK_BEFORE=1, the same talk without M5: talk-motion-ginko-before).
 ///   [CAMPUS_HUD_SHOTS=1] [CAMPUS_TALK_BEFORE=1] node tools/run_unity.mjs -runTests -testPlatform PlayMode \
@@ -91,7 +92,7 @@ public class CampusTalkMotionTest : CampusPlayModeTest
             Assert.IsNotNull(kaho.StoryFace, "Kaho's face isn't the story's");
         }
 
-        // line 1: Kaho starts mot_02_00550 (ADV_AWATERU); Ginko in mot_00_30081's loop (ADV_COOL)
+        // line 1: Kaho starts mot_02_00550 (ADV_AWATERU); Ginko into mot_00_30081, 1.3 s in (ADV_COOL)
         int frames = 0;
         while (boot.Staging.Loading && frames < 600) { frames++; yield return null; }
         Log($"the talk's {boot.Staging.Held.Count} motions loaded after {frames} frames");
@@ -105,7 +106,8 @@ public class CampusTalkMotionTest : CampusPlayModeTest
             Assert.AreEqual(1, kaho.ActWeight, 1e-3f, "Kaho's crossfade didn't finish");
             Assert.Greater(Moved(kahoStanding, Pose(kaho)), 0.05f, "Kaho's pose didn't move from standing");
             Assert.IsTrue(ginko.Acting, "Ginko isn't in her motion");
-            Assert.AreEqual("m_00_30081@l", ginko.ActClip, "Ginko didn't go into the loop she's in by then");
+            StringAssert.StartsWith("m_00_30081@", ginko.ActClip, "Ginko didn't go into the motion she's in by then");
+            Assert.AreEqual(1.3f, boot.Talks.Of(Ginko).talks[0].lines[0].cues[Ginko].elapsed.Value, 1e-3f);
             Assert.AreEqual("ADV_AWATERU", kaho.StoryFace.Target);
             Assert.AreEqual("ADV_COOL", ginko.StoryFace.Target);
             Assert.Less(FaceOff(kaho, "ADV_AWATERU"), 1f, "Kaho's face isn't ADV_AWATERU's");
@@ -118,19 +120,28 @@ public class CampusTalkMotionTest : CampusPlayModeTest
         yield return Frames(45);
         if (!before)
         {
-            Assert.AreEqual("m_00_30081@l", ginko.ActClip, "Ginko's motion changed before its command");
+            StringAssert.StartsWith("m_00_30081@", ginko.ActClip, "Ginko's motion changed before its command");
             Assert.AreEqual("ADV_COOL", ginko.StoryFace.Target);
         }
-        yield return Frames(45);
-        if (!before)
+        // (mot_00_00270 is 横に首を振る, a slow shake of the head: her head's facing, in her own space, from 2 to 4 s)
+        var head = ginko.Animator.GetBoneTransform(HumanBodyBones.Head);
+        var facing = new System.Collections.Generic.List<Vector3>();
+        for (int f = 0; f < 75; f++)
         {
-            Log($"line 2, 3 s in: Ginko {ginko.ActClip}, face {ginko.StoryFace.Target}; Kaho {kaho.ActClip}");
-            StringAssert.StartsWith("m_00_00270@", ginko.ActClip, "Ginko's motion command 2 s in didn't run");
-            Assert.AreEqual("NORMAL_TUUJO-Close", ginko.StoryFace.Target);
-            Assert.Less(FaceOff(ginko, "NORMAL_TUUJO-Close"), 1f, "Ginko's face isn't NORMAL_TUUJO-Close's");
-            StringAssert.StartsWith("m_02_00550@", kaho.ActClip, "Kaho, out of the shot on this line, should be left as she was");
+            if (f >= 15) facing.Add(ginko.transform.InverseTransformDirection(head.forward));
+            yield return null;
+            if (f == 44 && !before)
+            {
+                Log($"line 2, 3 s in: Ginko {ginko.ActClip}, face {ginko.StoryFace.Target}; Kaho {kaho.ActClip}");
+                StringAssert.StartsWith("m_00_00270@", ginko.ActClip, "Ginko's motion command 2 s in didn't run");
+                Assert.AreEqual("NORMAL_TUUJO-Close", ginko.StoryFace.Target);
+                Assert.Less(FaceOff(ginko, "NORMAL_TUUJO-Close"), 1f, "Ginko's face isn't NORMAL_TUUJO-Close's");
+                StringAssert.StartsWith("m_02_00550@", kaho.ActClip, "Kaho, out of the shot on this line, should be left as she was");
+            }
         }
-        yield return Frames(30);
+        float swing = facing.SelectMany(a => facing.Select(b => Vector3.Angle(a, b))).Max();
+        Log($"Ginko's head swings {swing:F1}° over 2–4 s of line 2");
+        if (!before) Assert.Greater(swing, 10f, "Ginko's head doesn't shake: her motion isn't driving her");
         while (hud.LineIndex < talk.lines.Count - 1) { hud.Next(); yield return Frames(45); }
 
         // the talk's over: back to standing over the crossfade, then the live faces

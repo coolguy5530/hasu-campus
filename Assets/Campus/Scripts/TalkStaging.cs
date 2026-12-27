@@ -13,8 +13,9 @@ namespace HasuCampus
     /// Motions (docs/story-reader.md, "Story motions"): a motion that starts on the line crossfades in over 0.5 s
     /// (CampusMember.Act: ModelHandler.Play's switch blend) from the state its playType picks (0 @i, 1 @l, 2 @a), with
     /// the breathing layer at the command's weight or the game's 0.2; a 即時再生 cuts to its normalized time. A motion she
-    /// has been in since an earlier line (the talk's first line, or one after a line cut short) starts in its @l, where
-    /// the story has her by then; one she's already in is left alone. A motion still loading starts when it's in. A
+    /// has been in since an earlier line (the talk's first line, or one after a line cut short) crossfades in where the
+    /// game's skip seeks it (OnSkipAnimationCorrector: its command's time to the line's, through in → action → loop; its
+    /// @l where that isn't known); one she's already in is left alone. A motion still loading starts when it's in. A
     /// line's own commands (ev) run at their times from when it's shown; Next before they've run leaves them to the next
     /// line, whose snapshot has them done (as the reader's skip does).
     ///
@@ -40,6 +41,8 @@ namespace HasuCampus
             public string motion;
             public int playType;
             public float? normalizedTime;
+            /// <summary>Seconds into it (a motion under way since an earlier line), where there's no normalized time.</summary>
+            public float from;
             public float breathing;
         }
 
@@ -78,7 +81,8 @@ namespace HasuCampus
         {
             if (Active) End();
             talk = t;
-            if (her?.member != null) cast[her.data.cid] = her.member;
+            // (she who sits stays as she sits: her seat is fitted to her seated loop; Sachi's council-room line has no cues)
+            if (her?.member != null && her != boot.Resident) cast[her.data.cid] = her.member;
             if (boot.Player != null) cast[boot.PlayerCid] = boot.Player;
             var cues = t.lines.SelectMany(l => l.cues).Where(c => cast.ContainsKey(c.Key)).ToList();
             foreach (var m in cues.SelectMany(c => c.Value.events.Where(e => e.isMotion).Select(e => e.name).Prepend(c.Value.motion))
@@ -88,17 +92,31 @@ namespace HasuCampus
                 holds[m] = holds.TryGetValue(m, out var n) ? n + 1 : 1;
                 if (!clips.ContainsKey(m) && !loading.Contains(m)) StartCoroutine(Load(m));
             }
-            foreach (var cid in cues.Select(c => c.Key).Distinct())
-            {
-                var member = cast[cid];
-                if (member.Seated || member.Face == null) continue;
-                var controller = cues.Where(c => c.Key == cid).Select(c => c.Value.controller).FirstOrDefault(c => c != null)
-                    ?? FaceRig.EmotionDataOf(cid);
-                var story = member.StoryFace != null && member.StoryFace.Controller == controller
-                    ? member.StoryFace : StoryEmotion.Load(controller, member.Face);
-                member.StartStoryFace(story);
-            }
+            // each face from the EmotionData of the first line she's on (a line naming another swaps it: OnLine)
+            foreach (var (cid, cue) in cues.GroupBy(c => c.Key).Select(g => (g.Key, g.First().Value)))
+                Face(cid, cue);
             boot.Hud.LineShown += OnLine;
+        }
+
+        /// <summary>
+        /// Her face the story's, from the EmotionData her cue names (else her usual one): kept where it already is, else
+        /// loaded. Not where the costume lacks the data's shapes: there the live face goes on (logged).
+        /// </summary>
+        void Face(int cid, CampusTalks.Cue cue)
+        {
+            var member = cast[cid];
+            if (member == null || member.Seated || member.Face == null) return;
+            var controller = cue.controller ?? FaceRig.EmotionDataOf(cid);
+            if (controller == null || (member.StoryFace != null && member.StoryFace.Controller == controller)) return;
+            var story = StoryEmotion.Load(controller, member.Face);
+            if (story == null) return;
+            if (!story.Usable)
+            {
+                Debug.LogWarning($"[campus] {member.name}: her costume lacks {controller}'s shapes; her live face stays for the talk");
+                return;
+            }
+            member.StartStoryFace(story);
+            emotionOf.Remove(member);
         }
 
         /// <summary>The talk's over: everyone back to standing and her live face; its motions go after the crossfade.</summary>
@@ -135,9 +153,14 @@ namespace HasuCampus
                 {
                     float breathing = cue.breathing ?? DefaultBreathing;
                     if (cue.starts) Play(member, new Request { motion = cue.motion, playType = cue.playType, normalizedTime = cue.normalizedTime, breathing = breathing });
+                    // one under way: where the game's skip seeks it (its command's time to the line's, through in → action
+                    // → loop), else (not known) its @l
                     else if (!motionOf.TryGetValue(member, out var now) || now != cue.motion)
-                        Play(member, new Request { motion = cue.motion, playType = 1, breathing = breathing });
+                        Play(member, cue.elapsed is float e
+                            ? new Request { motion = cue.motion, playType = cue.playType, from = e, breathing = breathing }
+                            : new Request { motion = cue.motion, playType = 1, breathing = breathing });
                 }
+                if (member.StoryFace != null || cue.controller != null) Face(kv.Key, cue);
                 if (cue.emotion != null) Express(member, cue.emotion, cue.emotionSec ?? -1);
                 foreach (var ev in cue.events) timed.Add((ev.at, kv.Key, ev));
             }
@@ -154,7 +177,11 @@ namespace HasuCampus
                 timed.RemoveAt(0);
                 if (!cast.TryGetValue(cid, out var member) || member == null || member.Seated) continue;
                 if (ev.isMotion)
-                    Play(member, new Request { motion = ev.name, playType = ev.playType, normalizedTime = ev.immediate ? ev.normalizedTime : (float?)null, breathing = DefaultBreathing });
+                    Play(member, new Request
+                    {
+                        motion = ev.name, playType = ev.playType, normalizedTime = ev.immediate ? ev.normalizedTime : (float?)null,
+                        breathing = ev.breathing ?? DefaultBreathing,
+                    });
                 else Express(member, ev.name, ev.sec);
             }
         }
@@ -180,7 +207,7 @@ namespace HasuCampus
             var a = r.playType == 1 ? null : c.a;
             var first = i ?? a ?? c.l;
             if (first == null) return;
-            double from = r.normalizedTime is float nt ? nt * first.length : 0;
+            double from = r.normalizedTime is float nt ? nt * first.length : r.from;
             member.Act(i, a, c.l, from, r.breathing, cut: r.normalizedTime.HasValue);
             touched.Add(member);
         }
@@ -190,10 +217,8 @@ namespace HasuCampus
             loading.Add(motion);
             AssetBundle b = null;
             yield return BundleStore.LoadGroup(motion, x => b = x);
-            var controller = b == null ? null : b.LoadAllAssets<RuntimeAnimatorController>().FirstOrDefault();
-            string name = motion.Replace("mot_", "m_");
-            AnimationClip Clip(string suffix) => controller == null ? null : controller.animationClips.FirstOrDefault(x => x.name == name + suffix);
-            var c = new Clips { i = Clip("@i"), a = Clip("@a"), l = Clip("@l") };
+            var (ci, ca, cl) = CampusMember.Clips(b, motion);
+            var c = new Clips { i = ci, a = ca, l = cl };
             clips[motion] = c;
             loading.Remove(motion);
             if (c.a == null && c.l == null) Debug.LogWarning($"[campus] {motion} didn't load for a talk (run tools/make_manifest.py again?)");
@@ -215,9 +240,12 @@ namespace HasuCampus
                 holds.Remove(m);
                 if (clips.TryGetValue(m, out var c))
                 {
-                    touched.RemoveWhere(x => x == null);
-                    foreach (var member in touched) member.Forget(c.i, c.a, c.l);
                     clips.Remove(m);
+                    // (a talk started meanwhile may be crossfading out of it: forgotten once it has no weight left)
+                    for (float t = 0; t < 3 && touched.Any(x => x != null && x.Shows(c.i, c.a, c.l)); t += Time.deltaTime) yield return null;
+                    touched.RemoveWhere(x => x == null);
+                    // (unless a talk since has loaded it again: the same clips, its own hold on the bundle)
+                    if (!holds.ContainsKey(m)) foreach (var member in touched) member.Forget(c.i, c.a, c.l);
                 }
                 BundleStore.Release(m);
             }

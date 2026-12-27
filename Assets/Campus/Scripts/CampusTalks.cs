@@ -44,6 +44,8 @@ namespace HasuCampus
             public float? breathing;
             /// <summary>A 即時再生's normalized time in its start state (a cut, no blend), or null for a 再生 (a blend).</summary>
             public float? normalizedTime;
+            /// <summary>For a motion under way since an earlier line: how long since its command (s), where known.</summary>
+            public float? elapsed;
             /// <summary>Her expression (an EmotionData emotion's name, or null) and its transition (s; null: the data's own).</summary>
             public string emotion;
             public float? emotionSec;
@@ -64,6 +66,8 @@ namespace HasuCampus
             public float normalizedTime;
             /// <summary>An expression's transition (s), or -1 for the data's own.</summary>
             public float sec = -1;
+            /// <summary>A motion's breathing weight, where the command gave one.</summary>
+            public float? breathing;
         }
 
         public class Talk
@@ -183,7 +187,7 @@ namespace HasuCampus
             return null;
         }
 
-        /// <summary>A line's cues ({cid: {m, p, s, b, n, e, et, ec, ev}}: make_campus_npcs.py line_cues).</summary>
+        /// <summary>A line's cues ({cid: {m, p, s, t, b, n, e, et, ec, ev}}: make_campus_npcs.py line_cues).</summary>
         static Dictionary<int, Cue> Cues(JToken v)
         {
             if (!(v is JObject o) || !o.HasValues) return NoCues;
@@ -194,7 +198,7 @@ namespace HasuCampus
                 var cue = new Cue
                 {
                     motion = (string)c["m"], playType = (int?)c["p"] ?? 2, starts = ((int?)c["s"] ?? 0) == 1,
-                    breathing = (float?)c["b"], normalizedTime = (float?)c["n"],
+                    breathing = (float?)c["b"], normalizedTime = (float?)c["n"], elapsed = (float?)c["t"],
                     emotion = (string)c["e"], emotionSec = (float?)c["et"], controller = (string)c["ec"],
                 };
                 foreach (var e in c["ev"] as JArray ?? new JArray())
@@ -206,6 +210,7 @@ namespace HasuCampus
                         if (x.Count > 3) ev.playType = (int)x[3];
                         if (x.Count > 4) ev.immediate = (int)x[4] == 1;
                         if (x.Count > 5) ev.normalizedTime = (float)x[5];
+                        if (x.Count > 6 && x[6].Type != JTokenType.Null) ev.breathing = (float)x[6];
                     }
                     else if (x.Count > 3) ev.sec = (float)x[3];
                     cue.events.Add(ev);

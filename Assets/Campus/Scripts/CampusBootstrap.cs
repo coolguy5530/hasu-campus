@@ -155,6 +155,8 @@ namespace HasuCampus
         CampusHallway hall;
         // A seated visitor belongs to the room scene. The outdoor slots stream independently.
         Slot resident;
+        /// <summary>The seated visitor of the room she's in (Sachi at the council table), or null.</summary>
+        public Slot Resident => resident;
         readonly List<CampusHallway.Door> doors = new List<CampusHallway.Door>();
         /// <summary>The doors of the place she's in: #54's (the school's entrances, the halls' doors) and the M4 discs.</summary>
         public IReadOnlyList<CampusHallway.Door> Doors => doors;

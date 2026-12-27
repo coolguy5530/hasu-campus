@@ -79,6 +79,8 @@ namespace HasuCampus
         public string Target => target?.name;
         /// <summary>The data's first emotion (NORMAL_TUUJO), where SetData starts.</summary>
         public string First { get; }
+        /// <summary>Whether the face has every shape of the data's first emotion and its blink (else it can't be drawn by it).</summary>
+        public bool Usable => First != null && Valid(emotions[First].keys) && (blink == null || blink.keys.All(k => shapes.HasShape(k.name)));
         /// <summary>Whether an expression is changing, or a blink is under way.</summary>
         public bool Transitioning => (state & Playing) != 0;
         public bool Blinking => blinkState != BlinkState.None;
@@ -105,12 +107,13 @@ namespace HasuCampus
                 }
                 catch (Exception e)
                 {
+                    // (not kept: the next talk tries again)
                     Debug.LogWarning($"[campus] {controller}: emotion data {file} unreadable ({e.Message}); the live face stays");
-                    json = null;
+                    return null;
                 }
                 Files[controller] = json;
             }
-            return json == null ? null : new StoryEmotion(controller, json, shapes);
+            return new StoryEmotion(controller, json, shapes);
         }
 
         static Key[] Keys(JToken keys) =>
