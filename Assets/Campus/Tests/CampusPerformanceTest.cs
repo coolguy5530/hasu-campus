@@ -178,7 +178,7 @@ public class CampusPerformanceTest : CampusPlayModeTest
             Assert.IsFalse(drop.gameObject.activeSelf, "canopy of shots 7-9 before them");
             yield return Watch(HikariCamera.Seconds(418), 2);
             Assert.IsTrue(drop.gameObject.activeSelf, "canopy of shots 7-9 in shot 8");
-            Assert.AreEqual(-0.15f, drop.localPosition.y, 1e-4f);
+            Assert.AreEqual(HikariStage.Lift(8), drop.localPosition.y, 1e-4f);
             yield return Watch(21.2f, 79);
             yield return Watch(24.4f, 69);
             Picture(cam, "blend", true, false);
