@@ -217,10 +217,10 @@ namespace HasuCampus
             // frame at 390), widened by the few degrees a spray's crown spreads into them.
             static bool Gaps7Late(float angle) => angle >= -19 && angle <= -3 || angle >= 3 && angle <= 20;
             // When a piece of shot 7 switches to the wide lens's layout: the gaps open from their
-            // middles out, the left fills in from the middle out, and pieces further off take
-            // their turns in between, so no two blocks switch in the same frame.
+            // middles out, pieces further off take their turns in between, and the left fills in
+            // one by one outward (in order, so its edge doesn't come in all at once).
             float Late(float angle) => HikariCamera.Seconds(380) + (HikariCamera.Seconds(392) - HikariCamera.Seconds(380))
-                * (angle < -24 ? Repeat(-24 - angle, 18) / 18 : Repeat(Min(Abs(angle + 11), Abs(angle - 11.5f)), 12) / 12);
+                * (angle < -24 ? Clamp01((-24 - angle) / 21) : Repeat(Min(Abs(angle + 11), Abs(angle - 11.5f)), 12) / 12);
             // Blossom over the wall's top edge, as the film's canopy hangs to 2.1-2.3 m: dense
             // bushes rooted just behind the wall's coping, tipped past level over the edge
             // toward the stage, every 2 degrees along the arc. (The game's meshes can't be read
