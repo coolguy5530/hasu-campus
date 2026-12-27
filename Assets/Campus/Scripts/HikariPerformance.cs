@@ -32,6 +32,7 @@ namespace HasuCampus
 
         HikariField field;
         HikariDance dance;
+        HikariStage stage;
         Coroutine loading;
 
         void Awake()
@@ -82,6 +83,8 @@ namespace HasuCampus
             shot.Apply(camera, transform, view.Yaw, view.Pitch, view.Distance);
             dance?.Draw(seconds, camera);
             field.Draw(seconds);
+            if (!stage) stage = GetComponent<HikariStage>();
+            if (stage) stage.Cue(seconds);
         }
 
         // The dancers first (their loading stopped, their costumes and microphones going with their own scene, the
@@ -94,6 +97,7 @@ namespace HasuCampus
             dance = null;
             field?.Dispose();
             field = null;
+            if (stage) stage.Cue(-1);
         }
 
         // (End took down everything of the song's. The M15 set, its flowers and its lighting stay with the campus, and
