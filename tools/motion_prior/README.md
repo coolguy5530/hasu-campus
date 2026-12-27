@@ -38,6 +38,22 @@ uv run --no-project --with numpy --with matplotlib --with pillow python -I tools
   twice its spine, against MovieDance's chest equal to it and half on the upper chest). The held-out songs are scored the same way, as the
   reference.
 
+The prior itself (`model.py`, `train.py`) is a small masked temporal autoencoder of 2 s windows:
+- **Inputs:** the free arm, both legs, spine, head and the root's three rates.
+- **Training:** about 2 minutes on Metal, under the heavy lock. It writes `Local/motion-prior/prior.pt`, plus
+  `out/motion-prior/prior.md` with its tests on the held-out songs.
+- **What it does well:**
+  - It fills a hidden leg, the spine or the root's motion far better than an average pose would.
+  - Its energy flags jitter.
+  - It flags about a third of the film tracks' windows, against 1% of the concerts'.
+- **What it can't do:** it treats stillness as natural, and the body says little about what a hidden arm does. Hanging
+  arms need another cue, like the beat or the members dancing in unison.
+
+```sh
+node tools/heavy.mjs uv run --no-project --with torch --with numpy python -I tools/motion_prior/train.py \
+  --films Local/hanasakeba-dance.bin ~/.cache/hasu-campus/hikari-dance.bin
+```
+
 What the concerts can't say:
 - **The microphone.** The members hold a microphone in the concerts and the film's MVs have none. The left arm is the
   slower, more bent one, so an arm prior should learn from the free arm.
