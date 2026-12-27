@@ -5,13 +5,14 @@
 Reads export.py's Local/motion-prior/dataset/ and writes out/motion-prior/stats.json and stats.md (git-ignored: they
 are measured from game data). Speeds and accelerations are per second on the film's clock, within spans only. They
 cover:
-- per channel: percentiles of value, |speed| and |acceleration|, on the training songs and on the held-out ones;
+- per channel: percentiles of value, |speed| and |acceleration|, on the training songs and on the held-out ones. The
+  arm and leg twist channels leave out the 2023 recordings, whose twist was converted from bone rotations
+  (twistDistribution false) and sits differently;
 - the 30 Hz recordings' speeds and accelerations against the 15 Hz ones', for how much the slower stream understates
-  fast motion;
+  fast motion (score.py scales its thresholds by it);
 - how the channels move together, and left against right;
 - the muscles MovieDance derives instead of fitting (shoulders, feet, chest), against its fixed rules and against a
-  least-squares fit on the 22;
-- the 2023 recordings' twist muscles, whose twist was already placed (twistDistribution false), against the rest.
+  least-squares fit on the 22.
 """
 
 import json
@@ -21,116 +22,130 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CHANNEL_NAMES, DERIVED, FIT_MUSCLES, FPS, LOCAL, OUT, PAIRS  # noqa: E402
+from common import CHANNEL_NAMES, DERIVED, FIT_MUSCLES, FPS, OUT, PAIRS, load_dataset, span_channels  # noqa: E402
 
 VALUE_PCT = [0.1, 1, 5, 50, 95, 99, 99.9]
 MOTION_PCT = [50, 90, 99, 99.9]
 TWISTS = [2, 6, 10, 14]  # arm and leg twist among the fit's channels
+EVERY = 4  # row stride for the correlations and the derived muscles' fits
 
 
-def load():
-    d = LOCAL / "dataset"
-    body = np.load(d / "body.npy", mmap_mode="r")
-    root = np.load(d / "root.npy", mmap_mode="r")
-    segments = json.loads((d / "segments.json").read_text())
-    return body, root, segments
+class Spans:
+    """Every span's values, speeds and accelerations, computed once; subsets are picked by a test on the span."""
 
+    def __init__(self, body, root, segments):
+        self.segments = segments
+        self.x, self.v, self.a = [], [], []
+        for s in segments:
+            x = span_channels(body, root, s).astype(np.float32)
+            self.x.append(x)
+            self.v.append(np.diff(x, axis=0) * FPS)
+            self.a.append(np.diff(x, 2, axis=0) * FPS * FPS)
 
-def channels(body, root, s):
-    a, n = s["offset"], s["frames"]
-    return np.c_[body[a : a + n][:, FIT_MUSCLES] / 1000.0, root[a : a + n]]
-
-
-def gather(body, root, segments, keep):
-    """Values, speeds and accelerations of the spans keep() picks (speeds and accelerations within spans only)."""
-    vals, vels, accs = [], [], []
-    for s in segments:
-        if not keep(s):
-            continue
-        x = channels(body, root, s)
-        vals.append(x)
-        if len(x) > 2:
-            vels.append(np.diff(x, axis=0) * FPS)
-            accs.append(np.diff(x, 2, axis=0) * FPS * FPS)
-    cat = lambda xs: np.concatenate(xs) if xs else np.zeros((0, len(CHANNEL_NAMES)))
-    return cat(vals), cat(vels), cat(accs)
+    def pick(self, keep):
+        idx = [i for i, s in enumerate(self.segments) if keep(s)]
+        cat = lambda xs: np.concatenate([xs[i] for i in idx]) if idx else np.zeros((0, len(CHANNEL_NAMES)))
+        return cat(self.x), cat(self.v), cat(self.a)
 
 
 def pct(x, p):
     return np.percentile(x, p, axis=0).T.round(4).tolist() if len(x) else None
 
 
+def percentiles(every, spread):
+    """Value, |speed| and |acceleration| percentiles of a split (every), the twist channels from spread (its spans
+    without the 2023 recordings)."""
+    out = []
+    for k, p in enumerate((VALUE_PCT, MOTION_PCT, MOTION_PCT)):
+        rows = np.array(pct(every[k] if k == 0 else np.abs(every[k]), p))
+        rows[TWISTS] = np.array(pct(spread[k] if k == 0 else np.abs(spread[k]), p))[TWISTS]
+        out.append(rows.tolist())
+    return out
+
+
 def derived(body, segments):
     """MovieDance's fixed rules for the muscles it derives, against a least-squares fit on the fitted 22."""
-    rows = [body[s["offset"] : s["offset"] + s["frames"]] for s in segments if s["split"] == "train"]
-    b = np.concatenate(rows)[::4] / 1000.0
-    x = b[:, FIT_MUSCLES]
-    design = np.c_[x, np.ones(len(x))]
+    b = np.concatenate([body[s["offset"] : s["offset"] + s["frames"] : EVERY] for s in segments
+                        if s["split"] == "train"]) / 1000.0
+    design = np.c_[b[:, FIT_MUSCLES], np.ones(len(b))]
 
     def rule(j):
-        m = b
         if j in (37, 46):  # m[arm - 2] = max(0, m[arm] - 0.25) * 0.43
-            return np.maximum(0, m[:, j + 2] - 0.25) * 0.43
+            return np.maximum(0, b[:, j + 2] - 0.25) * 0.43
         if j in (38, 47):  # m[arm - 1] = m[arm + 1] * 0.17
-            return m[:, j + 2] * 0.17
+            return b[:, j + 2] * 0.17
         if j in (26, 34):  # m[leg + 5] = (1 - m[leg + 3]) * -0.35
-            return (1 - m[:, j - 2]) * -0.35
+            return (1 - b[:, j - 2]) * -0.35
         if j in (3, 4, 5):  # chest = spine
-            return m[:, j - 3]
-        return m[:, j - 6] * 0.5  # upper chest = half the spine
+            return b[:, j - 3]
+        return b[:, j - 6] * 0.5  # upper chest = half the spine
 
     out = {}
     for j, name in DERIVED.items():
         y = b[:, j]
         coef, *_ = np.linalg.lstsq(design, y, rcond=None)
-        fitted = design @ coef
         out[name] = {
             "muscle": j,
             "spread": round(float(y.std()), 4),
             "rule_rms": round(float(np.sqrt(np.mean((rule(j) - y) ** 2))), 4),
-            "fit_rms": round(float(np.sqrt(np.mean((fitted - y) ** 2))), 4),
+            "fit_rms": round(float(np.sqrt(np.mean((design @ coef - y) ** 2))), 4),
             "coef": coef.round(4).tolist(),
         }
     return out
 
 
 def main():
-    body, root, segments = load()
-    train = gather(body, root, segments, lambda s: s["split"] == "train")
-    val = gather(body, root, segments, lambda s: s["split"] == "validation")
-    fast = gather(body, root, segments, lambda s: s["split"] == "train" and s["rate"] >= 25)
-    slow = gather(body, root, segments, lambda s: s["split"] == "train" and s["rate"] < 25)
-    placed = gather(body, root, segments, lambda s: s["split"] == "train" and not s["twist"])
-    spread = gather(body, root, segments, lambda s: s["split"] == "train" and s["twist"])
-    v, sp, ac = train
-    corr = np.corrcoef(v[::4, :22].T)
-    speed_corr = np.corrcoef(sp[::4, :22].T)
+    body, root, segments = load_dataset()
+    spans = Spans(body, root, segments)
+    held = percentiles(spans.pick(lambda s: s["split"] == "validation"),
+                       spans.pick(lambda s: s["split"] == "validation" and s["twist"]))
+    fast = spans.pick(lambda s: s["split"] == "train" and s["rate"] >= 25)
+    slow = spans.pick(lambda s: s["split"] == "train" and s["rate"] < 25)
+    placed = spans.pick(lambda s: s["split"] == "train" and not s["twist"])[0][:, TWISTS]
+    spread = spans.pick(lambda s: s["split"] == "train" and s["twist"])
+    v, sp, ac = spans.pick(lambda s: s["split"] == "train")
+    value, speed, accel = percentiles((v, sp, ac), spread)
+    spread = spread[0][:, TWISTS]
+    corr = np.corrcoef(v[::EVERY, :22].T)
+    rate = {}
+    for name, k in (("speed", 1), ("acceleration", 2)):
+        f = np.percentile(np.abs(fast[k][:, :22]), 99.9, 0)
+        s = np.percentile(np.abs(slow[k][:, :22]), 99.9, 0)
+        rate[name] = round(float(max(1.0, np.median(f / s))), 3)
+    by_rate = {f"{name} {hz}": pct(np.abs(x[k]), MOTION_PCT) for name, k in (("speed", 1), ("acceleration", 2))
+               for hz, x in (("30 Hz", fast), ("15 Hz", slow))}
+    rows = {"30 Hz": len(fast[0]), "15 Hz": len(slow[0])}
+    del fast, slow
     stats = {
         "channels": CHANNEL_NAMES,
-        "frames": {"train": len(v), "validation": len(val[0]), "30 Hz": len(fast[0]), "15 Hz": len(slow[0])},
+        "frames": {"train": len(v), "validation": sum(s["frames"] for s in segments if s["split"] == "validation"),
+                   **rows},
         "value_pct": VALUE_PCT,
         "motion_pct": MOTION_PCT,
-        "value": {"train": pct(v, VALUE_PCT), "validation": pct(val[0], VALUE_PCT)},
-        "speed": {"train": pct(np.abs(sp), MOTION_PCT), "validation": pct(np.abs(val[1]), MOTION_PCT),
-                  "30 Hz": pct(np.abs(fast[1]), MOTION_PCT), "15 Hz": pct(np.abs(slow[1]), MOTION_PCT)},
-        "acceleration": {"train": pct(np.abs(ac), MOTION_PCT), "validation": pct(np.abs(val[2]), MOTION_PCT),
-                         "30 Hz": pct(np.abs(fast[2]), MOTION_PCT), "15 Hz": pct(np.abs(slow[2]), MOTION_PCT)},
+        "value": {"train": value, "validation": held[0]},
+        "speed": {"train": speed, "validation": held[1],
+                  "30 Hz": by_rate["speed 30 Hz"], "15 Hz": by_rate["speed 15 Hz"]},
+        "acceleration": {"train": accel, "validation": held[2],
+                         "30 Hz": by_rate["acceleration 30 Hz"], "15 Hz": by_rate["acceleration 15 Hz"]},
+        # How much higher the 30 Hz recordings' 99.9th-percentile speed and acceleration are than the 15 Hz ones'
+        # (the median over the 22 muscles, at least 1): score.py's thresholds are the training ones times this.
+        "rate_factor": rate,
         "std": v.std(0).round(4).tolist(),
         "speed_std": sp.std(0).round(4).tolist(),
         "acceleration_std": ac.std(0).round(4).tolist(),
         "correlation": corr.round(3).tolist(),
-        "speed_correlation": speed_corr.round(3).tolist(),
+        "speed_correlation": np.corrcoef(sp[::EVERY, :22].T).round(3).tolist(),
         "symmetry": [{"left": CHANNEL_NAMES[a], "right": CHANNEL_NAMES[b],
                       "median": [round(float(np.median(v[:, a])), 3), round(float(np.median(v[:, b])), 3)],
                       "p99_speed": [round(float(np.percentile(np.abs(sp[:, a]), 99)), 3),
                                     round(float(np.percentile(np.abs(sp[:, b]), 99)), 3)],
                       "correlation": round(float(corr[a, b]), 3)} for a, b in PAIRS],
         "derived": derived(body, segments),
-        "twist_2023": {CHANNEL_NAMES[c]: {"placed": pct(placed[0][:, c], [1, 50, 99]),
-                                          "spread": pct(spread[0][:, c], [1, 50, 99])} for c in TWISTS},
+        "twist_2023": {CHANNEL_NAMES[c]: {"placed": pct(placed[:, k], [1, 50, 99]),
+                                          "spread": pct(spread[:, k], [1, 50, 99])} for k, c in enumerate(TWISTS)},
     }
     # The fit's limits from the data: each muscle's 0.1 and 99.9 percentiles on the training songs.
-    p = np.array(stats["value"]["train"])
+    p = np.array(value)
     stats["limits"] = {"low": p[:22, 0].tolist(), "high": p[:22, -1].tolist()}
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=1))
@@ -155,7 +170,8 @@ def report(s):
     lines += ["\n## 30 Hz against 15 Hz recordings (median over the 22 muscles of the ratio)\n",
               f"- 99th-percentile speed: {np.median(fs[:22, 2] / ss[:22, 2]):.2f}x",
               f"- 99th-percentile acceleration: {np.median(f[:22, 2] / sl[:22, 2]):.2f}x",
-              f"- 99.9th-percentile acceleration: {np.median(f[:22, 3] / sl[:22, 3]):.2f}x",
+              f"- 99.9th percentile (score.py's thresholds are scaled by these): speed {s['rate_factor']['speed']}x, "
+              f"acceleration {s['rate_factor']['acceleration']}x",
               "\n## Derived muscles: MovieDance's rule against a linear fit on the 22 (RMS, muscle units)\n",
               "| muscle | spread | rule | fit |", "|---|---|---|---|"]
     for n, d in s["derived"].items():
@@ -163,7 +179,7 @@ def report(s):
     lines += ["\n## Left against right\n", "| pair | medians | 99% speeds | correlation |", "|---|---|---|---|"]
     for p in s["symmetry"]:
         lines.append(f"| {p['left']} / {p['right']} | {p['median']} | {p['p99_speed']} | {p['correlation']} |")
-    lines += ["\n## Twist in the 2023 recordings (1/50/99%)\n"]
+    lines += ["\n## Twist in the 2023 recordings (1/50/99%; left out of the twist channels' percentiles)\n"]
     for n, d in s["twist_2023"].items():
         lines.append(f"- {n}: placed {d['placed']}, spread {d['spread']}")
     (OUT / "stats.md").write_text("\n".join(lines) + "\n")

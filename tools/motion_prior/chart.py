@@ -18,10 +18,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import OUT  # noqa: E402
-
-GROUPS = {"arms": range(0, 8), "legs": range(8, 16), "spine": range(16, 19), "head": range(19, 22),
-          "turning, travel": range(22, 25)}
+from common import GROUPS, OUT  # noqa: E402
 # The reference palette's first three categorical slots (validated on the light surface; labels carry the values).
 COLORS = ["#2a78d6", "#eb6834", "#1baf7a"]
 FLOOR = 0.1  # the speed axis's left end

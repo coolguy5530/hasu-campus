@@ -5,9 +5,13 @@
 
 Needs stats.py's out/motion-prior/stats.json. A track is cut into runs where a member is shown within one take (the
 song's cuts: tools/movie/song.py, or tools/hikari/blocking.py's shot bounds for Hikari), so a pose that changes at a
-camera cut isn't counted as motion. Per channel, over the shown member-frames, it reports:
+camera cut isn't counted as motion. The film's spine channels are scaled to the game's way of bending: MovieDance
+writes a fitted spine value to the chest too and half of it to the upper chest (2.5 times it in all), while the game's
+chest is twice its spine and its upper chest still (stats.json "derived"). Per channel, over the shown member-frames, it
+reports:
 - out of range: outside the training songs' 0.1-99.9 percentile;
-- too fast and too sudden: speed or acceleration over the training songs' 99.9th percentile;
+- too fast and too sudden: speed or acceleration over the training songs' 99.9th percentile, scaled up by how much the
+  30 Hz recordings exceed the 15 Hz ones there (stats.json "rate_factor");
 - the median and 99th-percentile speed as a share of the concerts' (far below 1: a limb held still; above: jitter);
 - the arms' share of frames at the fit's resting arm (tools/movie/gestures.py LOW).
 The held-out concert songs are scored the same way, as the reference: about 0.2%, 0.1% and 0.1% by construction.
@@ -24,8 +28,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CASTS, CHANNEL_NAMES, CHARACTERS, FIT_MUSCLES, FPS, LOCAL, OUT, ROOT, read_track  # noqa: E402
-from common import root_channels  # noqa: E402
+from common import CASTS, CHANNEL_NAMES, CHARACTERS, FPS, GROUPS, OUT, ROOT, load_dataset, read_track  # noqa: E402
+from common import root_channels, span_channels  # noqa: E402
 
 REST = np.array([-0.31, 0.21, 0.08, 0.92])  # tools/movie/gestures.py LOW
 REST_RADIUS = 0.1
@@ -44,8 +48,19 @@ def cuts_for(path: Path, frames: int) -> list:
     return [0, frames]
 
 
-def film_pieces(track: dict, bounds: list) -> dict:
+def torso_scale(stats: dict) -> np.ndarray:
+    """Per spine axis, what a film spine value is as the game's spine muscle: the same bend spread over spine, chest and
+    upper chest (1 + 1 + 0.5 in MovieDance; 1 + the measured chest and upper chest coefficients in the game)."""
+    d = stats["derived"]
+    axes = [("chest front-back", "upper chest front-back"), ("chest left-right", "upper chest left-right"),
+            ("chest twist", "upper chest twist")]
+    return np.array([2.5 / (1 + d[c]["coef"][16 + k] + d[u]["coef"][16 + k]) for k, (c, u) in enumerate(axes)])
+
+
+def film_pieces(track: dict, bounds: list, torso: np.ndarray) -> dict:
     """Per member, the runs shown within a take, as (frames x 26) channel arrays (body height zero)."""
+    muscles = track["muscles"].copy()
+    muscles[:, :, 16:19] *= torso
     out = {}
     N, M = track["shown"].shape
     for j in range(M):
@@ -58,18 +73,14 @@ def film_pieces(track: dict, bounds: list) -> dict:
                     continue
                 t = np.arange(s, e) / FPS
                 root = root_channels(t, track["xz"][s:e, j], np.deg2rad(track["yaw"][s:e, j]))
-                pieces.append(np.c_[track["muscles"][s:e, j], root])
+                pieces.append(np.c_[muscles[s:e, j], root])
         out[j] = pieces
     return out
 
 
 def concert_pieces(split: str) -> list:
-    d = LOCAL / "dataset"
-    body = np.load(d / "body.npy", mmap_mode="r")
-    root = np.load(d / "root.npy", mmap_mode="r")
-    segments = json.loads((d / "segments.json").read_text())
-    return [np.c_[body[s["offset"] : s["offset"] + s["frames"]][:, FIT_MUSCLES] / 1000.0,
-                  root[s["offset"] : s["offset"] + s["frames"]]] for s in segments if s["split"] == split]
+    body, root, segments = load_dataset()
+    return [span_channels(body, root, s) for s in segments if s["split"] == split]
 
 
 def measure(pieces: list, stats: dict) -> dict:
@@ -77,8 +88,8 @@ def measure(pieces: list, stats: dict) -> dict:
     vels = np.concatenate([np.diff(p, axis=0) * FPS for p in pieces if len(p) > 1])
     accs = np.concatenate([np.diff(p, 2, axis=0) * FPS * FPS for p in pieces if len(p) > 2])
     value = np.array(stats["value"]["train"])
-    speed = np.array(stats["speed"]["train"])
-    accel = np.array(stats["acceleration"]["train"])
+    speed = np.array(stats["speed"]["train"]) * stats["rate_factor"]["speed"]
+    accel = np.array(stats["acceleration"]["train"]) * stats["rate_factor"]["acceleration"]
     lo, hi = value[:, 0], value[:, -1]
     with np.errstate(divide="ignore", invalid="ignore"):
         rows = {
@@ -95,11 +106,9 @@ def measure(pieces: list, stats: dict) -> dict:
 
 
 def summary(name: str, m: dict) -> str:
-    groups = {"arms": range(0, 8), "legs": range(8, 16), "spine": range(16, 19), "head": range(19, 22),
-              "turning and travel": range(22, 25)}
     lines = [f"\n{name}: {m['frames']} member-frames; arms at the resting pose {m['arm_at_rest']:.1%}",
              f"  {'group':<20} {'out of range':>13} {'too fast':>9} {'too sudden':>11} {'speed 50%':>10} {'99%':>6}"]
-    for g, idx in groups.items():
+    for g, idx in GROUPS.items():
         idx = list(idx)
         f = lambda k, agg=np.mean: agg(np.array(m[k])[idx])
         lines.append(f"  {g:<20} {f('out_of_range'):>13.2%} {f('too_fast'):>9.2%} {f('too_sudden'):>11.2%} "
@@ -126,7 +135,7 @@ def main():
     for path in args.tracks:
         track = read_track(path, args.members)
         N, M = track["shown"].shape
-        pieces = film_pieces(track, cuts_for(path, N))
+        pieces = film_pieces(track, cuts_for(path, N), torso_scale(stats))
         overall = measure([p for ps in pieces.values() for p in ps], stats)
         print(summary(f"{path.name} ({track['format']}, {N} frames, {M} members)", overall))
         print(worst(overall))

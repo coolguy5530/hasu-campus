@@ -5,6 +5,7 @@ Fes×LIVE recordings carry all 95 in the same HumanTrait order (hasu-web-reader 
 so the two compare channel for channel. Nothing here writes outside Local/ and out/.
 """
 
+import json
 import os
 import struct
 from pathlib import Path
@@ -28,10 +29,13 @@ FIT_NAMES = [
     "spine front-back", "spine left-right", "spine twist",
     "head nod", "head tilt", "head turn",
 ]
-# The root channels after the muscles: yaw rate (deg/s), the hips' speed forward and sideways in her own heading
-# (m/s, packet units: bodyPosition / humanScale, about metres) and the body's height (the same units).
+# The root channels after the muscles: yaw rate (deg/s), the body's speed forward and sideways in her own heading (m/s)
+# and its height (m): bodyPosition times her costume's humanScale (export.py), the film tracks' metres.
 ROOT_NAMES = ["yaw rate", "forward speed", "sideways speed", "body height"]
 CHANNEL_NAMES = FIT_NAMES + ROOT_NAMES
+# The channels by body part, for summaries.
+GROUPS = {"arms": range(0, 8), "legs": range(8, 16), "spine": range(16, 19), "head": range(19, 22),
+          "turning, travel": range(22, 25)}
 # The 55 body muscles' names (HumanTrait.MuscleName), for the statistics of the muscles the fit doesn't drive.
 BODY_NAMES = [
     "Spine Front-Back", "Spine Left-Right", "Spine Twist Left-Right",
@@ -70,6 +74,19 @@ CASTS = {
     "hanasakeba": [1031, 1021, 1041, 1032, 1022, 1042, 1033, 1023, 1043, 1051, 1052],
     "hikari": [1031, 1032, 1033, 1041, 1042, 1043, 1051, 1052],
 }
+
+
+def load_dataset():
+    """export.py's dataset: body muscles and root channels (memory-mapped), and its spans."""
+    d = LOCAL / "dataset"
+    return (np.load(d / "body.npy", mmap_mode="r"), np.load(d / "root.npy", mmap_mode="r"),
+            json.loads((d / "segments.json").read_text()))
+
+
+def span_channels(body, root, segment) -> np.ndarray:
+    """A span's 26 channels: the fit's 22 muscles (in muscle units) and the root's four."""
+    a, n = segment["offset"], segment["frames"]
+    return np.c_[body[a : a + n][:, FIT_MUSCLES] / 1000.0, root[a : a + n]]
 
 
 def asset_store() -> Path:

@@ -3,14 +3,16 @@
     uv run --no-project --with numpy --with scipy python -I tools/motion_prior/export.py [--lives fes-20250629 ...]
 
 Reads hasu-web-reader's exported concerts (public/assets/live/fes-*/: index.json and motion/chunk_*.bin, read-only;
-common.asset_store()). Per song timeline (kind "song", Overtures left out, from its start to the next timeline's) and
-per member while index.json shows her on stage, it keeps her tracked frames, cleaned as hasu-web-reader's viewer
+common.asset_store()). Per song timeline (kind "song", Overtures left out) and per member while index.json shows her on stage, it keeps her tracked frames, cleaned as hasu-web-reader's viewer
 cleans them (docs/live-viewer.md, "Tracking-restart frames" and "Gaps and teleports aren't blended"):
 - tracking-restart frames (an identity body rotation) are dropped;
 - a packet repeated bit for bit is the stream holding while tracking paused, not motion, and is dropped;
 - a span is split where frames are more than 0.25 s apart, or where the hips move faster than 8 m/s (a teleport).
-Each span of at least a second is resampled to the film's 24000/1001 fps (PCHIP; never across a split). Song titles
-are normalized and titles holding about a tenth of the frames are held out for validation, so no song is in both halves.
+A song runs from its timeline's start to the next timeline's, or to 15 s after its last sung line in karaoke.json
+where that's earlier (its outro dance kept, the bows and walking off left out). Each span of at least a second is
+resampled to the film's 24000/1001 fps (PCHIP; never across a split). Songs are told apart by the timeline's songId
+(the same for every version of a song), else by the label normalized; songs holding about a tenth of the frames are
+held out for validation, so no song is in both halves. A run with --lives picks its own held-out songs.
 
 Writes Local/motion-prior/dataset/: body.npy (frames x 55 body muscles, int16 x1000, HumanTrait order), root.npy
 (frames x 4: common.ROOT_NAMES) and segments.json (each span's concert, song, member, start, length, split, source
@@ -39,15 +41,29 @@ MIN_SPAN = 1.0  # s
 VALIDATION = 0.1  # share of the frames whose titles are held out
 
 
+OUTRO = 15.0  # s of a song kept after its last sung line
+
+
 def title_key(label: str) -> str:
-    """A song's title, normalized so the same song matches across concerts: NFKC, lowercase, without its version in
-    brackets, its unit after a slash, ALST's _YYMM suffix and anything that isn't a letter or a digit."""
+    """A label without a songId (the Overtures, 2510's dance battle), normalized: NFKC, lowercase, without its version
+    in brackets, ALST's _YYMM suffix and anything that isn't a letter or a digit."""
     s = unicodedata.normalize("NFKC", label).lower()
-    s = re.split(r"[(（]| / ", s)[0]
+    s = re.split(r"[(（]", s)[0]
     s = re.sub(r"_\d{4}$", "", s)
-    s = "".join(ch for ch in s if ch.isalnum())
-    # ALST labels are romanized ids; the few that name a song the MRS concerts title differently
-    return {"dreambelievers": "dreambeliever", "375cnofantasy": "375のファンタジー", "ampere": "アンペア"}.get(s, s)
+    return "".join(ch for ch in s if ch.isalnum())
+
+
+def song_key(timeline: dict) -> str:
+    return f"song {timeline['songId']}" if timeline.get("songId") is not None else title_key(timeline["label"])
+
+
+def last_lines(live: Path) -> dict:
+    """Each karaoke song's start (rounded to 0.1 s) -> the end of its last sung line."""
+    f = live / "karaoke.json"
+    if not f.exists():
+        return {}
+    songs = json.loads(f.read_text()).get("songs", [])
+    return {round(s["start"], 1): max(l["e"] for l in s["lines"]) for s in songs if s.get("lines")}
 
 
 def held_out(segments: list) -> set:
@@ -135,12 +151,15 @@ def export(lives: list[str]):
         live = store / "live" / name
         index = json.loads((live / "index.json").read_text())
         timelines = index.get("timelines", [])
+        sung = last_lines(live)
         windows = []
         for i, tl in enumerate(timelines):
             if tl.get("kind") != "song" or title_key(tl["label"]).startswith("overture"):
                 continue
             end = timelines[i + 1]["start"] if i + 1 < len(timelines) else index["duration"]
-            windows.append((tl["start"], end, tl["label"]))
+            if round(tl["start"], 1) in sung:
+                end = min(end, sung[round(tl["start"], 1)] + OUTRO)
+            windows.append((tl["start"], end, tl["label"], song_key(tl)))
         chunks = [read_chunk(live / c["file"]) for c in index["chunks"]]
         kept = 0.0
         for m in index["members"]:
@@ -153,7 +172,7 @@ def export(lives: list[str]):
             costumes = m.get("costumes") or []
             for c in costumes:
                 human_scale(store, c["costume"], scales)
-            for start, end, label in windows:
+            for start, end, label, key in windows:
                 inside = np.nonzero((t >= start) & (t < end) & shown)[0]
                 if len(inside) < 4:
                     continue
@@ -164,7 +183,6 @@ def export(lives: list[str]):
                     grid, body, root = resample(tt[a:b], pp[a:b], rr[a:b], mm[a:b], scale)
                     if len(grid) < 2:
                         continue
-                    key = title_key(label)
                     segments.append({
                         "live": name, "song": label, "key": key, "cid": cid, "name": CHARACTERS.get(cid, m["name"]),
                         "start": round(float(grid[0]), 4), "offset": offset, "frames": len(grid),
@@ -178,22 +196,24 @@ def export(lives: list[str]):
                     kept += len(grid) / FPS
         print(f"{name}: {len(windows)} songs, {kept / 60:.1f} member-minutes kept ({time.time() - started:.0f} s)",
               flush=True)
+    if not segments:
+        raise SystemExit("no song spans in " + ", ".join(lives))
     validation = held_out(segments)
     for s in segments:
         s["split"] = "validation" if s["key"] in validation else "train"
     np.save(out / "body.npy", np.concatenate(bodies))
     np.save(out / "root.npy", np.concatenate(roots))
     (out / "segments.json").write_text(json.dumps(segments, ensure_ascii=False, indent=0))
-    val = sorted({s["key"] for s in segments if s["split"] == "validation"})
+    val = sorted({s["song"] for s in segments if s["split"] == "validation"})
     total = sum(s["frames"] for s in segments)
     held = sum(s["frames"] for s in segments if s["split"] == "validation")
-    print(f"{len(segments)} spans, {total} frames ({total / FPS / 3600:.1f} member-hours); held out {len(val)} titles, "
+    print(f"{len(segments)} spans, {total} frames ({total / FPS / 3600:.1f} member-hours); held out {len(val)} labels, "
           f"{held / max(total, 1):.1%} of the frames: {', '.join(val)}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--lives", nargs="*", help="concert folders (default: every fes-* with a song timeline)")
+    parser.add_argument("--lives", nargs="*", help="concert folders (default: every fes-*)")
     args = parser.parse_args()
     lives = args.lives or sorted(p.parent.name for p in (asset_store() / "live").glob("fes-*/index.json"))
     export(lives)
