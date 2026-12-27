@@ -18,16 +18,19 @@ namespace HasuCampus
         Texture2D lighting;
         Material lens, cabinet, housing, stand;
         GameObject drop;
+        // The hung sprays' lowest points in turn: a few reach the film's deepest clumps, most stop higher.
+        static readonly float[] Lowest = { 1.45f, 1.8f, 1.6f, 1.95f };
 
         /// <summary>The show's clock (a negative time once it's over): the deeper canopy of shots
-        /// 7-9 is up only during them, and hangs a quarter meter lower still in shot 8, where the
-        /// film's fills the same fifth of a frame that looks less steeply up.</summary>
+        /// 7-9 is up only during them, a little higher in shot 7, where the film's is thinner, and
+        /// lower in shot 8, where the film's fills the same fifth of a frame that looks less
+        /// steeply up.</summary>
         public void Cue(float seconds)
         {
             if (!drop) return;
             int take = seconds < 0 ? -1 : HikariCamera.ShotAt(seconds);
             drop.SetActive(take is >= 7 and <= 9);
-            drop.transform.localPosition = take == 8 ? Vector3.down * 0.25f : Vector3.zero;
+            drop.transform.localPosition = Vector3.up * (take == 7 ? 0.1f : take == 8 ? -0.15f : 0);
         }
 
         public bool InReach(Vector3 at)
@@ -233,7 +236,7 @@ namespace HasuCampus
                 // A denser fringe over the coping, as the arc's but bigger and tipped further.
                 if (i % 2 == 0) Lean(turn * new Vector3(0, height - 0.15f, 7.3f), turn, i / 2, 0.95f, 1.45f, drop.transform);
                 // Below it, sprays hung upside down just in front of the wall's face, so their
-                // blossom hangs at the bottom, lowest at 1.45 or 1.65 m in turn: a ragged edge.
+                // blossom hangs at the bottom, at lengths in turn (Lowest): a ragged edge.
                 var hang = Instantiate(i % 2 == 0 ? bushR : bushL, drop.transform, false);
                 hang.name = "Hang";
                 hang.localScale = Vector3.one * 0.95f;
@@ -242,7 +245,7 @@ namespace HasuCampus
                 var box = hang.GetComponent<MeshRenderer>().bounds;
                 // Keep its middle no further out than 6.3 m, clear of the wall.
                 var outward = transform.TransformDirection(turn * Vector3.forward);
-                hang.position += Vector3.up * (transform.position.y + (i % 2 == 0 ? 1.45f : 1.65f) - box.min.y)
+                hang.position += Vector3.up * (transform.position.y + Lowest[(i + 44) % 4] - box.min.y)
                     - outward * Max(0, Vector3.Dot(box.center - hang.position, outward));
                 Blossom(hang);
             }

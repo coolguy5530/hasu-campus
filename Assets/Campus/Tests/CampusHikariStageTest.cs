@@ -32,7 +32,7 @@ public class CampusHikariStageTest : CampusPlayModeTest
         Assert.Greater(count, 15, "missing blossom sprays on the bank");
         Assert.Greater(fringe, 12, "missing blossom over the wall's top");
 
-        // The deeper canopy of shots 7-9 is down only during them, a quarter meter lower in 8.
+        // The deeper canopy of shots 7-9 is down only during them, higher in 7 and lower in 8.
         var drop = stage.transform.Find("Canopy in shots 7-9");
         Assert.IsNotNull(drop, "missing the canopy of shots 7-9");
         Assert.IsFalse(drop.gameObject.activeSelf, "the canopy of shots 7-9 is down outside the show");
@@ -42,7 +42,7 @@ public class CampusHikariStageTest : CampusPlayModeTest
         Assert.Greater(hung, 40, "missing hung blossom in shots 7-9");
         stage.Cue(HikariCamera.Seconds(418));
         Assert.IsTrue(drop.gameObject.activeSelf, "the canopy of shots 7-9 is up in shot 8");
-        Assert.AreEqual(-0.25f, drop.localPosition.y, 1e-4f, "shot 8's canopy hangs lower");
+        Assert.AreEqual(-0.15f, drop.localPosition.y, 1e-4f, "shot 8's canopy hangs lower");
         stage.Cue(HikariCamera.Seconds(456));
         Assert.AreEqual(0, drop.localPosition.y, 1e-4f, "shot 9's canopy at its height");
         stage.Cue(-1);
