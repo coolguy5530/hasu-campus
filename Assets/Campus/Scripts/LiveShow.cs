@@ -98,8 +98,8 @@ namespace HasuCampus
         bool lightingSetUp;
         /// <summary>The broadcast's switcher (camera.json: Bloom Garden Party's), the first view where it's there, or null.</summary>
         BroadcastCamera broadcast;
-        /// <summary>Whether the On air view has drawn this song (an unported camera on air holds the pose it drew last).</summary>
-        bool onAirDrawn;
+        /// <summary>The pose On air drew last this song (an unported camera on air holds it), or null.</summary>
+        BroadcastCamera.Pose? onAirLast;
         SongStage stage;
         /// <summary>Which Begin a Prepare belongs to (End and the next Begin leave an older one to clean up after itself).</summary>
         int generation;
@@ -335,7 +335,7 @@ namespace HasuCampus
             song = (LiveSong)s;
             failure = null;
             chunks = null;
-            onAirDrawn = false;
+            onAirLast = null;
             loading = StartCoroutine(Prepare(song, ++generation));
         }
 
@@ -457,31 +457,37 @@ namespace HasuCampus
             }
             if (adjust.Walking || cameras.Count == 0) return;
             var (kind, at) = ViewAt(view);
-            if (kind == ViewKind.OnAir)
+            if (kind == ViewKind.OnAir && chunks != null && song != null)
             {
-                // the broadcast's switcher: the song's camera while it's on air (Timeline), else the camera it cut to
-                var program = broadcast.Program(ShowTime);
-                if (program?.type != BroadcastCamera.Timeline && broadcast.PoseAt(ShowTime) is BroadcastCamera.Pose cut)
+                // the broadcast's switcher at this song's time: the song's camera while it's on air (Timeline), else the
+                // camera it cut to; a camera not ported on air holds the pose drawn last (as the browser's does for those
+                // it lacks), else the song's camera
+                double t = song.Start + seconds;
+                var program = broadcast.Program(t);
+                BroadcastCamera.Pose? pose = null;
+                if (program?.type == BroadcastCamera.Timeline || program == null)
                 {
-                    camera.transform.SetPositionAndRotation(cut.position, cut.rotation);
-                    camera.fieldOfView = cut.fov;
-                    onAirDrawn = true;
+                    if (shot.HasValue) pose = new BroadcastCamera.Pose { position = shot.Value.position, rotation = shot.Value.rotation, fov = shot.Value.fov };
+                }
+                else pose = broadcast.PoseAt(t) ?? onAirLast ?? (shot.HasValue ? new BroadcastCamera.Pose { position = shot.Value.position, rotation = shot.Value.rotation, fov = shot.Value.fov } : (BroadcastCamera.Pose?)null);
+                if (pose is BroadcastCamera.Pose p)
+                {
+                    camera.transform.SetPositionAndRotation(p.position, p.rotation);
+                    camera.fieldOfView = p.fov;
+                    onAirLast = p;
                     return;
                 }
-                // (a camera not ported on air: the pose drawn last held, as the browser's On air does)
-                if (program != null && program.Value.type != BroadcastCamera.Timeline && onAirDrawn) return;
-                kind = ViewKind.Song;
             }
             if (kind == ViewKind.Song && shot.HasValue)
             {
                 // the song's camera on air
                 camera.transform.SetPositionAndRotation(shot.Value.position, shot.Value.rotation);
                 camera.fieldOfView = shot.Value.fov;
-                onAirDrawn = true;
                 return;
             }
             // FesLiveFixedCamera: its default angle turned by the audience's (pitch, yaw), its lens zoomed in range (the
             // song camera's view without a shot, before its first or while the timeline loads: the Arena camera)
+            // (On air before the song's first shot or while it loads: the Arena camera too)
             var c = cameras[kind == ViewKind.Fixed ? at : 0];
             camera.transform.SetPositionAndRotation(c.position, Quaternion.Euler(c.euler.x + adjust.Pitch, c.euler.y + adjust.Yaw, c.euler.z));
             camera.fieldOfView = Mathf.Clamp(c.fov + adjust.Distance * ZoomStep, c.fovMin, c.fovMax);

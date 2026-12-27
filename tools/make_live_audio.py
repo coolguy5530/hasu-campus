@@ -66,7 +66,8 @@ def songs(index: dict) -> list[tuple[str, float, float, str]]:
         if t.get("kind") != "song":
             continue
         end = tls[i + 1]["start"] if i + 1 < len(tls) else index["duration"]
-        name = t["timeline"] if sung.count(t["timeline"]) == 1 else f"{t['timeline']}_{math.floor(t['start'])}"
+        # (the start as the walk reads it, a 32-bit float, so a start just short of a whole second names the same file)
+        name = t["timeline"] if sung.count(t["timeline"]) == 1 else f"{t['timeline']}_{math.floor(np.float32(t['start']))}"
         out.append((name, float(t["start"]), float(end - t["start"]), t.get("titleEn") or t.get("label", "")))
     return out
 

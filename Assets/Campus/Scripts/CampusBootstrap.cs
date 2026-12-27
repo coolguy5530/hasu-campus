@@ -427,11 +427,9 @@ namespace HasuCampus
                 }
                 // the music halls' concerts, in each of their versions (M17d: the 1st's four; M17c: the 2nd's eight, its crowd
                 // playing their tracks)
-                if (failed == null && HallConcerts.Of(assetId) is HallConcerts concerts)
-                {
-                    if (concerts.HasCrowd) Crowd = CampusCrowd.Load(scene, false, $"3d_stage_{assetId}");
-                    concerts.Register(Performances.Venues, scene, assetId, Performances, StartInHallVersion, () => Crowd);
-                }
+                if (failed == null && HallConcerts.Of(assetId) is HallConcerts concerts &&
+                    concerts.Register(Performances.Venues, scene, assetId, Performances, StartInHallVersion, () => Crowd) != null && concerts.HasCrowd)
+                    Crowd = CampusCrowd.Load(scene, false, $"3d_stage_{assetId}");
                 if (report != null && failed == null) Debug.Log("[campus] " + report);
             }
 

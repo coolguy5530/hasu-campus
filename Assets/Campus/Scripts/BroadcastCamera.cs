@@ -13,8 +13,9 @@ namespace HasuCampus
     /// viewSize the vertical field of view, FixedCamera.ConvertPhysicalCameraParamsIfNeeded), 3 VirtualCamera (its moving
     /// camera, 30 Hz samples, interpolated between samples under 0.2 s apart; its fov a byte in degrees, else 40), 4 CameraMan
     /// (MoveHandyCameraPacket: position, rotation, fov), 10 Timeline (the song timeline's own camera: SongCamera). The others
-    /// (2 Target, the idol camera following a member; 11 LookAt ...) aren't ported here: while one is on air the view holds
-    /// its last pose, as the browser's does for those it lacks. Of the local recordings only Bloom Garden Party's has a
+    /// aren't ported here: 2 Target (the idol camera following a member, which the browser plays with idolCamera.ts's
+    /// BroadcastTargetCamera), 11 LookAt ...; while one is on air the view holds the pose it drew last, as the browser's
+    /// does for the types it lacks. Of the local recordings only Bloom Garden Party's has a
     /// camera.json, and during its songs the switcher shows only the song cameras and fixed cameras (a few seconds at each
     /// song's start and end).
     /// </summary>

@@ -132,10 +132,8 @@ namespace HasuCampus
         readonly float[] packedNextOffset = new float[MaxAreas];
         readonly float[] packedNextLength = new float[MaxAreas];
 
-        // The parsed crowd JSON, kept across visits to the campus (each return from a room builds the crowd again).
-        static string cachedPath;
-        static DateTime cachedTime;
-        static JObject cachedJson;
+        // The parsed crowd JSONs by path, kept across visits (each return to the campus or a hall builds its crowd again).
+        static readonly Dictionary<string, (DateTime time, JObject json)> cachedJson = new Dictionary<string, (DateTime, JObject)>();
 
         /// <summary>The stage the crowd stands at ("3d_stage_38").</summary>
         public string Stage { get; private set; } = Campus;
@@ -151,13 +149,9 @@ namespace HasuCampus
         static JObject ReadJson(string path)
         {
             var time = File.GetLastWriteTimeUtc(path);
-            if (cachedJson == null || cachedPath != path || cachedTime != time)
-            {
-                cachedJson = JObject.Parse(File.ReadAllText(path));
-                cachedPath = path;
-                cachedTime = time;
-            }
-            return cachedJson;
+            if (!cachedJson.TryGetValue(path, out var c) || c.time != time)
+                cachedJson[path] = c = (time, JObject.Parse(File.ReadAllText(path)));
+            return c.json;
         }
 
         /// <summary>
