@@ -342,9 +342,6 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
         using var stream = new System.IO.BinaryWriter(System.IO.File.Create(path));
         stream.Write("HSD3".ToCharArray());
         foreach (float v in data) stream.Write(v);
-        // HSD3's lengths: Kaho's upper arms at 1.2 of her avatar's, everyone else's as the game has them.
-        for (int j = 0; j < members; j++)
-            for (int k = 0; k < 5; k++) stream.Write(j == 0 && k == 1 ? 1.2f : 1f);
         return path;
     }
 
@@ -459,14 +456,15 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
             Assert.That(Local(bodies[j], HumanBodyBones.Hips).y - floor, Is.InRange(0.4f, 1.15f), $"member {j}'s hips");
         }
         Assert.Greater(stage.FloorUnder(new Vector3(0, 0, -7.5f)), 3, "Ceras on the gallery");
-        // Kaho's upper arm at 1.2 of her avatar's, still after the pose: a fresh copy of her outfit for the avatar's.
+        // Kaho's upper arm as her avatar has it after the pose (the members keep their own proportions; the user,
+        // 2026-12-27): a fresh copy of her outfit for the avatar's.
         float Arm(Animator a) => Vector3.Distance(a.GetBoneTransform(HumanBodyBones.LeftUpperArm).position,
             a.GetBoneTransform(HumanBodyBones.LeftLowerArm).position);
         AssetBundle kaho = null;
         yield return BundleStore.LoadGroup("3d_costume_" + HanaSakebaPerformance.Outfits[0], b => kaho = b);
         var fresh = UnityEngine.Object.Instantiate(kaho.GetAllAssetNames().Select(n => kaho.LoadAsset<GameObject>(n)).First(g => g));
         var freshBody = fresh.GetComponentsInChildren<Animator>(true).First(a => a.avatar && a.avatar.isHuman);
-        Assert.AreEqual(1.2f, Arm(bodies[0]) / Arm(freshBody), 0.02f, "the film's upper arm length");
+        Assert.AreEqual(1, Arm(bodies[0]) / Arm(freshBody), 0.02f, "her own upper arm length");
         UnityEngine.Object.Destroy(fresh);
         BundleStore.Release("3d_costume_" + HanaSakebaPerformance.Outfits[0]);
         var planted = Local(bodies[0], HumanBodyBones.RightFoot);

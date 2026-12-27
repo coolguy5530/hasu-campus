@@ -18,15 +18,11 @@ def bones(s):
 
 
 def track(s):
-    """The track's bytes, its frames (frames, values) and, for HSD3, each member's five film lengths (else None)."""
+    """The track's bytes and its frames (frames, values)."""
     raw = s.destination.read_bytes()
     if raw[:4] not in (b"HSD2", b"HSD3"):
         raise ValueError("Run fit.py first")
-    values = np.frombuffer(raw[4:], "<f4")
-    lengths = None
-    if raw[:4] == b"HSD3":
-        lengths, values = values[-len(s.cast) * 5 :].reshape(len(s.cast), 5), values[: -len(s.cast) * 5]
-    return raw, values.reshape(s.frames, -1).copy(), lengths
+    return raw, np.frombuffer(raw[4:], "<f4").reshape(s.frames, -1).copy()
 
 
 def observed(s):
