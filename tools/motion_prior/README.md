@@ -54,6 +54,15 @@ node tools/heavy.mjs uv run --no-project --with torch --with numpy python -I too
   --films Local/hanasakeba-dance.bin ~/.cache/hasu-campus/hikari-dance.bin
 ```
 
+For hanging arms there's `unison.py`: a hidden arm does what the shown members' arms do, the same or mirrored, per
+take. It's weighted by how far the shown members agree with each other, because the members aren't always in unison.
+Where the shown members agree (a fifth of the concerts' frames), copying them misses by 0.56 of what the song's average
+arm misses by. Where they disagree, copying is no better than the average.
+
+```sh
+uv run --no-project --with numpy python -I tools/motion_prior/unison.py Local/hanasakeba-dance.bin
+```
+
 What the concerts can't say:
 - **The microphone.** The members hold a microphone in the concerts and the film's MVs have none. The left arm is the
   slower, more bent one, so an arm prior should learn from the free arm.

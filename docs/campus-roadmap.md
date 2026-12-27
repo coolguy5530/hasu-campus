@@ -74,6 +74,9 @@ PR 2 (after the hanasakeba branch merges):
 - a `--prior` term in `tools/movie/fit.py`;
 - muscle limits and smoothing scales from `stats.json`;
 - hidden limbs from the model's infill instead of the resting sway;
+- hidden arms also from the unison cue (`unison.py`, the user, 2026-12-27): the shown members' arms, the same or
+  mirrored per take, weighted by how far they agree. In the concerts, where the shown members agree, it misses by 0.56
+  of the song's average;
 - tuned on the fit's held-out frames; before and after video.
 
 Then Hikari, through #103 or `tools/hikari/fit.py`.
