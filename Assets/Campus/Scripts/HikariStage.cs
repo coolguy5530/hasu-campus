@@ -14,8 +14,10 @@ namespace HasuCampus
         const string Branches = "__sc_bg033_sakura.fbx", Petals = "__sc_bg033_sakura.mat";
         const string Speaker = "__sc_ppadv000_ownrromrur_speaker.fbx", Spots = "__moivngspot2501_001.fbx";
         const string Flower = "__sc_bg039_props_flower.mat";
-        // Stage 38's own model, unbatched: the show's treeline borrows its flat trees (tree_flat).
+        // Stage 38's own model, unbatched: the show's hills borrow its ring of distant hills.
         const string Scenery = "__sc_bg038_gakuen_all_00.fbx";
+        // Whether this set holds the model's group (it shares a file with stage 38's scene).
+        static bool sceneryHeld;
         static readonly string[] Groups = { Branches, Petals, Speaker, Spots };
         public HikariPerformance Performance { get; private set; }
         Texture2D lighting, showLighting;
@@ -29,6 +31,7 @@ namespace HasuCampus
         // the blossom some low sprays wear.
         GameObject treeline;
         Material crimson, hills;
+        readonly HashSet<Renderer> crimsonSprays = new HashSet<Renderer>();
         bool inShow;
         Material lens, cabinet, housing, stand;
         GameObject drop;
@@ -55,7 +58,9 @@ namespace HasuCampus
         {
             if (!drop) return;
             int take = seconds < 0 ? -1 : HikariCamera.ShotAt(seconds);
-            if (treeline && inShow) treeline.SetActive(take is not (3 or 5));
+            // The hills stand with the outdoor set (film frames before 616), not in shots 3-5, which
+            // look out over the campus and the audience.
+            if (treeline && inShow) treeline.SetActive(seconds < HikariCamera.Seconds(616) && take is not (3 or 4 or 5));
             // Shot 7 changes film frame by film frame, shots 8 and 9 once each; the rest are alike.
             int part = take == 7 ? 100 + HikariCamera.Frame(seconds) : take is 8 or 9 ? take : -1;
             if (part == cued) return;
@@ -85,9 +90,7 @@ namespace HasuCampus
             if (showBlossom)
                 for (int i = 0; i < sprays.Count; i++)
                     if (sprays[i])
-                        sprays[i].sharedMaterial = !show ? blossom
-                            : i % 5 == 0 && !sprays[i].transform.IsChildOf(drop.transform)
-                              && sprays[i].bounds.center.y - transform.position.y < 3 ? crimson : showBlossom;
+                        sprays[i].sharedMaterial = !show ? blossom : crimsonSprays.Contains(sprays[i]) ? crimson : showBlossom;
             if (treeline) treeline.SetActive(show);
             // The film's night over the set is clear: stage 38's drifting clouds (FX_Cloud) are
             // put away while it plays; its sky dome stays.
@@ -113,7 +116,8 @@ namespace HasuCampus
         public static void Release()
         {
             BundleStore.Release(Flower);
-            BundleStore.Release(Scenery);
+            if (sceneryHeld) BundleStore.Release(Scenery);
+            sceneryHeld = false;
             foreach (var name in Groups) BundleStore.Release(name);
         }
 
@@ -154,6 +158,8 @@ namespace HasuCampus
             {
                 AssetBundle campus = null;
                 yield return BundleStore.LoadGroup(Scenery, b => campus = b);
+                sceneryHeld = campus;
+                if (!set) yield break;
                 var model = campus ? campus.LoadAsset<GameObject>(Scenery) : null;
                 if (model) set.Treeline(model);
             }
@@ -264,13 +270,9 @@ namespace HasuCampus
             // The film's blossom is near white with deep red in its shade, the game's a flat pink:
             // the show's copy lifts its green and blue.
             blossom = flowers;
-            showBlossom = new Material(flowers) { name = flowers.name + " (show)" };
-            showBlossom.SetColor("_BaseColor", flowers.GetColor("_BaseColor") * new Color(1, 1.15f, 1.08f));
-            showBlossom.SetFloat("_BaseColor_intensity", flowers.GetFloat("_BaseColor_intensity") * 1.1f);
+            showBlossom = Tinted(flowers, " (show)", new Color(1, 1.15f, 1.08f), 1.1f);
             // The film's deep crimson pockets low in the canopy: a second copy, worn by some low sprays.
-            crimson = new Material(flowers) { name = flowers.name + " (show, crimson)" };
-            crimson.SetColor("_BaseColor", flowers.GetColor("_BaseColor") * new Color(0.85f, 0.45f, 0.5f));
-            crimson.SetFloat("_BaseColor_intensity", flowers.GetFloat("_BaseColor_intensity") * 0.8f);
+            crimson = Tinted(flowers, " (show, crimson)", new Color(0.85f, 0.45f, 0.5f), 0.8f);
             // The film's set: one dense canopy of blossom behind the deck, its crown 5-6 m up and
             // its lower edge 2.1-2.3 m above the deck, hiding the top of the wall (wall top ~2.75 m).
             // Each spray reaches up to 1.51 m from its pivot before scaling. The bank's sprays keep
@@ -407,6 +409,10 @@ namespace HasuCampus
             for (int turn = 0; turn < turns.Length; turn++)
                 late[turns[turn]] = Lerp(HikariCamera.Seconds(380), HikariCamera.Seconds(392), (turn + 0.5f) / turns.Length);
             cast = pieces.Select((cue, n) => (cue.Item1, cue.Item2, late[n])).ToArray();
+            // One low spray in five of the standing canopy (not shots 7-9's) wears the crimson.
+            for (int i = 0; i < sprays.Count; i += 5)
+                if (!sprays[i].transform.IsChildOf(drop.transform) && sprays[i].bounds.center.y - transform.position.y < 3)
+                    crimsonSprays.Add(sprays[i]);
             drop.SetActive(false);
 
             // A spray hung upside down just in front of the wall's face, so its blossom hangs at
@@ -541,13 +547,16 @@ namespace HasuCampus
         void Treeline(GameObject model)
         {
             var source = model.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f => f.name == "mountain_around");
-            var look = GameObject.Find("mountain_around")?.GetComponent<MeshRenderer>()?.sharedMaterial;
+            var scene = GameObject.Find("mountain_around");
+            var sceneRenderer = scene ? scene.GetComponent<MeshRenderer>() : null;
+            var look = sceneRenderer ? sceneRenderer.sharedMaterial : null;
             if (!source || !source.sharedMesh || !look) return;
             var mesh = source.sharedMesh;
             treeline = new GameObject("Hills (show)");
             treeline.transform.SetParent(transform, false);
             const float scale = 0.12f;
-            var turn = Quaternion.Euler(270, 0, 0);
+            // The model's own node turn (Z-up to Y-up).
+            var turn = source.transform.localRotation;
             var centre = turn * mesh.bounds.center;
             float bottom = Min((turn * mesh.bounds.min).y, (turn * mesh.bounds.max).y);
             treeline.transform.localRotation = turn;
@@ -556,10 +565,19 @@ namespace HasuCampus
             treeline.transform.localScale = new Vector3(scale, scale, stretch);
             treeline.transform.localPosition = new Vector3(-centre.x, 0, -centre.z) * scale - Vector3.up * (bottom * stretch);
             treeline.AddComponent<MeshFilter>().sharedMesh = mesh;
-            hills = new Material(look) { name = look.name + " (show)" };
-            hills.SetColor("_BaseColor", look.GetColor("_BaseColor") * new Color(1.9f, 2.3f, 3));
+            hills = Tinted(look, " (show)", new Color(1.9f, 2.3f, 3), 1);
             treeline.AddComponent<MeshRenderer>().sharedMaterial = hills;
             treeline.SetActive(false);
+        }
+
+        // A copy of a material with its tint and intensity scaled.
+        static Material Tinted(Material source, string suffix, Color tint, float intensity)
+        {
+            var copy = new Material(source) { name = source.name + suffix };
+            copy.SetColor("_BaseColor", source.GetColor("_BaseColor") * tint);
+            if (copy.HasProperty("_BaseColor_intensity"))
+                copy.SetFloat("_BaseColor_intensity", source.GetFloat("_BaseColor_intensity") * intensity);
+            return copy;
         }
 
         void OnDestroy()
