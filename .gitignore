@@ -12,6 +12,7 @@
 /Assets/MagicaCloth2.meta
 # the bundle manifest names files on this machine (tools/make_manifest.py)
 /campus_manifest.json
+/campus_manifest.android.json
 # probe output
 /out/
 /Local/
@@ -22,3 +23,6 @@
 mono_crash*.json
 /Assets/InitTestScene*.unity
 /Assets/InitTestScene*.unity.meta
+# the WebGL spike's generated scene (Editor/WebGLBuild.cs)
+/Assets/Campus/WebGLProbe.unity
+/Assets/Campus/WebGLProbe.unity.meta
