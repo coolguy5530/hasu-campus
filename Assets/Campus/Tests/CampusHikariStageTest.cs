@@ -74,6 +74,8 @@ public class CampusHikariStageTest : CampusPlayModeTest
         // The show's own look while it plays: whiter blossom, no drifting clouds; the walk's after.
         var spray = drop.GetComponentsInChildren<MeshRenderer>(true).First(r => r.name == "Hang");
         StringAssert.EndsWith("(show)", spray.sharedMaterial.name, "the show's blossom");
+        var hills = stage.transform.Find("Hills (show)");
+        if (hills) Assert.IsTrue(hills.gameObject.activeSelf, "the show's hills behind the canopy");
         Assert.IsTrue(clouds.All(cloud => !cloud.enabled), "no clouds over the show");
         stage.Cue(-1);
         stage.ShowLook(false);
@@ -81,6 +83,7 @@ public class CampusHikariStageTest : CampusPlayModeTest
         Assert.AreEqual(walkLightmap, Lightmap(), "the walk's lightmap after the show");
         StringAssert.DoesNotEndWith("(show)", spray.sharedMaterial.name, "the walk's blossom after the show");
         CollectionAssert.AreEqual(cloudsOn, clouds.Select(cloud => cloud.enabled).ToArray(), "the walk's clouds back after the show");
+        if (hills) Assert.IsFalse(hills.gameObject.activeSelf, "the show's hills go with it");
         Assert.IsTrue(walkFringe.All(piece => piece.activeSelf), "the walk's fringe is all back after the show");
     }
 
