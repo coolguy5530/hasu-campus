@@ -10,11 +10,20 @@ as the browser's campusCostume), the story motions for standing, walking and run
 from this repo's data/campus/npcs.json. The 2-byte prefix the game adds is stripped when Unity loads them.
 
 Usage: uv run tools/make_manifest.py
+       uv run --with lz4 tools/make_manifest.py --platform android
+
+--platform android (the WebGL spike, M12w): the same groups from the game's Android bundles, whose shaders carry the
+GLES3x variants a WebGL player needs (the iOS ones are Metal only). A bundle's CAB names are the same on both platforms
+(all 11,732 checked on 2026-12-27), so the groups are worked out on the iOS index as usual and each file swapped for the
+Android one holding the same CAB. The Android dump (llll-assets-android.7z, extracted outside git: HASU_ANDROID_DUMP,
+else ~/.cache/hasu-campus/android-dump/android) is scanned once for each file's CAB names, read from its header alone
+(cached in android_cabs.json beside it). It writes campus_manifest.android.json (git-ignored too).
 """
 from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -30,6 +39,67 @@ def campus_data() -> Path:
         raise SystemExit(f"no campus data in {d}: run tools/make_campus_npcs.py")
     return d
 INDEX = MAIN / ".inspect-tmp" / "ios_index.jsonl"
+ANDROID = "--platform" in sys.argv and sys.argv[sys.argv.index("--platform") + 1:][:1] == ["android"]
+ANDROID_DUMP = Path(os.environ.get("HASU_ANDROID_DUMP", Path.home() / ".cache" / "hasu-campus" / "android-dump" / "android"))
+
+
+def bundle_cabs(path: Path) -> list[str]:
+    """A UnityFS bundle's file names (CAB-…, or BuildPlayer-… for a scene), from its header and block directory only (the game's 2-byte prefix skipped)."""
+    import lz4.block
+
+    with path.open("rb") as f:
+        data = f.read(4096)
+        start = data.find(b"UnityFS\0")
+        if start < 0 or start > 8:
+            return []
+        p = start + 8
+
+        def cstr():
+            nonlocal p
+            end = data.index(b"\0", p)
+            s = data[p:end]
+            p = end + 1
+            return s
+
+        version = int.from_bytes(data[p:p + 4], "big"); p += 4
+        cstr(); cstr()  # the engine version and revision
+        p += 8  # the bundle's size
+        csize, usize, flags = (int.from_bytes(data[p + 4 * i:p + 4 * i + 4], "big") for i in range(3)); p += 12
+        if version >= 7:
+            p = start + ((p - start + 15) // 16) * 16
+        if flags & 0x80:  # the directory at the end
+            f.seek(-csize, 2)
+            raw = f.read(csize)
+        else:
+            if p + csize > len(data):
+                f.seek(p); data = data[:p] + f.read(csize)
+            raw = data[p:p + csize]
+    info = raw if flags & 0x3F == 0 else lz4.block.decompress(raw, uncompressed_size=usize)
+    q = 16
+    q += 4 + 10 * int.from_bytes(info[q:q + 4], "big")  # the blocks
+    names, count = [], int.from_bytes(info[q:q + 4], "big")
+    q += 4
+    for _ in range(count):
+        q += 20  # its offset, size and flags
+        end = info.index(b"\0", q)
+        names.append(info[q:end].decode())
+        q = end + 1
+    return names
+
+
+def android_by_cab() -> dict[str, str]:
+    """CAB name (lower case) → Android dump file, scanned once and cached beside the dump."""
+    cache = ANDROID_DUMP.parent / "android_cabs.json"
+    if cache.exists():
+        return json.loads(cache.read_text(encoding="utf-8"))
+    out = {}
+    for f in ANDROID_DUMP.rglob("*"):
+        if f.is_file():
+            for c in bundle_cabs(f):
+                out[c.lower()] = str(f)
+    cache.write_text(json.dumps(out), encoding="utf-8")
+    print(f"{cache}: {len(out)} CABs")
+    return out
 
 SCENE = "Assets/school-resources/AssetBundles/Live/3d/Scenes/3d_stage_{}.unity"
 # the members' own rooms (livelocations NN 名前自室) and whose they are: CampusRooms.cs
@@ -161,6 +231,11 @@ def main():
     # Walk from the two pairs of school doors through the story's actual corridors.
     wanted += [(asset, asset) for asset in ("ppadv148_schoolhouse_hallway2f", "ppadv190_corridor_dorm")]
     groups = []
+    if ANDROID:
+        android = android_by_cab()
+
+        def swapped(f: str) -> str | None:
+            return next((android[c.lower()] for c in by_file[f].get("cabs", []) if c.lower() in android), None)
     for name, container in wanted:
         main_file = by_container.get(container)
         if not main_file:
@@ -170,10 +245,16 @@ def main():
         svc = by_container.get(f"{name}_svc")  # the shader variant collection, where there is one
         if svc and svc not in files:
             files.append(svc)
+        if ANDROID:
+            missing = [f for f in files if swapped(f) is None]
+            if missing:
+                print(f"{name}: {len(missing)} of its bundles not in the Android dump")
+                continue
+            main_file, files = swapped(main_file), [swapped(f) for f in files]
         groups.append({"name": name, "main": main_file, "files": files})
         if not name.startswith("3d_costume_"):
             print(f"{name}: {len(files)} bundles")
-    out = PROJECT / "campus_manifest.json"
+    out = PROJECT / ("campus_manifest.android.json" if ANDROID else "campus_manifest.json")
     out.write_text(json.dumps({"outDir": str(PROJECT / "out"), "groups": groups}, indent=1), encoding="utf-8")
     costumes = [g for g in groups if g["name"].startswith("3d_costume_")]
     print(f"{len(costumes)} costumes, {sum(len(g['files']) for g in costumes) / len(costumes):.0f} bundles each on average")
