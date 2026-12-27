@@ -323,7 +323,9 @@ def apply(root, active):
                 # Drop samples far from the median mark of the half second around them
                 # (keep the nearest if all are): where the camera orbits, a dancer's
                 # mark drifts, and one median for the shot froze her at one end.
-                local = np.array([np.median(a[np.abs(a[:, 0] - t) <= 12, 1:], 0) for t in a[:, 0]])
+                # A sample with fewer than three around it is held to the shot's median.
+                near = [np.abs(a[:, 0] - t) <= 12 for t in a[:, 0]]
+                local = np.array([np.median(a[m, 1:] if m.sum() >= 3 else a[:, 1:], 0) for m in near])
                 gap = np.linalg.norm(a[:, 1:] - local, axis=1)
                 ok = (gap < 1.2) | (gap == gap.min())
                 a, w = a[ok], w[ok]
@@ -381,9 +383,12 @@ def absent(face, depth, pick):
                 near[max(0, i - 6):i + 7, j] = True
         for i in range(hi - lo):
             n = lo + i
+            maybe = np.flatnonzero(inside[n] & big[n] & ~near[i])
+            if not len(maybe):
+                continue
             ids, b, k = detections(n)
             heads = head(b[ids], k[ids])
-            for j in np.flatnonzero(inside[n] & big[n] & ~near[i]):
+            for j in maybe:
                 hide[n, j] = not len(heads) or np.hypot(*(heads - face[n, j]).T).min() > 40
         for j in range(8):
             run = np.r_[0, hide[lo:hi, j].astype(int), 0]

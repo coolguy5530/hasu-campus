@@ -143,7 +143,7 @@ def subjects():
             detected[n, j] = 0
             detected[n, j, 1:3] = hx, hy, 0.9
             HAND[n, j] = True
-            if eyes and (turn is None or abs(turn) < 45):
+            if eyes and turn is not None and abs(turn) < 45:
                 # A face from the front: her left eye on the image's right.
                 detected[n, j, 1:3, 0] += np.array([0.5, -0.5]) * eyes[0]
             if fy is not None:
@@ -247,7 +247,8 @@ def contacts(pos, muscles):
                 even = np.linspace(0, r - l - 1, steps + 1)
                 share = np.interp(np.linspace(0, travel[-1], steps + 1), np.r_[0, travel], np.arange(r - l))
                 cuts = np.round((even + share) / 2).astype(int)
-                cuts[1:-1] = np.maximum.accumulate(np.maximum(cuts[1:-1], cuts[:-2] + 3))
+                for c in range(1, steps):
+                    cuts[c] = max(cuts[c], cuts[c - 1] + 3)
             for side, sign in enumerate([-1, 1]):
 
                 def mark(k):
@@ -281,7 +282,8 @@ def contacts(pos, muscles):
             for side in range(2):
                 off = feet[l:r, j, side, :2] - track[:, :2]
                 far = np.linalg.norm(off, axis=1, keepdims=True)
-                feet[l:r, j, side, :2] = track[:, :2] + off * np.minimum(1, REACH * ratio[j] / np.maximum(far, 1e-6))
+                reach = max(REACH * ratio[j], width + 0.1)   # a hold's stance and sway stay planted
+                feet[l:r, j, side, :2] = track[:, :2] + off * np.minimum(1, reach / np.maximum(far, 1e-6))
     return feet.reshape(N, 8, 8)
 
 
