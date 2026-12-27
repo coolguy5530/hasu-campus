@@ -19,15 +19,15 @@ namespace HasuCampus
         Material lens, cabinet, housing, stand;
         GameObject drop;
 
-        /// <summary>The show's clock: the deeper canopy of shots 7-9 is up only during them, and
-        /// hangs a quarter meter lower still in shot 8 (film frames 398-438), where the film's
-        /// fills the same fifth of a frame that looks less steeply up.</summary>
+        /// <summary>The show's clock (a negative time once it's over): the deeper canopy of shots
+        /// 7-9 is up only during them, and hangs a quarter meter lower still in shot 8, where the
+        /// film's fills the same fifth of a frame that looks less steeply up.</summary>
         public void Cue(float seconds)
         {
             if (!drop) return;
-            drop.SetActive(seconds >= HikariCamera.Seconds(358) && seconds < HikariCamera.Seconds(473));
-            bool eight = seconds >= HikariCamera.Seconds(398) && seconds < HikariCamera.Seconds(439);
-            drop.transform.localPosition = eight ? Vector3.down * 0.25f : Vector3.zero;
+            int take = seconds < 0 ? -1 : HikariCamera.ShotAt(seconds);
+            drop.SetActive(take is >= 7 and <= 9);
+            drop.transform.localPosition = take == 8 ? Vector3.down * 0.25f : Vector3.zero;
         }
 
         public bool InReach(Vector3 at)
@@ -89,6 +89,7 @@ namespace HasuCampus
                 {
                     set.Performance = set.gameObject.AddComponent<HikariPerformance>();
                     set.Performance.Flowers = texture;
+                    set.Performance.Stage = set;
                 }
             }
             if (!set.Performance) Debug.LogWarning("[campus] No Hikari flowers. Run uv run tools/make_manifest.py.");
@@ -230,7 +231,7 @@ namespace HasuCampus
                 float height = transform.InverseTransformPoint(top.point).y;
                 if (height < 1.6f) continue;
                 // A denser fringe over the coping, as the arc's but bigger and tipped further.
-                if (i % 2 == 0) Lean(turn * new Vector3(0, height - 0.15f, 7.3f), turn, i, 0.95f, 1.45f, drop.transform);
+                if (i % 2 == 0) Lean(turn * new Vector3(0, height - 0.15f, 7.3f), turn, i / 2, 0.95f, 1.45f, drop.transform);
                 // Below it, sprays hung upside down just in front of the wall's face, so their
                 // blossom hangs at the bottom, lowest at 1.45 or 1.65 m in turn: a ragged edge.
                 var hang = Instantiate(i % 2 == 0 ? bushR : bushL, drop.transform, false);

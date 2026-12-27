@@ -19,6 +19,8 @@ namespace HasuCampus
         static readonly int[] Nobody = Array.Empty<int>();
 
         internal Texture Flowers;
+        // The set it plays on, whose shots 7-9 canopy follows the show's clock.
+        internal HikariStage Stage;
         internal PerformanceSession Session;
         public string DancePath { get; set; }
         public bool Preparing => dance != null && !dance.Ready;
@@ -32,7 +34,6 @@ namespace HasuCampus
 
         HikariField field;
         HikariDance dance;
-        HikariStage stage;
         Coroutine loading;
 
         void Awake()
@@ -83,21 +84,21 @@ namespace HasuCampus
             shot.Apply(camera, transform, view.Yaw, view.Pitch, view.Distance);
             dance?.Draw(seconds, camera);
             field.Draw(seconds);
-            if (!stage) stage = GetComponent<HikariStage>();
-            if (stage) stage.Cue(seconds);
+            if (Stage) Stage.Cue(seconds);
         }
 
         // The dancers first (their loading stopped, their costumes and microphones going with their own scene, the
         // character light given back its layer and mask), then the field, in #71's order.
         void IPerformanceShow.End()
         {
+            // The set's show-only canopy first, so nothing thrown below leaves it up on the walk.
+            if (Stage) Stage.Cue(-1);
             if (loading != null) StopCoroutine(loading);
             loading = null;
             dance?.Dispose();
             dance = null;
             field?.Dispose();
             field = null;
-            if (stage) stage.Cue(-1);
         }
 
         // (End took down everything of the song's. The M15 set, its flowers and its lighting stay with the campus, and
