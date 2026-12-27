@@ -803,6 +803,7 @@ browser's M5 (a hasu-web-reader session).
 - When the talk ends, the story face goes to NORMAL_TUUJO over its transition before the live face takes over, so
   the hand-back doesn't jump (part of the face's composed row).
 - `CampusBootstrap.stageTalks` turns it off, for the PR's before clip (`CAMPUS_TALK_BEFORE=1`).
+- Follow-ups filed: M5b voice and lip flap #126, the members' own chats #127, blush and tears #128, the browser's M5 #129.
 
 ## M12: a Unity version (#14)
 
