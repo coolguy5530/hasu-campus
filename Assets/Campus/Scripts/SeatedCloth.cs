@@ -102,15 +102,24 @@ namespace HasuCampus
             return constraint?.GetType().GetField("colliderList")?.GetValue(constraint) as IList;
         }
 
+        /// <summary>Where under her the seat's top is, ahead of her hips (m): the middle of the window her bottom is measured in.</summary>
+        const float Under = -0.075f;
+
         /// <summary>
-        /// Put the seat under her, its top at <paramref name="bottom"/> (her lowest point under her), and give it to her
-        /// skirt (its springs, or its cloth). Returns the seat's object, or null when she has no skirt to seat.
+        /// Put the seat under her, its top at <paramref name="bottom"/>'s height (her lowest point under her) under the
+        /// middle of where that was looked for, and give it to her skirt (its springs, or its cloth). Not under the lowest
+        /// point itself: her bottom is nearly flat, so that one lands anywhere in the window (Sachi's 4 cm ahead of her
+        /// hips and 7 cm aside, which lowered the seat under her skirt's back by 2 cm). Returns the seat's object, or null
+        /// when she has no skirt to seat.
         /// </summary>
         public static GameObject Seat(CampusMember member, Vector3 bottom)
         {
+            if (!Frame(member, out var hips, out var forward, out _)) return null;
+            var top = hips + forward * Under;
+            top.y = bottom.y;
             var seat = new GameObject("Seat for her skirt");
             seat.transform.SetParent(member.transform, false); // (she doesn't move while seated; Unseat takes it away)
-            seat.transform.position = bottom + Vector3.down * Radius;
+            seat.transform.position = top + Vector3.down * Radius;
             int springs = 0, cloths = 0;
 
             var bones = SkirtSprings(member);
