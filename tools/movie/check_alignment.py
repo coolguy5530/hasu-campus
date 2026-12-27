@@ -39,10 +39,7 @@ def marked(s, p):
         return None
     from scipy.spatial.transform import Rotation
     M = len(s.cast)
-    raw = (s.work / "measured-track.bin").read_bytes()
-    values = np.frombuffer(raw[4:], "<f4")
-    if raw[:4] == b"HSD3":
-        values = values[: -M * 5]
+    values = np.frombuffer((s.work / "measured-track.bin").read_bytes()[4:], "<f4")
     yaw = np.deg2rad(values.reshape(s.frames, -1)[:, : M * 34].reshape(s.frames, M, 34)[..., 2])
     off = np.load(bias)
     off = (off if off.ndim == 3 else np.broadcast_to(off, (M,) + off.shape))[None, :, 1:15]
