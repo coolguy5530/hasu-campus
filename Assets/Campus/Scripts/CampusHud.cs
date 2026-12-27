@@ -118,6 +118,8 @@ namespace HasuCampus
         int lineIndex;
 
         public bool Talking => talk != null;
+        /// <summary>A line of the talk on screen is shown (its index): the first as the talk opens, then each Next.</summary>
+        public event System.Action<int> LineShown;
         public bool MenuOpen => menu != null && menu.style.display == DisplayStyle.Flex;
         public bool MapOpen => fullMap;
         public bool AmbientVisible => ambientLayer != null && ambientLayer.style.display == DisplayStyle.Flex;
@@ -812,6 +814,7 @@ namespace HasuCampus
                 footText.gameObject.SetActive(!last);
                 footText.text = $"{lineIndex + 1} / {talk.lines.Count} · click";
             }
+            LineShown?.Invoke(lineIndex);
         }
 
         /// <summary>The reader at the talk's first line, in the browser.</summary>

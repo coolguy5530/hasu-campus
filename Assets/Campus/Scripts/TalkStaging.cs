@@ -1,0 +1,226 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace HasuCampus
+{
+    /// <summary>
+    /// A talk with the player, played as the story plays its lines (M5, #3; docs/campus-roadmap.md): each line's cues
+    /// (CampusTalks.Cue, from the line's snapshot in the story) put the story's motion and expression on whoever in the
+    /// talk is on the walk: her, and you where the talk is an exchange between you (npcs-&lt;cid&gt;.json).
+    ///
+    /// Motions (docs/story-reader.md, "Story motions"): a motion that starts on the line crossfades in over 0.5 s
+    /// (CampusMember.Act: ModelHandler.Play's switch blend) from the state its playType picks (0 @i, 1 @l, 2 @a), with
+    /// the breathing layer at the command's weight or the game's 0.2; a 即時再生 cuts to its normalized time. A motion she
+    /// has been in since an earlier line (the talk's first line, or one after a line cut short) starts in its @l, where
+    /// the story has her by then; one she's already in is left alone. A motion still loading starts when it's in. A
+    /// line's own commands (ev) run at their times from when it's shown; Next before they've run leaves them to the next
+    /// line, whose snapshot has them done (as the reader's skip does).
+    ///
+    /// Expressions: her face is the story's (StoryEmotion, a port of Tecotec.EmotionHandler) for the talk only, from
+    /// what it shows as the talk starts; each line's expression transitions in as the command does (EmotionData's
+    /// TransitionTime, 0.2 s, unless the command gives one).
+    ///
+    /// Neither the story nor the game says what happens after: when the talk ends she crossfades back to standing (or
+    /// walking) over the same 0.5 s, her face goes to NORMAL_TUUJO over its transition and the live face takes over
+    /// (both composed: rows in docs/data-not-from-the-dump.md). The talk's motion bundles go once she's out of them.
+    /// Seated members (Sachi at the council table) keep their seat: their cues are left out. The voices and the lip
+    /// flap are M5b; the members' own chats on the living campus are a follow-up.
+    /// </summary>
+    public class TalkStaging : MonoBehaviour
+    {
+        /// <summary>The breathing layer's weight when a motion command gives none (CharaMotionCommand, 0x1aff17c).</summary>
+        public const float DefaultBreathing = 0.2f;
+
+        class Clips { public AnimationClip i, a, l; }
+
+        struct Request
+        {
+            public string motion;
+            public int playType;
+            public float? normalizedTime;
+            public float breathing;
+        }
+
+        public CampusBootstrap boot;
+
+        /// <summary>The story motions loaded, and how many talks (this one, and those whose fade-out hasn't ended) hold each.</summary>
+        readonly Dictionary<string, Clips> clips = new Dictionary<string, Clips>();
+        readonly Dictionary<string, int> holds = new Dictionary<string, int>();
+        readonly HashSet<string> loading = new HashSet<string>();
+        /// <summary>Everyone a talk has put in a story motion (their slots may hold its clips until they're forgotten).</summary>
+        readonly HashSet<CampusMember> touched = new HashSet<CampusMember>();
+
+        // the talk on now
+        CampusTalks.Talk talk;
+        readonly List<string> held = new List<string>();
+        readonly Dictionary<int, CampusMember> cast = new Dictionary<int, CampusMember>();
+        /// <summary>The motion each of the cast is in (or waiting for), and the expression her face was last given.</summary>
+        readonly Dictionary<CampusMember, string> motionOf = new Dictionary<CampusMember, string>();
+        readonly Dictionary<CampusMember, string> emotionOf = new Dictionary<CampusMember, string>();
+        readonly Dictionary<CampusMember, Request> waiting = new Dictionary<CampusMember, Request>();
+        readonly List<(float at, int cid, CampusTalks.Event ev)> timed = new List<(float, int, CampusTalks.Event)>();
+        float lineClock;
+
+        /// <summary>Whether a talk is being played.</summary>
+        public bool Active => talk != null;
+        /// <summary>The motions this talk holds, and those loaded now (for checks).</summary>
+        public IReadOnlyList<string> Held => held;
+        public bool Loaded(string motion) => clips.ContainsKey(motion);
+        public bool Loading => loading.Count > 0;
+
+        /// <summary>
+        /// A talk starts, before its first line is shown: its motions start loading and the faces of those in it go to the
+        /// story's. `her` is the member talked to; you're in it where its cues name you.
+        /// </summary>
+        public void Begin(CampusBootstrap.Slot her, CampusTalks.Talk t)
+        {
+            if (Active) End();
+            talk = t;
+            if (her?.member != null) cast[her.data.cid] = her.member;
+            if (boot.Player != null) cast[boot.PlayerCid] = boot.Player;
+            var cues = t.lines.SelectMany(l => l.cues).Where(c => cast.ContainsKey(c.Key)).ToList();
+            foreach (var m in cues.SelectMany(c => c.Value.events.Where(e => e.isMotion).Select(e => e.name).Prepend(c.Value.motion))
+                         .Where(m => !string.IsNullOrEmpty(m)).Distinct())
+            {
+                held.Add(m);
+                holds[m] = holds.TryGetValue(m, out var n) ? n + 1 : 1;
+                if (!clips.ContainsKey(m) && !loading.Contains(m)) StartCoroutine(Load(m));
+            }
+            foreach (var cid in cues.Select(c => c.Key).Distinct())
+            {
+                var member = cast[cid];
+                if (member.Seated || member.Face == null) continue;
+                var controller = cues.Where(c => c.Key == cid).Select(c => c.Value.controller).FirstOrDefault(c => c != null)
+                    ?? FaceRig.EmotionDataOf(cid);
+                var story = member.StoryFace != null && member.StoryFace.Controller == controller
+                    ? member.StoryFace : StoryEmotion.Load(controller, member.Face);
+                member.StartStoryFace(story);
+            }
+            boot.Hud.LineShown += OnLine;
+        }
+
+        /// <summary>The talk's over: everyone back to standing and her live face; its motions go after the crossfade.</summary>
+        public void End()
+        {
+            if (!Active) return;
+            boot.Hud.LineShown -= OnLine;
+            foreach (var m in cast.Values)
+            {
+                if (m == null) continue;
+                if (motionOf.ContainsKey(m) && m.Acting) m.EndAct();
+                m.EndStoryFace();
+            }
+            StartCoroutine(Release(held.ToList()));
+            talk = null;
+            held.Clear();
+            cast.Clear();
+            motionOf.Clear();
+            emotionOf.Clear();
+            waiting.Clear();
+            timed.Clear();
+        }
+
+        void OnLine(int index)
+        {
+            if (talk == null || index < 0 || index >= talk.lines.Count) return;
+            timed.Clear();
+            lineClock = 0;
+            foreach (var kv in talk.lines[index].cues)
+            {
+                if (!cast.TryGetValue(kv.Key, out var member) || member == null || member.Seated) continue;
+                var cue = kv.Value;
+                if (cue.motion != null)
+                {
+                    float breathing = cue.breathing ?? DefaultBreathing;
+                    if (cue.starts) Play(member, new Request { motion = cue.motion, playType = cue.playType, normalizedTime = cue.normalizedTime, breathing = breathing });
+                    else if (!motionOf.TryGetValue(member, out var now) || now != cue.motion)
+                        Play(member, new Request { motion = cue.motion, playType = 1, breathing = breathing });
+                }
+                if (cue.emotion != null) Express(member, cue.emotion, cue.emotionSec ?? -1);
+                foreach (var ev in cue.events) timed.Add((ev.at, kv.Key, ev));
+            }
+            timed.Sort((x, y) => x.at.CompareTo(y.at));
+        }
+
+        void Update()
+        {
+            if (!Active || timed.Count == 0) return;
+            lineClock += Time.deltaTime;
+            while (timed.Count > 0 && timed[0].at <= lineClock)
+            {
+                var (_, cid, ev) = timed[0];
+                timed.RemoveAt(0);
+                if (!cast.TryGetValue(cid, out var member) || member == null || member.Seated) continue;
+                if (ev.isMotion)
+                    Play(member, new Request { motion = ev.name, playType = ev.playType, normalizedTime = ev.immediate ? ev.normalizedTime : (float?)null, breathing = DefaultBreathing });
+                else Express(member, ev.name, ev.sec);
+            }
+        }
+
+        void Express(CampusMember member, string emotion, float sec)
+        {
+            if (member.StoryFace == null || (emotionOf.TryGetValue(member, out var now) && now == emotion)) return;
+            emotionOf[member] = emotion;
+            member.StoryFace.Play(emotion, true, sec);
+        }
+
+        void Play(CampusMember member, Request r)
+        {
+            motionOf[member] = r.motion;
+            waiting.Remove(member);
+            if (clips.TryGetValue(r.motion, out var c)) Act(member, c, r);
+            else if (loading.Contains(r.motion)) waiting[member] = r;
+        }
+
+        void Act(CampusMember member, Clips c, Request r)
+        {
+            var i = r.playType == 0 ? c.i : null;
+            var a = r.playType == 1 ? null : c.a;
+            var first = i ?? a ?? c.l;
+            if (first == null) return;
+            double from = r.normalizedTime is float nt ? nt * first.length : 0;
+            member.Act(i, a, c.l, from, r.breathing, cut: r.normalizedTime.HasValue);
+            touched.Add(member);
+        }
+
+        IEnumerator Load(string motion)
+        {
+            loading.Add(motion);
+            AssetBundle b = null;
+            yield return BundleStore.LoadGroup(motion, x => b = x);
+            var controller = b == null ? null : b.LoadAllAssets<RuntimeAnimatorController>().FirstOrDefault();
+            string name = motion.Replace("mot_", "m_");
+            AnimationClip Clip(string suffix) => controller == null ? null : controller.animationClips.FirstOrDefault(x => x.name == name + suffix);
+            var c = new Clips { i = Clip("@i"), a = Clip("@a"), l = Clip("@l") };
+            clips[motion] = c;
+            loading.Remove(motion);
+            if (c.a == null && c.l == null) Debug.LogWarning($"[campus] {motion} didn't load for a talk (run tools/make_manifest.py again?)");
+            foreach (var w in waiting.Where(w => w.Value.motion == motion).ToList())
+            {
+                waiting.Remove(w.Key);
+                if (w.Key != null) Act(w.Key, c, w.Value);
+            }
+        }
+
+        /// <summary>A talk's motions let go once the crossfade back is over: those no talk holds now are forgotten and unloaded.</summary>
+        IEnumerator Release(List<string> motions)
+        {
+            yield return new WaitForSeconds(CampusMember.ActBlend + 0.1f);
+            foreach (var m in motions)
+            {
+                while (loading.Contains(m)) yield return null;
+                if (holds.TryGetValue(m, out var n) && n > 1) { holds[m] = n - 1; continue; }
+                holds.Remove(m);
+                if (clips.TryGetValue(m, out var c))
+                {
+                    touched.RemoveWhere(x => x == null);
+                    foreach (var member in touched) member.Forget(c.i, c.a, c.l);
+                    clips.Remove(m);
+                }
+                BundleStore.Release(m);
+            }
+        }
+    }
+}

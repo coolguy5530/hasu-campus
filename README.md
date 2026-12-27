@@ -369,6 +369,14 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   `[name]` over the line, white Klee One with a thin black outline, the reader's English under it, then "Read this
   scene" (the reader on the site at that line) and Bye. Walking as someone with a `data/campus/npcs-<cid>.json`,
   the talks come from it (exchanges between the two of you, each line's speaker named); else from `npcs.json`.
+- Each line plays as the story plays it (M5, `TalkStaging`): its cues (`make_campus_npcs.py` `line_cues`, from the
+  story's snapshot of the line) put the story's motion and expression on her, and on you in an exchange. A motion that
+  starts on the line crossfades in over the game's 0.5 s from the state its playType picks (`@i`, `@a` or `@l`), with
+  the breathing layer at the command's weight or 0.2; one she's been in since an earlier line starts in its `@l`; a
+  line's own commands run at their times. Her face is the story's for the talk (`StoryEmotion`, a port of
+  `Tecotec.EmotionHandler`: 0.2 s linear transitions, the story's blink), from what the live face drew. When the talk
+  ends she goes back to standing over 0.5 s and her face to NORMAL_TUUJO, then the live face draws again (both composed,
+  rows in `docs/data-not-from-the-dump.md`). The voices and the lip flap are M5b.
 - The fonts are the game's own, from the APK's built-in data (`resources.assets`, where each TextMeshPro font's
   source `Font` ships whole; `tools/make_game_fonts.py` → `Local/fonts/`, opened at run time as dynamic SDF fonts; never
   in the project). The message line and name: Klee One SemiBold, whole (the game's `KleeOne-SemiBold SDF`; without it
@@ -543,6 +551,9 @@ logs a warning. A run from a Claude session sees this, because the Metal compile
 ## Checking it
 
 `Assets/Campus/Tests/CampusWalkTest.cs` drives her with a scripted stick and writes pictures to `out/`;
+`CampusTalkMotionTest.cs` (M5) talks to Ginko as Kaho: each line's story motion and expression on both, Ginko's own
+commands 2 s into the second line, and both back to standing and their live faces after; `StoryEmotionTest` (EditMode)
+checks the story face against the characters' EmotionData, the lines' cues, and every cued motion in the manifest.
 `CampusParityTest.cs` checks the minimap, a talk with Ginko (the prompt, her turning, the window, the camera back),
 the character menu and walking as Sayaka, and members freed far away. With `CAMPUS_HUD_SHOTS=1` its pictures include
 the HUD (its panel drawn into a texture, and the message window's TextMeshPro canvas drawn by the camera): run that
@@ -685,7 +696,8 @@ session's Unity had started, in that session's sandbox, and fail to write this p
 between `Begin` and `End` as JPEGs in `out/clips/<name>/`, at the tests' 30 frames a second of game time, with the HUD
 over them when `CAMPUS_HUD_SHOTS=1`. It leaves out frames the camera drew elsewhere, and any while its `pause` holds (a
 place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg. The tests
-record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
+record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motion-ginko` and, with
+`CAMPUS_TALK_BEFORE=1`, `talk-motion-ginko-before` (CampusTalkMotionTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
 `council` and `dorm` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest),
 `hanasakeba` (CampusHanaSakebaTest),
 `performance-framework` (CampusPerformanceSessionTest),

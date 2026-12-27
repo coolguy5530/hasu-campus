@@ -13,7 +13,8 @@ namespace HasuCampus
     /// in her winter uniform with loafers by default; the character menu picks another of The Buds' eight), and the
     /// others standing where the browser's version puts them (this repo's data/campus/npcs.json, HasuPaths), each built when you come
     /// near and freed when you're far (campusStage.ts NEAR and FAR). Near one, Talk (E) has her turn to you and say her
-    /// story lines, the camera over your shoulder (CampusHud draws it). WASD or the arrow keys move her relative to the
+    /// story lines, the camera over your shoulder (CampusHud draws it), each line with the story's motion and expression
+    /// on her and you (M5: TalkStaging). WASD or the arrow keys move her relative to the
     /// camera, Shift walks (keys run), a mouse drag turns the view, the wheel zooms.
     ///
     /// Places (M3/M4): walking through a door unloads the previous scene and its unshared bundles.
@@ -43,6 +44,8 @@ namespace HasuCampus
         public bool spawnMembers = true;
         /// <summary>M6 living campus: runtime NavMesh, 4-slot school-day schedule, NPC walking, pair meetings, and LOD.</summary>
         public bool enableLivingCampus = true;
+        /// <summary>M5: talks play each line's story motion and expression (TalkStaging); off, the lines are text alone (as before M5).</summary>
+        public bool stageTalks = true;
 
         public enum State { Loading, Ready, Failed }
         public State state = State.Loading;
@@ -51,6 +54,8 @@ namespace HasuCampus
         public readonly List<CampusMember> Members = new List<CampusMember>();
         public FollowCamera Follow { get; private set; }
         public CampusHud Hud { get; private set; }
+        /// <summary>A talk's story motions and expressions on those in it (M5).</summary>
+        public TalkStaging Staging { get; private set; }
         public FieldStage Stage { get; private set; }
         public HikariStage Hikari { get; private set; }
         /// <summary>The minigame of the place she's in (M10: CampusMinigame), and each by its kind.</summary>
@@ -252,6 +257,8 @@ namespace HasuCampus
         {
             Hud = gameObject.AddComponent<CampusHud>();
             Hud.boot = this;
+            Staging = gameObject.AddComponent<TalkStaging>();
+            Staging.boot = this;
             Performances = gameObject.AddComponent<PerformanceSession>();
             Performances.Host = this;
             Performances.Left += HallVersionBack;
@@ -1148,6 +1155,8 @@ namespace HasuCampus
                 var d = s.member.transform.position - Player.transform.position;
                 Follow.yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg + TalkView.turn;
             }
+            // (before its first line is shown: the line hands its cues over as it shows)
+            if (stageTalks) Staging.Begin(s, talk);
             Hud.ShowTalk(s.data, talk);
             Debug.Log($"[campus] talking to {s.data.name}: {CampusTalks.ReaderLink(s.data, talk)}");
         }
@@ -1166,6 +1175,7 @@ namespace HasuCampus
             Follow.speaker = null;
             Talking = null;
             beforeTalk = null;
+            Staging.End();
             Hud.HideTalk();
             Living?.OnPlayerEndTalk(was);
         }

@@ -15,7 +15,7 @@ namespace HasuCampus
     /// ExpressionSettings and expression controller), read at run time from the local store
     /// (live/face/&lt;costume&gt;_face.json), never copied into the project.
     /// </summary>
-    public class FaceRig
+    public class FaceRig : StoryEmotion.IShapes
     {
         /// <summary>The mouth at rest, in LipSyncData order: A, I, U, E, O, Close.</summary>
         public static readonly float[] RestMouth = { 0, 0, 0, 0, 0, 1 };
@@ -148,6 +148,25 @@ namespace HasuCampus
 
         void Set(Target t, float v) => t.renderer.SetBlendShapeWeight(t.index, Mathf.Clamp(v / 100f, 0f, 1.5f) * t.full);
 
+        // (for the story's face in talks, StoryEmotion: the same shapes by name, 0–100)
+
+        /// <summary>Whether a blend shape (Mesh_.Shape) is on any of the meshes.</summary>
+        public bool HasShape(string shape) => targets.ContainsKey(shape);
+
+        /// <summary>A blend shape's weight as it's drawn now (0–100, its first mesh's), or 0 where there's none.</summary>
+        public float ShapeWeight(string shape) =>
+            targets.TryGetValue(shape, out var list) && list.Count > 0 && list[0].full != 0
+                ? list[0].renderer.GetBlendShapeWeight(list[0].index) / list[0].full * 100f : 0;
+
+        /// <summary>A blend shape on every mesh that has it (0–100).</summary>
+        public void SetShape(string shape, float weight)
+        {
+            if (targets.TryGetValue(shape, out var list)) foreach (var t in list) Set(t, weight);
+        }
+
+        /// <summary>Draw again on the next Apply, even if it asks for what it drew last (something else drew over it meanwhile).</summary>
+        public void Redraw() => drawn = null;
+
         /// <summary>
         /// The face for an expression crossfade (slot `next` at weight w over slot `last`), the mouth's lip-sync weights
         /// (RestMouth: closed) and the blink (0 open, 1 closed).
@@ -220,11 +239,17 @@ namespace HasuCampus
             [9007] = "emotion_sachi", [9011] = "emotion_hiromi", [9012] = "emotion_maika", [9013] = "emotion_aoi",
         };
 
+        /// <summary>A character's usual EmotionData (emotion_kaho), or null for one without.</summary>
+        public static string EmotionDataOf(int cid) => EmotionData.TryGetValue(cid, out var name) ? name : null;
+
+        /// <summary>An EmotionData's file in the local store (3d/emotions/&lt;name&gt;.json).</summary>
+        public static string EmotionFile(string name) => Path.Combine(AssetStore.Root, "3d", "emotions", name + ".json");
+
         /// <summary>A character's blink timing from the local store, or null (logged) without one: her eyes stay open.</summary>
         public static BlinkTiming? LoadBlinkTiming(int cid)
         {
             if (!EmotionData.TryGetValue(cid, out var name)) return null;
-            var file = Path.Combine(AssetStore.Root, "3d", "emotions", name + ".json");
+            var file = EmotionFile(name);
             try
             {
                 var b = JObject.Parse(File.ReadAllText(file))["BlinkData"];

@@ -26,8 +26,10 @@ gets "meet": up to MEET_PER_PLACE exchanges between the two of them (either one 
 place, which the Unity walk plays when two members meet there (M6).
 
 Each line keeps its English where the reader has one (the reader's order: curated, Riimuda, Idol Story, Hasu-KO), its
-line number for the reader's `?line=` link, and the motion the story gives the speaker on it (a char_motion in the line,
-else the one she's in).
+line number for the reader's `?line=` link, the motion the story gives the speaker on it (a char_motion in the line,
+else the one she's in), her characterId, and 5th, where the story has any, its cues (line_cues): the story motion and
+expression of each walk character in the talk on that line (in npcs.json the speaker's, in npcs-<cid>.json both of the
+pair's), which the Unity walk plays (docs/campus-roadmap.md M5). So a line is [ja, en, motion, cid, cues].
 
 Where in a zone she stands is the campus walk's own (SPOTS, picked on the walkable floor of stage 38: a row in
 hasu-web-reader's docs/data-not-from-the-dump.md); she stands in her most common standing motion at that zone's places (not seated,
@@ -122,12 +124,80 @@ SCHOOL_SET_GROUPS = ("School", "Club")
 # the "School" group was made by matching names, so it also holds the dorm's lounge, corridors and an empty dorm room
 NOT_SCHOOL_SET = re.compile(r"lounge|dorm|emptyroom")
 MAX_LINES = 3
-# talks kept per member (the first, by term): enough to come back to, small enough for a phone (npcs.json about 42 kB;
-# each per-player npcs-<cid>.json, the file a phone downloads, about 65 kB with the meetings' exchanges)
+# talks kept per member (the first, by term): enough to come back to, small enough for a phone (npcs.json about 62 kB;
+# each per-player npcs-<cid>.json, the file a phone downloads, about 120 kB with the meetings' exchanges and the lines'
+# cues, 28 kB gzipped; 2026-12-27)
 MAX_TALKS = 20
 # a talk shorter than this in all (Japanese characters, less dots and marks) says too little alone ("……え？")
 MIN_CHARS = 12
 MARKS = re.compile(r"[\s…・。、！？!?♪「」『』（）()ー〜~]")
+
+
+# each character's usual EmotionData (the Unity walk's FaceRig.cs EmotionData): a cue names another only where the story
+# uses one (e.g. Kozue's emotion_kozue_n)
+USUAL_EMOTION = {
+    1021: "emotion_kozue", 1022: "emotion_tuzuri", 1023: "emotion_megumi",
+    1031: "emotion_kaho", 1032: "emotion_sayaka", 1033: "emotion_rurino",
+    1041: "emotion_ginko", 1042: "emotion_kosuzu", 1043: "emotion_hime",
+    1051: "emotion_izumi", 1052: "emotion_ceras",
+}
+
+
+def line_cues(turn: dict, cids: set[int]) -> dict[str, dict]:
+    """What the story has each of `cids` doing on a line, by character id (a string, for JSON), from the line's snapshot
+    (stateBefore: as the line's message appears, its opening commands applied) and its own timed commands (intraEvents):
+      m  her motion; p its playType where it isn't 2 and s its start (1) where it starts on this line (motionStartTurn is
+         this turn, as the reader's StageCanvas tells), with n its normalized time where the command was 即時再生;
+      b  the breathing layer's weight, where the command gave one (else the game's 0.2);
+      e  her expression and et its transition (s) where the command gave one; ec her EmotionData where it isn't her usual;
+      ev her commands during the line, in order: [t, "m", motion, playType, immediate (0/1), normalizedTime] and
+         [t, "e", expression, transition s], t in seconds from the line's start (turnOffsetSec).
+    Only characters shown at the line's start get m / e (a hidden one's snapshot is where she was last seen)."""
+    sb = turn.get("stateBefore") or {}
+    chars = sb.get("characters") or {}
+    out: dict[str, dict] = {}
+    for c in chars.values():
+        cid = c.get("characterId")
+        if cid not in cids or not c.get("visible"):
+            continue
+        cue: dict = {}
+        if c.get("motionId"):
+            cue["m"] = c["motionId"]
+            if c.get("motionStartTurn") == turn.get("index"):
+                cue["s"] = 1
+                if c.get("motionPlayType") not in (None, 2):
+                    cue["p"] = c["motionPlayType"]
+                if c.get("motionImmediate"):
+                    cue["n"] = round(c.get("motionNormalizedTime") or 0, 3)
+            if c.get("motionBreathing") is not None:
+                cue["b"] = round(c["motionBreathing"], 3)
+        if c.get("emotion"):
+            cue["e"] = c["emotion"]
+            if c.get("emotionTransitionSec") is not None:
+                cue["et"] = round(c["emotionTransitionSec"], 3)
+        if c.get("emotionController") and c["emotionController"] != USUAL_EMOTION.get(cid):
+            cue["ec"] = c["emotionController"]
+        out[str(cid)] = cue
+    for e in turn.get("intraEvents") or []:
+        cid = (chars.get(e.get("character") or "") or {}).get("characterId")
+        if cid not in cids:
+            continue
+        t = round(e.get("turnOffsetSec") or 0, 2)
+        if e.get("type") == "char_motion" and e.get("motionId"):
+            play_type = e["motionPlayType"] if e.get("motionPlayType") is not None else 2
+            ev = [t, "m", e["motionId"], play_type, 1 if e.get("immediate") else 0, round(e.get("motionNormalizedTime") or 0, 3)]
+        elif e.get("type") == "char_emotion" and e.get("emotion"):
+            ev = [t, "e", e["emotion"], round(e["transitionSec"], 3) if e.get("transitionSec") is not None else -1]
+        else:
+            continue
+        out.setdefault(str(cid), {}).setdefault("ev", []).append(ev)
+    return out
+
+
+def with_cues(line: list, keep: tuple[int, ...]) -> list:
+    """A line [ja, en, motion, cid, cues] with only `keep`'s cues; [ja, en, motion, cid] where none of them has one."""
+    cues = {k: v for k, v in (line[4] if len(line) > 4 else {}).items() if int(k) in keep and v}
+    return line[:4] + [cues] if cues else line[:4]
 
 
 def term_rank(slug: str) -> int:
@@ -196,14 +266,15 @@ def main():
             standing = char.get("motionId")
             tr = turn.get("translations") or {}
             en = next((tr[k]["text"].strip() for k in EN_ORDER if tr.get(k, {}).get("text")), None)
-            dturns.append((cid, place, zone, turn["lineNumber"], [text, en, motion or standing, cid]))
+            cues = line_cues(turn, cids)
+            dturns.append((cid, place, zone, turn["lineNumber"], [text, en, motion or standing, cid, cues]))
             if not zone:
                 run = None  # elsewhere: a zone solo talk ends
                 continue
             names_ja[cid][name] += 1
             if standing and not NOT_STANDING.search(motions.get(standing, "")):
                 idles[(cid, zone)][standing] += 1
-            line = [text, en, motion or standing]
+            line = with_cues([text, en, motion or standing, cid, cues], (cid,))
             lines_in[(cid, zone)] += 1
             if not MARKS.sub("", text):
                 continue  # only dots or marks ("……。"): nothing to read alone, though the talk goes on past it
@@ -243,6 +314,7 @@ def main():
                 continue
             for k in range(i, i + len(lines)):
                 consumed[(p, n)].add(k)
+            lines = [with_cues(l, (p, n)) for l in lines]
             pair_talks[(p, n)].append({"zone": z0, "place": pl0, "part": pi, "line": ln0, "lines": lines})
 
     # members to zones: the largest counts first, two at most to a zone
