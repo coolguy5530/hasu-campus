@@ -26,8 +26,13 @@ namespace HasuCampus
     /// Neither the story nor the game says what happens after: when the talk ends she crossfades back to standing (or
     /// walking) over the same 0.5 s, her face goes to NORMAL_TUUJO over its transition and the live face takes over
     /// (both composed: rows in docs/data-not-from-the-dump.md). The talk's motion bundles go once she's out of them.
-    /// Seated members (Sachi at the council table) keep their seat: their cues are left out. The voices and the lip
-    /// flap are M5b; the members' own chats on the living campus are a follow-up.
+    /// Seated members (Sachi at the council table) keep their seat: their cues are left out.
+    ///
+    /// Voices (M5b, #126): each line's voice (CampusVoice) plays as it's shown, the part of its clip the line has where a
+    /// recording is shared, and stops at the next line or the talk's end (the reader's stopVoice). While it's audible
+    /// the speaker's story face flaps its mouth (StoryEmotion.VoiceActive: the game's PlayABLip). A line's [キャラ口パク開始] flaps a mouth without a voice, and stops where the line
+    /// is left before its end (CloseABLip). The talk's voices load as it starts; a line whose voice is still loading
+    /// starts it when it's in. The members' own chats on the living campus are a follow-up.
     /// </summary>
     public class TalkStaging : MonoBehaviour
     {
@@ -47,6 +52,8 @@ namespace HasuCampus
         }
 
         public CampusBootstrap boot;
+        /// <summary>M5b: lines play their voices and the speaker's mouth flaps; off, they're silent (as before M5b).</summary>
+        public bool speak = true;
 
         /// <summary>The story motions loaded, and how many talks (this one, and those whose fade-out hasn't ended) hold each.</summary>
         readonly Dictionary<string, Clips> clips = new Dictionary<string, Clips>();
@@ -65,6 +72,14 @@ namespace HasuCampus
         readonly Dictionary<CampusMember, Request> waiting = new Dictionary<CampusMember, Request>();
         readonly List<(float at, int cid, CampusTalks.Event ev)> timed = new List<(float, int, CampusTalks.Event)>();
         float lineClock;
+        /// <summary>The talk's voices by id (null: missing), and the line's: its clip, speaker, clock (s since it started) and part.</summary>
+        readonly Dictionary<string, AudioClip> voices = new Dictionary<string, AudioClip>();
+        AudioSource voiceSource;
+        CampusTalks.Line voiceLine;
+        int herCid;
+        CampusMember voiceSpeaker;
+        float voiceClock;
+        bool voicePlaying;
 
         /// <summary>Whether a talk is being played.</summary>
         public bool Active => talk != null;
@@ -72,6 +87,12 @@ namespace HasuCampus
         public IReadOnlyList<string> Held => held;
         public bool Loaded(string motion) => clips.ContainsKey(motion);
         public bool Loading => loading.Count > 0;
+        /// <summary>Whether the talk's voices have all loaded (or failed); the voice on now (its id, or null) and how far in (s, in its clip).</summary>
+        public bool VoicesLoaded => talk == null || talk.lines.All(l => l.voice == null || voices.ContainsKey(l.voice));
+        public string Voice => voicePlaying ? voiceLine.voice : null;
+        public float VoiceTime => voicePlaying ? voiceLine.voiceStart + voiceClock : 0;
+        /// <summary>Whether the voice on now is audible (CampusVoice's gate), this frame.</summary>
+        public bool Audible { get; private set; }
 
         /// <summary>
         /// A talk starts, before its first line is shown: its motions start loading and the faces of those in it go to the
@@ -81,6 +102,7 @@ namespace HasuCampus
         {
             if (Active) End();
             talk = t;
+            herCid = her?.data.cid ?? 0;
             // (she who sits stays as she sits: her seat is fitted to her seated loop; Sachi's council-room line has no cues)
             if (her?.member != null && her != boot.Resident) cast[her.data.cid] = her.member;
             if (boot.Player != null) cast[boot.PlayerCid] = boot.Player;
@@ -95,6 +117,8 @@ namespace HasuCampus
             // each face from the EmotionData of the first line she's on (a line naming another swaps it: OnLine)
             foreach (var (cid, cue) in cues.GroupBy(c => c.Key).Select(g => (g.Key, g.First().Value)))
                 Face(cid, cue);
+            foreach (var id in t.lines.Select(l => l.voice).Where(v => v != null && speak).Distinct())
+                StartCoroutine(CampusVoice.Load(id, clip => { if (talk == t) voices[id] = clip; else if (clip != null) Destroy(clip); }));
             boot.Hud.LineShown += OnLine;
         }
 
@@ -124,6 +148,10 @@ namespace HasuCampus
         {
             if (!Active) return;
             boot.Hud.LineShown -= OnLine;
+            StopVoice();
+            if (voiceSource != null) voiceSource.clip = null;
+            foreach (var clip in voices.Values) if (clip != null) Destroy(clip);
+            voices.Clear();
             foreach (var m in cast.Values)
             {
                 if (m == null) continue;
@@ -143,8 +171,16 @@ namespace HasuCampus
         void OnLine(int index)
         {
             if (talk == null || index < 0 || index >= talk.lines.Count) return;
+            // (a [キャラ口パク開始] still running stops with its line: CharaLipCommand.DoSkip)
+            foreach (var m in cast.Values) if (m != null && m.StoryFace != null && m.StoryFace.ForcedLip) m.StoryFace.CloseABLip();
             timed.Clear();
             lineClock = 0;
+            StopVoice();
+            var line = talk.lines[index];
+            voiceLine = line.voice != null && speak ? line : null;
+            // (who says it: 0 is her; a seated speaker isn't in the cast and keeps her live face, so no flap)
+            voiceSpeaker = cast.TryGetValue(line.speaker == 0 ? herCid : line.speaker, out var speaker) ? speaker : null;
+            StartVoice();
             foreach (var kv in talk.lines[index].cues)
             {
                 if (!cast.TryGetValue(kv.Key, out var member) || member == null || member.Seated) continue;
@@ -169,7 +205,8 @@ namespace HasuCampus
 
         void Update()
         {
-            if (!Active || timed.Count == 0) return;
+            if (!Active) return;
+            UpdateVoice(Time.deltaTime);
             lineClock += Time.deltaTime;
             while (timed.Count > 0 && timed[0].at <= lineClock)
             {
@@ -182,8 +219,66 @@ namespace HasuCampus
                         motion = ev.name, playType = ev.playType, normalizedTime = ev.immediate ? ev.normalizedTime : (float?)null,
                         breathing = ev.breathing ?? DefaultBreathing,
                     });
+                else if (ev.isLip) member.StoryFace?.PlayABLip(ev.sec, ev.interval);
                 else Express(member, ev.name, ev.sec);
             }
+        }
+
+        /// <summary>The line's voice from its start (its part's), once its clip is in.</summary>
+        void StartVoice()
+        {
+            if (voiceLine == null || voicePlaying || !voices.TryGetValue(voiceLine.voice, out var clip) || clip == null) return;
+            if (voiceLine.voiceStart >= clip.length) { voiceLine = null; return; }
+            if (voiceSource == null)
+            {
+                if (FindObjectOfType<AudioListener>() == null && Camera.main != null) Camera.main.gameObject.AddComponent<AudioListener>();
+                voiceSource = gameObject.AddComponent<AudioSource>();
+                voiceSource.playOnAwake = false;
+                voiceSource.spatialBlend = 0;
+            }
+            voiceSource.clip = clip;
+            voiceSource.time = voiceLine.voiceStart;
+            voiceSource.Play();
+            voiceClock = 0;
+            voicePlaying = true;
+        }
+
+        void StopVoice()
+        {
+            if (voiceSource != null) voiceSource.Stop();
+            voicePlaying = false;
+            voiceLine = null;
+            voiceSpeaker = null;
+            Audible = false;
+        }
+
+        /// <summary>
+        /// The voice on its own clock (the game's time, which a recording fixes): the speaker's mouth flaps while it's
+        /// audible, and it stops at its part's end.
+        /// </summary>
+        void UpdateVoice(float dt)
+        {
+            if (voiceLine == null) return;
+            if (!voicePlaying)
+            {
+                StartVoice();
+                return;
+            }
+            // (the frame's level, at where the voice is now: the clip's end or the part's ends it)
+            voiceClock += dt;
+            var clip = voiceSource.clip;
+            float at = voiceLine.voiceStart + voiceClock;
+            float end = voiceLine.voiceEnd >= 0 ? Mathf.Min(voiceLine.voiceEnd, clip.length) : clip.length;
+            if (at >= end)
+            {
+                voiceSource.Stop();
+                voicePlaying = false;
+                voiceLine = null;
+                Audible = false;
+                return;
+            }
+            Audible = CampusVoice.Level(clip, at) > CampusVoice.AudibleLevel;
+            if (Audible && voiceSpeaker != null) voiceSpeaker.StoryFace?.VoiceActive();
         }
 
         void Express(CampusMember member, string emotion, float sec)

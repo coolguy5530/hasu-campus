@@ -5,6 +5,9 @@ The tests record clips with ClipRecorder (Assets/Campus/Tests/ClipRecorder.cs) a
 at 30 frames a second of game time. Each folder becomes out/clips/<name>.mp4 (H.264, yuv420p, faststart, so a browser
 plays it from the docs bucket). out/ is git-ignored: the clips show the game's own assets.
 
+A folder's sound.txt (ClipRecorder.Sound: a line per sound, "frame<TAB>file<TAB>from s<TAB>to s") gives the clip its
+sound: each part of a file starts at its frame's time, mixed (AAC). Without it the clip is silent.
+
 Usage: python3 tools/make_clip.py [name ...]   (no names: every clip in out/clips/)
 """
 from __future__ import annotations
@@ -25,15 +28,27 @@ def make(folder: Path) -> Path | None:
         out.unlink(missing_ok=True)
         print(f"{folder.name}: no frames", file=sys.stderr)
         return None
+    inputs, audio = [], []
+    sounds = folder / "sound.txt"
+    for row in (sounds.read_text(encoding="utf-8").splitlines() if sounds.exists() else []):
+        frame, path, start, end = row.split("\t")
+        inputs += ["-ss", start, "-to", end, "-i", path]
+        ms = round(int(frame) * 1000 / 30)
+        audio.append(f"[{len(audio) + 1}:a]adelay={ms}:all=1[a{len(audio)}]")
+    mix = []
+    if audio:
+        labels = "".join(f"[a{i}]" for i in range(len(audio)))
+        mix = ["-filter_complex", ";".join(audio) + f";{labels}amix=inputs={len(audio)}:duration=longest:normalize=0[a]",
+               "-map", "0:v", "-map", "[a]", "-c:a", "aac", "-b:a", "128k"]
     run = subprocess.run(
-        ["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-i", str(folder / "%05d.jpg"),
-         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-movflags", "+faststart", str(out)],
+        ["ffmpeg", "-y", "-loglevel", "error", "-framerate", "30", "-i", str(folder / "%05d.jpg"), *inputs,
+         *mix, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-movflags", "+faststart", str(out)],
     )
     if run.returncode != 0:
         out.unlink(missing_ok=True)
         print(f"{folder.name}: ffmpeg failed ({run.returncode})", file=sys.stderr)
         return None
-    print(f"{out}: {len(frames)} frames, {len(frames) / 30:.1f} s, {out.stat().st_size / 1e6:.1f} MB")
+    print(f"{out}: {len(frames)} frames, {len(frames) / 30:.1f} s, {len(audio)} sounds, {out.stat().st_size / 1e6:.1f} MB")
     return out
 
 

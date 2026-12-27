@@ -53,6 +53,8 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
      used only without the whole font, next). Run it again for the school hall, dorm hall and council room cards, and M4's places' cards.
      It also writes the tea's story background as a PNG → `Local/story_bg/`, its card, and its sound effects as Ogg
      Vorbis → `Local/sound/` (ffmpeg; the store's are WebM, which Unity can't play).
+   - `uv run python -I tools/make_talk_voices.py`: the talks' voices (every clip `data/campus/` names) as Ogg Vorbis →
+     `Local/voice/` (ffmpeg, about 25 s, 107 MB; the store's are WebM). Run it again after `make_campus_npcs.py`.
    - `python3 -I tools/make_lake.py`: the lake for the fishing, from the private backup of the 蓮を散歩 mirror
      (`~/.cache/hasu-campus/site-mirror-backup/`) → `Local/lake.bin` (never committed: not the game's, and not ours)
    - `uv run --with UnityPy==1.25.4 python -I tools/make_game_fonts.py`: the game's own fonts, whole, from the client
@@ -481,7 +483,11 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   game's skip seeks it (from its command's time); a line's own commands run at their times. Her face is the story's for the talk (`StoryEmotion`, a port of
   `Tecotec.EmotionHandler`: 0.2 s linear transitions, the story's blink), from what the live face drew. When the talk
   ends she goes back to standing over 0.5 s and her face to NORMAL_TUUJO, then the live face draws again (both composed,
-  rows in `docs/data-not-from-the-dump.md`). The voices and the lip flap are M5b.
+  rows in `docs/data-not-from-the-dump.md`).
+- Each line's voice plays as it's shown (M5b, `CampusVoice`: `Local/voice/`), only the part of a recording shared by
+  several lines that's its own, and stops at the next line or Bye. While it's audible (the reader's gate: the RMS of its
+  last 1024 samples over −45.6 dBFS) the speaker's mouth flaps as the story's does (`StoryEmotion.PlayABLip`: Mouth_A
+  among 0, 40 and 70 every 0.125 s, closing 0.2 s after); a line's `[キャラ口パク開始]` flaps a mouth without a voice.
 - The fonts are the game's own, from the APK's built-in data (`resources.assets`, where each TextMeshPro font's
   source `Font` ships whole; `tools/make_game_fonts.py` → `Local/fonts/`, opened at run time as dynamic SDF fonts; never
   in the project). The message line and name: Klee One SemiBold, whole (the game's `KleeOne-SemiBold SDF`; without it
@@ -657,8 +663,11 @@ logs a warning. A run from a Claude session sees this, because the Metal compile
 
 `Assets/Campus/Tests/CampusWalkTest.cs` drives her with a scripted stick and writes pictures to `out/`;
 `CampusTalkMotionTest.cs` (M5) talks to Ginko as Kaho: each line's story motion and expression on both, Ginko's own
-commands 2 s into the second line, and both back to standing and their live faces after; `StoryEmotionTest` (EditMode)
-checks the story face against the characters' EmotionData, the lines' cues, and every cued motion in the manifest.
+commands 2 s into the second line, and both back to standing and their live faces after; its `GinkoTalkSpeaks` (M5b)
+plays the same talk's voices, each as its line is shown, with only the speaker's mouth flapping, closing after it, and
+Bye stopping it (clips `talk-voice-ginko` and `talk-voice-faces`, close on the speaker, with the voices mixed in);
+`StoryEmotionTest` (EditMode) checks the story face and its lip flap against the characters' EmotionData, the voice
+gate, the lines' cues and voices, every cued motion in the manifest and every voice in `Local/voice/`.
 `CampusParityTest.cs` checks the minimap, a talk with Ginko (the prompt, her turning, the window, the camera back),
 the character menu and walking as Sayaka, and members freed far away. With `CAMPUS_HUD_SHOTS=1` its pictures include
 the HUD (its panel drawn into a texture, and the message window's TextMeshPro canvas drawn by the camera): run that
@@ -824,9 +833,11 @@ session's Unity had started, in that session's sandbox, and fail to write this p
 **Clips for PRs** (CLAUDE.md: PRs show the change on video). `ClipRecorder` (in the tests) saves every frame a camera draws
 between `Begin` and `End` as JPEGs in `out/clips/<name>/`, at the tests' 30 frames a second of game time, with the HUD
 over them when `CAMPUS_HUD_SHOTS=1`. It leaves out frames the camera drew elsewhere, and any while its `pause` holds (a
-place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg. The tests
-record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motion-ginko` and, with
-`CAMPUS_TALK_BEFORE=1`, `talk-motion-ginko-before` (CampusTalkMotionTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
+place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg, with
+the sounds a test said were heard (`ClipRecorder.Sound`: a file's part from a frame on, listed in the folder's
+`sound.txt`) mixed in. The tests
+record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motion-ginko`, `talk-voice-ginko` and
+`talk-voice-faces` and, with `CAMPUS_TALK_BEFORE=1`, their `-before` (CampusTalkMotionTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
 `council` and `dorm` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest),
 `hanasakeba` (CampusHanaSakebaTest),
 `performance-framework` (CampusPerformanceSessionTest),

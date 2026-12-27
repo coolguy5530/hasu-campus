@@ -21,6 +21,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M3/M4 | Story costumes' hair and skirts (UTJ SpringBone) | Unity walk (2026-12-25) | #75 |
 | M3/M4 | Seated cloth: a seat under seated skirts | Unity walk, UTJ (2026-12-26); MagicaCloth not yet | #88 |
 | M5 | Lines with their motions and expressions | done in Unity (2026-12-27, PR #124): talks with you play each line's story motion and expression on her and you (`TalkStaging`, `StoryEmotion`); voice and lip flap are M5b; the browser's needs the new `data/campus/` copied over from a hasu-web-reader session | #3 |
+| M5b | Lines' voices and the story's A/B lip flap | in review (2026-12-27): each talk line plays its story voice, and the speaker's mouth flaps while it's audible (`CampusVoice`, `StoryEmotion`'s PlayABLip); the voices are Ogg copies in `Local/voice/` (`tools/make_talk_voices.py`) | #126 |
 | M6 | A living campus: members walking on a day's schedule | Unity walk (2026-12-25, #50): NavMesh walking on a 4-slot, 48-minute school day, pair meetings with the story's exchanges at that place, LOD; the browser's version not yet (it needs the new `data/campus/` copied over from a hasu-web-reader session) | #5 |
 | M7 | Performances on the campus; The Buds' crowd | in progress: The Buds' crowd (#7, Unity `CampusCrowd`: off while roaming, `B`/HUD opt-in, walk-through, off by default on phones; user's decisions 2026-12-25); performances (#6 / #34): The Buds after Snowmelt's show calls its performance hook and plays its penlights and triggers (M17a, in review) | #6, #7 |
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
@@ -1008,6 +1009,46 @@ browser's M5 (a hasu-web-reader session).
   the hand-back doesn't jump (part of the face's composed row).
 - `CampusBootstrap.stageTalks` turns it off, for the PR's before clip (`CAMPUS_TALK_BEFORE=1`).
 - Follow-ups filed: M5b voice and lip flap #126, the members' own chats #127, blush and tears #128, the browser's M5 #129.
+
+## M5b: lines' voices and the story's A/B lip flap (#126)
+
+Started 2026-12-27, stacked on M5's PR (#124). How the game does it, from hasu-web-reader's `storyEmotion.ts`,
+`AudioMixer.ts` and `StageCanvas.tsx`:
+- **The flap.** While the voice is audible, the game's lip-sync callback calls `PlayABLip` every frame. Every
+  `LipInterval` (0.125 s) that sets the AB shape (`Face_.Mouth_A`) to a random entry of `LipWeights` ([0, 40, 70]),
+  never the same index twice in a row. `SecondsToEndLipSync` (0.2 s) after the last pulse the vowels snap back.
+  `[キャラ口パク開始 <char> <sec>]` (`CharaLipCommand`) runs the same flap for `sec` seconds without a voice, every 0.125 s
+  unless it gives an interval; leaving its line early closes it (`CloseABLip`).
+- **"Audible".** The reader's gate is the RMS of the voice's last 1024 samples, as a level of (dB + 48) / 30, over 0.08
+  (about −45.6 dBFS).
+- **Shared recordings.** 243 of the talks' lines play only a part of a clip (`voiceStartSec` / `voiceEndSec`, a
+  recording spread over several lines), as the reader plays them. The voice stops when you go to the next line.
+
+What changed:
+- **Data.** Each line gets a 6th element, its voice: the clip's id, or `[id, start, end]` for a part (end null: to the
+  clip's end). A voiced line with no cues has `{}` for its 5th. `ev` gains `[t, "l", sec, interval]` for the story's
+  flap commands (21 in the talks). Every one of the 3,447 lines is voiced, with 2,117 clips. The per-player files grow
+  from about 125 kB to 140 kB.
+- **Voices.** `tools/make_talk_voices.py` copies each clip the talks use from the store's WebM to Ogg Vorbis in
+  `Local/voice/<id>.ogg` (git-ignored, 107 MB, about 25 s with ffmpeg on every core).
+- **Unity.**
+  - `CampusTalks.Line.voice` / `voiceStart` / `voiceEnd`, and lip events.
+  - `StoryEmotion` gains `PlayABLip` / `DoPlayABLip` / `CloseABLip` / `TerminateLipSyncTransition`, with the reader's
+    RVAs.
+  - `CampusVoice` loads the clips and gates them. `TalkStaging` loads a talk's voices as the talk starts, plays each
+    line's as it's shown (from when it's in, if still loading), and stops it at the next line or Bye. While it's
+    audible, `TalkStaging` calls the speaker's `VoiceActive`.
+  - The gate reads the clip's samples at the line's own clock, the game's time, not the sound card's position, so a
+    recording at a fixed frame rate flaps where the voice is.
+  - When the talk ends, the live face waits for the flap's close too.
+  - `TalkStaging.speak` turns it off for the PR's before clip.
+- **Checks.**
+  - EditMode `StoryEmotionTest`: the flap against Kaho's EmotionData, the gate on a made-up clip, parsing, and every voice
+    converted.
+  - PlayMode `CampusTalkMotionTest.GinkoTalkSpeaks`: each line's voice starts as the line is shown, and only the
+    speaker flaps, with weights among `LipWeights`. The flap closes after the voice, and Bye stops it.
+  - The clips carry the voices (`ClipRecorder.Sound`, mixed in by `tools/make_clip.py`).
+- **Not composed.** Nothing in M5b is made up, so there are no new rows in `docs/data-not-from-the-dump.md`.
 
 ## M12: a Unity version (#14)
 
