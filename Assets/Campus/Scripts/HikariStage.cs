@@ -48,7 +48,6 @@ namespace HasuCampus
         public void Cue(float seconds)
         {
             if (!drop) return;
-            ShowLook(seconds >= 0);
             int take = seconds < 0 ? -1 : HikariCamera.ShotAt(seconds);
             // Shot 7 changes film frame by film frame, shots 8 and 9 once each; the rest are alike.
             int part = take == 7 ? 100 + HikariCamera.Frame(seconds) : take is 8 or 9 ? take : -1;
@@ -63,9 +62,9 @@ namespace HasuCampus
             }
         }
 
-        // The show's own look while it plays (the film's): the venue's wall and step lit as the
-        // film's, the blossom whiter. The walk keeps the set's.
-        void ShowLook(bool show)
+        /// <summary>The show's own look while it plays (the film's): the venue's wall and step lit as
+        /// the film's, the blossom whiter, no drifting clouds. The walk gets the set's back.</summary>
+        public void ShowLook(bool show)
         {
             if (show == inShow) return;
             inShow = show;
@@ -82,12 +81,14 @@ namespace HasuCampus
             // The film's night over the set is clear: stage 38's drifting clouds (FX_Cloud) are
             // put away while it plays; its sky dome stays.
             if (show)
-                clouds.AddRange(FindObjectsOfType<ParticleSystemRenderer>()
-                    .Where(cloud => cloud.enabled && cloud.transform.parent && cloud.transform.parent.name == "FX_Cloud"));
+                clouds.AddRange(FindObjectsOfType<ParticleSystemRenderer>().Where(cloud => cloud.enabled && IsCloud(cloud)));
             foreach (var cloud in clouds)
                 if (cloud) cloud.enabled = !show;
             if (!show) clouds.Clear();
         }
+
+        /// <summary>Whether a renderer is one of stage 38's drifting clouds (under its FX_Cloud).</summary>
+        public static bool IsCloud(Renderer renderer) => renderer.GetComponentsInParent<Transform>(true).Any(t => t.name == "FX_Cloud");
 
         public bool InReach(Vector3 at)
         {
@@ -192,7 +193,7 @@ namespace HasuCampus
             Pool(903.5f, 244.2f, 43, 30, new Color(0.48f, 0.36f, 0.29f), new Color(0.23f, 0.21f, 0.23f));
             // The show's copy, lit as the film's set (below).
             showLighting = new Texture2D(size, size, TextureFormat.RGBA32, true);
-            showLighting.SetPixels(lighting.GetPixels());
+            showLighting.SetPixels32(lighting.GetPixels32());
             // The inside wall unwraps to u 208.6–228.6 (bottom to top), v 579–684.
             for (int y = 578; y < 685; y++)
             for (int x = 208; x < 230; x++)
@@ -225,10 +226,10 @@ namespace HasuCampus
             }
             for (int y = 350; y < 700; y++)
             for (int x = 449; x < 472; x++)
-                showLighting.SetPixel(x, y, new Color(1, 0.9f, 0.75f));
+                showLighting.SetPixel(x, y, new Color(1, 0.9f, 0.75f, showLighting.GetPixel(x, y).a));
             for (int y = 520; y < 740; y++)
             for (int x = 120; x < 144; x++)
-                showLighting.SetPixel(x, y, new Color(0.9f, 0.8f, 0.66f));
+                showLighting.SetPixel(x, y, new Color(0.9f, 0.8f, 0.66f, showLighting.GetPixel(x, y).a));
             showLighting.Apply(true, true);
             this.venue = venue;
             var block = new MaterialPropertyBlock();
@@ -244,8 +245,8 @@ namespace HasuCampus
             // the show's copy lifts its green and blue.
             blossom = flowers;
             showBlossom = new Material(flowers) { name = flowers.name + " (show)" };
-            showBlossom.SetColor("_BaseColor", new Color(1, 1.15f, 1.08f));
-            showBlossom.SetFloat("_BaseColor_intensity", 1.1f);
+            showBlossom.SetColor("_BaseColor", flowers.GetColor("_BaseColor") * new Color(1, 1.15f, 1.08f));
+            showBlossom.SetFloat("_BaseColor_intensity", flowers.GetFloat("_BaseColor_intensity") * 1.1f);
             // The film's set: one dense canopy of blossom behind the deck, its crown 5-6 m up and
             // its lower edge 2.1-2.3 m above the deck, hiding the top of the wall (wall top ~2.75 m).
             // Each spray reaches up to 1.51 m from its pivot before scaling. The bank's sprays keep
