@@ -53,7 +53,7 @@ namespace HasuCampus
         };
 
         /// <summary>How long a scene may take to open before the probe reports without it.</summary>
-        const float SceneWait = 90f;
+        const float SceneWait = 60f;
 
         readonly List<AssetBundle> loaded = new List<AssetBundle>();
 
@@ -97,9 +97,12 @@ namespace HasuCampus
         IEnumerator Start()
         {
             string root = bundlesUrl;
+            bool sync = false, preload = false;
             if (string.IsNullOrEmpty(root))
             {
                 var page = new Uri(Application.absoluteURL);
+                sync = page.Query.Contains("sync=1");
+                preload = page.Query.Contains("preload=1");
                 var q = page.Query.TrimStart('?').Split('&').Select(p => p.Split('=')).FirstOrDefault(p => p[0] == "bundles");
                 root = new Uri(page, (q != null && q.Length > 1 ? Uri.UnescapeDataString(q[1]) : "bundles") + "/").ToString();
             }
@@ -140,16 +143,19 @@ namespace HasuCampus
                 if (!mains.TryGetValue(g.main, out var main)) continue;
                 if (main.isStreamedSceneAssetBundle)
                 {
+                    if (preload)
+                    {
+                        // #119: the scene's integration (TimeSliceAwakeFromLoadQueue) never finished in the WebGL player;
+                        // everything it uses loaded at once first, so nothing is left to read and upload in the background
+                        int n = 0;
+                        foreach (var b in loaded) if (!b.isStreamedSceneAssetBundle) n += b.LoadAllAssets().Length;
+                        Debug.Log($"[probe] preloaded {n} assets, {Time.realtimeSinceStartup - t0:F1} s");
+                    }
                     var path = main.GetAllScenePaths()[0];
                     Debug.Log($"[probe] opening {path}");
-                    // In the WebGL player the async load stopped at 90 % (its activation) and never opened: the
-                    // probe opens it at once there, which hangs the page if the scene itself is the trouble.
-                    if (Application.platform == RuntimePlatform.WebGLPlayer)
-                    {
-                        SceneManager.LoadScene(path, LoadSceneMode.Additive);
-                        yield return null;
-                        yield return null;
-                    }
+                    // (#119: in the WebGL player this stops at 90 %, its activation; a sync load, the page's ?sync=1, hangs it
+                    // there, for tools/webgl_probe_stack.mjs to read where)
+                    if (sync) { SceneManager.LoadScene(path, LoadSceneMode.Additive); yield return null; yield return null; }
                     else
                     {
                         var op = SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive);

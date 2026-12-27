@@ -4,6 +4,7 @@
 // into out/webgl-spike-<folder>-view<i>.png, and prints the report with the page's heap. Chrome comes from
 // hasu-web-reader's scripts/headless_chrome.mjs (the heavy lock, ANGLE on Metal).
 //   node tools/webgl_probe_shots.mjs bundles-android [bundles-android-target20 …]
+// PROBE_QUERY adds to the page's query (preload=1: WebGLProbe loads the bundles' assets before the scene).
 import { createReadStream, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
@@ -62,7 +63,7 @@ const chrome = await launchChrome({ width: 1280, height: 720 });
 try {
   for (const folder of folders) {
     const t0 = Date.now();
-    await chrome.send("Page.navigate", { url: `${base}/probe.html?bundles=${encodeURIComponent(folder)}` });
+    await chrome.send("Page.navigate", { url: `${base}/probe.html?bundles=${encodeURIComponent(folder)}${process.env.PROBE_QUERY ? "&" + process.env.PROBE_QUERY : ""}` });
     let lines = [];
     for (let i = 0; i < 600 && !lines.some((l) => l.includes("[probe] report") || l.includes("failed to start")); i++) {
       await sleep(1000);

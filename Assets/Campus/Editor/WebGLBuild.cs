@@ -35,6 +35,10 @@ namespace HasuCampus
             PlayerSettings.defaultWebScreenWidth = 1280;
             PlayerSettings.defaultWebScreenHeight = 720;
 
+            // WEBGL_DEV=1: the wasm keeps its function names, for tools/webgl_probe_stack.mjs (a release build: a development
+            // one strips its debug sections with llvm-objcopy, which this Mac's Santa blocks)
+            bool dev = System.Environment.GetEnvironmentVariable("WEBGL_DEV") == "1";
+            PlayerSettings.WebGL.debugSymbolMode = dev ? WebGLDebugSymbolMode.Embedded : WebGLDebugSymbolMode.Off;
             var t0 = System.DateTime.Now;
             var result = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
