@@ -108,8 +108,9 @@ def copy_tree(src: Path, dst: Path, skip=lambda p: False) -> int:
     return total
 
 
-def private(name: str) -> bool:
-    return any(fnmatch.fnmatch(name.lower(), p) for p in PRIVATE)
+def private(path: Path) -> bool:
+    """Whether any part of a path is private: a file's name, or a folder it's in (Local/hikari-credits/0.png)."""
+    return any(fnmatch.fnmatch(part.lower(), p) for part in path.parts for p in PRIVATE)
 
 
 def need(path: Path, hint: str) -> Path:
@@ -158,7 +159,7 @@ def main() -> None:
     # this project's Local/ (the setup tools' output) and data/campus
     local = need(ROOT / "Local", "README, Setting up")
     sizes["Local"] = copy_tree(local, sa / "project" / "Local",
-                               lambda f: f.relative_to(local).parts[0] in LOCAL_SKIP or private(f.name))
+                               lambda f: f.relative_to(local).parts[0] in LOCAL_SKIP or private(f.relative_to(local)))
     sizes["data/campus"] = copy_tree(need(ROOT / "data" / "campus", "tools/make_campus_npcs.py"),
                                      sa / "project" / "data" / "campus")
 
@@ -202,7 +203,7 @@ def main() -> None:
         sys.exit(f"package_mac: no player template at {TEMPLATE} (UNITY_EDITOR)")
     copy(TEMPLATE, exe)
 
-    leaked = [f for f in sa.rglob("*") if f.is_file() and private(f.name)]
+    leaked = [f for f in sa.rglob("*") if f.is_file() and private(f.relative_to(sa))]
     if leaked:
         shutil.rmtree(sa)
         sys.exit("package_mac: private files got in (removed StreamingAssets): " + ", ".join(map(str, leaked[:5])))

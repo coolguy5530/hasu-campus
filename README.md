@@ -251,7 +251,9 @@ of them:
 - **The app's executable**. Unity re-signs its copy of the player template's `UnityPlayer` with the bundle sealed in,
   so that hash changes with every build. `package_mac.py` therefore puts the template's own binary back as the
   executable: the same code, signed on its own, SHA-256 `60a542bd…925d` for 2022.3.62f2. One approval of that hash
-  covers every build. Until it's approved the app exits at once (137).
+  covers every build. Until it's approved the app exits at once (137). Swapping it in and adding StreamingAssets
+  after Unity signed the app breaks the bundle's seal (`codesign --verify --deep` fails). That doesn't matter here, as
+  the app isn't quarantined. A copy for other Macs needs signing again (#114), which changes the hash.
 - **Unity's own `MonoBleedingEdge/bin/mono`**, which Burst's AOT step runs. While mono is blocked, `build_mac.mjs`
   builds with `--burst-disable-compilation`, so MagicaCloth's jobs run as plain C#, which is slower.
 

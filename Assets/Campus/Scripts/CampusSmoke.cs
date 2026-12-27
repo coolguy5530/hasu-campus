@@ -34,8 +34,9 @@ namespace HasuCampus
 
         IEnumerator Start()
         {
-            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            // (only an earlier run's frames go, whatever folder it's given)
             Directory.CreateDirectory(dir);
+            foreach (var f in Directory.GetFiles(dir, "?????.jpg")) File.Delete(f);
             Time.captureFramerate = 30;
             Log($"to {dir}; data in {HasuPaths.Project}, {HasuPaths.Checkout}");
             // (a nested coroutine's exception would stop this one too, so a step that fails says so in `error`)
@@ -75,9 +76,11 @@ namespace HasuCampus
 
             yield return Walk(new Vector2(0, 1), 4);
             yield return boot.GoTo(CampusHallway.Dorm);
+            if (!Arrived(boot, CampusHallway.Dorm)) yield break;
             Log("in the dorm hall");
             yield return Walk(new Vector2(0, 1), 3);
-            yield return boot.GoTo("38");
+            yield return boot.GoTo(CampusBootstrap.Campus);
+            if (!Arrived(boot, CampusBootstrap.Campus)) yield break;
             Log("back on the campus");
 
             var buds = boot.Buds;
@@ -138,6 +141,14 @@ namespace HasuCampus
             rt.Release();
             Destroy(rt);
             Destroy(t);
+        }
+
+        /// <summary>Whether GoTo got there (it returns quietly when busy, not ready or failed).</summary>
+        bool Arrived(CampusBootstrap boot, string place)
+        {
+            if (boot.state == CampusBootstrap.State.Ready && boot.LogicalPlace == place) return true;
+            Fail($"didn't get to {place}: {boot.state} in {boot.LogicalPlace}");
+            return false;
         }
 
         static IEnumerator Walk(Vector2 stick, float seconds)
