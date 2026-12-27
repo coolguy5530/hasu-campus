@@ -24,7 +24,7 @@ namespace HasuCampus
         /// <summary>
         /// The eleven's dance fitted from the film (tools/movie/fit.py; local, as the film is), in tools/movie/song.py's
         /// cast order: Kaho, Kozue, Ginko, Sayaka, Tsuzuri, Kosuzu, Rurino, Megumi, Hime, Izumi and Ceras, each in her
-        /// series 3033 outfit. Without the file the song plays with the stage empty, as before.
+        /// series 3033 outfit, by the game's ids for their faces (Rurino, pink-haired, 1043; Hime, blonde, 1033). Without the file the song plays with the stage empty, as before.
         /// </summary>
         public string DancePath
         {
@@ -35,7 +35,7 @@ namespace HasuCampus
         bool dancePathSet;
         public static readonly string[] Outfits = {
             "3033103110", "3033102111", "3033104104", "3033103211", "3033102210", "3033104203",
-            "3033103310", "3033102310", "3033104303", "3033105103", "3033105204"
+            "3033104303", "3033102310", "3033103310", "3033105103", "3033105204"
         };
         MovieDance dance;
         Coroutine dancing;

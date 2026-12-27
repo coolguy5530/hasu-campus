@@ -578,17 +578,25 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
         boot.KeyDown = _ => false;
         Assert.IsTrue(show.Active);
         yield return Until(() => show.Yard != null, 1800, "the school yard");
+        // (and the dancers: while the show prepares it doesn't draw, and the first 33 s came out frozen on the opening)
+        yield return Until(() => !show.Preparing, 9000, "the dancers");
         // (the first frame at or after the song's start; then every frame to its end)
         int first = (int)Math.Ceiling(HanaSakebaCamera.SongStart * 24000 / 1001);
         clock.seconds = Song(MovieTakes.MovieSeconds(first));
         for (int i = 0; i < 5; i++) yield return null;
-        var clip = ClipRecorder.Begin("hanasakeba-film", cam);
-        for (int k = first; Song(MovieTakes.MovieSeconds(k)) < HanaSakebaCamera.Length; k++)
+        // Drawn into a folder of its own and moved over the last complete render only when every frame is in, so a run
+        // that fails half-way (a cold Metal cache) leaves the last good one.
+        var clip = ClipRecorder.Begin("hanasakeba-film-new", cam);
+        int drawn = 0;
+        for (int k = first; Song(MovieTakes.MovieSeconds(k)) < HanaSakebaCamera.Length; k++, drawn++)
         {
             clock.seconds = Song(MovieTakes.MovieSeconds(k));
             yield return null;
         }
-        clip.End();
+        string fresh = clip.End(), done = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(fresh), "hanasakeba-film");
+        Assert.AreEqual(drawn, System.IO.Directory.GetFiles(fresh, "*.jpg").Length, "every film frame drawn");
+        if (System.IO.Directory.Exists(done)) System.IO.Directory.Delete(done, true);
+        System.IO.Directory.Move(fresh, done);
         show.Leave();
         Debug.Log($"CAMPUS film frames from {first}");
     }
