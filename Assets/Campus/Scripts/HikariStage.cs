@@ -11,12 +11,12 @@ namespace HasuCampus
     public sealed class HikariStage : MonoBehaviour
     {
         const string Branches = "__sc_bg033_sakura.fbx", Petals = "__sc_bg033_sakura.mat";
-        const string Speakers = "__sc_ppadv000_ownrromrur_speaker.fbx", Spots = "__moivngspot2501_001.fbx";
+        const string Speaker = "__sc_ppadv000_ownrromrur_speaker.fbx", Spots = "__moivngspot2501_001.fbx";
         const string Flower = "__sc_bg039_props_flower.mat";
-        static readonly string[] Groups = { Branches, Petals, Speakers, Spots };
+        static readonly string[] Groups = { Branches, Petals, Speaker, Spots };
         public HikariPerformance Performance { get; private set; }
         Texture2D lighting;
-        Material lens, cabinet, housing, stand, hidden;
+        Material lens, cabinet, housing, stand;
 
         public bool InReach(Vector3 at)
         {
@@ -45,15 +45,15 @@ namespace HasuCampus
             AssetBundle branches = null, petals = null, speakers = null, spots = null;
             yield return BundleStore.LoadGroup(Branches, b => branches = b);
             yield return BundleStore.LoadGroup(Petals, b => petals = b);
-            yield return BundleStore.LoadGroup(Speakers, b => speakers = b);
+            yield return BundleStore.LoadGroup(Speaker, b => speakers = b);
             yield return BundleStore.LoadGroup(Spots, b => spots = b);
             var tree = branches?.LoadAsset<GameObject>(Branches);
             var flowers = petals?.LoadAsset<Material>(Petals);
-            var pair = speakers?.LoadAsset<GameObject>(Speakers);
+            var speaker = speakers?.LoadAsset<GameObject>(Speaker);
             var fixture = spots?.LoadAsset<GameObject>(Spots);
             var lightmap = venue.sharedMaterial.GetTexture("_Default_LightMap");
             var shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (!tree || !flowers || !pair || !fixture || !lightmap || !shader)
+            if (!tree || !flowers || !speaker || !fixture || !lightmap || !shader)
             {
                 Debug.LogWarning("[campus] Missing amphitheater assets. Leaving the original stage in place.");
                 Release();
@@ -65,7 +65,7 @@ namespace HasuCampus
             set.transform.SetPositionAndRotation(new Vector3(80.08465f, -9.88528f, 123.54494f),
                 Quaternion.Euler(0, 64, 0));
             set.Light(venue, lightmap);
-            set.Dress(tree, flowers, pair, fixture, shader);
+            set.Dress(tree, flowers, speaker, fixture, shader);
             // A pre-performance manifest still gives the player the walkable M15 set.
             if (BundleStore.Has(Flower))
             {
@@ -136,13 +136,8 @@ namespace HasuCampus
             venue.SetPropertyBlock(block);
         }
 
-        void Dress(GameObject tree, Material flowers, GameObject pair, GameObject fixture, Shader shader)
+        void Dress(GameObject tree, Material flowers, GameObject speakerBox, GameObject fixture, Shader shader)
         {
-            hidden = new Material(shader);
-            hidden.SetColor("_BaseColor", new Color(0, 0, 0, 0));
-            hidden.SetFloat("_AlphaClip", 1);
-            hidden.SetFloat("_Cutoff", 1);
-            hidden.EnableKeyword("_ALPHATEST_ON");
             // The film's set: one dense canopy of blossom behind the deck, its crown 5-6 m up and
             // its lower edge 2.1-2.3 m above the deck, hiding the top of the wall (wall top ~2.75 m).
             // Each spray reaches up to 1.51 m from its pivot before scaling. The bank's sprays keep
@@ -160,13 +155,9 @@ namespace HasuCampus
                 branch.localRotation = turn * Quaternion.Euler(0, i * 71, 0);
                 branch.localScale = Vector3.one * (i % 2 == 0 ? 1.6f : 1.5f);
                 Blossom(branch);
-                var pot = branch.gameObject.AddComponent<CapsuleCollider>();
-                pot.center = Vector3.up * 0.45f;
-                pot.radius = 0.32f;
-                pot.height = 0.9f;
             }
-            // A second, taller row of the dense bushes further back closes the canopy into
-            // one mass up to its 5-6 m crown.
+            // Two staggered middle rows and a crown row of the dense bushes further back close
+            // the canopy into one mass up to its 5-5.5 m crown.
             var bushL = tree.transform.Find("Sakura_L1");
             var bushR = tree.transform.Find("Sakura_R1");
             foreach (var (radius, step, scale, offset) in new[] { (8.6f, 2f, 1.6f, 0f), (9.4f, 2f, 1.6f, 1f), (11f, 3f, 1.55f, 0.75f) })
@@ -185,7 +176,7 @@ namespace HasuCampus
                 }
             // Blossom over the wall's top edge, as the film's canopy hangs to 2.1-2.3 m: dense
             // bushes rooted just behind the wall's coping, tipped past level over the edge
-            // toward the stage, every 3 degrees along the arc. (The game's meshes can't be read
+            // toward the stage, every 2 degrees along the arc. (The game's meshes can't be read
             // by scripts, so the pots can't be cut away: rooted there, the coping hides them.)
             for (int i = -45; i <= 45; i++)
             {
@@ -208,7 +199,7 @@ namespace HasuCampus
                 for (int i = 0; i <= 10; i++)
                 {
                     float x = side * (6.7f + i * 0.34f);
-                    float z = Lerp(near.y, far.y, (x - near.x) / (far.x - near.x));
+                    float z = LerpUnclamped(near.y, far.y, (x - near.x) / (far.x - near.x));
                     Lean(new Vector3(x, 2.65f, z + 0.3f), Quaternion.identity, i * side, 0.7f);
                 }
             }
@@ -228,6 +219,12 @@ namespace HasuCampus
                     lean.localRotation = facing * Quaternion.Euler(tip, 0, 0) * Quaternion.Euler(0, i * 29, 0);
                     if (bounds.bounds.min.y - transform.position.y >= 1.95f) break;
                 }
+                // Where even the least tip hangs too low, leave the bush out.
+                if (bounds.bounds.min.y - transform.position.y < 1.95f)
+                {
+                    Destroy(lean.gameObject);
+                    return;
+                }
                 Blossom(lean);
             }
 
@@ -236,9 +233,8 @@ namespace HasuCampus
             void Blossom(Transform spray)
             {
                 var renderer = spray.GetComponent<MeshRenderer>();
-                var slots = Enumerable.Repeat(hidden, renderer.sharedMaterials.Length).ToArray();
-                slots[0] = flowers;
-                renderer.sharedMaterials = slots;
+                // A submesh past the last material isn't drawn: only the blossom (slot 0) is.
+                renderer.sharedMaterials = new[] { flowers };
             }
 
             // Two small box speakers on thin black stands on the grass, where the film has them
@@ -253,7 +249,7 @@ namespace HasuCampus
             foreach (var (angle, radius) in new[] { (-140f, 5.7f), (97f, 5.4f) })
             {
                 var at = new Vector3(Sin(angle * Deg2Rad) * radius, -0.393f, -Cos(angle * Deg2Rad) * radius);
-                var speaker = Instantiate(pair, transform, false);
+                var speaker = Instantiate(speakerBox, transform, false);
                 speaker.transform.localPosition = at + Vector3.up * 0.65f;
                 speaker.transform.localRotation = Quaternion.LookRotation(-new Vector3(at.x, 0, at.z));
                 speaker.transform.localScale = new Vector3(2.1f, 1.8f, 2.1f);
@@ -274,6 +270,8 @@ namespace HasuCampus
             // about +8 and +42 degrees at 5-5.2 m, -50 and -114 degrees at 5-5.5 m.
             lens = new Material(shader);
             lens.SetColor("_BaseColor", new Color(1.8f, 1.35f, 0.74f));
+            // Their lenses face out and up, as the film's do: bright from the audience side
+            // (frame 40) and from the side camera (552).
             foreach (var (angle, radius) in new[] { (8f, 5.2f), (42f, 5f), (-50f, 5f), (-114f, 5.5f) })
             {
                 var turn = Quaternion.Euler(0, 180 - angle, 0);
@@ -316,7 +314,6 @@ namespace HasuCampus
             Destroy(cabinet);
             Destroy(housing);
             Destroy(stand);
-            Destroy(hidden);
         }
     }
 }

@@ -142,8 +142,9 @@ namespace HasuCampus
             new Take(new Key(269, 168, 2, 3, 32, 0, 0.75f),
                 new Key(309, 166.7f, 2.18f, 3, 32, 0, 0.75f)),
             // Back to the blossom line.
-            // Shots 6-9 fitted to the film's grass strip between the deck edge and the wall's
-            // foot (and the left speaker in 438): higher, looking down, narrower than before.
+            // Shot 6 turned 5 degrees up (the film shows no ground here). Shots 7-9 are fitted
+            // to the film's grass strip between the deck edge and the wall's foot (and the left
+            // speaker in 438): higher, looking down, narrower than before.
             new Take(new Key(310, -4, -20, 4, 32, 0, 1.67f),
                 new Key(357, -1.55f, -20, 4, 32, 0, 1.67f)),
             // Fast pullback on the downbeat, slowing into the wide shot.
