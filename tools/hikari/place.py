@@ -80,7 +80,7 @@ def frontal(k):
         return None
     across = k[1, 0] - k[2, 0]
     spacing = np.linalg.norm(k[1, :2] - k[2, :2])
-    if spacing < 12 or abs(across) < 0.5 * spacing or not 0.3 < (k[0, 0] - k[2, 0]) / across < 0.7:
+    if spacing < 20 or abs(across) < 0.5 * spacing or not 0.3 < (k[0, 0] - k[2, 0]) / across < 0.7:
         return None
     return spacing
 
