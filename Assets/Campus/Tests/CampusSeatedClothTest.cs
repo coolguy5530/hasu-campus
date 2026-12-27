@@ -13,6 +13,9 @@ using UnityEngine.TestTools;
 /// </summary>
 public class CampusSeatedClothTest : CampusPlayModeTest
 {
+    [TearDown]
+    public void SeatsBack() => SeatedCloth.ForMagicaCloth = false; // (a static: not left on for the tests after this one)
+
     [UnityTest, Timeout(1800000)]
     [Ignore("#88: MagicaCloth's seat isn't right yet (the skirts' sides flare out from the folding chairs, Kozue's ignores it, Rurino's shakes)")]
     public IEnumerator TeaClubSkirts()
@@ -39,29 +42,20 @@ public class CampusSeatedClothTest : CampusPlayModeTest
         foreach (var guest in boot.Tea.Seated)
         {
             Assert.IsNotNull(guest.Seat, guest.name + " has no seat under her skirt");
-            var rig = guest.Animator;
-            var hips = rig.GetBoneTransform(HumanBodyBones.Hips);
-            var knee = rig.GetBoneTransform(HumanBodyBones.LeftLowerLeg).position;
-            var forward = Vector3.ProjectOnPlane(knee - hips.position, Vector3.up).normalized;
-            var right = Vector3.Cross(Vector3.up, forward);
+            var hips = guest.Animator.GetBoneTransform(HumanBodyBones.Hips);
+            Assert.IsTrue(SeatedCloth.Frame(guest, out _, out var forward, out var right), guest.name + " isn't seated");
             var skirt = guest.GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name == "Skirt");
-            // her skirt under her bottom, against where she sits
-            skirt.BakeMesh(baked, true);
-            float lowest = float.MaxValue;
-            foreach (var v in baked.vertices)
-            {
-                var d = skirt.transform.TransformPoint(v) - hips.position;
-                float ahead = Vector3.Dot(d, forward), aside = Vector3.Dot(d, right);
-                if (ahead > -0.2f && ahead < 0.05f && Mathf.Abs(aside) < 0.15f) lowest = Mathf.Min(lowest, hips.position.y + d.y);
-            }
+            // her skirt under her bottom, against where she sits (SeatedCloth's own window, any depth)
+            float lowest = SeatedCloth.LowestUnderHer(guest, (r, _) => r == skirt, 1f).Value.y;
             float below = guest.SeatHeight.Value - lowest;
             // and whether it shakes: its vertices against her hips, 60 frames held
             var frames = new System.Collections.Generic.List<Vector3[]>();
             for (int f = 0; f < 60; f++)
             {
                 yield return null;
-                skirt.BakeMesh(baked, true);
-                frames.Add(baked.vertices.Select(v => hips.InverseTransformPoint(skirt.transform.TransformPoint(v))).ToArray());
+                skirt.BakeMesh(baked, false);
+                var toWorld = skirt.transform.localToWorldMatrix;
+                frames.Add(baked.vertices.Select(v => hips.InverseTransformPoint(toWorld.MultiplyPoint3x4(v))).ToArray());
             }
             float jerk = 0, speed = 0;
             for (int k = 0; k < frames[0].Length; k++)
@@ -88,7 +82,6 @@ public class CampusSeatedClothTest : CampusPlayModeTest
         }
         Object.Destroy(baked);
         Object.Destroy(still.gameObject);
-        SeatedCloth.ForMagicaCloth = false;
         Assert.AreEqual(4, n);
     }
 }
