@@ -142,32 +142,37 @@ def fit(s, iterations=800):
 
     # Dancers keep a consistent place within a take. The fit can adjust each mark once per take, with a small
     # allowance for weight transfer. Camera controls are shared by everyone in a frame.
-    # Where the film's own ankle holds still (under 3% of her torso a frame, or unseen): only there is a low foot
-    # planted, so the fit follows the film's pivots and slide-steps.
+    # Where the film's own ankle holds still: measured against her own hips (so the camera's pans, pushes and zooms
+    # cancel), in torsos a frame, smoothed over three frames against the detector's jitter, never across a cut. Only
+    # there is a low foot planted, so the fit follows the film's pivots and slide-steps.
     seen_ankle = observed[:, :, 15:17, 2] > 0.5
-    torso_px = np.linalg.norm((observed[:, :, 5, :2] + observed[:, :, 6, :2]) / 2
-                              - (observed[:, :, 11, :2] + observed[:, :, 12, :2]) / 2, axis=-1)
+    hips_px = (observed[:, :, 11, :2] + observed[:, :, 12, :2]) / 2
+    torso_px = np.linalg.norm((observed[:, :, 5, :2] + observed[:, :, 6, :2]) / 2 - hips_px, axis=-1)
+    rel = observed[:, :, 15:17, :2] - hips_px[:, :, None]
     pace = np.zeros((N, M, 2))
-    pace[1:] = np.linalg.norm(np.diff(observed[:, :, 15:17, :2], axis=0), axis=-1) / np.maximum(torso_px[1:, :, None], 20)
-    stepping = seen_ankle & np.r_[np.zeros((1, M, 2), bool), seen_ankle[:-1]] & (pace > 0.03)
-    stepping = np.maximum(stepping, np.r_[stepping[1:], stepping[-1:]])
+    pace[1:] = np.linalg.norm(np.diff(rel, axis=0), axis=-1) / np.maximum(torso_px[1:, :, None], 20)
+    pace[np.array(bounds[1:-1])] = 0
+    both = seen_ankle & np.r_[np.zeros((1, M, 2), bool), seen_ankle[:-1]]
+    pace = np.where(both, pace, 0)
+    for a, b in zip(bounds, bounds[1:]):
+        pace[a:b] = gaussian_filter1d(pace[a:b], 1.0, axis=0, mode="nearest")
+    stepping = pace > 0.08
     still = T(1 - stepping)
     shot, count, left, mix = camera_basis(bounds, interval=int(os.environ.get("FIT_KNOTS", 3)))
     blend = T(mix[:, None])
     mark = th.zeros((len(bounds) - 1, M, 2), requires_grad=True)
-    # Where the film's detector marks a joint on her drawn body against the rig's pivot inside it (the pupil above
-    # the eyeball's pivot, a shoulder's outer edge outside the arm's joint): one offset per joint pair, mirrored left
-    # to right, shared by all eleven, a few centimetres. Too few numbers to stand in for a pose, as per-member ones did.
-    pair = th.zeros((8, 3), requires_grad=True)
-    which = [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7]
+    # Where the film's detector marks a joint on her drawn body against the rig's pivot inside it, only where it marks
+    # a surface: the pupils over the eyeballs' pivots, the shoulders' outer edges, a skirt's sides at the hips. One
+    # offset per pair (eyes, shoulders, hips), mirrored left to right, shared by all eleven, a few centimetres: too few
+    # numbers to stand in for a pose, as per-member ones did. Elbows, wrists, knees, ankles and the nose sit on the
+    # same point in both.
+    pair = th.zeros((3, 3), requires_grad=True)
+    which = [None, 0, 0, 1, 1, None, None, None, None, 2, 2, None, None, None, None]
     flip = T([[1, 1, 1]] + [[1, 1, 1] if i % 2 else [-1, 1, 1] for i in range(1, 15)])
 
-    # Only where the detector marks a surface, not a joint's centre: the eyes, the shoulders and the hips (a skirt's
-    # sides). Elbows, wrists, knees, ankles and the nose sit on the same point in both.
-    surface = T([0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0])[:, None]
-
     def offsets():
-        return pair[which] * flip * surface
+        rows = [pair[i] if i is not None else th.zeros(3) for i in which]
+        return th.stack(rows) * flip
     # Each member's proportions as the film draws them (the user, 2026-12-26): torso, upper arm, forearm, thigh and
     # shin lengths, 0.74 to 1.35 of her avatar's, one set for the whole song.
     limb = th.zeros((M, 5), requires_grad=True)
@@ -303,12 +308,12 @@ def fit(s, iterations=800):
         flat = T([W / 2, H / 2]) + (local[:, :, :2] - adjust[:, :, :2]) * T([1, -1]) * F * th.exp(adjust[:, :, 2:]) / local[:, :, 2:3].clamp_min(0.37)
         np.save(s.work / "preview-rig.npy", flat.numpy().reshape(N, M, 15, 2))
         np.save(s.work / "preview-rig-stage.npy", rig.numpy().reshape(N, M, 15, 3).astype(np.float32))
-        np.save(s.work / "keypoint-bias.npy", offsets().numpy())
+        # (each member's, at her own scale: check_alignment adds them to Unity's bones)
+        np.save(s.work / "keypoint-bias.npy", (offsets().numpy()[None] * ratio[:, None, None]).astype(np.float32))
         scales = lengths().numpy()
         print("film lengths (torso, upper arm, forearm, thigh, shin):",
               {m: scales[j].round(2).tolist() for j, m in enumerate(s.cast)})
-        print("keypoint offsets (cm; nose, eyes, shoulders, elbows, wrists, hips, knees, ankles):",
-              (pair.numpy() * 100).round(1).tolist())
+        print("keypoint offsets (cm; eyes, shoulders, hips):", (pair.numpy() * 100).round(1).tolist())
         # (as fitted: the loss's own smoothing keeps the channels steady, and smoothing them again here moved the
         # drawn body off the landmarks it was fitted to)
         data = V.numpy().reshape(N, M, 25)
@@ -326,7 +331,7 @@ def fit(s, iterations=800):
         _, _, joints, _ = forward(T(data.reshape(N2, 25)))
         ankles = joints.numpy().reshape(N, M, 15, 3)[:, :, 13:15]
         floor = np.array([[floor_under(*pos[n, j, :2]) for j in range(M)] for n in range(N)])
-        feet = contacts_from_ankles(bounds, active, ankles, floor, st.sole, pos[:, :, 2], floor_under)
+        feet = contacts_from_ankles(bounds, active, ankles, floor, st.sole, pos[:, :, 2], floor_under, 1 - stepping)
         body = np.concatenate((pos, muscles, active[:, :, None], feet), -1)
         out = np.concatenate([body.reshape(N, -1), values], axis=1).astype("<f4")
         if not np.isfinite(out).all():

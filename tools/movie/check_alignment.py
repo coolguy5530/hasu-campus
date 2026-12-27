@@ -44,10 +44,11 @@ def marked(s, p):
     if raw[:4] == b"HSD3":
         values = values[: -M * 5]
     yaw = np.deg2rad(values.reshape(s.frames, -1)[:, : M * 34].reshape(s.frames, M, 34)[..., 2])
-    off = np.load(bias)[1:15]
+    off = np.load(bias)
+    off = (off if off.ndim == 3 else np.broadcast_to(off, (M,) + off.shape))[None, :, 1:15]
     c, sn = np.cos(yaw)[..., None], np.sin(yaw)[..., None]
-    world = p[:, :, 1:15, :3] + np.stack([c * off[:, 0] + sn * off[:, 2], np.broadcast_to(off[:, 1], c.shape[:2] + (14,)),
-                                          c * off[:, 2] - sn * off[:, 0]], -1)
+    world = p[:, :, 1:15, :3] + np.stack([c * off[..., 0] + sn * off[..., 2], np.broadcast_to(off[..., 1], c.shape[:2] + (14,)),
+                                          c * off[..., 2] - sn * off[..., 0]], -1)
     cam = np.fromfile(lens, "<f4").reshape(s.frames, 8)
     rot = Rotation.from_quat(cam[:, 3:7]).as_matrix()
     local = np.einsum("tmjc,tcd->tmjd", world - cam[:, None, None, :3], rot)
@@ -93,19 +94,21 @@ def main():
     every = ((obs[..., 2] > 0.58) & named[..., None] & (obs[..., 0] > 1) & (obs[..., 0] < 767) & (obs[..., 1] > 1)
              & (obs[..., 1] < 431))
     for name, p in captures.items():
-        bare = np.linalg.norm(p[:, :, 1:15, 3:] - obs[..., :2], axis=-1)
-        print(f"{name}: Unity's bones themselves, median {np.median(bare[every]) / 768 * 100:.2f}% of the width")
-        # As the film marks the drawn body: the bones moved by the shared joint offsets (the pupil over the eyeball's
-        # pivot, a shoulder's edge outside its joint).
+        # What's drawn: Unity's bones as they are, for every capture alike.
+        error = np.linalg.norm(p[:, :, 1:15, 3:] - obs[..., :2], axis=-1)
+        # Also as the film marks the drawn body (the latest capture only: it needs its recorded camera): the bones moved
+        # by the shared surface offsets, the pupil over the eyeball's pivot and a shoulder's edge outside its joint.
         mapped = marked(s, p) if name == "after" else None
-        error = bare if mapped is None else np.linalg.norm(mapped - obs[..., :2], axis=-1)
+        if mapped is not None:
+            print(f"{name}: through the surface offsets, median "
+                  f"{np.median(np.linalg.norm(mapped - obs[..., :2], axis=-1)[every]) / 768 * 100:.2f}% of the width")
         # The overlay as a share of the picture's width (768 px), every named frame and the held-back ones.
         print(f"{name}: overlay error, median {np.median(error[every]) / 768 * 100:.2f}% of the width over every named "
               f"frame, {np.median(error[keep]) / 768 * 100:.2f}% held back")
         # The same against the film's joints smoothed over five frames within a take (the detector's frame-to-frame
         # jitter, about 0.5% of the width, out of the reference; a joint must be confident in all five).
         ref, sure = steady(s, obs, every)
-        off = np.linalg.norm((p[:, :, 1:15, 3:] if mapped is None else mapped) - ref, axis=-1)
+        off = np.linalg.norm(p[:, :, 1:15, 3:] - ref, axis=-1)
         print(f"{name}: overlay error against the smoothed film, median {np.median(off[sure]) / 768 * 100:.2f}% "
               f"({np.median(off[sure]):.2f} px over {sure.sum()} joints)")
         for label, values in (("all joints", error[keep]), ("eyes", error[:, :, :2][eyes].ravel()),

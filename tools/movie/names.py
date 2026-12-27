@@ -141,11 +141,11 @@ def identities(s, anchors=None):
                     pick[frame, j] = det
                     which[frame, j] = i
         stitch(tracks[take], pick, which, *bounds[take : take + 2])
-    steady(s, detections, pick, which, tracks)
+    steady(s, detections, pick, which)
     return pick, which
 
 
-def steady(s, detections, pick, which, tracks, grow=1.8, jump=0.5, half=3):
+def steady(s, detections, pick, which, grow=1.8, jump=0.5, half=3):
     """Drop a named frame whose detection suddenly swells past her usual size (two girls merged into one box) or whose
     head jumps away from where it was just before and after (the name gone to someone else as detection falters at a
     take's end). The fit interpolates over what's dropped."""
@@ -163,11 +163,11 @@ def steady(s, detections, pick, which, tracks, grow=1.8, jump=0.5, half=3):
             boxes, heads = np.array(boxes), np.array(heads)
             area = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
             height = boxes[:, 3] - boxes[:, 1]
-            usual = np.median(area)
             for i, n in enumerate(frames):
                 near = [q for q in range(max(0, i - half), min(len(frames), i + half + 1)) if q != i]
                 there = np.median(heads[near], 0)
-                if area[i] > grow * usual or np.linalg.norm(heads[i] - there) > jump * np.median(height[near]):
+                # (against her neighbouring frames: a push-in grows her steadily, a merge at once)
+                if area[i] > grow * np.median(area[near]) or np.linalg.norm(heads[i] - there) > jump * np.median(height[near]):
                     pick[n, j] = -1
                     which[n, j] = -1
 
