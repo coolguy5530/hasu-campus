@@ -228,7 +228,10 @@ namespace HasuCampus
                 new Key(1368, 0, -3.06f, 5.22f, 25.5f, 0, 1.23f)),
             // Center-line pullback.
             new Take(new Key(1369, 0, -2, 5.4f, 33, 0, 1.25f),
-                new Key(1456, 0, -2, 7, 33, 0, 1.25f)),
+                new Key(1434, 0, -2, 6.6f, 33, 0, 1.25f),
+                new Key(1445, 0, -2, 6.8f, 33, 0, 1.25f, -0.68f),
+                new Key(1450, 0, -2, 6.89f, 33, 0, 1.25f, -1.2f),
+                new Key(1456, 0, -2, 7, 33, 0, 1.25f, -1.7f)),
             // Alternating solo pans.
             new Take(new Key(1457, -14, -8.5f, 3.67f, 32, 0, 1.28f),
                 new Key(1495, 2, -8.5f, 3.67f, 32, 0, 1.28f)),
@@ -305,8 +308,8 @@ namespace HasuCampus
             new Take(new Key(2527, 0, 90, 4.86f, 35, 0, 0),
                 new Key(2583, -97.72f, 90, 6.84f, 35, 0, 0)),
             // Hold the close-up.
-            new Take(new Key(2584, 0, -5.33f, 3.2f, 26, 0, 1.32f),
-                new Key(2621, 0, -5.33f, 3.2f, 26, 0, 1.32f)),
+            new Take(new Key(2584, 0, -5.33f, 2.89f, 28.2f, 0, 1.53f),
+                new Key(2621, 0, -5.33f, 2.89f, 28.2f, 0, 1.53f)),
             // Pull up through the gallery, then follow the stars. The overlook dissolves in on a locked camera.
             new Take(new Key(2622, 0, 16, 5.46f, 32, 0, 1.17f),
                 new Key(2646, 0, 19, 6.25f, 33, 0, 1.15f),

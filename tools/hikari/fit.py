@@ -150,7 +150,9 @@ freedom = T(
         np.array(
             [
                 (
-                    [0.16, 0.3, 0.13]
+                    [0.02, 0.02, 0.02]
+                    if s == 41  # the film's camera is locked here; Kaho walks up to it
+                    else [0.16, 0.3, 0.13]
                     if s in (0, 1, 27, 30, 37, 38, 39, 40, 42)
                     else (
                         [0.69, 0.63, 0.68]
