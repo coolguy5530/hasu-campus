@@ -107,11 +107,10 @@ def contacts_from_ankles(bounds, active, ankles, floor, rest, yaw, floor_at, fps
                             arc = min(0.115, 0.034 + 0.16 * np.linalg.norm(far - spot)) * np.sin(np.pi / 2 * v[:, 0])
                             height[a1:b0] = np.maximum(height[a1:b0], arc)
                     if 0 < a1 and b0 < r - l:
-                        # Between two stances: eased from one spot to the next (no speed at toe-off or landing),
-                        # lifted off the floor at once.
+                        # Between two stances: the fitted ankle's own path (the film's step), already moved onto the
+                        # stances at its ends above, lifted off the floor at once so it never skims it.
                         a, b = out[a1 - 1].copy(), out[b0].copy()
-                        out[a1:b0] = a + (b - a) * u * u * (3 - 2 * u)
-                        arc = min(0.115, 0.034 + 0.16 * np.linalg.norm(b - a)) * np.sin(np.pi * u[:, 0])
+                        arc = min(0.115, 0.034 + 0.16 * np.linalg.norm(b - a)) * np.sqrt(np.sin(np.pi * u[:, 0]))
                         height[a1:b0] = np.maximum(height[a1:b0], arc)
                 feet[l:r, j, side, :2] = out
                 feet[l:r, j, side, 2] = height
