@@ -20,7 +20,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M3/M4 | Sachi seated in the council room; a member's room starts just inside its front door | Unity walk (2026-12-25) | #58 |
 | M3/M4 | Story costumes' hair and skirts (UTJ SpringBone) | Unity walk (2026-12-25) | #75 |
 | M3/M4 | Seated cloth: a seat under seated skirts | Unity walk, UTJ (2026-12-26); MagicaCloth not yet | #88 |
-| M5 | Lines with their motions and expressions | done in Unity (2026-12-27, PR #PRNUM): talks with you play each line's story motion and expression on her and you (`TalkStaging`, `StoryEmotion`); voice and lip flap are M5b; the browser's needs the new `data/campus/` copied over from a hasu-web-reader session | #3 |
+| M5 | Lines with their motions and expressions | done in Unity (2026-12-27, PR #124): talks with you play each line's story motion and expression on her and you (`TalkStaging`, `StoryEmotion`); voice and lip flap are M5b; the browser's needs the new `data/campus/` copied over from a hasu-web-reader session | #3 |
 | M6 | A living campus: members walking on a day's schedule | Unity walk (2026-12-25, #50): NavMesh walking on a 4-slot, 48-minute school day, pair meetings with the story's exchanges at that place, LOD; the browser's version not yet (it needs the new `data/campus/` copied over from a hasu-web-reader session) | #5 |
 | M7 | Performances on the campus; The Buds' crowd | in progress: The Buds' crowd (#7, Unity `CampusCrowd`: off while roaming, `B`/HUD opt-in, walk-through, off by default on phones; user's decisions 2026-12-25); performances (#6 / #34): The Buds after Snowmelt's show calls its performance hook and plays its penlights and triggers (M17a, in review) | #6, #7 |
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
@@ -787,7 +787,7 @@ The plan, in one PR:
 Follow-ups, each an issue when M5 lands: M5b (voice and lip flap), the members' own chats, blush and tears, and the
 browser's M5 (a hasu-web-reader session).
 
-**Done 2026-12-27** (PR #PRNUM), as planned, with these specifics:
+**Done 2026-12-27** (PR #124), as planned, with these specifics:
 - The cues: 3,447 lines across `data/campus/` cue 598 motions; the manifest gained the 587 it lacked. A cue's `m` / `e`
   are only for characters shown at the line's start (a hidden one's snapshot is where she was last seen); `ev` lists her
   commands during the line as `[t, "m", motion, playType, immediate, normalizedTime]` and `[t, "e", expression, sec]`.
