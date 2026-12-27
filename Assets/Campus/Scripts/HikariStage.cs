@@ -42,14 +42,17 @@ namespace HasuCampus
         {
             if (!drop) return;
             int take = seconds < 0 ? -1 : HikariCamera.ShotAt(seconds);
-            // Shot 7 changes frame by frame; the others once each.
-            int part = take == 7 ? 100 + FloorToInt(seconds * 24) : take;
+            // Shot 7 changes film frame by film frame, shots 8 and 9 once each; the rest are alike.
+            int part = take == 7 ? 100 + HikariCamera.Frame(seconds) : take is 8 or 9 ? take : -1;
             if (part == cued) return;
             cued = part;
             drop.SetActive(take is >= 7 and <= 9);
             drop.transform.localPosition = Vector3.up * Lift(take);
             foreach (var (piece, shots, late) in cast)
-                piece.SetActive(take is < 7 or > 9 || (shots & 1 << (take == 7 && seconds >= late ? 10 : take)) != 0);
+            {
+                bool shown = take is < 7 or > 9 || (shots & 1 << (take == 7 && seconds >= late ? 10 : take)) != 0;
+                if (piece.activeSelf != shown) piece.SetActive(shown);
+            }
         }
 
         public bool InReach(Vector3 at)
@@ -210,10 +213,14 @@ namespace HasuCampus
                     Blossom(crown);
                 }
             var pieces = new List<(GameObject, int, float)>();
+            // Shot 7's two gaps once its lens has widened (the wall at x 40-45% and 55-65% of its
+            // frame at 390), widened by the few degrees a spray's crown spreads into them.
+            static bool Gaps7Late(float angle) => angle >= -19 && angle <= -3 || angle >= 3 && angle <= 20;
             // When a piece of shot 7 switches to the wide lens's layout: the gaps open from their
-            // middles out, the left fills in from the middle out.
+            // middles out, the left fills in from the middle out, and pieces further off take
+            // their turns in between, so no two blocks switch in the same frame.
             float Late(float angle) => HikariCamera.Seconds(380) + (HikariCamera.Seconds(392) - HikariCamera.Seconds(380))
-                * (angle < -24 ? Clamp01((-24 - angle) / 18) : Clamp01(Min(Abs(angle + 11), Abs(angle - 11.5f)) / 12));
+                * (angle < -24 ? Repeat(-24 - angle, 18) / 18 : Repeat(Min(Abs(angle + 11), Abs(angle - 11.5f)), 12) / 12);
             // Blossom over the wall's top edge, as the film's canopy hangs to 2.1-2.3 m: dense
             // bushes rooted just behind the wall's coping, tipped past level over the edge
             // toward the stage, every 2 degrees along the arc. (The game's meshes can't be read
@@ -226,8 +233,7 @@ namespace HasuCampus
                 float height = transform.InverseTransformPoint(top.point).y;
                 if (height < 1.6f) continue;
                 // Late in shot 7 its gaps open through this fringe too.
-                if (Lean(turn * new Vector3(0, height - 0.15f, 7.3f), turn, i, 0.75f) is { } fringe
-                    && (i * 2 >= -19 && i * 2 <= -3 || i * 2 >= 3 && i * 2 <= 20))
+                if (Lean(turn * new Vector3(0, height - 0.15f, 7.3f), turn, i, 0.75f) is { } fringe && Gaps7Late(i * 2))
                     pieces.Add((fringe.gameObject, Shots789 & ~Late7, Late(i * 2)));
             }
             // The straight side wings, which the arc's probe misses, take the same fringe.
@@ -257,10 +263,11 @@ namespace HasuCampus
             for (int i = -44; i <= 44; i++)
             {
                 // Shot 7's two gaps (the wall at x 35-45% and 55-75% of its frame at 378), each
-                // widened by the few degrees a spray's crown spreads into it from either side
-                // (gap 1 more as the lens widens), and its thin left edge (x 0-5%) early on.
+                // widened by the few degrees a spray's crown spreads into it from either side, and
+                // its thin left edge (x 0-5%); once its lens has widened, Gaps7Late and an open
+                // patch at x 15-20%.
                 bool early7 = i >= -17 && i <= -5 || i >= 3 && i <= 23 || i <= -33;
-                bool late7 = i >= -19 && i <= -3 || i >= 3 && i <= 20 || i >= -31 && i <= -27;
+                bool late7 = Gaps7Late(i + 0.5f) || i >= -31 && i <= -27;
                 // Shot 9's right side (x 85-90% of its frame), as shallow as the film's.
                 bool right9 = i >= 20 && i <= 27;
                 var turn = Quaternion.Euler(0, i + 0.5f, 0);
@@ -280,7 +287,7 @@ namespace HasuCampus
                 // Shot 7 opens them at its gaps; shot 9 keeps its deepest ones only for its clump
                 // (below), and its right side shallower, as the film's.
                 int k = ((i % Lowest.Length) + Lowest.Length) % Lowest.Length;
-                var hang = Hang(turn, height, i, Lowest[k]);
+                var hang = Hang(turn, i, Lowest[k]);
                 bool middle = i >= -6 && i <= 4;
                 int shown = Shots789;
                 if (early7) shown &= ~Shot7;
@@ -290,27 +297,26 @@ namespace HasuCampus
                 // Between them: shot 8's fuller upper band, two rows, and shot 9's deep clump in
                 // the middle of its frame (the wall from -6 to 4 degrees).
                 var between = Quaternion.Euler(0, i, 0);
-                pieces.Add((Hang(between, height, i + 3, 1.8f), Shot8, 0));
-                pieces.Add((Hang(Quaternion.Euler(0, i + 0.25f, 0), height, i + 1, 1.65f), Shot8, 0));
-                if (middle) pieces.Add((Hang(between, height, i + 5, 1.3f), Shot9, 0));
-                // Early in shot 7, a fuller block between its gaps and right of gap 2.
-                if (i >= -4 && i <= 2 || i >= 24 && i <= 28)
-                    pieces.Add((Hang(between, height, i + 3, 1.75f), Shot7, Late(i)));
+                // The first also fills shot 7's block between its gaps and right of gap 2, early on.
+                bool block7 = i >= -4 && i <= 2 || i >= 24 && i <= 28;
+                pieces.Add((Hang(between, i + 3, 1.8f), block7 ? Shot8 | Shot7 : Shot8, Late(i)));
+                pieces.Add((Hang(Quaternion.Euler(0, i + 0.25f, 0), i + 1, 1.65f), Shot8, 0));
+                if (middle) pieces.Add((Hang(between, i + 5, 1.3f), Shot9, 0));
                 // Shot 7's deep clump left of the middle (x 25-35% of its frame at 378 and 390).
-                if (i >= -24 && i <= -19) pieces.Add((Hang(between, height, i + 5, 1.22f), Shot7 | Late7, 0));
+                if (i >= -24 && i <= -20) pieces.Add((Hang(between, i + 5, 1.22f), Shot7 | Late7, 0));
             }
             cast = pieces.ToArray();
             drop.SetActive(false);
 
             // A spray hung upside down just in front of the wall's face, so its blossom hangs at
             // the bottom, its lowest point at the given height (before Lift).
-            GameObject Hang(Quaternion turn, float height, int i, float lowest)
+            GameObject Hang(Quaternion turn, int i, float lowest)
             {
                 var hang = Instantiate(i % 2 == 0 ? bushR : bushL, drop.transform, false);
                 hang.name = "Hang";
                 hang.localScale = Vector3.one * 0.95f;
                 hang.localRotation = turn * Quaternion.Euler(180, 0, 0) * Quaternion.Euler(0, i * 29, 0);
-                hang.position = transform.TransformPoint(turn * new Vector3(0, height, 6.3f));
+                hang.position = transform.TransformPoint(turn * new Vector3(0, 2, 6.3f));
                 var box = hang.GetComponent<MeshRenderer>().bounds;
                 // Keep its middle no further out than 6.3 m, clear of the wall.
                 var outward = transform.TransformDirection(turn * Vector3.forward);
@@ -326,9 +332,9 @@ namespace HasuCampus
                 lean.name = "Lean";
                 lean.position = transform.TransformPoint(at);
                 // Tipped past level so it hangs in over the edge, its bounds' lowest corner no
-                // lower than the floor: 1.95 m (1.45 m in shots 7-9, before Lift). The film's edge reads 2.0-2.3 m
-                // in its wide shots, and its wall stands further back than the game's, so its
-                // canopy sits lower in the frame.
+                // lower than the floor: 1.95 m (1.45 m in shots 7-9, before Lift). The film's edge
+                // reads 2.0-2.3 m in its wide shots, and its wall stands further back than the
+                // game's, so its canopy sits lower in the frame.
                 lean.localScale = Vector3.one * scale;
                 var bounds = lean.GetComponent<MeshRenderer>();
                 for (float tip = -108; tip <= -84; tip += 3)

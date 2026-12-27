@@ -49,9 +49,15 @@ public class CampusHikariStageTest : CampusPlayModeTest
         Assert.Greater(HikariStage.Lift(7), 0, "shot 7's canopy rides higher");
         Assert.AreEqual(HikariStage.Lift(7), drop.localPosition.y, 1e-4f);
         int early = Shown();
+        // The walk's own fringe over the wall, which opens at shot 7's gaps once its lens widens.
+        var walkFringe = stage.GetComponentsInChildren<MeshFilter>(true)
+            .Where(filter => filter.name == "Lean" && !filter.transform.IsChildOf(drop)).Select(filter => filter.gameObject).ToArray();
+        Assert.IsTrue(walkFringe.All(piece => piece.activeSelf), "the walk's fringe is whole at 378");
         stage.Cue(HikariCamera.Seconds(395));
         Assert.Less(Shown(), early, "shot 7's gaps widen with its lens");
+        Assert.IsTrue(walkFringe.Any(piece => !piece.activeSelf), "shot 7's gaps open through the walk's fringe");
         stage.Cue(HikariCamera.Seconds(418));
+        Assert.IsTrue(walkFringe.All(piece => piece.activeSelf), "the walk's fringe is whole in shot 8");
         Assert.Less(HikariStage.Lift(8), 0, "shot 8's canopy hangs lower");
         Assert.AreEqual(HikariStage.Lift(8), drop.localPosition.y, 1e-4f);
         Assert.Greater(Shown(), early, "shot 8's fuller band");
@@ -59,8 +65,7 @@ public class CampusHikariStageTest : CampusPlayModeTest
         Assert.AreEqual(HikariStage.Lift(9), drop.localPosition.y, 1e-4f, "shot 9's canopy at its height");
         stage.Cue(-1);
         Assert.IsFalse(drop.gameObject.activeSelf, "the canopy of shots 7-9 goes with the show");
-        Assert.IsTrue(stage.GetComponentsInChildren<MeshFilter>(true).Where(filter => filter.name == "Lean")
-            .All(filter => filter.gameObject.activeSelf), "the walk's own fringe is all back after the show");
+        Assert.IsTrue(walkFringe.All(piece => piece.activeSelf), "the walk's fringe is all back after the show");
     }
 
     [UnityTest, Timeout(1800000)]
