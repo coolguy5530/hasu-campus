@@ -394,7 +394,7 @@ playing the concert's own `audience.json` tracks. 竜胆祭's 14 and Bloom Garde
 `SongStage`; `DmxConsole` gained the hall's 24 laser fans (the game's `noribenLaserLightSc`, driven as hasu-web-reader's
 dmxRender.ts drives them). Bloom Garden Party's `camera.json` fits the camera model: during its songs the switcher shows
 only the song cameras (Timeline) and fixed cameras (the stream's 24 director cameras, a few seconds at each song's start
-and end), so its first view is **On air** (`BroadcastCamera`, a port of broadcastCamera.ts; Target, LookAt and the
+and end), so its first view is **On air** (the user, 2026-12-27, on #122; `BroadcastCamera`, a port of broadcastCamera.ts; Target, LookAt and the
 others aren't ported and hold the last pose, and none is on air during a song). The other six play on the venue's
 materials with "No song lighting in the data"; the partial stand-ins the browser borrows for 3月度, ALC 第2部 and 撫子祭
 are left out (D4, the user's decision of 2026-12-25), as are the Overture screens it times from the broadcast (蓮華祭,
