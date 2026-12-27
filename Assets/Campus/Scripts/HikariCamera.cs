@@ -210,8 +210,8 @@ namespace HasuCampus
                 new Key(1094, 11, -18.00f, 3.6f, 30, 0, 1.761f),
                 new Key(1106, -44, -14.00f, 3.5f, 30, 0, 1.671f),
                 new Key(1117, -72, -9.00f, 3.9f, 31, 0, 1.538f),
-                new Key(1134, -88, -4.50f, 4.6f, 33, 0, 1.460f),
-                new Key(1149, -96, -2.50f, 5.35f, 35, 0, 1.493f)),
+                new Key(1134, -88, -7.00f, 4.6f, 33, 0, 1.560f),
+                new Key(1149, -96, -5.00f, 5.35f, 35, 0, 1.626f)),
             // Reverse the orbit. Use the far light shafts to separate the camera from the crossing dancers.
             new Take(new Key(1150, -37, -9.50f, 7.3f, 36, 0, 1.3f),
                 new Key(1173, -12, -9.50f, 7.3f, 36, 0, 1.3f),
