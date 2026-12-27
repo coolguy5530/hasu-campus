@@ -46,6 +46,10 @@ namespace HasuCampus
             /// <summary>The floor's height under a point of the stage's space, and how far above it the set's camera keeps.</summary>
             public Func<Vector3, float> FloorUnder;
             public float Clearance = 0.12f;
+            /// <summary>How near the lens the set's camera starts drawing (m; 0 keeps its own). The film puts the lens
+            /// among the flowers, where it shows a blurred bloom and ours would fill the picture with flat colour; the
+            /// members' camera keeps the set camera's own near plane.</summary>
+            public float SetNear;
         }
 
         public bool Ready { get; private set; }
@@ -60,6 +64,7 @@ namespace HasuCampus
         // The performers' own camera, drawn over the set's (CameraStack): the set keeps the film-matched keys, and the
         // track's corrections move only this one.
         Camera castCamera, setCamera;
+        float setNear;
         public Camera CastCamera => castCamera;
         // FloorUnder raycasts every platform; the floors don't move, so heights are kept per centimetre (a stair's edge
         // stays within one).
@@ -188,6 +193,7 @@ namespace HasuCampus
             if (!castCamera)
             {
                 setCamera = camera;
+                setNear = camera.nearClipPlane;
                 castCamera = CameraStack.AddOverlay(camera, song.Name + " cast camera", Layer);
                 SceneManager.MoveGameObjectToScene(castCamera.gameObject, scene);
             }
@@ -206,7 +212,8 @@ namespace HasuCampus
                 ? camera.transform.rotation * new Vector3(CameraValue(3), CameraValue(4), CameraValue(5)) : Vector3.zero;
             castCamera.transform.SetPositionAndRotation(camera.transform.position + cheat, camera.transform.rotation);
             castCamera.fieldOfView = camera.fieldOfView;
-            castCamera.nearClipPlane = camera.nearClipPlane;
+            castCamera.nearClipPlane = setNear;
+            camera.nearClipPlane = Max(setNear, song.SetNear);
             castCamera.farClipPlane = camera.farClipPlane;
             for (int i = 0; i < cast.Length; i++)
                 cast[i].Draw(samples, n * stride + i * Channels, next * stride + i * Channels, u, seconds, Floor);
@@ -221,6 +228,7 @@ namespace HasuCampus
                 characterLight.cullingMask = lightMask;
                 characterLight.gameObject.layer = lightLayer;
             }
+            if (setCamera) setCamera.nearClipPlane = setNear;
             if (castCamera) CameraStack.Remove(setCamera, castCamera, Layer);
             castCamera = null;
             foreach (var dancer in cast) dancer?.Dispose();
