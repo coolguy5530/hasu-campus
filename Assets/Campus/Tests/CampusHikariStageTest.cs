@@ -44,6 +44,8 @@ public class CampusHikariStageTest : CampusPlayModeTest
         // Each shot shows its own share of the sprays: shot 7 opens gaps, wider once its lens
         // widens; shot 8 a fuller band.
         int Shown() => drop.GetComponentsInChildren<MeshFilter>().Count(filter => filter.name == "Hang");
+        var clouds = Object.FindObjectsOfType<ParticleSystemRenderer>(true).Where(r => r.transform.parent && r.transform.parent.name == "FX_Cloud").ToArray();
+        var cloudsOn = clouds.Select(cloud => cloud.enabled).ToArray();
         stage.Cue(HikariCamera.Seconds(378));
         Assert.IsTrue(drop.gameObject.activeSelf, "the canopy of shots 7-9 is up in shot 7");
         Assert.Greater(HikariStage.Lift(7), 0, "shot 7's canopy rides higher");
@@ -63,8 +65,14 @@ public class CampusHikariStageTest : CampusPlayModeTest
         Assert.Greater(Shown(), early, "shot 8's fuller band");
         stage.Cue(HikariCamera.Seconds(456));
         Assert.AreEqual(HikariStage.Lift(9), drop.localPosition.y, 1e-4f, "shot 9's canopy at its height");
+        // The show's own look while it plays: whiter blossom, no drifting clouds; the walk's after.
+        var spray = drop.GetComponentsInChildren<MeshRenderer>(true).First(r => r.name == "Hang");
+        StringAssert.EndsWith("(show)", spray.sharedMaterial.name, "the show's blossom");
+        Assert.IsTrue(clouds.All(cloud => !cloud.enabled), "no clouds over the show");
         stage.Cue(-1);
         Assert.IsFalse(drop.gameObject.activeSelf, "the canopy of shots 7-9 goes with the show");
+        StringAssert.DoesNotEndWith("(show)", spray.sharedMaterial.name, "the walk's blossom after the show");
+        CollectionAssert.AreEqual(cloudsOn, clouds.Select(cloud => cloud.enabled).ToArray(), "the walk's clouds back after the show");
         Assert.IsTrue(walkFringe.All(piece => piece.activeSelf), "the walk's fringe is all back after the show");
     }
 
