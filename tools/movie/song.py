@@ -57,10 +57,9 @@ HANASAKEBA = Song(
           2668, 2712, 2722, 2735, 2865, 2911, 2978, 3030, 3070, 3187, 3333, 3411, 3451, 3464, 3584, 3625, 3669,
           3736, 3809, 3878, 3888, 3943, 4014, 4066, 4115, 4230, 4257, 4284, 4366, 4414, 4433, 4453, 4476, 4511,
           4587, 4813],
-    # The 104th term's nine by unit (Cerise Bouquet, DOLLCHESTRA, Mira-Cra Park!), then Edel Note. The ids are the
-    # game's own faces (Local/charaicon): R, the pink-haired girl, is 1043, and H, the blonde, is 1033.
+    # The 104th term's nine by unit (Cerise Bouquet, DOLLCHESTRA, Mira-Cra Park!), then Edel Note.
     cast="KZGSTCRMHIE",
-    ids=[1031, 1021, 1041, 1032, 1022, 1042, 1043, 1023, 1033, 1051, 1052],
+    ids=[1031, 1021, 1041, 1032, 1022, 1042, 1033, 1023, 1043, 1051, 1052],
     names={"K": "Kaho", "Z": "Kozue", "G": "Ginko", "S": "Sayaka", "T": "Tsuzuri", "C": "Kosuzu", "R": "Rurino",
            "M": "Megumi", "H": "Hime", "I": "Izumi", "E": "Ceras"},
 )

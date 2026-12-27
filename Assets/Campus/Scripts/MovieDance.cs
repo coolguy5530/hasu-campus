@@ -82,7 +82,10 @@ namespace HasuCampus
                 string header = bytes.Length >= 4 ? System.Text.Encoding.ASCII.GetString(bytes, 0, 4) : "";
                 int camera = header == "HSD3" ? Hsd3Camera : Hsd2Camera;
                 long frames = (long)song.Frames * (Channels * song.Outfits.Length + camera) * 4;
-                if (bytes.Length != size || size != 4 + frames || (header != "HSD2" && header != "HSD3"))
+                // (an HSD3 track from before 2026-12-27 ends in each member's five film limb lengths, now ignored)
+                long tail = header == "HSD3" ? song.Outfits.Length * 5 * 4 : 0;
+                if (bytes.Length != size || (size != 4 + frames && size != 4 + frames + tail) ||
+                    (header != "HSD2" && header != "HSD3"))
                     throw new IOException("Bad track header or length");
                 int count = (int)(frames / 4);
                 var data = new float[count];
@@ -175,7 +178,12 @@ namespace HasuCampus
         {
             if (!Ready || disposed) return;
             root.gameObject.SetActive(seconds < End);
-            if (seconds >= End) return;
+            if (seconds >= End)
+            {
+                // The set's camera draws near the lens again once the dance is over.
+                if (setCamera) setCamera.nearClipPlane = setNear;
+                return;
+            }
             int n = FrameAt(seconds);
             int next = Min(n + 1, song.Frames - 1);
             float u = next == n || song.IsCut(next) ? 0 : InverseLerp(song.Seconds(n), song.Seconds(next), seconds);

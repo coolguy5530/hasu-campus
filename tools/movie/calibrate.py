@@ -23,7 +23,7 @@ torch.set_num_threads(5)
 
 # The series 3033 outfits in the cast's order (HanaSakebaPerformance.Outfits).
 OUTFITS = {"hanasakeba": ["3033103110", "3033102111", "3033104104", "3033103211", "3033102210", "3033104203",
-                          "3033104303", "3033102310", "3033103310", "3033105103", "3033105204"]}
+                          "3033103310", "3033102310", "3033104303", "3033105103", "3033105204"]}
 
 
 def learn(x, path, inputs, outputs):

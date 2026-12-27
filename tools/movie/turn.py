@@ -5,8 +5,9 @@
 corrections.json: {"take": {"turn": degrees right (+) or left (-), "tilt": degrees up (+) or down (-), "zoom": tighter
 (>1) or wider (<1), "rise": metres up (+) or down (-), "to": {the same, at the take's last key}}, ...}; any may be left
 out. Each key turns about its own eye, so the take keeps its motion; with "to" the change runs from the first key's to
-the last's by time, which adds a pan, tilt, push-in or crane the take was missing. Rerun camera.py, place.py (and rekey.py) and fit.py after:
-the members are placed through the turned camera.
+the last's by time, which adds a pan, tilt, push-in or crane the take was missing. The changes are relative to the
+keys as they are, so a corrections file is applied once: running it again turns the takes again. Rerun camera.py,
+place.py (and rekey.py) and fit.py after: the members are placed through the turned camera.
 """
 
 import json
@@ -43,6 +44,9 @@ def main():
     fixes = {int(k): v for k, v in json.load(open(sys.argv[1])).items()}
     text = CAMERA.read_text(encoding="utf-8")
     takes = list(re.finditer(r"new Take\((.*?\))\),\n", text, re.S))
+    unknown = sorted(set(fixes) - set(range(len(takes))))
+    if unknown:
+        raise SystemExit(f"no such takes in {CAMERA.name} ({len(takes)} found): {unknown}")
     out, last = [], 0
     for i, m in enumerate(takes):
         if i not in fixes:
