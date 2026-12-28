@@ -83,9 +83,18 @@ namespace HasuCampus
                 if (invisible == null) Debug.LogWarning("[campus] no HasuCampus/Invisible shader in the build");
             }
             if (missing.Count == 0 || invisible == null) return;
-            foreach (var m in bundle.LoadAllAssets<Material>())
-                if (m != null && m.shader != null && missing.Contains(m.shader.name))
-                    m.shader = invisible;
+            foreach (var m in bundle.LoadAllAssets<Material>()) Swap(m);
+            // The costumes' materials aren't listed in their bundles: they come only as the prefab's dependencies, so the
+            // pass above never sees the eyes' highlight (#137). The prefab's renderers name them;
+            // its callers load the prefab next anyway, and the shared material changed changes every instance.
+            foreach (var go in bundle.LoadAllAssets<GameObject>())
+                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                    foreach (var m in r.sharedMaterials) Swap(m);
+        }
+
+        static void Swap(Material m)
+        {
+            if (m != null && m.shader != null && missing.Contains(m.shader.name)) m.shader = invisible;
         }
     }
 }

@@ -114,6 +114,9 @@ namespace HasuCampus
                 foreach (var f in g.files)
                     if (Loaded.TryGetValue(f, out var each) && each != null && Fixed.Add(each)) WebShaders.Fix(each);
                 if (b != null && b.isStreamedSceneAssetBundle) yield return PreloadFor(g);
+                // the place's own collision mesh, fetched on its first visit (CampusColliders reads it next)
+                var place = g.name.StartsWith("3d_stage_") ? g.name.Substring("3d_stage_".Length) : g.name;
+                yield return WebFiles.Ensure($"project/Local/collision_{place}.bin");
             }
             done(b);
         }
@@ -126,7 +129,16 @@ namespace HasuCampus
         {
             for (int attempt = 0; attempt < 2 && !Loaded.ContainsKey(url); attempt++)
             {
-                if (!Fetching.TryGetValue(url, out var op)) Fetching[url] = op = UnityWebRequestAssetBundle.GetAssetBundle(url).SendWebRequest();
+                if (!Fetching.TryGetValue(url, out var op))
+                {
+                    // (kept in the browser by Unity's bundle cache, keyed by the file's name, itself a hash of the game's
+                    // content: a later visit loads it from there, whatever the signature on the URL)
+                    var name = url.Split('?')[0];
+                    name = name.Substring(name.LastIndexOf('/') + 1);
+                    var request = UnityWebRequestAssetBundle.GetAssetBundle(url, new CachedAssetBundle(name, Hash128.Compute(name)), 0);
+                    request.timeout = 300; // (none by default: a stalled fetch would hold the place's load for good)
+                    Fetching[url] = op = request.SendWebRequest();
+                }
                 while (!op.isDone) yield return null;
                 // (only the caller that finds its own request still listed takes it: another waiting on the same one
                 // never touches it, and on a failure goes round to the taker's retry or a try of its own)

@@ -1,50 +1,42 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
+using System.Linq;
 using UnityEngine;
-using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
 
 namespace HasuCampus
 {
     /// <summary>
-    /// The web player's first scene (M12w, README "The web build"): it copies the small files of the packaged layout
-    /// (tools/package_web.py's StreamingAssets/files.json: the manifest, Local/, data/campus, the site's pieces) from its
-    /// StreamingAssets URL into the player's in-memory file system at HasuPaths.WebRoot, so the walk reads them as files as
-    /// the Mac app does, then opens the walk (the build's second scene). The bundles stay behind their URLs (BundleStore).
-    /// Outside the web player it opens the walk at once.
+    /// The web player's first scene (M12w, README "The web build"): it copies the small files the walk reads before its
+    /// first place (WebFiles: all of files.json but the lazy ones) into the player's in-memory file system, so the walk reads
+    /// them as files as the Mac app does, then opens the walk (the build's second scene). The bundles stay behind their URLs
+    /// (BundleStore). It logs "[campus] loading N% of M MB" every 5% for the page around it (hasu-web-reader's
+    /// campus-full), and doesn't open the walk with a file missing. Outside the web player it opens the walk at once.
     /// </summary>
     public class WebBoot : MonoBehaviour
     {
-        [Serializable] class Entry { public string path; public long size; }
-        [Serializable] class Listing { public Entry[] files; }
-
-        /// <summary>Downloads at once: enough to keep the connection busy, few enough not to queue the browser.</summary>
-        const int Parallel = 8;
-
         string status = "Loading the campus…";
         long done, total;
+        /// <summary>The last percentage logged for the page.</summary>
+        int logged = -1;
 
         IEnumerator Start()
         {
             if (!HasuPaths.Web) { SceneManager.LoadScene(1); yield break; }
-            Listing listing;
-            using (var req = UnityWebRequest.Get(HasuPaths.Url("files.json")))
-            {
-                yield return req.SendWebRequest();
-                if (req.result != UnityWebRequest.Result.Success) { status = $"Couldn't load the campus ({req.error})."; yield break; }
-                listing = JsonUtility.FromJson<Listing>(req.downloadHandler.text);
-            }
-            foreach (var e in listing.files) total += e.size;
-            // every file once, then once more for those that failed; the walk doesn't open with any still missing
-            var failed = new List<Entry>();
-            yield return Fetch(listing.files, failed);
+            string error = null;
+            yield return WebFiles.LoadListing(e => error = e);
+            if (error != null) { status = $"Couldn't load the campus ({error}). Reload the page to try again."; yield break; }
+            var boot = WebFiles.All.Where(e => !e.lazy).ToArray();
+            total = boot.Sum(e => e.size);
+            // every file once, then once more for those that failed
+            var failed = new List<WebFiles.Entry>();
+            yield return WebFiles.Fetch(boot, failed, Progress);
             if (failed.Count > 0)
             {
                 var again = failed.ToArray();
                 failed.Clear();
-                yield return Fetch(again, failed);
+                yield return WebFiles.Fetch(again, failed, Progress);
             }
             if (failed.Count > 0)
             {
@@ -52,38 +44,17 @@ namespace HasuCampus
                 Debug.LogError($"[campus] web files: {failed.Count} failed, the first {failed[0].path}");
                 yield break;
             }
-            Debug.Log($"[campus] web files: {listing.files.Length}, {total / 1e6:F0} MB");
+            Debug.Log($"[campus] web files: {boot.Length} of {WebFiles.All.Count()} ({total / 1e6:F0} MB; the rest when their places are entered)");
             WebShaders.ConfigurePipeline();
             SceneManager.LoadScene(1);
         }
 
-        /// <summary>The files into the in-memory file system, a few at once; those that fail go to `failed`.</summary>
-        IEnumerator Fetch(Entry[] files, List<Entry> failed)
+        void Progress(long bytes)
         {
-            var queue = new Queue<Entry>(files);
-            var running = new List<(Entry e, UnityWebRequestAsyncOperation op)>();
-            while (queue.Count > 0 || running.Count > 0)
-            {
-                while (running.Count < Parallel && queue.Count > 0)
-                {
-                    var e = queue.Dequeue();
-                    running.Add((e, UnityWebRequest.Get(HasuPaths.Url(e.path)).SendWebRequest()));
-                }
-                yield return null;
-                for (int i = running.Count - 1; i >= 0; i--)
-                {
-                    var (e, op) = running[i];
-                    if (!op.isDone) continue;
-                    running.RemoveAt(i);
-                    using var req = op.webRequest;
-                    if (req.result != UnityWebRequest.Result.Success) { failed.Add(e); Debug.LogWarning($"[campus] {e.path}: {req.error}"); continue; }
-                    var to = Path.Combine(HasuPaths.WebRoot, e.path);
-                    Directory.CreateDirectory(Path.GetDirectoryName(to));
-                    File.WriteAllBytes(to, req.downloadHandler.data);
-                    done += e.size;
-                }
-                status = $"Loading the campus… {done * 100 / Math.Max(total, 1)}%";
-            }
+            done += bytes;
+            int percent = (int)(done * 100 / Math.Max(total, 1));
+            status = $"Loading the campus… {percent}%";
+            if (percent / 5 != logged / 5) { logged = percent; Debug.Log($"[campus] loading {percent}% of {total / 1e6:F0} MB"); }
         }
 
         void OnGUI()

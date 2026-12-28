@@ -18,6 +18,7 @@ Usage: uv run --with UnityPy==1.25.4 --with lz4 python -I tools/package_web.py [
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -32,6 +33,9 @@ ROOT = mac.ROOT
 PATCHED = ROOT / "out" / "web-bundles"
 ANDROID, WEBGL = 13, 20  # UnityEngine BuildTarget
 GLES3 = 9  # ShaderCompilerPlatform
+# the collision meshes the walk reads before its first place: the campus's (stage 38) and the school and dorm halls'
+# (CampusHallway checks for those at the start)
+BOOT_COLLISION = {"collision_38.bin", "campus_collision.bin", "collision_school.bin", "collision_dorm.bin"}
 
 
 def remark(src: str, dst: str) -> str:
@@ -136,12 +140,21 @@ def main() -> None:
         shutil.rmtree(sa)
         sys.exit("package_web: private files got in (removed StreamingAssets): " + ", ".join(map(str, leaked[:5])))
     small = [f for f in sorted(sa.rglob("*")) if f.is_file() and f.relative_to(sa).parts[0] != "bundles"]
-    listing = {"files": [{"path": f.relative_to(sa).as_posix(), "size": f.stat().st_size} for f in small]}
+    # Each with a hash of its content, so the player keeps a copy in the browser and fetches it again only when it
+    # changes (WebBoot), and the places' own collision meshes marked lazy: fetched when the place is first entered
+    # (WebFiles, BundleStore), not before the walk starts. The campus's and the two halls' are needed at the start.
+    def lazy(rel: str) -> bool:
+        name = rel.rsplit("/", 1)[-1]
+        return rel.startswith("project/Local/collision_") and name not in BOOT_COLLISION
+    listing = {"files": [{"path": f.relative_to(sa).as_posix(), "size": f.stat().st_size,
+                          "hash": hashlib.sha1(f.read_bytes()).hexdigest()[:16],
+                          "lazy": lazy(f.relative_to(sa).as_posix())} for f in small]}
     (sa / "files.json").write_text(json.dumps(listing))
     for k, v in sizes.items():
         print(f"  {k}: {v / 1e6:.0f} MB")
-    print(f"package_web: {len(files)} bundles and {len(small)} files ({sum(f.stat().st_size for f in small) / 1e6:.0f} MB "
-          f"fetched at start), {sum(sizes.values()) / 1e9:.2f} GB in {sa}")
+    boot = [e for e in listing["files"] if not e["lazy"]]
+    print(f"package_web: {len(files)} bundles and {len(small)} files ({len(boot)}, {sum(e['size'] for e in boot) / 1e6:.0f} MB "
+          f"before gzip, fetched at start), {sum(sizes.values()) / 1e9:.2f} GB in {sa}")
 
 
 if __name__ == "__main__":
