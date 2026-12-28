@@ -16,7 +16,8 @@ namespace HasuCampus
     ///   - in the dorm corridor: the lounge (ppadv171 / 180, by season), the bath (ppadv111) and the boxes (M10b, BoxParty);
     ///   - in the club room: the lesson room (07), the studio (24), the story's club room (ppadv101) and lesson room (ppadv131),
     ///     and tea (M10a, TeaParty);
-    ///   - in each of those places, a white disc back where it came from (PlaceDef.parent).
+    ///   - in each of those places, a white disc back where it came from (PlaceDef.parent); at the off-campus Fes×LIVE
+    ///     venues (M17e) one back to the campus, behind where she arrives (PlaceDef.exitAt).
     /// </summary>
     public static class CampusDoors
     {
@@ -29,6 +30,8 @@ namespace HasuCampus
             public DoorKind kind;
             /// <summary>Where: a fixed point in the place's space, or from where she starts (relative), or a set's own door leaf.</summary>
             public Vector3 at;
+            /// <summary>Right there on the floor, not the nearest open floor (an off-campus venue's way back: PlaceDef.exitAt).</summary>
+            public bool exact;
             public bool relative;
             public string leaf;
         }
@@ -107,9 +110,13 @@ namespace HasuCampus
             },
         };
 
-        /// <summary>Where a place's way out stands: by the With×MEETS rooms' own door, else 1.8 m behind where she starts.</summary>
+        /// <summary>
+        /// Where a place's way out stands: its own spot (an off-campus venue's, behind where she arrives), by the With×MEETS
+        /// rooms' own door, else 1.8 m behind where she starts.
+        /// </summary>
         static Vector3 ExitAt(CampusPlaces.PlaceDef def, Vector3 spawn) =>
-            def.kind == CampusPlaces.PlaceKind.StageScene && def.forCamera ? new Vector3(1.4f, 0, 0.5f)
+            def.exitAt is Vector3 at ? at
+            : def.kind == CampusPlaces.PlaceKind.StageScene && def.forCamera ? new Vector3(1.4f, 0, 0.5f)
             : def.kind == CampusPlaces.PlaceKind.StageScene ? new Vector3(0, 0, -3f)
             : spawn - Quaternion.Euler(0, def.spawnYaw, 0) * Vector3.forward * 1.8f;
 
@@ -140,7 +147,7 @@ namespace HasuCampus
             var specs = new List<Spec>();
             if (Table.TryGetValue(logicalPlace, out var table)) specs.AddRange(table);
             if (def.parent != null && def.kind != CampusPlaces.PlaceKind.StoryRoom)
-                specs.Add(new Spec { to = def.parent, kind = DoorKind.Exit, at = ExitAt(def, spawn) });
+                specs.Add(new Spec { to = def.parent, kind = DoorKind.Exit, at = ExitAt(def, spawn), exact = def.exitAt.HasValue });
             foreach (var spec in specs)
             {
                 if (!CampusPlaces.CanVisit(spec.to)) continue;
@@ -158,7 +165,15 @@ namespace HasuCampus
                             at = new Vector3(foot.x - Mathf.Sign(foot.x) * 1.0f, 0, foot.z); // (a step out from the door into the corridor)
                         }
                     }
-                    pos = openSpot(at);
+                    if (!spec.exact) pos = openSpot(at);
+                    else if (Physics.Raycast(at + Vector3.up, Vector3.down, out var floor, 3f, ~0, QueryTriggerInteraction.Ignore) && floor.normal.y > 0.7f)
+                        pos = floor.point;
+                    else
+                    {
+                        // (its spot isn't on the floor: the collision has changed since it was picked)
+                        Debug.LogWarning($"[campus] {logicalPlace}'s way out at {at:F2} isn't on its floor: moved to the nearest open floor");
+                        pos = openSpot(at);
+                    }
                     if (logicalPlace == CampusBootstrap.Campus) CampusResolved[spec.to] = pos;
                     Debug.Log($"[campus] door {logicalPlace} → {spec.to} at {pos:F2}");
                 }

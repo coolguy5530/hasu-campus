@@ -11,7 +11,8 @@ using UnityEngine;
 /// hasu-web-reader's live viewer code samples from the same chunks (out/live-reference/&lt;live&gt;.json, written by
 /// `node --experimental-transform-types tools/live_reference.mjs`, which runs its src/live parsers and stores under node;
 /// git-ignored like everything made from the recordings). Inconclusive without the reference or the local live store.
-/// The Buds after Snowmelt (M17a) and the 1st music hall's four (M17d, each from its own reference).
+/// The Buds after Snowmelt (M17a), the 1st music hall's four (M17d) and the off-campus venues' seven (M17e), each from its
+/// own reference.
 ///   node tools/run_unity.mjs -runTests -testPlatform EditMode -testFilter LiveChunksTest \
 ///     -testResults "$PWD/out/live-chunks.xml" -logFile "$PWD/out/live-chunks.log"
 /// </summary>
@@ -39,6 +40,13 @@ public class LiveChunksTest
     [TestCase("fes-20231030-2")]
     [TestCase("fes-20231228")]
     [TestCase("fes-20240229")]
+    [TestCase("fes-20231129")]
+    [TestCase("fes-20240131")]
+    [TestCase("fes-20240429")]
+    [TestCase("fes-20240731")]
+    [TestCase("fes-20250126")]
+    [TestCase("fes-20250126-2")]
+    [TestCase("fes-20250829")]
     public void ChunksAndSamplesMatchTheBrowser(string live)
     {
         var reference = Reference(live);
@@ -208,6 +216,33 @@ public class LiveChunksTest
         var hero = second.Songs.First();
         Assert.AreEqual("Nonfiction Hero Show", hero.titleEn);
         CollectionAssert.AreEquivalent(new[] { 1022, 1023, 1031, 1032, 1033 }, second.OnStageDuring(hero.start, hero.end).Select(m => m.cid));
+    }
+
+    /// <summary>
+    /// The off-campus venues' seven (M17e): each on the stage its index.json names (the 2023 ones and 104期OPENING with
+    /// location 0, matched by hasu-web-reader by eye and by their timelines' ids), their songs, no gaps, the 2023 ones
+    /// keeping their twist; the exhibition sings four of its five songs on one timeline, each cut named by its start.
+    /// </summary>
+    [Test]
+    public void VenueConcertRecordings()
+    {
+        var expect = new (string id, string stage, int songs, bool twist)[]
+        {
+            ("fes-20231129", "3d_stage_21", 6, false), ("fes-20240131", "3d_stage_23", 6, false),
+            ("fes-20240429", "3d_stage_04", 6, true), ("fes-20240731", "3d_stage_02", 8, true),
+            ("fes-20250126", "3d_stage_30", 2, true), ("fes-20250126-2", "3d_stage_30", 5, true), ("fes-20250829", "3d_stage_36", 6, true),
+        };
+        foreach (var (id, stage, songs, twist) in expect)
+        {
+            if (!File.Exists(Path.Combine(LiveRecording.StoreDirectory(id), "index.json"))) Assert.Inconclusive($"No {id} in the local live store");
+            var rec = LiveRecording.Load(id);
+            Assert.AreEqual(stage, rec.Stage, id);
+            Assert.AreEqual(songs, rec.Songs.Count(), $"{id}: songs");
+            Assert.AreEqual(0, rec.Gaps.Count, $"{id}: gaps");
+            Assert.AreEqual(twist, rec.TwistDistribution, $"{id}: twist distribution");
+        }
+        var exhibition = LiveRecording.Load("fes-20250126-2");
+        Assert.AreEqual(4, exhibition.Songs.Count(s => s.timeline == "3d_timeline_0031019302"), "the exhibition's four songs on one timeline");
     }
 
     [Test]

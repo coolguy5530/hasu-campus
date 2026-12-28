@@ -26,6 +26,10 @@ The Hasunosora Archive's campus walk: its plans, its data and the Unity version 
 - **One heavy thing at a time on the Mac:** run Unity only through `node tools/run_unity.mjs` (the shared heavy lock).
 
 Here:
+- **The film dances live on the `film-dance` branch, not main** (the user, 2026-12-28: they look wrong). That's the
+  dancers reconstructed from the movies (M16 Hikari, M18 Hana Sakeba), their tools (`tools/hikari/`, `tools/movie/`'s
+  fitting, `tools/motion_prior/`) and players (`HikariDance`, `MovieDance`). Base dance work and its PRs on
+  `film-dance`; main's shows play with the stage empty.
 - `README.md`: setting up, what's in it, checking it (play-mode tests with pictures in `out/`).
 - The work is tracked here: `docs/campus-roadmap.md` (update a milestone's row in the same change that moves it) and
   this repo's issues and milestone "Campus walk". Follow-ups go here as issues. A bug in the site's own code (the

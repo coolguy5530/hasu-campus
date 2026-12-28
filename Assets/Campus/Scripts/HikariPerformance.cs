@@ -7,10 +7,10 @@ namespace HasuCampus
 {
     /// <summary>
     /// Hikari no Naka de Hana Saite at the amphitheater (M16): the first show of the PerformanceSession. Its camera cuts
-    /// (HikariCamera), its composed visuals (HikariField and what it builds), its music file and the optional local dance
-    /// (HikariDance: the eight on the deck, loaded as it starts, the clock waiting for them) are its own; the walk's
-    /// locking and giving back, the clock, failure, the drag and Leave are the session's. The members below report the
-    /// session while this show is the one playing (CampusPerformanceTest drives Hikari through them).
+    /// (HikariCamera), its composed visuals (HikariField and what it builds) and its music file are its own; the dance
+    /// reconstructed from the film lives on the film-dance branch, not main (the user, 2026-12-28). The walk's locking
+    /// and giving back, the clock, failure, the drag and Leave are the session's. The members below report the session
+    /// while this show is the one playing (CampusPerformanceTest drives Hikari through them).
     /// </summary>
     public sealed class HikariPerformance : MonoBehaviour, IPerformanceShow
     {
@@ -22,9 +22,7 @@ namespace HasuCampus
         // The set it plays on, whose shots 7-9 canopy follows the show's clock.
         internal HikariStage Stage;
         internal PerformanceSession Session;
-        public string DancePath { get; set; }
-        public bool Preparing => dance != null && !dance.Ready;
-        public int PerformerCount => dance?.Count ?? 0;
+        public bool Preparing => false;
         public string CreditDirectory { get; set; }
         public Func<Camera, IPerformanceTrack> OpenTrack = cam => new PerformanceAudio(cam, PerformanceAudio.HikariPath);
         public bool Active => Session != null && ReferenceEquals(Session.Show, this);
@@ -33,13 +31,10 @@ namespace HasuCampus
         public string Error => Session != null && ReferenceEquals(Session.FailedShow, this) ? Session.Error : null;
 
         HikariField field;
-        HikariDance dance;
-        Coroutine loading;
 
         void Awake()
         {
             CreditDirectory = HasuPaths.PerformanceMedia("hikari-credits");
-            DancePath = HasuPaths.PerformanceMedia("hikari-dance.bin");
         }
 
         public void MoveView(float yawDegrees, float pitchDegrees, float distance)
@@ -57,8 +52,8 @@ namespace HasuCampus
         string IPerformanceShow.Title => Name;
         string IPerformanceShow.Subtitle => null;
         IReadOnlyList<PerformanceSong> IPerformanceShow.Songs => Song;
-        // (none hidden: the living campus is only frozen, as with a menu open. The dancers' walking copies stay as they
-        // were with #71, the campus shots included; hiding them, M17's recommendation D8, waits for the user's word)
+        // (none hidden: the living campus is only frozen, as with a menu open; hiding the members, M17's recommendation
+        // D8, waits for the user's word)
         IReadOnlyCollection<int> IPerformanceShow.HiddenMembers(PerformanceSong song) => Nobody;
         bool IPerformanceShow.Crowd => false;
         ViewLimits IPerformanceShow.Limits => new ViewLimits(42, -10, 24, -2, 6);
@@ -74,8 +69,6 @@ namespace HasuCampus
         {
             field = new HikariField(camera, transform);
             field.Build(Flowers, CreditDirectory);
-            dance = HikariDance.Open(transform, DancePath);
-            if (dance != null) loading = StartCoroutine(dance.Load());
             if (Stage) Stage.ShowLook(true);
         }
 
@@ -83,13 +76,11 @@ namespace HasuCampus
         {
             var shot = HikariCamera.Sample(seconds, field.HasCredits);
             shot.Apply(camera, transform, view.Yaw, view.Pitch, view.Distance);
-            dance?.Draw(seconds, camera);
             field.Draw(seconds);
             if (Stage) Stage.Cue(seconds);
         }
 
-        // The dancers first (their loading stopped, their costumes and microphones going with their own scene, the
-        // character light given back its layer and mask), then the field, in #71's order.
+        // The set's canopy and look, then the field, in #71's order.
         void IPerformanceShow.End()
         {
             // The set's show-only canopy and look first, so nothing thrown below leaves them on the walk.
@@ -98,10 +89,6 @@ namespace HasuCampus
                 Stage.Cue(-1);
                 Stage.ShowLook(false);
             }
-            if (loading != null) StopCoroutine(loading);
-            loading = null;
-            dance?.Dispose();
-            dance = null;
             field?.Dispose();
             field = null;
         }

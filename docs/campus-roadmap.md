@@ -28,14 +28,90 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M11 | The rhythm game on a stage, the live behind the notes (flagship) | idea **(ask)**; charts to decode first | #13 |
 | M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | idea | #15 |
 | M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23); a local Mac app: **done**, #115 (2026-12-27: `tools/build_mac.mjs`, the bundles re-marked for macOS, the private pieces left out; hosting it later, #114) | #14 |
-| M12w | The Unity walk in a browser, as a WebGL build (instead of rebuilding its features in the site's three.js campus) | spike (2026-12-27, branch `m12-webgl-spike`): the game's Android bundles, re-marked WebGL, load and a costume spawns; stage 38's scene never opens (#119) | #119 |
+| M12w | The Unity walk in a browser, as a WebGL build (instead of rebuilding its features in the site's three.js campus) | spike (2026-12-27, branch `m12-webgl-spike`): the game's Android bundles, re-marked WebGL, load; stage 38 opens with its assets preloaded (#119) and, its meshes' streamed vertex data inlined, draws as the editor's; the members' toon shaders still draw wrong (#123) | #119, #123 |
 | M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23) | #19 |
 | M15 | Hikari no Naka de Hana Saite at the outdoor amphitheater | Unity walk (2026-12-24) | #28 |
-| M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), movie camera, 3D gallery and eight-member dance with planted feet and fitted framing (2026-12-25), named shot by shot in all 40 dancer shots (2026-12-25), audited frame by frame, close-ups sized from the eyes and overlaid on the film to under 0.5% of member-frames off, the set rearranged to the film's, with the lower canopy of shots 7-9 on the show's clock and arranged shot by shot (2026-12-26), the film's clear sky, dark hills, wall, step and blossom colour during the show (2026-12-27) | #35, #53 |
-| M17 | Start recorded Fes×LIVE performances at their own walkable stages | M17.0 done (2026-12-25, #72): the shared performance framework, Hikari its first show; M17a done (2026-12-25, #76): The Buds after Snowmelt's six songs on stage 38 from the recording; M17d done (2026-12-27, #85): the 1st music hall's four concerts; M17b done (2026-12-27, #98): The Buds' songs' own timelines from the game's bundles (lighting, moving lights, follow spots, song cameras, projection); scoped (2026-12-25): seven steps, Otome Anthology first, off-campus venues reachable | #34, #63–#69 |
-| M18 | Hana Sakeba Yume Kakeru on the field stage: the movie's opening MV in 3D, like M16 | PR 1 merged (2026-12-26, #91): the show on the field stage, the film's 110 takes, the curtain's cues, the school yard's day. PR 2 merged (2026-12-26, #101): the eleven's dance fitted from the film (`tools/movie/`, `MovieDance`). PR 3 merged (2026-12-26, #104): the stage re-keyed to where the film shows the members, feet that don't slide, film limb lengths. PR 4 merged (2026-12-26, #106): names that stay on their girl, steadier feet and faces; overlay 1.27% of the width as drawn, toward 0.5%. Hikari onto the shared pieces is #103 | #86 |
+| M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), movie camera, 3D gallery and eight-member dance with planted feet and fitted framing (2026-12-25), named shot by shot in all 40 dancer shots (2026-12-25), audited frame by frame, close-ups sized from the eyes and overlaid on the film to under 0.5% of member-frames off, the set rearranged to the film's, with the lower canopy of shots 7-9 on the show's clock and arranged shot by shot (2026-12-26), the film's clear sky, dark hills, wall, step and blossom colour during the show (2026-12-27). **The dancers are on the `film-dance` branch, not main (the user, 2026-12-28): main's show plays with the stage empty.** | #35, #53 |
+| M17 | Start recorded Fes×LIVE performances at their own walkable stages | M17.0 done (2026-12-25, #72): the shared performance framework, Hikari its first show; M17a done (2026-12-25, #76): The Buds after Snowmelt's six songs on stage 38 from the recording; M17d done (2026-12-27, #85): the 1st music hall's four concerts; M17b done (2026-12-27, #98): The Buds' songs' own timelines from the game's bundles (lighting, moving lights, follow spots, song cameras, projection); M17c done (2026-12-27, #122): the 2nd music hall's eight concerts, 竜胆祭 and Bloom Garden Party with their own lighting; M17e done (2026-12-27, #134): the seven concerts at the six off-campus venues, through Places' "Fes×LIVE venues" card; scoped (2026-12-25): seven steps, Otome Anthology first, off-campus venues reachable | #34, #63–#69 |
+| M18 | Hana Sakeba Yume Kakeru on the field stage: the movie's opening MV in 3D, like M16 | PR 1 merged (2026-12-26, #91): the show on the field stage, the film's 110 takes, the curtain's cues, the school yard's day. PR 2 merged (2026-12-26, #101): the eleven's dance fitted from the film (`tools/movie/`, `MovieDance`). PR 3 merged (2026-12-26, #104): the stage re-keyed to where the film shows the members, feet that don't slide, film limb lengths. PR 4 merged (2026-12-26, #106): names that stay on their girl, steadier feet and faces; overlay 1.27% of the width as drawn, toward 0.5%. PR 5 merged (2026-12-27, #125): every take checked against the film, its camera corrected, Rurino and Hime the right way round, the members at their own proportions. Hikari onto the shared pieces is #103. **The dancers are on the `film-dance` branch, not main (the user, 2026-12-28): main's show plays with the stage empty.** | #86 |
+| M19 | A human-motion prior learned from the members' own concert motion, for the film dances | PR 1 merged (2026-12-27, #121): `tools/motion_prior/`, the concerts' songs on the film's clock (33 member-hours), their ranges, speeds and couplings, and a score of how human a film track moves. Hana Sakeba's arms sit at the resting pose in 69% of shown frames and its torso is out of the concerts' range in 11%; Hikari's legs reach a quarter of the concerts' fast speeds. PR 2 merged (2026-12-28, #131): the learned prior and the unison cue in M18's fit (`fit.py --prior`). Unity's overlay goes from 1.61% to 1.53% held back, arms at rest from 69% to 39%, and the spine out of range from 11% to 0.3% **Moved to the `film-dance` branch with the dancers (the user, 2026-12-28): it isn't on main.** | #120 |
+
+## M19 — A motion prior from the concerts (#120)
+
+**On the `film-dance` branch, not main (the user, 2026-12-28: the film dances look wrong).** With the M16 and M18
+dancers, its tools and the fit's hookup moved there; main's shows play with the stage empty. Dance work is based on
+`film-dance`.
+
+Follow-up to M16 and M18 (the user, 2026-12-27): the film dances don't move like people. The fit is scored on the
+overlay, and its only human checks are hand-set: muscle boxes, fixed smoothing, a resting sway for hidden limbs. The
+Fes×LIVE recordings are live motion capture of the members dancing, in the same Unity muscle space the fit writes. M19
+learns from them, read in place from hasu-web-reader's store. Everything derived stays in `Local/` and `out/`.
+
+The user's decisions (2026-12-27): Hana Sakeba first, the concert songs only (not the talk shows or story clips), its
+own worktree, and the fit's hookup after the hanasakeba branch merges.
+
+PR 1 merged (2026-12-27, #121; `tools/motion_prior/`, README there):
+- `export.py`: the songs' spans while each member is on stage, cleaned as the viewer cleans them, on the film's clock.
+  A song ends 15 s after its last sung line (karaoke.json), so the bows are left out. That's 590 spans and 2.84 M frames
+  (33 member-hours). The held-out songs (by songId) hold 11.5% of the frames.
+- `stats.py`: ranges, speeds, accelerations, couplings, left against right. Findings:
+  - The left arm is the slower and more bent one, probably the microphone hand, so an arm prior should learn from the
+    free arm.
+  - The game's chest is exactly twice the spine and its upper chest stays at 0. MovieDance's rule is chest = spine and
+    upper chest = half the spine.
+  - Its shoulder and foot rules miss by more than the muscles' own spread. A linear fit on the 22 does better
+    (0.27–0.40 against 0.37–0.67).
+  - The 30 Hz recordings show 13% more 99th-percentile acceleration than the 15 Hz ones, so the scores' thresholds
+    are scaled up by the 99.9th-percentile ratio.
+  - The 2023 recordings' arm twist sits differently, so the twist channels' ranges leave them out.
+- `score.py` / `chart.py`: a film track against the held-out songs (0.1–0.3% out of range, too fast or too sudden).
+  - The film's spine is compared as the game spreads a bend over chest and spine.
+  - **Hana Sakeba:**
+    - arms at the resting pose in 69% of shown frames, at a median speed of 0.00×;
+    - the spine out of range in 11% of frames and too sudden in 9%, at 3.9× the speed;
+    - the head at 3.0× and sideways hip speed at 4.9×.
+  - **Hikari:** arms at 1.2× (its beat prior); the spine out of range in 5% of frames at 4× the speed; the legs' fast
+    speeds a quarter of the concerts'.
+
+PR 2 merged (2026-12-28, #131; `fit.py --prior`, `hookup.py`, `model.py`, `train.py`, `unison.py`, `fitcheck.py`):
+- a masked temporal VAE on 2 s windows of the 22 muscles and the root's rates, trained on the training songs;
+- a `--prior` term in `tools/movie/fit.py`;
+- muscle limits and smoothing scales from `stats.json`;
+- hidden limbs from the model's infill instead of the resting sway;
+- hidden arms also from the unison cue (`unison.py`, the user, 2026-12-27): the shown members' arms, the same or
+  mirrored per take, weighted by how far they agree. In the concerts, where the shown members agree, it misses by 0.56
+  of the song's average;
+- tuned on the fit's held-out frames; before and after video.
+
+- Measured for Hana Sakeba (2026-12-27), on the track merged in #125:
+  - **The fit, on its held-back frames:**
+    - all joints 10.47 → 9.74 px;
+    - elbows and wrists 12.53 → 11.42 px;
+    - its fitted frames unchanged at 6.44 px.
+  - **Unity's bones against the film:**
+    - 1.20% → 1.18% of the width on every named frame;
+    - 1.61% → 1.53% on the held-back frames;
+    - 1.01% → 0.96% against the smoothed film;
+    - all joints 12.38 → 11.74 px, eyes 9.49 → 8.21 px.
+  - **Feet:** planted feet slide in 0.7% of foot-frames, against 0.6% before.
+  - **Against the concerts:**
+    - arms at the resting pose 69% → 39%, the arms' typical speed 0.00× → 1.4×;
+    - spine out of range 11% → 0.3% and too sudden 9% → 1.7%;
+    - spine and head speed 3.9× / 3.0× → 1.6× / 1.8×.
+  - **Weights:** natural 10, 25, 60 and unison 1 and 4 were tried. Past 25 the motion gets more like the concerts' but
+    the fit loses the film's joints; a stronger unison pull bought nothing.
+- **Unison is partial.** It guesses about a tenth of the arm-frames, the ones where the shown members agree; the prior
+  moves the rest.
+- **Not yet done (#132):**
+  - MovieDance's chest rule (chest = spine, half on the upper chest) against the game's (chest twice the spine), which
+    needs the fit's calibration redone;
+  - the beat as a cue for hidden arms;
+  - Hikari, through #103 or `tools/hikari/fit.py`.
 
 ## M18 — Hana Sakeba Yume Kakeru on the field stage (#86)
+
+**The dancers, their tools and their tests below are on the `film-dance` branch, not main (the user, 2026-12-28);
+main's show plays with the stage empty.**
 
 Follow-up to M14 and M16: the second of the movie's MVs. ハナ咲けばユメ駆ける plays in the supplied movie from
 10:50.82 to 14:15.51 (chapter 4). The clip M14's stage was modelled on (w1gp3F1zKS8) is the film from 1.31 s before it,
@@ -115,7 +191,31 @@ Where M18's overlay stopped (the user, 2026-12-26: accept about 1.2% for this pa
 - Members the detector misses in big close-ups and turned away have no landmarks; they keep a carried mark.
 - The members' overlay camera draws over set pieces in front of them, only where the film still cheats (one take).
 
-## M12w — The Unity walk on WebGL (spike, #119)
+PR 5, take by take against the film (the user, 2026-12-27: "did you actually try to match frame by frame"):
+- The whole film rendered in Unity, frame for frame (`FilmFrames`, the cache warmed from Terminal.app). Each round,
+  subagents compared all 110 takes' film and Unity frames side by side and graded them from 0 to 5.
+- Rurino and Hime the right way round: the naming had called the pink-haired girl R, but the game's icons have
+  Rurino (1033) blonde and Hime (1043) pink, so each was drawn as the other (measured from the hair at every R and H
+  anchor). Also 127 more names from that review: a member is named in 75% of frames.
+- Each take's camera turned, tilted, zoomed and raised as the reviewers measured it (`tools/movie/turn.py`, blended
+  from a take's first key to its last where the film pans or pushes in), then the members re-placed and refitted.
+  Mean grade 1.86, then 2.19 and 2.07 over two rounds; takes graded 0–1 went from 34 to 24–27.
+- The stage-right takes 85, 86, 88, 96 and 97 stand on the deck in front of the wing niches, not on the staircase.
+- The set's camera starts drawing 0.6 m out, so a lens among the flowers shows the members, not flat colour.
+- The members keep their avatars' own proportions (the user, 2026-12-27: the film limb lengths of PR 3, which also
+  moved the head, looked wrong). Their skeletons were within 3% of the film's spans without them.
+- In Unity, Unity's bones as drawn: 1.21% of the width over every named frame (1.02% against the steadied joints;
+  1.11% with the limb lengths on the same cameras), on many more named frames than PR 4's 1.27%; planted feet slide
+  in 0.6% of foot-frames.
+- The set's 0.6 m near plane also drops flowers the film keeps in front of the lens (take 14's roses); a per-take
+  value would keep them.
+- Left: close-ups aimed at nobody (takes 6, 18, 33, 44, 48, 67, 75, 93); the camera inside the deck's garlands and
+  flower banks in some takes; members missing or extra in the wide takes; three takes that need re-staging, not a
+  turn (71 and 109 look out from behind the members, 95 from the stage's other side); the members' camera still
+  draws over the floral panel where they stand behind it (take 65); the take comments in `HanaSakebaCamera.cs` that
+  name Rurino or Hime were written with the old naming and may have them swapped.
+
+## M12w — The Unity walk on WebGL (spike, #119, #123)
 
 The user asked (2026-12-27) to put the current campus in a browser, and to scope a Unity WebGL build instead of
 porting the Unity features to hasu-web-reader's three.js campus (still the M1 walk, ~1,500 lines against ~16,500).
@@ -135,7 +235,8 @@ The spike's code is on branch `m12-webgl-spike`, not merged:
 | Mapping the walk's assets to Android | All 582 groups. A bundle's file names (CAB-…, BuildPlayer-… for scenes) are the same on both platforms, so the iOS closures carry over. The Android files are found from their headers alone in about 1.5 min. |
 | Android bundles in a WebGL player | Refused as they are ("File's Build target is: 13"). Re-marked to WebGL (20) with UnityPy, as `package_mac.py` re-marks iOS for macOS, all 312 of stage 38's and Kaho's load in 5.3 s with no failures. |
 | A costume | Spawns in 1.6 s, at 65 MB and 16.7 ms a frame. No shader reports unsupported. The ASTC 6×6 textures are taken on Apple silicon. It draws grey with magenta eyes, with no shader errors, likely because stage 38's lighting isn't there; unverified. |
-| Stage 38's scene | Never opens (#119): async stops at 90 % (activation), sync hangs the page. It opens in the editor and in the Mac app (#115), so the cause is WebGL itself or the Android copy of the scene. |
+| Stage 38's scene | Every game scene stalled in the player while its objects integrated (`TimeSliceAwakeFromLoadQueue`, found with `tools/webgl_probe_stack.mjs`), with Android or iOS bundles alike (#119). Loading the dependency bundles' assets first (`LoadAllAssets`) opens it in 6.1 s: 309 materials, none unsupported, no errors, 157 MB, 16.7 ms a frame. |
+| How it looks | The stage, as the editor's once each mesh's vertex data is copied from its bundle's `.resS` into the mesh (`webgl_probe.py --inline-meshes`); the streamed meshes drew as spikes and a magenta wash. A few lens-flare discs remain (the game's own render feature draws that pass). The members are wrong (#123): the game's `MELPOT/Toon/UberToonShader` and `Character/ToonShader_*` draw her all in shade colour, with solid face layers and magenta eyes, while her meshes are right under URP Unlit. [Editor above, WebGL below, URP Unlit right](https://storage.googleapis.com/hasu-archive-docs/docs/media/campus-m12w-webgl-inline.jpg). |
 | The player | 12.8 MB with Brotli (9.6 MB wasm), built in about 3 min. Unity's toolchain needed Santa approvals for this Mac (Lockdown), below. |
 
 **Building it on this Mac.** Santa is in Lockdown mode, and the WebGL module's Emscripten tools are unsigned. Of its 132
@@ -145,7 +246,10 @@ calls, and for the editor's il2cpp, got it through. The editor with the module i
 `run_unity.mjs`.
 
 **Before a full port**, each of these is its own question:
-- #119, the scene. Until it opens, nothing past the costume can be judged: lighting, toon shading, the walk.
+- #123, the look. Until stage 38 and a member draw as in the editor, nothing else can be judged: the walk, the
+  places, the shows.
+- The walk's loading. `BundleStore` would load a place's dependency assets at once before its scene (#119's
+  workaround), which costs memory up front.
 - Textures. Apple-silicon Chrome takes ASTC. Most Windows and Linux desktops don't, and Unity then decompresses to
   RGBA32 at four to eight times the memory.
 - Loading. `BundleStore` and `HasuPaths` read files; a player reads URLs. That includes `data/campus`, the collision
@@ -160,8 +264,57 @@ calls, and for the editor's il2cpp, got it through. The editor with the module i
   uncommitted.
 - The private pieces (the mirror's lake, Hikari's media) load only from a local URL when present, as the user chose.
 
-If #119 can't be solved, the fallback is the three.js port (inventoried on 2026-12-27, before the spike): a
+If #123 can't be solved, the fallback is the three.js port (inventoried on 2026-12-27, before the spike): a
 recast-navigation navmesh, the site's `characters/performance.ts` for the shows, and `room.ts` for rooms and sets.
+
+### Three.js port or WebGL build: the comparison (2026-12-27)
+
+The user asked for this so they could pick the cheaper way onto the site. Sizes are in PRs: S about 1, M 2–3, L 4–6,
+XL more.
+
+**Recommendation: WebGL**, if one or two sessions on #123 make stage 38 and a member look like the editor. The work
+left for WebGL is a fixed list with one unknown. A three.js port rewrites the Unity version (about 23,000 lines of C#
+in 81 files on main) and then has to keep up with it: main took about 80 commits between 2026-12-22 and 2026-12-27.
+If #123 can't be fixed, port a smaller set to three.js: the walk, rooms, menu, the living campus and The Buds. Hikari
+and the minigames would stay Unity-only.
+
+| Feature | Port to three.js (hasu-web-reader) | WebGL build |
+| --- | --- | --- |
+| Walk, camera, collision | Mostly there (M1); the seamless gait loops: S | Works |
+| Faces, blink, helper bones | In the site already | Works |
+| Character menu, pair talks | The menu UI: S | Works |
+| Rooms, wardrobe | `room.ts` loads rooms and sets; the wardrobe UI and costume swap: M | Works |
+| Doors, hallways, council room | About 1,000 lines of interiors built in code: M–L | Works |
+| Places and seasons | M | Works (one place in memory at a time) |
+| Living campus (schedule, NavMesh) | A navmesh library, about 1,000 lines of schedule logic: L | The NavMesh bakes single-threaded, or ships prebaked: S–M |
+| The crowd | The live viewer's audience code: M | Works |
+| Performances, The Buds, song lighting (M17b), the 1st hall (M17d) | `performance.ts`/`liveSetting.ts` help, but the shows now play the game's own timelines: L | Works once #123 is fixed (the same shaders) |
+| Hikari (M15/M16) | About 2,500 lines of film-fitted camera, field, screens and miniature sets: XL | Works; its private media stays local-only |
+| Minigames | The rules port as is; props, motions, HUD: L | Works; the lake stays local-only |
+| HUD and menus | Rewritten in React: M | Works |
+| Every new Unity feature | Ported again | Comes with the build |
+
+Total for the three.js port: about 20–30 PRs to catch up, then every new feature again.
+
+**What WebGL needs whatever the features**, about 6–10 PRs plus #123:
+
+| Item | Size | Notes |
+| --- | --- | --- |
+| #123, the look | Unknown, S to L | The stage is done. The members' toon shaders remain: not the SRP batcher, HDR, skinning, shadows, textures or meshes. Next is a frame capture of one toon draw. |
+| Loading over the web | M | 105 file-system calls in 31 files. Cheapest fix: fetch the small files at start into the player's in-memory file system, so the code stays synchronous. Bundles load by URL with #119's preload. |
+| Bundle pipeline, hosting | M, plus the user's decision | The Android manifest, the target re-marked, an upload. 2.37 GB in all but fetched per place: the campus start about 111 MB, a room about 11 MB, a hall about 51 MB, a costume about 6 MB. The site has never served raw game bundles (it serves converted GLBs). That needs a bucket prefix, the signer's `ALLOWED_PREFIXES` and a hasu-web-reader session. |
+| Devices | M, or accept the limit | The textures are ASTC: fine on Apple-silicon Macs and phones, but Windows and Linux desktops unpack them at 4–8× the memory. Phones are doubtful: stage 38 and one costume take 157 MB already. |
+| Audio | S | Safari doesn't play Ogg. |
+| Speed | M | No threads: the cloth and the NavMesh run on the main thread, without Burst. |
+| Builds | Done | Santa approvals are in place; a build takes about 3 minutes from a session. |
+
+**Where three.js still wins:**
+- Phones and shared links: the site's campus already runs on phones, in a low-memory mode.
+- The first load: the site's stage 38 GLB is 22 MB, against 12.8 MB of player plus about 111 MB of bundles.
+- No raw game bundles in public, and it uses the site's asset and beta process as they are.
+
+A hybrid fits both: the site's three.js M1 campus stays the phone and shared-link version, and the WebGL build becomes
+"the full campus" on desktop, linked from it.
 
 ## M17 — Walk to a Fes×LIVE and start it there (#34)
 
@@ -223,9 +376,9 @@ own audience figures left standing still with no crowd tracks (D10); M17d below.
 | M17.0 | Shared performance framework, Hikari unchanged; venue registry, show/song picker, replay: **done**, #72 | #61 | M | #63 |
 | M17a | The Buds on stage 38: performers, faces, props, audio, cameras, crowd; venue materials: **done**, #76 (all six songs) | M17.0 | L | #64 |
 | M17b | Original lighting and timelines, after a one-session spike: **done**, #98 (The Buds' 13 timelines from the game's bundles) | M17a | L–XL | #65 |
-| M17c | 2nd music hall, eight concerts (37 and 39 with original lighting) | M17b | L | #66 |
+| M17c | 2nd music hall, eight concerts (37 and 39 with original lighting): **done**, #122 | M17b | L | #66 |
 | M17d | 1st music hall, four MRS concerts, the 2023 twist fix, gaps shown: **done**, #85 | M17a | M | #67 |
-| M17e | The off-campus venues, through a Places entry loading the game's own stage scenes | M17a | M | #68 |
+| M17e | The off-campus venues, through a Places entry loading the game's own stage scenes: **done**, #134 | M17a | M | #68 |
 | M17f | With×MEETS streams in their rooms (#6): **on hold** (the user, 2026-12-25) | M17a | M–L | #69 |
 
 M17.0 (PR #72): `PerformanceSession` (the walk locked and given back, the clock, failure, the drag, Leave and Esc,
@@ -264,11 +417,62 @@ from the show's. No song falls in a recording's gap; over 10月度 第1部's gap
 performers hold their last frame under "No recording here". 2月度's re-packed muscles were already re-packed by the
 exporter (centred on 0, like the others).
 
+M17c (PR #122): `HallConcerts` is now a hall (`First`, `Second`), and the 2nd music hall registers its eight in each of its
+versions (26, 33, 35, 37, 39), each concert on the stage its index names: 3月度, ALC 第1部 and 第2部 and 蓮華祭 on 26,
+105期OPENING！ on 33, 撫子祭 on 35, 竜胆祭 on 37, Bloom Garden Party on 39. The D7 reload works per hall, so stage 26's four
+(March and October, which the season picker resolves to 39 and 37) start from any version. Start performance is on the
+crowd's front block (`3d_stage_NN_audience.json`'s area 0, as at The Buds' stage). `CampusCrowd` takes the stage, and
+each 2nd-hall version builds its crowd (the scene's seven rigs, 1,819 seats in four areas), shown while a song plays and
+playing the concert's own `audience.json` tracks. 竜胆祭's 14 and Bloom Garden Party's 21 timelines play through M17b's
+`SongStage`; `DmxConsole` gained the hall's 24 laser fans (the game's `noribenLaserLightSc`, driven as hasu-web-reader's
+dmxRender.ts drives them). Bloom Garden Party's `camera.json` fits the camera model: during its songs the switcher shows
+only the song cameras (Timeline) and fixed cameras (the stream's 24 director cameras, a few seconds at each song's start
+and end), so its first view is **On air** (the user, 2026-12-27, on #122; `BroadcastCamera`, a port of broadcastCamera.ts; Target, LookAt and the
+others aren't ported and hold the last pose, and none is on air during a song). The other six play on the venue's
+materials, the crowd in its own colours, with "No song lighting or crowd tracks in the data" (none has crowd tracks of
+its own); the partial stand-ins the browser borrows for 3月度, ALC 第2部 and 撫子祭
+are left out (D4, the user's decision of 2026-12-25), as are the Overture screens it times from the broadcast (蓮華祭,
+撫子祭: D5). The recordings' freezes the browser notes fall outside the songs (竜胆祭's Kosuzu 1413–2036 s, ALC 第2部's
+parked pose at 2073 s), so the picker (songs only) never plays them. 竜胆祭 sings Dream Believers twice on one timeline, so
+`make_live_audio.py` names each cut by its start too. Inside the halls the campus's members aren't loaded, so no walking
+copies need hiding; she stays in the crowd as herself.
+
+M17e (#134): the seven concerts held off campus, each at the game's own stage scene for its venue, reached from a
+"Fes×LIVE venues" card in Places (P) after the music halls that lists the six (the user's decision of 2026-12-27, on
+#68; no spot on the campus leads there): 11月度 at Kanazawa Castle Park (21), 1月度 at the prefectural library (23),
+104期OPENING！ on Mt. Utatsu (04), TWINKLE STAR FESTIVAL!! at Kanazawa Station's east plaza (02), the play-off and its
+exhibition in the dome (30), A Day in Summer Light on Tokumitsu beach (36), each a `HallConcerts` of one place
+(`HallConcerts.Venues`). She arrives behind the audience facing the stage, out of Start performance's reach, walks the
+venue's floor (`tools/make_collision.py` on our export of its stage, with the venues' pale-light glow left out and the
+beach's sand, named like a crowd, kept) and starts from the floor where the scene's own audience figures stand (21, 23,
+04, 02, as in the 1st hall) or from a block of the crowd (the beach's area 0, the dome's centre block, area 2); a white
+"Back to the campus" disc behind her and Places' Campus card take her back to where she left the campus. None of the
+seven has song lighting in the data (the beach's timelines aren't in the dump): the venue keeps its materials and the
+chip says so, at the dome with its LED screens, which the browser rebuilds from the broadcast for its beta, left out
+(D5). The dome's and the beach's crowds show while a song plays, in their own colours (no crowd tracks; the browser's
+derived penlights left out) with the operator's reactions; the other four's own figures stand as the scene has them
+(D10). The dome's post-show dressing, which the browser shows only in the exhibition's AFTER talk, is hidden (and out of
+its collision). The exhibition sings four songs on one timeline, so their cuts are named by their starts. One song a
+concert matches the browser's LiveStage at five fixed times within 0.05 cm (hips, head, elbows, wrists) and 0.00° (arm
+and leg bones); 1月度's costumes keep half of each limb's roll, and Unity's own twist distribution would have put its
+limbs up to 28.8° off (11月度's: 0.0°, no roll at its times); each song's audio sits 0.00 ms from the show's. Left out,
+as Unity loads them as missing scripts: stage 02's time-driven objects (its fountain clocks and Shinkansen,
+`Inspix.TimedAsset`, which the browser animates from `3d_stage_02_timed.json`) stand still (#133).
+
+For a hasu-web-reader session (M17c): Bloom Garden Party's `dmx.json` calls stage 39's 24 lasers "other" (their shader is
+`Noriben/noribenLaserLightSc`, as on 37, which `export_live_dmx.py` now calls "laser"): exported before the lasers were,
+so the browser's engine leaves them out, and two avatar tracks of one name (mctodark_2603's MatcapColor) come in a
+different order from Unity's `GetOutputTracks` (the export walks a group's tracks where the group is); where both write
+one property, the later wins.
+
 For a hasu-web-reader session: The Buds', 撫子祭's and Summer Light's `camera.json` (the On-air switcher) were
 never exported, and fes-20231228 / fes-20240131 say `camera: true` (fes-20240131 also `props: 1`) with no file in
 the local store.
 
 ## M16 — Hikari no Naka de Hana Saite, music and lights (#35, #53)
+
+**The dancers, their tools and their tests below are on the `film-dance` branch, not main (the user, 2026-12-28);
+main's show plays with the stage empty.**
 
 At M15, press E on the deck, steps or first audience terrace. Drag and scroll to move the camera
 during a shot. It eases back onto the song’s camera path. Leave or Esc returns to the walk.

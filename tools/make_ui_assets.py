@@ -43,13 +43,14 @@ SOUNDS = ["se_adv_pour_tea_0001", "se_adv_teacup_put_0001",
           # the rafting's (RaftParty): the boat, the splash going in, the branch snapping
           "se_adv_boat_0001", "se_adv_waterfall_0001", "se_adv_woodcrush_0001"]
 FONTS = ["KleeOne-SemiBold-message", "KleeOne-SemiBold-novel"]
-# the campus, the members' rooms, the halls' versions and the With×MEETS club rooms, and the story sets, as
+# the campus, the members' rooms, the halls' versions and the With×MEETS club rooms, the off-campus Fes×LIVE venues, and
+# the story sets, as
 # make_manifest.py lists them (CampusRooms.cs, CampusPlaces.cs); a story set's thumbnail is 3d/room_thumbs/<id without ppadv>.webp
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
-from make_manifest import EXTRA_STAGES, ROOMS, STORY_SETS  # noqa: E402
+from make_manifest import EXTRA_STAGES, ROOMS, STORY_SETS, VENUE_STAGES  # noqa: E402
 
-PLACES = ["38", *ROOMS, *EXTRA_STAGES]
+PLACES = ["38", *ROOMS, *EXTRA_STAGES, *VENUE_STAGES]
 
 
 def thumbs(src_dir: Path, names: list[str] | None, out_dir: Path):
