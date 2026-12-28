@@ -183,12 +183,15 @@ public class CampusCouncilTest : CampusPlayModeTest
         Assert.AreEqual("Enter the school", boot.Prompt);
         Shot(cam, "unity_council_return", 1280, 720);
         boot.ShowPlaces();
-        // the season, the campus, the M4 places whose data is here (the lake's need Local/lake.bin), the rooms, the two halls and the council room
-        Assert.AreEqual(2 + CampusPlaces.Menu.Count(e => CampusPlaces.CanVisit(e.logicalId)) + (CampusPlaces.HasVenuesCard ? 1 : 0) + CampusRooms.All.Length + 3, boot.Menu.Count);
-        boot.Menu.Select(boot.Menu.Count - 1);
+        // every place, the two halls and the council room among them; the council room on the school hall's map
+        EveryPlaceOnTheMap(boot);
+        Assert.AreEqual(3, boot.StoryRooms.Count, "the two halls and the council room");
+        Assert.IsTrue(boot.Menu.Atlas.Pick(CampusRooms.School.card), "the school hall on the campus's map");
+        Assert.AreEqual(CampusHallway.School, boot.Menu.Atlas.SheetId, "the school hall's map");
+        boot.Menu.Atlas.Select(CampusRooms.Council.card);
         if (CampusPictures.HudShots)
             for (int i = 0; i < 48; i++) yield return null;
-        boot.Menu.Pick(boot.Menu.Count - 1);
+        Assert.IsTrue(boot.Menu.Atlas.Pick(CampusRooms.Council.card), "the council room on the school hall's map");
         yield return Ready(boot, CouncilRoom.Id);
         Assert.Greater(Directory.GetFiles(clip.End(), "*.jpg").Length, 300);
         Assert.IsFalse(boot.Menu.Open);

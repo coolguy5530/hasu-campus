@@ -438,7 +438,7 @@ namespace HasuCampus
 
         /// <summary>
         /// Back to her live face (a talk's end): the story's face goes to its first emotion (NORMAL_TUUJO, which it starts
-        /// at: SetData) over its transition, then her live face draws again.
+        /// at: SetData) over its transition, then (her mouth's flap over too) her live face draws again.
         /// </summary>
         public void EndStoryFace()
         {
@@ -610,7 +610,7 @@ namespace HasuCampus
             if (storyFace != null)
             {
                 storyFace.Update(Time.deltaTime);
-                if (storyFaceEnding && !storyFace.Transitioning && !storyFace.Blinking)
+                if (storyFaceEnding && !storyFace.Transitioning && !storyFace.Blinking && !storyFace.LipSyncing)
                 {
                     storyFace = null;
                     storyFaceEnding = false;

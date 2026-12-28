@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The campus walk's UI pictures for Unity, from the local store: Local/ (git-ignored: game data).
 
-- The story's little face icons (charamini_icon_face_sd_<cid>_01, the minimap's pins and the character menu) are WebP
+- The story's little face icons (charamini_icon_face_sd_<cid>_01: the minimap's pins, the character menu, Places' dorm map) are WebP
   in the store, which Unity can't decode (Texture2D.LoadImage reads PNG and JPEG only): each becomes a PNG in
   Local/charaicon/.
 - The costume thumbnails (live/costume-thumb/<id>.webp, 300x400, scripts/render_costume_thumbs.mjs: the character
@@ -32,7 +32,8 @@ HERE = Path(__file__).resolve().parent
 LOCAL = HERE.parent / "Local"
 STORE = Path(os.environ.get("HASU_ASSET_STORE", Path(os.environ.get("HASU_WEB_READER", Path.home() / "github" / "hasu-web-reader")) / "public" / "assets"))
 # The Buds' eight (public/data/campus/npcs.json)
-CIDS = [1031, 1032, 1033, 1041, 1042, 1043, 1051, 1052, 1021]  # (and Kozue, a guest at the club room's tea)
+# (and the 102nd's three: Kozue a guest at the club room's tea, all three by their rooms on Places' dorm map)
+CIDS = [1031, 1032, 1033, 1041, 1042, 1043, 1051, 1052, 1021, 1022, 1023]
 # the tea's (TeaParty): the night sky behind its club room, its pour and cup sounds
 BACKGROUNDS = ["story_bg_image_515"]
 SOUNDS = ["se_adv_pour_tea_0001", "se_adv_teacup_put_0001",

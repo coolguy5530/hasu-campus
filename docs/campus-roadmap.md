@@ -14,25 +14,26 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M1 | v1: the campus at night, walking and running, the members you meet, their story lines, minimap | in beta (2026-12-22, `agents/campus-walk`) | PR hasu-web-reader#418 |
 | M2 | Play as anyone: a character menu; talks become real exchanges between you and her | in progress (pair talks done 2026-12-22; Unity character menu done 2026-12-23; the browser's menu left) | #9 |
 | M3 | Rooms and wardrobe: each member's room to walk into; her wardrobe opens the costume changer | done in Unity (2026-12-23): rooms, the way in and out, a wardrobe in all 11; the browser's rooms not started | #10 |
-| M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | Unity walk (2026-12-25, `m4-places-seasons`): doors from #54's halls, the campus and the club room; the halls and story sets by season / date; the browser's not started | #4 |
+| M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | Unity walk (2026-12-25, `m4-places-seasons`): doors from #54's halls, the campus and the club room; the halls and story sets by season / date; Places (P) as a map of the campus with the halls' floor plans (2026-12-28, #143); the browser's not started | #4 |
 | M4 | Student council room (生徒会室) at warm dusk | Unity walk (2026-12-24) | #33 |
 | M3/M4 | Walk through the school entrances and along the corridors to all twelve rooms | Unity walk (2026-12-24) | #52 |
 | M3/M4 | Sachi seated in the council room; a member's room starts just inside its front door | Unity walk (2026-12-25) | #58 |
 | M3/M4 | Story costumes' hair and skirts (UTJ SpringBone) | Unity walk (2026-12-25) | #75 |
 | M3/M4 | Seated cloth: a seat under seated skirts | Unity walk, UTJ (2026-12-26); MagicaCloth not yet | #88 |
 | M5 | Lines with their motions and expressions | done in Unity (2026-12-27, PR #124): talks with you play each line's story motion and expression on her and you (`TalkStaging`, `StoryEmotion`); voice and lip flap are M5b; the browser's needs the new `data/campus/` copied over from a hasu-web-reader session | #3 |
+| M5b | Lines' voices and the story's A/B lip flap | done in Unity (2026-12-28, PR #130): each talk line plays its story voice, and the speaker's mouth flaps while it's audible (`CampusVoice`, `StoryEmotion`'s PlayABLip); the voices are Ogg copies in `Local/voice/` (`tools/make_talk_voices.py`) | #126 |
 | M6 | A living campus: members walking on a day's schedule | Unity walk (2026-12-25, #50): NavMesh walking on a 4-slot, 48-minute school day, pair meetings with the story's exchanges at that place, LOD; the browser's version not yet (it needs the new `data/campus/` copied over from a hasu-web-reader session) | #5 |
 | M7 | Performances on the campus; The Buds' crowd | in progress: The Buds' crowd (#7, Unity `CampusCrowd`: off while roaming, `B`/HUD opt-in, walk-through, off by default on phones; user's decisions 2026-12-25); performances (#6 / #34): The Buds after Snowmelt's show calls its performance hook and plays its penlights and triggers (M17a, in review) | #6, #7 |
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
 | M10 | Minigames from the story: brewing tea, fishing, carrying boxes, rafting, where the story has them | done in Unity (2026-12-25): tea (#61), boxes (#74), fishing (#80), rafting (#40), on one minigame interface (#36); rules borrowed, rows approved; their HUDs redone in UI Toolkit in the game's rhythm-game look, with the text guide's words and key caps first across the campus (#70) | #12 (#36–#40) |
 | M11 | The rhythm game on a stage, the live behind the notes (flagship) | idea **(ask)**; charts to decode first | #13 |
-| M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | idea | #15 |
+| M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | scoped (2026-12-28, "M13" below): talks with you blend into each line's story camera (its cuts, pans and depth of field), placed on the campus by one transform per talk, and back | #15 |
 | M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23); a local Mac app: **done**, #115 (2026-12-27: `tools/build_mac.mjs`, the bundles re-marked for macOS, the private pieces left out; hosting it later, #114) | #14 |
-| M12w | The Unity walk in a browser, as a WebGL build (instead of rebuilding its features in the site's three.js campus) | **on the beta** (2026-12-28): hasu-web-reader's `campus-full.html` plays the walk from `gs://hasu-archive-assets/campus-web/` through the signer's prefix signatures (hasu-web-reader #693, #695), and replaces the three.js campus walk on desktop (the user, 2026-12-28); built from the game's Android bundles (`WebGLBuild.Walk`, `tools/package_web.py`; README, "The web build"), stage 38 and the members drawn as the editor's (#119, #123), the eyes without their highlight; about 40 MB on the wire before the walk, kept in the browser after; The Buds' show and phones not yet. Kept in step with main by `tools/web_sync.mjs`: it builds what changed, checks it in headless Chrome with numbers, and uploads only the changed files after the user's OK; the version goes to hasu-web-reader as a handoff (#138); a place's bundles download together, up to 32 at once (#145: the walk ready in 46–65 s against 88–132 s with 100 ms of latency) | #119, #123, #137, #145, #138 |
+| M12w | The Unity walk in a browser, as a WebGL build (instead of rebuilding its features in the site's three.js campus) | **on the beta** (2026-12-28): hasu-web-reader's `campus-full.html` plays the walk from `gs://hasu-archive-assets/campus-web/` through the signer's prefix signatures (hasu-web-reader #693, #695), and replaces the three.js campus walk on desktop (the user, 2026-12-28); built from the game's Android bundles (`WebGLBuild.Walk`, `tools/package_web.py`; README, "The web build"), stage 38 and the members drawn as the editor's (#119, #123), the eyes without their highlight; about 40 MB on the wire before the walk, kept in the browser after; **the Fes×LIVE concerts on the web** (2026-12-28, #139): all twenty, their recordings and audio streamed from the archive's bucket (`live/`) through URLs the page signs (`window.hasuAssetUrl`, a hasu-web-reader change to `campus-full`), checked in headless Chrome against the real bucket at stage 38, both halls and the dome; Hikari and Hana Sakeba not on the web (private music); phones not yet. Kept in step with main by `tools/web_sync.mjs`: it builds what changed, checks it in headless Chrome with numbers, and uploads only the changed files after the user's OK; the version goes to hasu-web-reader as a handoff (#138); a place's bundles download together, up to 32 at once (#145: the walk ready in 46–65 s against 88–132 s with 100 ms of latency), and the page's bar follows the start step by step | #119, #123, #137, #138, #139, #145 |
 | M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23) | #19 |
 | M15 | Hikari no Naka de Hana Saite at the outdoor amphitheater | Unity walk (2026-12-24) | #28 |
 | M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), movie camera, 3D gallery and eight-member dance with planted feet and fitted framing (2026-12-25), named shot by shot in all 40 dancer shots (2026-12-25), audited frame by frame, close-ups sized from the eyes and overlaid on the film to under 0.5% of member-frames off, the set rearranged to the film's, with the lower canopy of shots 7-9 on the show's clock and arranged shot by shot (2026-12-26), the film's clear sky, dark hills, wall, step and blossom colour during the show (2026-12-27). **The dancers are on the `film-dance` branch, not main (the user, 2026-12-28): main's show plays with the stage empty.** | #35, #53 |
-| M17 | Start recorded Fes×LIVE performances at their own walkable stages | M17.0 done (2026-12-25, #72): the shared performance framework, Hikari its first show; M17a done (2026-12-25, #76): The Buds after Snowmelt's six songs on stage 38 from the recording; M17d done (2026-12-27, #85): the 1st music hall's four concerts; M17b done (2026-12-27, #98): The Buds' songs' own timelines from the game's bundles (lighting, moving lights, follow spots, song cameras, projection); M17c done (2026-12-27, #122): the 2nd music hall's eight concerts, 竜胆祭 and Bloom Garden Party with their own lighting; M17e done (2026-12-27, #134): the seven concerts at the six off-campus venues, through Places' "Fes×LIVE venues" card; scoped (2026-12-25): seven steps, Otome Anthology first, off-campus venues reachable | #34, #63–#69 |
+| M17 | Start recorded Fes×LIVE performances at their own walkable stages | M17.0 done (2026-12-25, #72): the shared performance framework, Hikari its first show; M17a done (2026-12-25, #76): The Buds after Snowmelt's six songs on stage 38 from the recording; M17d done (2026-12-27, #85): the 1st music hall's four concerts; M17b done (2026-12-27, #98): The Buds' songs' own timelines from the game's bundles (lighting, moving lights, follow spots, song cameras, projection); M17c done (2026-12-27, #122): the 2nd music hall's eight concerts, 竜胆祭 and Bloom Garden Party with their own lighting; M17e done (2026-12-27, #134): the seven concerts at the six off-campus venues, through Places' "Fes×LIVE venues" card; on the web build too (#139, M12w); scoped (2026-12-25): seven steps, Otome Anthology first, off-campus venues reachable | #34, #63–#69 |
 | M18 | Hana Sakeba Yume Kakeru on the field stage: the movie's opening MV in 3D, like M16 | PR 1 merged (2026-12-26, #91): the show on the field stage, the film's 110 takes, the curtain's cues, the school yard's day. PR 2 merged (2026-12-26, #101): the eleven's dance fitted from the film (`tools/movie/`, `MovieDance`). PR 3 merged (2026-12-26, #104): the stage re-keyed to where the film shows the members, feet that don't slide, film limb lengths. PR 4 merged (2026-12-26, #106): names that stay on their girl, steadier feet and faces; overlay 1.27% of the width as drawn, toward 0.5%. PR 5 merged (2026-12-27, #125): every take checked against the film, its camera corrected, Rurino and Hime the right way round, the members at their own proportions. Hikari onto the shared pieces is #103. **The dancers are on the `film-dance` branch, not main (the user, 2026-12-28): main's show plays with the stage empty.** | #86 |
 | M19 | A human-motion prior learned from the members' own concert motion, for the film dances | PR 1 merged (2026-12-27, #121): `tools/motion_prior/`, the concerts' songs on the film's clock (33 member-hours), their ranges, speeds and couplings, and a score of how human a film track moves. Hana Sakeba's arms sit at the resting pose in 69% of shown frames and its torso is out of the concerts' range in 11%; Hikari's legs reach a quarter of the concerts' fast speeds. PR 2 merged (2026-12-28, #131): the learned prior and the unison cue in M18's fit (`fit.py --prior`). Unity's overlay goes from 1.61% to 1.53% held back, arms at rest from 69% to 39%, and the spine out of range from 11% to 0.3% **Moved to the `film-dance` branch with the dancers (the user, 2026-12-28): it isn't on main.** | #120 |
 
@@ -266,6 +267,26 @@ calls, and for the editor's il2cpp, got it through. The editor with the module i
 
 If #123 can't be solved, the fallback is the three.js port (inventoried on 2026-12-27, before the spike): a
 recast-navigation navmesh, the site's `characters/performance.ts` for the shows, and `room.ts` for rooms and sets.
+
+### The concerts on the web (#139, 2026-12-28)
+
+Every Fes×LIVE concert plays in the web build, its recording and audio fetched from the archive's bucket when a song
+starts, as the site's live viewer streams them (README, "The web build"). Measured in headless Chrome
+(`tools/web_live_shots.mjs`: the build from a local server, the recordings and audio from the real CDN):
+
+| | Start-up | The Buds, Otome Anthology | 1st hall, On your mark | 2nd hall, Bloom Garden Party's Overture | The dome, Edelied |
+| --- | --- | --- | --- | --- | --- |
+| Recording (`live/`, on the wire, gzip) | 0.09 MB (23 indexes) | 12.1 MB (28.4 decoded) | 8.3 MB (22.4) | 10.8 MB (28.1) | 16.0 MB (38.1) |
+| Audio (`audio.m4a`, what the browser buffered) | none | about 3.8 MB (189 s) | about 3.3 MB (164 s) | about 4.0 MB (199 s) | about 3.3 MB (165 s) |
+| Bundles (`campus-web/`) | 59 MB (stage 38), 100 MB small files, 13 MB player | 52 MB | 36 MB | 140 MB (the hall again in its version 39) | 85 MB |
+| Start to playing | walk ready in 17 s | 8.7 s | 10.7 s | 15.4 s | 28.2 s |
+
+The audio sizes come from the seconds the `<audio>` element buffered times the file's bit rate (about 20 KB/s): Chrome's
+resource timing gives media range requests no size. The start-up download stays as it was, plus the indexes.
+The clock each frame drew from was within 0.3 ms of the audio element's own time in every song (mean 0.1 ms; one motion
+frame is 67 ms). Every shader of the shows' bundles (stages, timelines, props: 69) has GLES3 programs, the beams, gobos,
+lasers and projection screens among them; on screen nothing was unsupported or magenta. The projection plays the
+archive's `live/screen/` export of its clip by URL, as a WebGL player can't play a `VideoClip`.
 
 ### Three.js port or WebGL build: the comparison (2026-12-27)
 
@@ -753,7 +774,7 @@ Each Fes×LIVE archive names its stage, which dates them: 18 and 19 for 103期10
 of day: the gate (spring 164, normal 165, snow night 166, 105期12月's event 167), the courtyard (day 139, evening 153,
 night 154, snow 157), the dorm's lounge (171, night 180).
 
-- **Season / date** (`CampusSeason`; T, or the top of Places): April, June, October, Halloween, December (the default),
+- **Season / date** (`CampusSeason`; T, or the button on Places' map): April, June, October, Halloween, December (the default),
   February, March. It picks each hall's version from its concerts (a month without one gets the undecorated hall) and
   the sets' versions by their names. Which month shows which set is ours. Changing it inside a hall or a set loads that
   place's new version.
@@ -768,6 +789,17 @@ night 154, snow 157), the dorm's lounge (171, night 180).
   - in the club room: the lesson room (07), the studio (24), the story's club room (`ppadv101`) and lesson room
     (`ppadv131`);
   - in each M4 place, a white disc back where it came from.
+
+**Places as a map (2026-12-28, #143; the user: "like MMO games").** P opens a map instead of the list of cards
+(`CampusAtlas`): the campus from straight above (`CampusMap.RenderArea`, the minimap's view of x −75 to 185, z −55 to
+110 at 6 px/m, drawn once at boot) with a node at each disc and the school steps' two entrances, coloured as their discs
+are; a click goes there. The school hall, the dorm hall and the club room open a map of their own: the hall's floor plan
+(`CampusFloorPlan`, from its collision mesh: the floor's faces filled, what stands on it as lines) with a node at each of
+its doors, the members' rooms by their faces (the dorm's door leaves measured from our export of `ppadv190`). Nodes too
+close to read are pushed apart with a line back to their spot. Beside it, the place under the pointer (its card) and
+every place on the map in a list; the off-campus venues are in that list only (no door leads there), and a building
+without its data has its places there too. The 2nd hall's With×MEETS version (31) has no door of its own, so it's in the
+list only. `CampusAtlasTest` checks every place is on a map and goes somewhere from each.
 - **Story sets** (`CampusPlaces`): each in a scene of its own, its root at the origin, with her where the story's
   characters stand while it's shown (the character viewer's `storySets.ts`), on the floor below, facing as its camera
   looks. The sets bring no light, so each gets a neutral one. Each has a collider from our export of it.
@@ -1009,6 +1041,48 @@ browser's M5 (a hasu-web-reader session).
 - `CampusBootstrap.stageTalks` turns it off, for the PR's before clip (`CAMPUS_TALK_BEFORE=1`).
 - Follow-ups filed: M5b voice and lip flap #126, the members' own chats #127, blush and tears #128, the browser's M5 #129.
 
+## M5b: lines' voices and the story's A/B lip flap (#126)
+
+Done 2026-12-28 (PR #130, after M5's #124). How the game does it, from hasu-web-reader's `storyEmotion.ts`,
+`AudioMixer.ts` and `StageCanvas.tsx`:
+- **The flap.** While the voice is audible, the game's lip-sync callback calls `PlayABLip` every frame. Every
+  `LipInterval` (0.125 s) that sets the AB shape (`Face_.Mouth_A`) to a random entry of `LipWeights` ([0, 40, 70]),
+  never the same index twice in a row. `SecondsToEndLipSync` (0.2 s) after the last pulse the vowels snap back.
+  `[キャラ口パク開始 <char> <sec>]` (`CharaLipCommand`) runs the same flap for `sec` seconds without a voice, every 0.125 s
+  unless it gives an interval; leaving its line early closes it (`CloseABLip`).
+- **"Audible".** The reader's gate is the RMS of the voice's last 1024 samples, as a level of (dB + 48) / 30, over 0.08
+  (about −45.6 dBFS).
+- **Shared recordings.** 243 of the talks' lines play only a part of a clip (`voiceStartSec` / `voiceEndSec`, a
+  recording spread over several lines), as the reader plays them. The voice stops when you go to the next line.
+
+What changed:
+- **Data.** Each line gets a 6th element, its voice: the clip's id, or `[id, start, end]` for a part (end null: to the
+  clip's end). A voiced line with no cues has `{}` for its 5th. `ev` gains `[t, "l", sec, interval]` for the story's
+  flap commands (21 in the talks). Every one of the 3,447 lines is voiced, with 2,117 clips. The per-player files grow
+  from about 125 kB to 140 kB.
+- **Voices.** `tools/make_talk_voices.py` copies each clip the talks use from the store's WebM to Ogg Vorbis in
+  `Local/voice/<id>.ogg` (git-ignored, 107 MB, about 25 s with ffmpeg on every core).
+- **Unity.**
+  - `CampusTalks.Line.voice` / `voiceStart` / `voiceEnd`, and lip events.
+  - `StoryEmotion` gains `PlayABLip` / `DoPlayABLip` / `CloseABLip` / `TerminateLipSyncTransition`, with the reader's
+    RVAs.
+  - `CampusVoice` loads the clips and gates them. `TalkStaging` loads a talk's voices as the talk starts, plays each
+    line's as it's shown (from when it's in, if still loading), and stops it at the next line or Bye. While it's
+    audible, `TalkStaging` calls the speaker's `VoiceActive`.
+  - The gate reads the clip's samples at the line's own clock, the game's time, not the sound card's position, so a
+    recording at a fixed frame rate flaps where the voice is.
+  - When the talk ends, the live face waits for the flap's close too.
+  - `TalkStaging.speak` turns it off for the PR's before clip.
+- **Checks.**
+  - EditMode `StoryEmotionTest`: the flap against Kaho's EmotionData, the gate on a made-up clip, parsing, and every voice
+    converted.
+  - PlayMode `CampusTalkMotionTest.GinkoTalkSpeaks`: each line's voice starts as the line is shown, and only the
+    speaker flaps, with weights among `LipWeights`. The flap closes after the voice, and Bye stops it.
+  - The clips carry the voices (`ClipRecorder.Sound`, mixed in by `tools/make_clip.py`).
+- **One composed piece** (approved 2026-12-28, a row in `docs/data-not-from-the-dump.md`): 26 voiced lines in the talks
+  are off-screen voices in the story, so the game gives the speaker no expression and no flap. On the walk she gets the
+  story face for the talk and flaps with the lip data of the emotion it's at (NORMAL_TUUJO's).
+
 ## M12: a Unity version (#14)
 
 The user's pick on 2026-12-22, after v1: "Ship browser v1, then Unity". A Unity 2022.3.62f2 project on its own branch,
@@ -1060,6 +1134,90 @@ over about a second into the turn's story camera through that transform, the sce
 (and motions and expressions, M5), then back to the follow camera. Quest scenes (M8) play the same way. To check: the
 story's long lenses see past the members into whatever stands behind them on the campus (the story set had a wall or a
 backdrop there), and objects between camera and members that the set didn't have.
+
+Scoped 2026-12-28. Today a talk swings the follow camera to an over-the-shoulder view (`CampusBootstrap.TalkView`,
+`FollowCamera`) while `TalkStaging` plays each line's motion, expression and voice (M5, M5b).
+
+How the game does it, from hasu-web-reader's `dump.cs` (5.1.0) and `docs/story-reader.md` ("Story scripts", "Depth of
+field"):
+- **One frame.** `StoryModelSpace` holds the story camera (`storyCamera`: the `StoryCamera` prefab, vertical FOV 10°,
+  clip planes 0.3 / 1000), the cast (`modelParentTransform`) and the sets (`ItemShow` sets their local position). So
+  turn 0's set transform drops out: one rigid transform from her story pose carries the camera and both of you.
+- **Camera commands.**
+  - `カメラ移動` is `DOLocalMove` on `localPosition`; `カメラ回転` tweens `localEulerAngles` (`Quaternion.Euler`);
+    `カメラズーム` is `DOFieldOfView`.
+  - Easing argument 1 is Linear, anything else OutQuad; no time is a cut.
+  - A move still running at a line's message is sought into (`CameraMoveCommand.ReStart` 0x41300F4, then
+    `Goto(elapsed)`).
+- **Depth of field** is URP's Bokeh `DepthOfField` volume (`DepthOfFieldStartCommand` 0x4138A64). This project pins the
+  same URP, 14.0.12, so it's the game's own effect, not a port.
+
+Measured across `data/campus/` (2026-12-28; 1,232 talks with you, 2,775 lines; the scripts were throwaway, in `out/`):
+- **The lens.** FOV 10° on 2,773 lines (40° on 2), a median 2.2 m from a framed member's head (90% within 4.3 m): #15's
+  long lenses are close-ups at about 2 m.
+- **Cuts and pans.** 1,204 of the 1,543 line changes within talks cut the camera. 293 lines (11%) pan or turn during
+  the line (368 moves, 181 turns, 79 of them already running at the line's message). No zooms.
+- **Depth of field** is on for 2,756 lines.
+- **The cast.** 601 lines (22%) frame someone of the story who isn't in the talk; 43 frame neither of you; on 177 (6%)
+  one of you moves, turns, or appears or vanishes during the line. You're shown in 1,101 talks. You stand a median
+  1.1 m from her (90% within 2.2 m).
+- **Clear shots.** A line is clear when the segment from its camera to each framed member's head misses
+  `Local/collision_38.bin` and no surface is within the 0.3 m near clip. At her spot:
+
+  | Placement | Lines clear | Talks clear throughout | Your story spot is floor, no wall between you |
+  |---|---|---|---|
+  | A: her campus facing | 92% (gym 60%) | 88% | 91% |
+  | B: you stay on the side you came from (mean over 24 approach directions) | 94% | 91% | 92% |
+  | C: the best of 24 turns about her spot | 100% | 100% | 1,106 / 1,109 |
+
+  On the living campus (400 talks at random floor points within 10 m of the schedule's spots), B clears 93% of lines
+  and C 100%.
+
+The user's decisions (2026-12-28):
+- **Placement: B, then C.** She stays where she is. The talk is turned so the story's line from her to you points to
+  where you came from. Where any line of the talk would be blocked, or your story spot isn't floor, the nearest of 24
+  turns that clears them all is used instead.
+- **The absent cast:** a shot that frames someone not on the walk is kept as the story has it, with her place empty.
+- **Mid-line moves:** turns (`char_rotate`) play in place; positions stay where the talk's first line put them.
+- **Depth of field is in M13.**
+- **The defaults, as proposed:**
+  - a 1 s smoothstep blend in and out (position, rotation, `tan(fov/2)`);
+  - you step to your story place during the blend in, and where the story doesn't show you, you stand outside every
+    shot;
+  - a line still blocked (other walkers, an odd spot) pulls the camera in front of the obstruction along its line and
+    widens the FOV to keep the framing, as `FollowCamera` pulls in.
+- **Composed, each a row in `docs/data-not-from-the-dump.md`:**
+  - where the scene is set on the campus (B then C);
+  - you stepping to your place, and your place off-shot;
+  - the blends;
+  - the pull-in fallback;
+  - the absent cast left out of shots;
+  - positions held through a talk.
+- **Talks with you only.** The members' own chats (298 meets), quest scenes (M8) and Sachi seated at the council table
+  (today's view) are left as they are.
+
+The plan, in one PR:
+1. **Data.** `tools/make_campus_npcs.py` writes:
+   - a 7th element on each line, `shot`: the camera's position, rotation and FOV at the line's message; its timed moves,
+     turns and zooms (`[t, kind, to, duration, easing]`, with `from` and `elapsed` for one already running); and the
+     depth of field (focus, focal length, aperture, or off) with its timed changes (`light_dof`). A line's voice is
+     null where it has a shot but no voice.
+   - per talk, `stage`: her and your story position and yaw on its first line, for the transform.
+
+   Don't run `--site`: a hasu-web-reader session copies the data over.
+2. **Unity.**
+   - `CampusTalks`: parse `shot` and `stage`.
+   - A `TalkCamera`: places the talk (B then C, against the place's colliders), blends in, plays each line's shot
+     through the transform (cuts, tweens with the game's easings, sought where already running), runs the pull-in
+     fallback, and blends back to the follow camera behind you.
+   - `CampusBootstrap`: `StartTalk` / `EndTalk` hand over to it instead of `TalkView`; you step to your place.
+   - `TalkStaging`: play `char_rotate` turns.
+   - The depth of field: a global URP Volume with Bokeh `DepthOfField` (5 blades, curvature 1), weighted in and out
+     with the blends.
+3. **Checks.**
+   - EditMode: the transform rule against hand-made cases, the shot's parsing, the easings.
+   - PlayMode: a talk's camera matches each line's shot through its transform, and is back behind you after it.
+   - A before-and-after clip for the PR.
 
 **Its own repo** (the user, 2026-12-22): this repo, [coolguy5530/hasu-campus](https://github.com/coolguy5530/hasu-campus),
 public, moved out of this repo's `unity/CampusWalk` with its history (`git filter-repo`), so Unity's churn stays out of

@@ -10,8 +10,9 @@ HasuPaths reads it the same way.
   fetches them from their URLs (BundleStore). Patched copies are kept in out/web-bundles/ and redone only when their source
   changes; the dump itself is never written.
 - The rest (Local/, data/campus, the site's pieces) is listed in files.json, which WebBoot copies into the player's
-  in-memory file system before the walk starts. The Buds' recording and songs (about 325 MB) stay out for now, so that
-  show isn't offered; the private pieces stay out as in the Mac app.
+  in-memory file system before the walk starts. The private pieces stay out as in the Mac app.
+- The Fes×LIVE concerts' recordings and audio are never in the build (#139): the player streams them from the archive's
+  bucket (live/<id>/: WebLive, WebAudioTrack), through URLs the page signs. The packaging fails if any gets in.
 
 Usage: uv run --with UnityPy==1.25.4 --with lz4 python -I tools/package_web.py [--build Build/CampusWeb]
 """
@@ -90,6 +91,12 @@ def no_gles3(path: str) -> list[str]:
     return found
 
 
+def recording(rel: Path) -> bool:
+    """Whether a path in StreamingAssets is a concert's recording (the store's live/fes-*/: streamed from the bucket instead)."""
+    parts = rel.parts
+    return any(parts[i:i + 2] == ("assets", "live") and len(parts) > i + 2 and parts[i + 2].startswith("fes-") for i in range(len(parts)))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", type=Path, default=ROOT / "Build" / "CampusWeb")
@@ -139,6 +146,12 @@ def main() -> None:
     if leaked:
         shutil.rmtree(sa)
         sys.exit("package_web: private files got in (removed StreamingAssets): " + ", ".join(map(str, leaked[:5])))
+    # (the concerts' recordings and audio come from the archive's bucket at run time, #139: never in the build)
+    recorded = [f for f in sa.rglob("*") if f.is_file() and (recording(f.relative_to(sa)) or f.suffix.lower() in (".m4a", ".mp4")
+                                                              or f.relative_to(sa).parts[:2] == ("cache", "live"))]
+    if recorded:
+        shutil.rmtree(sa)
+        sys.exit("package_web: recordings or audio got in (removed StreamingAssets): " + ", ".join(map(str, recorded[:5])))
     small = [f for f in sorted(sa.rglob("*")) if f.is_file() and f.relative_to(sa).parts[0] != "bundles"]
     # Each with a hash of its content, so the player keeps a copy in the browser and fetches it again only when it
     # changes (WebBoot), and the places' own collision meshes marked lazy: fetched when the place is first entered
