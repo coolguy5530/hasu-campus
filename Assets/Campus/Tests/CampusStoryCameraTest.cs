@@ -59,8 +59,15 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         kaho.PlaceAt(slot.spot + Vector3.forward * 3, 180);
         yield return Until(() => slot.member != null, 3600, $"{slot.data.name} wasn't built");
         var member = slot.member;
-        var spot = member.transform.position + member.transform.forward * 1.8f;
-        kaho.PlaceAt(spot, Quaternion.LookRotation(member.transform.position - spot).eulerAngles.y);
+        // (1.6 m from her, in front where that's level floor: Izumi's gym spot is on a step, the floor 1.1 m up in front)
+        var at = member.transform.position;
+        var spot = at + member.transform.forward * 1.6f;
+        for (int a = 0; a < 360; a += 45)
+        {
+            var c = at + Quaternion.Euler(0, a, 0) * member.transform.forward * 1.6f;
+            if (Physics.Raycast(c + Vector3.up, Vector3.down, out var hit, 2f) && Mathf.Abs(hit.point.y - at.y) < 0.2f) { spot = hit.point; break; }
+        }
+        kaho.PlaceAt(spot, Quaternion.LookRotation(Flat(at - spot)).eulerAngles.y);
         boot.Follow.yaw = kaho.transform.eulerAngles.y;
         yield return Frames(30);
         Assert.AreSame(slot, boot.Near, $"{slot.data.name} isn't near enough to talk to");
