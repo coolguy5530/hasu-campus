@@ -452,6 +452,10 @@ The first form:
 
 It takes `Local/` and the manifest as the checkout has them, as `build_mac.mjs` does.
 
+`run_unity.mjs` warns about a cold Metal cache on every web build. The warning is about the editor's own drawing in the
+batch run. The player's shaders are GLES3 and the check draws in Chrome, so unlike a play-mode run it doesn't void the
+check (seen on every build so far, each of them checked with no magenta).
+
 `web_walk_shots.mjs` gives numbers rather than pictures to look at (`out/web-walk-check.json`). It reads them from the
 start and end pictures:
 - the share of Unity's error magenta, counted as `CampusSmoke` counts it (fails above 0.01%; stage 38's purple lights
