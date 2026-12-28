@@ -30,6 +30,11 @@ namespace HasuCampus
         /// mid-load (its object destroyed, as a test's teardown does) leaves its load to finish, and the next caller takes it.
         /// </summary>
         static readonly Dictionary<string, AssetBundleCreateRequest> Pending = new Dictionary<string, AssetBundleCreateRequest>();
+        /// <summary>
+        /// How many of a group's bundles the web player has downloading at once (the page's ?ahead=N overrides it, for
+        /// timing: 1 is the old one at a time).
+        /// </summary>
+        static readonly int Ahead = HasuPaths.WebOption("ahead", 32);
         /// <summary>The web player's downloads under way, kept the same way.</summary>
         static readonly Dictionary<string, UnityWebRequestAsyncOperation> Fetching = new Dictionary<string, UnityWebRequestAsyncOperation>();
         /// <summary>The web player's bundles whose assets are loaded already (#119's preload, once each).</summary>
@@ -91,13 +96,22 @@ namespace HasuCampus
             }
             bool scoped = owner.IsValid();
             if (scoped) SceneManager.sceneUnloaded += Unloaded;
-            foreach (var f in g.files)
+            for (int i = 0; i < g.files.Length; i++)
             {
+                var f = g.files[i];
                 if (scoped && !HasuPaths.Web && !File.Exists(f)) { done(null); yield break; }
                 Users[f] = Users.TryGetValue(f, out var n) ? n + 1 : 1;
                 acquired++;
                 if (Loaded.ContainsKey(f)) continue;
-                if (HasuPaths.Web) { yield return Fetch(f); continue; }
+                if (HasuPaths.Web)
+                {
+                    // (the next few of the group's downloads under way while this one is waited for: one at a time, stage
+                    // 38's 226 took most of a minute of the CDN's round trips before the walk could start)
+                    for (int k = i; k < Math.Min(g.files.Length, i + Ahead); k++)
+                        if (!Loaded.ContainsKey(g.files[k]) && !Fetching.ContainsKey(g.files[k])) StartFetch(g.files[k]);
+                    yield return Fetch(f);
+                    continue;
+                }
                 // (one load per file: Unity refuses a second copy of a bundle, so a load under way is waited for)
                 if (!Pending.TryGetValue(f, out var req)) Pending[f] = req = AssetBundle.LoadFromFileAsync(f, 0, PrefixOf(f));
                 while (!req.isDone) yield return null;
@@ -125,20 +139,22 @@ namespace HasuCampus
         /// One bundle into the web player: fetched from its URL (the game's prefix is gone: tools/package_web.py), tried
         /// twice, as a fetch now and then fails with "Unknown Error" (M12w).
         /// </summary>
+        static UnityWebRequestAsyncOperation StartFetch(string url)
+        {
+            // (kept in the browser by Unity's bundle cache, keyed by the file's name, itself a hash of the game's content:
+            // a later visit loads it from there, whatever the signature on the URL)
+            var name = url.Split('?')[0];
+            name = name.Substring(name.LastIndexOf('/') + 1);
+            var request = UnityWebRequestAssetBundle.GetAssetBundle(url, new CachedAssetBundle(name, Hash128.Compute(name)), 0);
+            request.timeout = 300; // (none by default: a stalled fetch would hold the place's load for good)
+            return Fetching[url] = request.SendWebRequest();
+        }
+
         static IEnumerator Fetch(string url)
         {
             for (int attempt = 0; attempt < 2 && !Loaded.ContainsKey(url); attempt++)
             {
-                if (!Fetching.TryGetValue(url, out var op))
-                {
-                    // (kept in the browser by Unity's bundle cache, keyed by the file's name, itself a hash of the game's
-                    // content: a later visit loads it from there, whatever the signature on the URL)
-                    var name = url.Split('?')[0];
-                    name = name.Substring(name.LastIndexOf('/') + 1);
-                    var request = UnityWebRequestAssetBundle.GetAssetBundle(url, new CachedAssetBundle(name, Hash128.Compute(name)), 0);
-                    request.timeout = 300; // (none by default: a stalled fetch would hold the place's load for good)
-                    Fetching[url] = op = request.SendWebRequest();
-                }
+                if (!Fetching.TryGetValue(url, out var op)) op = StartFetch(url);
                 while (!op.isDone) yield return null;
                 // (only the caller that finds its own request still listed takes it: another waiting on the same one
                 // never touches it, and on a failure goes round to the taker's retry or a try of its own)

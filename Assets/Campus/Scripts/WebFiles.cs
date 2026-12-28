@@ -20,8 +20,8 @@ namespace HasuCampus
         [Serializable] public class Entry { public string path; public long size; public string hash; public bool lazy; }
         [Serializable] class Listing { public Entry[] files; }
 
-        /// <summary>Downloads at once: the CDN speaks HTTP/2, so many share one connection.</summary>
-        const int Parallel = 16;
+        /// <summary>Downloads at once: the CDN speaks HTTP/2, so many share one connection (at 16, 100 ms of latency held 1,623 files to 33 s).</summary>
+        static readonly int Parallel = HasuPaths.WebOption("parallel", 32);
         /// <summary>
         /// Seconds one file may take before it counts as failed (and is tried again): UnityWebRequest has no timeout of its
         /// own, so one stalled request held the loading at the same percentage for good. (The whole request, not idle
