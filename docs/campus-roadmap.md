@@ -1048,7 +1048,9 @@ What changed:
   - PlayMode `CampusTalkMotionTest.GinkoTalkSpeaks`: each line's voice starts as the line is shown, and only the
     speaker flaps, with weights among `LipWeights`. The flap closes after the voice, and Bye stops it.
   - The clips carry the voices (`ClipRecorder.Sound`, mixed in by `tools/make_clip.py`).
-- **Not composed.** Nothing in M5b is made up, so there are no new rows in `docs/data-not-from-the-dump.md`.
+- **One composed piece** (approved 2026-12-28, a row in `docs/data-not-from-the-dump.md`): 26 voiced lines in the talks
+  are off-screen voices in the story, so the game gives the speaker no expression and no flap. On the walk she gets the
+  story face for the talk and flaps with the lip data of the emotion it's at (NORMAL_TUUJO's).
 
 ## M12: a Unity version (#14)
 

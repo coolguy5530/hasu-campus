@@ -30,9 +30,12 @@ namespace HasuCampus
     ///
     /// Voices (M5b, #126): each line's voice (CampusVoice) plays as it's shown, the part of its clip the line has where a
     /// recording is shared, and stops at the next line or the talk's end (the reader's stopVoice). While it's audible
-    /// the speaker's story face flaps its mouth (StoryEmotion.VoiceActive: the game's PlayABLip). A line's [キャラ口パク開始] flaps a mouth without a voice, and stops where the line
-    /// is left before its end (CloseABLip). The talk's voices load as it starts; a line whose voice is still loading
-    /// starts it when it's in. The members' own chats on the living campus are a follow-up.
+    /// the speaker's story face flaps its mouth (StoryEmotion.VoiceActive: the game's PlayABLip). A speaker the story
+    /// doesn't show on a line (an off-screen voice: no expression, so no flap in the game) has the story face for the talk
+    /// too, and flaps with the lip data of the emotion it's at (composed: a row in docs/data-not-from-the-dump.md). A
+    /// line's [キャラ口パク開始] flaps a mouth without a voice, and stops where the line is left before its end
+    /// (CloseABLip). The talk's voices load as it starts; a line whose voice is still loading starts it when it's in. The
+    /// members' own chats on the living campus are a follow-up.
     /// </summary>
     public class TalkStaging : MonoBehaviour
     {
@@ -116,6 +119,10 @@ namespace HasuCampus
             // each face from the EmotionData of the first line she's on (a line naming another swaps it: OnLine)
             foreach (var (cid, cue) in cues.GroupBy(c => c.Key).Select(g => (g.Key, g.First().Value)))
                 Face(cid, cue);
+            // (and of whoever in it speaks a voiced line, cued or not: an off-screen voice in the story, composed: a row)
+            if (speak)
+                foreach (var cid in t.lines.Where(l => l.voice != null).Select(l => l.speaker == 0 ? herCid : l.speaker).Distinct())
+                    if (cast.ContainsKey(cid) && !cues.Any(c => c.Key == cid)) Face(cid, new CampusTalks.Cue());
             // (a load that comes in after its talk, or after the same talk was ended and begun again, is let go)
             int begun = ++begins;
             foreach (var id in t.lines.Select(l => l.voice).Where(v => v != null && speak).Distinct())
@@ -184,6 +191,9 @@ namespace HasuCampus
             // (who says it: 0 is her; a seated speaker isn't in the cast and keeps her live face, so no flap)
             voiceSpeaker = cast.TryGetValue(line.speaker == 0 ? herCid : line.speaker, out var speaker) ? speaker : null;
             StartVoice();
+            // (a speaker the story never gave an expression, its voice off screen there, flaps with the lip data of the
+            // emotion her face is at: composed, a row in docs/data-not-from-the-dump.md)
+            if (voiceLine != null && voiceSpeaker?.StoryFace is StoryEmotion face && !face.CanFlap) face.TakeLipOfTarget();
             foreach (var kv in talk.lines[index].cues)
             {
                 if (!cast.TryGetValue(kv.Key, out var member) || member == null || member.Seated) continue;

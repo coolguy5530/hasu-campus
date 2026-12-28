@@ -488,6 +488,8 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   several lines that's its own, and stops at the next line or Bye. While it's audible (the reader's gate: the RMS of its
   last 1024 samples over −45.6 dBFS) the speaker's mouth flaps as the story's does (`StoryEmotion.PlayABLip`: Mouth_A
   among 0, 40 and 70 every 0.125 s, closing 0.2 s after); a line's `[キャラ口パク開始]` flaps a mouth without a voice.
+  A speaker the story keeps off screen on a line (no expression, so no flap in the game) flaps with NORMAL_TUUJO's lip
+  data (composed, a row in `docs/data-not-from-the-dump.md`).
 - The fonts are the game's own, from the APK's built-in data (`resources.assets`, where each TextMeshPro font's
   source `Font` ships whole; `tools/make_game_fonts.py` → `Local/fonts/`, opened at run time as dynamic SDF fonts; never
   in the project). The message line and name: Klee One SemiBold, whole (the game's `KleeOne-SemiBold SDF`; without it
@@ -665,7 +667,9 @@ logs a warning. A run from a Claude session sees this, because the Metal compile
 `CampusTalkMotionTest.cs` (M5) talks to Ginko as Kaho: each line's story motion and expression on both, Ginko's own
 commands 2 s into the second line, and both back to standing and their live faces after; its `GinkoTalkSpeaks` (M5b)
 plays the same talk's voices, each as its line is shown, with only the speaker's mouth flapping, closing after it, and
-Bye stopping it (clips `talk-voice-ginko` and `talk-voice-faces`, close on the speaker, with the voices mixed in);
+Bye stopping it (clips `talk-voice-ginko` and `talk-voice-ginko-faces`, close on the speaker, with the voices mixed
+in), and `OffScreenVoicesFlap` a talk with Sayaka whose lines are off-screen voices in the story (the composed flap:
+`talk-voice-sayaka`, `talk-voice-sayaka-faces`);
 `StoryEmotionTest` (EditMode) checks the story face and its lip flap against the characters' EmotionData, the voice
 gate, the lines' cues and voices, every cued motion in the manifest and every voice in `Local/voice/`.
 `CampusParityTest.cs` checks the minimap, a talk with Ginko (the prompt, her turning, the window, the camera back),
@@ -836,8 +840,9 @@ over them when `CAMPUS_HUD_SHOTS=1`. It leaves out frames the camera drew elsewh
 place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg, with
 the sounds a test said were heard (`ClipRecorder.Sound`: a file's part from a frame on, listed in the folder's
 `sound.txt`) mixed in. The tests
-record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motion-ginko`, `talk-voice-ginko` and
-`talk-voice-faces` and, with `CAMPUS_TALK_BEFORE=1`, their `-before` (CampusTalkMotionTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
+record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motion-ginko`, `talk-voice-ginko`,
+`talk-voice-ginko-faces`, `talk-voice-sayaka` and `talk-voice-sayaka-faces` and, with `CAMPUS_TALK_BEFORE=1`, their
+`-before` (CampusTalkMotionTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
 `council` and `dorm` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest),
 `hanasakeba` (CampusHanaSakebaTest),
 `performance-framework` (CampusPerformanceSessionTest),

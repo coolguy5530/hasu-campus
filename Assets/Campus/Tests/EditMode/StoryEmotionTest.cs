@@ -188,6 +188,23 @@ public class StoryEmotionTest
     }
 
     [Test]
+    public void NoFlapBeforeAnExpressionUnlessTaken()
+    {
+        // (SetData only: as the game's, no lip data until an expression is played)
+        var (story, face) = Load("emotion_kaho");
+        Assert.IsFalse(story.CanFlap);
+        story.VoiceActive();
+        story.Update(Dt);
+        Assert.IsFalse(story.LipSyncing, "flapped before any expression");
+        // the walk's composed piece: the first emotion's lip data, the face's weights untouched
+        var before = new Dictionary<string, float>(face.weights);
+        story.TakeLipOfTarget();
+        Assert.IsTrue(story.CanFlap);
+        Assert.AreEqual(before, face.weights, "taking the lip data changed the face");
+        Assert.Greater(Flap(story, face, 0.5f, t => true).Count, 2, "no flap with the first emotion's lip data");
+    }
+
+    [Test]
     public void LipCommandFlapsForItsSeconds()
     {
         var (story, face) = Load("emotion_kaho");

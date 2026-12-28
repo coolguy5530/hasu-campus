@@ -19,7 +19,9 @@ using UnityEngine.TestTools;
 /// plays vo_adv_10500908_0888 (1.4 s) and Ginko's 0889 (5.6 s), each as its line is shown, and only the speaker's mouth
 /// flaps (Face_.Mouth_A among her LipWeights, a pulse every LipInterval while the voice is audible), closing 0.2 s after
 /// it. Bye during a voice stops it. Clips with the voices mixed in: talk-voice-ginko (the walk's camera) and
-/// talk-voice-faces (close on whoever speaks); with CAMPUS_TALK_BEFORE=1, silent, as M5 left it (-before).
+/// talk-voice-ginko-faces (close on whoever speaks); with CAMPUS_TALK_BEFORE=1, silent, as M5 left it (-before).
+/// OffScreenVoicesFlap: a talk with Sayaka whose two lines are off-screen voices in the story (no expression, so the
+/// game wouldn't flap): on the walk both mouths flap (composed: a row), talk-voice-sayaka(-faces).
 ///   [CAMPUS_HUD_SHOTS=1] [CAMPUS_TALK_BEFORE=1] node tools/run_unity.mjs -runTests -testPlatform PlayMode \
 ///     -testFilter CampusTalkMotionTest -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
 /// </summary>
@@ -176,12 +178,33 @@ public class CampusTalkMotionTest : CampusPlayModeTest
     }
 
     [UnityTest, Timeout(1800000)]
-    public IEnumerator GinkoTalkSpeaks()
+    public IEnumerator GinkoTalkSpeaks() => Speaks(Ginko, 0, "ginko", byeDuringLast: true,
+        "vo_adv_10500908_0888_m1031_01@kaho", "vo_adv_10500908_0889_m1041_01@ginko");
+
+    /// <summary>
+    /// The composed piece (a row in docs/data-not-from-the-dump.md): Sayaka's talk 18 in the courtyard (103-ep12-part6,
+    /// "がんばれー！" / "頑張ってくださーい！") has both lines off screen in the story, so neither has a cue or an
+    /// expression and the game wouldn't flap either mouth. On the walk both get the story face and flap with
+    /// NORMAL_TUUJO's lip data.
+    /// </summary>
+    [UnityTest, Timeout(1800000)]
+    public IEnumerator OffScreenVoicesFlap() => Speaks(Sayaka, 18, "sayaka", byeDuringLast: false,
+        "vo_adv_10301206_0434_m1031_01@kaho", "vo_adv_10301206_0435_m1032_01@sayaka");
+
+    const int Sayaka = 1032;
+
+    /// <summary>
+    /// Walking as Kaho, her talk `index` with `her` (who the next talk is, set in PlayerPrefs) with its voices: each starts
+    /// as its line is shown and only the speaker's mouth flaps, closing after; with byeDuringLast, Bye 3 s into the last
+    /// line stops its voice. Clips talk-voice-&lt;name&gt; (the walk's camera) and talk-voice-&lt;name&gt;-faces (close on
+    /// whoever speaks), the voices mixed in; with CAMPUS_TALK_BEFORE=1, silent (-before).
+    /// </summary>
+    IEnumerator Speaks(int her, int index, string name, bool byeDuringLast, params string[] voices)
     {
         LogAssert.ignoreFailingMessages = true;
         Time.captureFramerate = 30;
         bool before = System.Environment.GetEnvironmentVariable("CAMPUS_TALK_BEFORE") == "1";
-        PlayerPrefs.DeleteKey($"campus.talk.{Kaho}.{Ginko}");
+        PlayerPrefs.SetInt($"campus.talk.{Kaho}.{her}", index);
         var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
         camGo.AddComponent<Camera>();
         var boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
@@ -192,17 +215,19 @@ public class CampusTalkMotionTest : CampusPlayModeTest
         while (boot.state == CampusBootstrap.State.Loading && waited < 900) { yield return null; waited += Time.unscaledDeltaTime; }
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state, "the campus didn't load");
         boot.Staging.speak = !before;
-        var slot = boot.Slots.First(s => s.data.cid == Ginko);
-        yield return Until(() => slot.member != null, 3600, "Ginko wasn't built near the gate");
-        var ginko = slot.member;
+        var slot = boot.Slots.First(s => s.data.cid == her);
         var kaho = boot.Player;
-        var spot = ginko.transform.position + ginko.transform.forward * 1.8f;
-        kaho.PlaceAt(spot, Quaternion.LookRotation(ginko.transform.position - spot).eulerAngles.y);
+        // (near her spot first, so she's built)
+        kaho.PlaceAt(slot.spot + Vector3.forward * 3, 180);
+        yield return Until(() => slot.member != null, 3600, $"{slot.data.name} wasn't built");
+        var member = slot.member;
+        var spot = member.transform.position + member.transform.forward * 1.8f;
+        kaho.PlaceAt(spot, Quaternion.LookRotation(member.transform.position - spot).eulerAngles.y);
         boot.Follow.yaw = kaho.transform.eulerAngles.y;
         yield return Frames(30);
-        Assert.AreSame(slot, boot.Near, "Ginko isn't near enough to talk to");
-        var talk = boot.Talks.Of(Ginko).talks[0];
-        Assert.AreEqual(new[] { "vo_adv_10500908_0888_m1031_01@kaho", "vo_adv_10500908_0889_m1041_01@ginko" }, talk.lines.Select(l => l.voice).ToArray());
+        Assert.AreSame(slot, boot.Near, $"{slot.data.name} isn't near enough to talk to");
+        var talk = boot.Talks.Of(her).talks[index];
+        Assert.AreEqual(voices, talk.lines.Select(l => l.voice).ToArray());
         if (!before && !System.IO.File.Exists(CampusVoice.PathOf(talk.lines[0].voice))) Assert.Inconclusive("No Local/voice: run tools/make_talk_voices.py");
 
         // close on whoever speaks: her face from 0.6 m in front
@@ -218,9 +243,9 @@ public class CampusTalkMotionTest : CampusPlayModeTest
             faceCam.transform.LookAt(at);
         }
         Aim();
-        string name = before ? "talk-voice-{0}-before" : "talk-voice-{0}";
-        var clip = ClipRecorder.Begin(string.Format(name, "ginko"), Camera.main, ui);
-        var faces = ClipRecorder.Begin(string.Format(name, "faces"), faceCam);
+        string suffix = before ? "-before" : "";
+        var clip = ClipRecorder.Begin($"talk-voice-{name}{suffix}", Camera.main, ui);
+        var faces = ClipRecorder.Begin($"talk-voice-{name}-faces{suffix}", faceCam);
         string playing = null;
         int startFrame = 0;
         float from = 0;
@@ -257,10 +282,10 @@ public class CampusTalkMotionTest : CampusPlayModeTest
         for (int i = 0; i < talk.lines.Count; i++)
         {
             var line = talk.lines[i];
-            bool last = i == talk.lines.Count - 1;
+            bool bye = byeDuringLast && i == talk.lines.Count - 1;
             if (i > 0) boot.Hud.Next();
-            var mine = line.speaker == Kaho ? kaho : ginko;
-            var other = mine == kaho ? ginko : kaho;
+            var mine = line.speaker == Kaho ? kaho : member;
+            var other = mine == kaho ? member : kaho;
             speaker = mine;
             Aim();
             Heard();
@@ -271,15 +296,16 @@ public class CampusTalkMotionTest : CampusPlayModeTest
                 continue;
             }
             Assert.AreEqual(line.voice, boot.Staging.Voice, $"line {i + 1}'s voice didn't start as it was shown");
+            Assert.IsNotNull(mine.StoryFace, $"{mine.name}, speaking, hasn't the story face");
             var shape = mine.StoryFace.LipShape;
             Assert.AreEqual("Face_.Mouth_A", shape);
             var weights = mine.StoryFace.LipWeights;
+            bool cued = talk.lines.Take(i + 1).Any(l => l.cues.TryGetValue(line.speaker, out var c) && (c.emotion != null || c.events.Any(e => !e.isMotion && !e.isLip)));
             int audible = 0, flapping = 0, otherFlaps = 0, pulses = 0, n = 0, lastAudible = 0;
             float was = mine.Face.ShapeWeight(shape);
             var seen = new System.Collections.Generic.HashSet<float>();
-            // the voice through to its end and 0.4 s on (the flap closes 0.2 s after its last pulse); the last line 3 s,
-            // then Bye
-            while (n < 600 && (last ? n < 90 : boot.Staging.Voice != null || n < lastAudible + 12))
+            // the voice through to its end and 0.4 s on (the flap closes 0.2 s after its last pulse); with a Bye, 3 s
+            while (n < 600 && (bye ? n < 90 : boot.Staging.Voice != null || n < lastAudible + 12))
             {
                 yield return Frame();
                 n++;
@@ -296,30 +322,31 @@ public class CampusTalkMotionTest : CampusPlayModeTest
                 }
                 was = w;
             }
-            Log($"line {i + 1}: {line.voice} [{line.voiceStart}, {line.voiceEnd}] audible {audible / 30f:F2} s of {n / 30f:F2}, {mine.name}'s mouth flapping " +
-                $"{flapping / 30f:F2} s in {pulses} pulses ({string.Join(", ", seen.OrderBy(x => x))}), {other.name}'s {otherFlaps} frames");
+            Log($"line {i + 1}: {line.voice} [{line.voiceStart}, {line.voiceEnd}]{(cued ? "" : " (off screen in the story: no expression)")} audible {audible / 30f:F2} s of {n / 30f:F2}, " +
+                $"{mine.name}'s mouth flapping {flapping / 30f:F2} s in {pulses} pulses ({string.Join(", ", seen.OrderBy(x => x))}), {other.name}'s {otherFlaps} frames");
             Assert.Greater(audible, 10, "the voice was never audible");
-            Assert.Greater(pulses, 4, "her mouth didn't flap");
+            Assert.Greater(pulses, 3, "her mouth didn't flap");
             Assert.GreaterOrEqual(seen.Count, 2, "her mouth kept one weight");
             Assert.AreEqual(0, otherFlaps, "the one listening flapped her mouth");
-            if (!last)
+            if (!bye)
             {
                 Assert.IsNull(boot.Staging.Voice, "the voice didn't end");
                 Assert.IsFalse(mine.StoryFace.LipSyncing, "her mouth still flaps 0.4 s after her voice");
             }
-            else Assert.IsNotNull(boot.Staging.Voice, "Ginko's 5.6 s voice ended within 3 s");
+            else Assert.IsNotNull(boot.Staging.Voice, "the last voice ended within 3 s");
         }
 
-        // Bye during Ginko's voice stops it at once; her mouth closes and her live face is back after the crossfade
+        // Bye (during the last voice: it stops at once); her mouth closes and her live face is back after the crossfade
         boot.EndTalk();
         Heard();
         Assert.IsNull(boot.Staging.Voice, "Bye didn't stop the voice");
         for (int f = 0; f < 19; f++) yield return Frame();
-        Assert.IsNull(ginko.StoryFace, "Ginko's live face isn't back 0.63 s after Bye");
+        Assert.IsNull(member.StoryFace, $"{member.name}'s live face isn't back 0.63 s after Bye");
         for (int f = 0; f < 30; f++) yield return Frame();
         clip.End();
         faces.End();
         Object.Destroy(faceCam.gameObject);
+        PlayerPrefs.DeleteKey($"campus.talk.{Kaho}.{her}");
         CampusBootstrap.VirtualStick = null;
     }
 

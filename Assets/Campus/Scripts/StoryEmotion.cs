@@ -289,6 +289,20 @@ namespace HasuCampus
 
         bool LipPlayable => target != null && !target.overrideLipSync && lipSyncData.Count > 0 && targetLipVowels.Length > 0;
 
+        /// <summary>Whether the mouth can flap now: only once an expression has been played (SetEmotion takes its lip data).</summary>
+        public bool CanFlap => LipPlayable;
+
+        /// <summary>
+        /// Not the game's (a row in docs/data-not-from-the-dump.md): the lip data of the emotion it's at (SetData's first,
+        /// NORMAL_TUUJO) taken without playing it, for a speaker the story never gave an expression (an off-screen
+        /// voice), so her mouth can flap on the walk. Her face's weights are left as they are.
+        /// </summary>
+        public void TakeLipOfTarget()
+        {
+            if (target != null && targetLipVowels.Length == 0 && lipSyncData.TryGetValue(target.lipSync ?? "", out var vowels))
+                targetLipVowels = vowels;
+        }
+
         /// <summary>
         /// PlayABLip(0, …) [0x4979638] as the voice lip-sync callback calls it: every frame (before Update) while her voice
         /// is audible (the vowel ratios only gate it).
