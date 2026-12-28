@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // The web build's check (M12w, README "The web build"): Build/CampusWeb (WebGLBuild.Walk, then tools/package_web.py)
 // served from here and opened in headless Chrome (hasu-web-reader's scripts/headless_chrome.mjs: the heavy lock, ANGLE on
-// Metal). It waits for the walk's "[campus] ready", takes a picture, then walks forward (W held) for a few seconds while
+// Metal). It waits for the walk's "[campus] ready", takes a picture, then walks (W held: forward) for a few seconds while
 // it saves frames, and joins them into out/web-walk.mp4 with ffmpeg. The page's console goes to out/web-walk-console.txt.
 //   node tools/web_walk_shots.mjs [seconds of walking, default 6]
 // WALK_QUERY adds to the page's query (addlights=vertex: the URP asset's own additional lights, WebShaders); WALK_TAG
 // names the outputs out/web-walk-<tag>…
 // WALK_LATENCY=<ms> delays every request that long (DevTools' network emulation), to time the start as from the CDN.
-// WALK_TURN=<px> first drags the camera round by that many pixels (+ is to the right, turning the view right; FollowCamera), and
-// WALK_KEY holds another key than W (s walks her back towards the camera, so what's ahead draws further and further off).
+// WALK_TURN=<px> first drags the camera round by that many pixels (+ is to the right, turning the view right; FollowCamera),
+// and WALK_KEY holds another letter than W (s walks her back towards the camera); give such a run its own WALK_TAG.
 // WALK_CDN=<version> plays the bucket's copy instead (gs://hasu-archive-assets/campus-web/), as the beta's campus-full.html
 // does: from the CDN on the signer's prefix signature, under v=<version>. The CDN keys on path + v, so a version it hasn't
 // seen yet fetches every file from the bucket afresh (tools/web_sync.mjs checks an upload so). WALK_FOLDER=<build id>
@@ -36,6 +36,11 @@ const cdn = process.env.WALK_CDN;
 const folder = process.env.WALK_FOLDER ?? "";
 if (folder && !/^[0-9a-f]{12}$/.test(folder)) {
   console.error(`WALK_FOLDER is a build's folder under campus-web/ (12 hex digits, tools/web_sync.mjs): ${folder}`);
+  process.exit(2);
+}
+const turn = Number(process.env.WALK_TURN ?? 0), letter = (process.env.WALK_KEY ?? "w").toLowerCase();
+if (!Number.isFinite(turn) || !/^[a-z]$/.test(letter)) {
+  console.error("WALK_TURN is a number of pixels and WALK_KEY one letter");
   process.exit(2);
 }
 const signer = process.env.HASU_SIGNER ?? "https://hasu-asset-signer-396219585185.us-central1.run.app";
@@ -149,7 +154,6 @@ try {
     check.readySeconds = Math.round((Date.now() - t0) / 1000);
     await sleep(2000);
     // focus the canvas (dragging by WALK_TURN pixels on the way), then hold the key
-    const turn = Number(process.env.WALK_TURN ?? 0);
     await chrome.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 640, y: 360, button: "left", buttons: 1, clickCount: 1 });
     for (let dx = 0; Math.abs(dx) < Math.abs(turn); dx += Math.sign(turn) * 10) {
       await chrome.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 640 + dx, y: 360, button: "left", buttons: 1 });
@@ -160,7 +164,7 @@ try {
     await judge("start", await shot(join(out, `web-walk${tag}-start.png`)));
     rmSync(frames, { recursive: true, force: true });
     mkdirSync(frames, { recursive: true });
-    const letter = (process.env.WALK_KEY ?? "w").toLowerCase(), upper = letter.toUpperCase().charCodeAt(0);
+    const upper = letter.toUpperCase().charCodeAt(0);
     const key = { key: letter, code: `Key${letter.toUpperCase()}`, windowsVirtualKeyCode: upper, nativeVirtualKeyCode: upper };
     await chrome.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
     const start = Date.now();

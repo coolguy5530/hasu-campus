@@ -314,10 +314,7 @@ namespace HasuCampus
             yield return Spawn(playerCostume, g => me = g);
             if (me == null) { Fail($"{playerCostume} didn't load"); yield break; }
             var cam = Camera.main != null ? Camera.main : Keep(new GameObject("Main Camera") { tag = "MainCamera" }).AddComponent<Camera>();
-            // (0.2, not 0.05: the web player's depth has no reversed Z, so with 0.05 it couldn't tell apart surfaces 0.4 mm
-            // apart past about 19 m, and the gate's shed (seimon/koya.001) showed its wall through its shutter, 0.42 mm in
-            // front; four times the precision, and the follow camera keeps 0.25 m off walls, so its near plane stays clear)
-            cam.nearClipPlane = 0.2f;
+            cam.nearClipPlane = FollowCamera.Near; // (the follow camera moves it out on the web while nothing's close)
             cam.farClipPlane = 1500f;
             cam.fieldOfView = 45f;
             Follow = cam.gameObject.GetComponent<FollowCamera>();
