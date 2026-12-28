@@ -7,13 +7,24 @@
 // ("sandbox_extension_issue_file failed … Operation not permitted" just before). So a session can only draw shaders
 // Metal has already compiled: the user warms them with tools/warm_metal.mjs from Terminal.app.
 //   node tools/metal_cache.mjs out/unity.log   (prints the count; exits 1 when it isn't 0)
-import { existsSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export function metalErrors(log) {
   if (!existsSync(log)) return 0;
-  return (readFileSync(log, "utf8").match(/^.*monolithic_metal\.pcm.*Operation not permitted.*$/gm) ?? []).length;
+  // read in pieces: a run whose shaders fell back logged a stack trace a frame, 10 GB (2026-12-27), past what one string holds
+  const fd = openSync(log, "r"), buf = Buffer.alloc(16 << 20);
+  let n = 0, rest = "";
+  try {
+    for (let got; (got = readSync(fd, buf, 0, buf.length, null)) > 0;) {
+      const lines = (rest + buf.toString("utf8", 0, got)).split("\n");
+      rest = lines.pop();
+      for (const l of lines) if (l.includes("monolithic_metal.pcm") && l.includes("Operation not permitted")) n++;
+    }
+  } finally { closeSync(fd); }
+  if (rest.includes("monolithic_metal.pcm") && rest.includes("Operation not permitted")) n++;
+  return n;
 }
 
 export const advice = (n, worktree) =>

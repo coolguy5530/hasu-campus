@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEngine;
+using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
 
 namespace HasuCampus
@@ -29,6 +30,12 @@ namespace HasuCampus
         /// mid-load (its object destroyed, as a test's teardown does) leaves its load to finish, and the next caller takes it.
         /// </summary>
         static readonly Dictionary<string, AssetBundleCreateRequest> Pending = new Dictionary<string, AssetBundleCreateRequest>();
+        /// <summary>The web player's downloads under way, kept the same way.</summary>
+        static readonly Dictionary<string, UnityWebRequestAsyncOperation> Fetching = new Dictionary<string, UnityWebRequestAsyncOperation>();
+        /// <summary>The web player's bundles whose assets are loaded already (#119's preload, once each).</summary>
+        static readonly HashSet<AssetBundle> Preloaded = new HashSet<AssetBundle>();
+        /// <summary>The web player's bundles whose materials WebShaders has seen (once each).</summary>
+        static readonly HashSet<AssetBundle> Fixed = new HashSet<AssetBundle>();
 
         /// <summary>The manifest's path: HASU_CAMPUS_MANIFEST, else campus_manifest.json beside Assets/ (HasuPaths.Project).</summary>
         public static string ManifestPath =>
@@ -43,10 +50,12 @@ namespace HasuCampus
             // (a player's names its bundles relative to its StreamingAssets, and has no out/ of its own)
             if (HasuPaths.Packaged)
             {
+                // (the web player's are URLs: its bundles aren't copied into its file system)
+                Func<string, string> whole = HasuPaths.Web ? HasuPaths.Url : HasuPaths.Unpack;
                 foreach (var g in manifest.groups)
                 {
-                    g.main = HasuPaths.Unpack(g.main);
-                    for (int i = 0; i < g.files.Length; i++) g.files[i] = HasuPaths.Unpack(g.files[i]);
+                    g.main = whole(g.main);
+                    for (int i = 0; i < g.files.Length; i++) g.files[i] = whole(g.files[i]);
                 }
                 manifest.outDir = Path.Combine(HasuPaths.Writable, "out");
             }
@@ -84,10 +93,11 @@ namespace HasuCampus
             if (scoped) SceneManager.sceneUnloaded += Unloaded;
             foreach (var f in g.files)
             {
-                if (scoped && !File.Exists(f)) { done(null); yield break; }
+                if (scoped && !HasuPaths.Web && !File.Exists(f)) { done(null); yield break; }
                 Users[f] = Users.TryGetValue(f, out var n) ? n + 1 : 1;
                 acquired++;
                 if (Loaded.ContainsKey(f)) continue;
+                if (HasuPaths.Web) { yield return Fetch(f); continue; }
                 // (one load per file: Unity refuses a second copy of a bundle, so a load under way is waited for)
                 if (!Pending.TryGetValue(f, out var req)) Pending[f] = req = AssetBundle.LoadFromFileAsync(f, 0, PrefixOf(f));
                 while (!req.isDone) yield return null;
@@ -96,7 +106,67 @@ namespace HasuCampus
                 else Loaded[f] = req.assetBundle;
             }
             if (scoped && !Array.TrueForAll(g.files, Loaded.ContainsKey)) { done(null); yield break; }
-            done(Loaded.TryGetValue(g.main, out var b) ? b : null);
+            Loaded.TryGetValue(g.main, out var b);
+            if (HasuPaths.Web)
+            {
+                // (once the whole group is in: a material loaded before the bundles of its textures and shader keeps them
+                // missing for good, and drew white)
+                foreach (var f in g.files)
+                    if (Loaded.TryGetValue(f, out var each) && each != null && Fixed.Add(each)) WebShaders.Fix(each);
+                if (b != null && b.isStreamedSceneAssetBundle) yield return PreloadFor(g);
+                // the place's own collision mesh, fetched on its first visit (CampusColliders reads it next)
+                var place = g.name.StartsWith("3d_stage_") ? g.name.Substring("3d_stage_".Length) : g.name;
+                yield return WebFiles.Ensure($"project/Local/collision_{place}.bin");
+            }
+            done(b);
+        }
+
+        /// <summary>
+        /// One bundle into the web player: fetched from its URL (the game's prefix is gone: tools/package_web.py), tried
+        /// twice, as a fetch now and then fails with "Unknown Error" (M12w).
+        /// </summary>
+        static IEnumerator Fetch(string url)
+        {
+            for (int attempt = 0; attempt < 2 && !Loaded.ContainsKey(url); attempt++)
+            {
+                if (!Fetching.TryGetValue(url, out var op))
+                {
+                    // (kept in the browser by Unity's bundle cache, keyed by the file's name, itself a hash of the game's
+                    // content: a later visit loads it from there, whatever the signature on the URL)
+                    var name = url.Split('?')[0];
+                    name = name.Substring(name.LastIndexOf('/') + 1);
+                    var request = UnityWebRequestAssetBundle.GetAssetBundle(url, new CachedAssetBundle(name, Hash128.Compute(name)), 0);
+                    request.timeout = 300; // (none by default: a stalled fetch would hold the place's load for good)
+                    Fetching[url] = op = request.SendWebRequest();
+                }
+                while (!op.isDone) yield return null;
+                // (only the caller that finds its own request still listed takes it: another waiting on the same one
+                // never touches it, and on a failure goes round to the taker's retry or a try of its own)
+                if (!Fetching.TryGetValue(url, out var listed) || listed != op) continue;
+                Fetching.Remove(url);
+                using var req = op.webRequest;
+                var bundle = req.result == UnityWebRequest.Result.Success ? DownloadHandlerAssetBundle.GetContent(req) : null;
+                if (bundle != null) Loaded[url] = bundle;
+                else Debug.LogWarning($"[campus] bundle failed ({req.error}): {url}");
+            }
+            // (a caller whose last turn was another's request waits for that one's retry to finish)
+            while (!Loaded.ContainsKey(url) && Fetching.TryGetValue(url, out var pending) && !pending.isDone) yield return null;
+        }
+
+        /// <summary>
+        /// #119: in the web player a scene from the game's bundles never finishes opening while its objects wait for their
+        /// meshes' and textures' data to be read in the background (TimeSliceAwakeFromLoadQueue); everything in the scene's
+        /// other bundles loaded at once first leaves nothing to wait for.
+        /// </summary>
+        static IEnumerator PreloadFor(Group g)
+        {
+            int n = 0;
+            foreach (var f in g.files)
+                if (Loaded.TryGetValue(f, out var other) && other != null && !other.isStreamedSceneAssetBundle && Preloaded.Add(other))
+                {
+                    n += other.LoadAllAssets().Length;
+                    if (n > 2000) { n = 0; yield return null; }
+                }
         }
 
         /// <summary>How many bytes come before the UnityFS header (the game's 2-byte prefix, or none).</summary>
@@ -126,7 +196,7 @@ namespace HasuCampus
                 if (!Users.TryGetValue(f, out var n)) continue;
                 if (n > 1) { Users[f] = n - 1; continue; }
                 Users.Remove(f);
-                if (Loaded.TryGetValue(f, out var b) && b != null) b.Unload(true);
+                if (Loaded.TryGetValue(f, out var b) && b != null) { Preloaded.Remove(b); Fixed.Remove(b); b.Unload(true); }
                 Loaded.Remove(f);
             }
         }
@@ -135,6 +205,8 @@ namespace HasuCampus
         {
             foreach (var b in Loaded.Values) if (b != null) b.Unload(true);
             Loaded.Clear();
+            Preloaded.Clear();
+            Fixed.Clear();
             Users.Clear();
         }
     }

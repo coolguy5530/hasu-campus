@@ -119,6 +119,49 @@ def need(path: Path, hint: str) -> Path:
     return path
 
 
+def copy_data(sa: Path, sizes: dict[str, int], recording: bool = True) -> None:
+    """What the walk reads besides its bundles, into a player's StreamingAssets: Local/ and data/campus, the asset
+    store's pieces, the recording and its songs (recording=False leaves those two out: the web build, M12w), the site's data."""
+    hwr = sa / "hasu-web-reader"
+    # this project's Local/ (the setup tools' output) and data/campus
+    local = need(ROOT / "Local", "README, Setting up")
+    sizes["Local"] = copy_tree(local, sa / "project" / "Local",
+                               lambda f: f.relative_to(local).parts[0] in LOCAL_SKIP or private(f.relative_to(local)))
+    sizes["data/campus"] = copy_tree(need(ROOT / "data" / "campus", "tools/make_campus_npcs.py"),
+                                     sa / "project" / "data" / "campus")
+
+    # the asset store's pieces, the recording, the site's data the walk reads
+    store_out = hwr / "public" / "assets"
+    n = 0
+    for d in STORE_DIRS:
+        n += copy_tree(need(STORE / d, "hasu-web-reader's local store"), store_out / d)
+    for f in STORE_FILES:
+        n += copy(need(STORE / f, "hasu-web-reader's local store"), store_out / f)
+    for f in sorted((STORE / "live" / "costume").glob("*/*_avatar.json")):
+        n += copy(f, store_out / f.relative_to(STORE))
+    sizes["asset store"] = n
+    live = need(STORE / "live" / LIVE, "hasu-web-reader's local store")
+    n = 0
+    for part in LIVE_PARTS if recording else []:
+        src = live / part
+        n += copy_tree(src, store_out / "live" / LIVE / part) if src.is_dir() else copy(need(src, "the recording"), store_out / "live" / LIVE / part)
+    sizes["recording"] = n
+    # the story scenes the walk plays (the slugs its scripts name)
+    slugs = sorted({m for f in (ROOT / "Assets" / "Campus" / "Scripts").rglob("*.cs")
+                    for m in re.findall(r'"(\d{3}-ep\d+-part\d+)"', f.read_text(encoding="utf-8"))})
+    n = sum(copy(need(MAIN / "public" / "data" / "scenarios" / f"{s}.json", "hasu-web-reader's scenarios"),
+                 hwr / "public" / "data" / "scenarios" / f"{s}.json") for s in slugs)
+    n += copy(need(MAIN / "public" / "data" / "live_costumes.json", "hasu-web-reader"), hwr / "public" / "data" / "live_costumes.json")
+    n += copy(need(MAIN / "src" / "live" / "stageCameras.json", "hasu-web-reader"), hwr / "src" / "live" / "stageCameras.json")
+    sizes[f"site data ({len(slugs)} scenes)"] = n
+
+    # The Buds' songs (without them a song refuses to start)
+    oggs = sorted((CACHE / "live" / LIVE).glob("*.ogg")) if recording else []
+    if recording and not oggs:
+        print(f"package_mac: no songs in {CACHE / 'live' / LIVE}: The Buds' show won't start (tools/make_live_audio.py)")
+    sizes[f"songs ({len(oggs)})"] = sum(copy(f, sa / "cache" / "live" / LIVE / f.name) for f in oggs)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--app", type=Path, default=ROOT / "out" / "build" / "HasuCampus.app")
@@ -127,7 +170,6 @@ def main() -> None:
     sa = need(data, "not a Unity Mac player") / "StreamingAssets"
     if sa.exists():
         shutil.rmtree(sa)
-    hwr = sa / "hasu-web-reader"
     sizes: dict[str, int] = {}
 
     # the bundles, and the manifest naming them relative to StreamingAssets
@@ -156,43 +198,8 @@ def main() -> None:
     (sa / "project").mkdir(parents=True, exist_ok=True)
     (sa / "project" / "campus_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False))
 
-    # this project's Local/ (the setup tools' output) and data/campus
-    local = need(ROOT / "Local", "README, Setting up")
-    sizes["Local"] = copy_tree(local, sa / "project" / "Local",
-                               lambda f: f.relative_to(local).parts[0] in LOCAL_SKIP or private(f.relative_to(local)))
-    sizes["data/campus"] = copy_tree(need(ROOT / "data" / "campus", "tools/make_campus_npcs.py"),
-                                     sa / "project" / "data" / "campus")
+    copy_data(sa, sizes)
 
-    # the asset store's pieces, the recording, the site's data the walk reads
-    store_out = hwr / "public" / "assets"
-    n = 0
-    for d in STORE_DIRS:
-        n += copy_tree(need(STORE / d, "hasu-web-reader's local store"), store_out / d)
-    for f in STORE_FILES:
-        n += copy(need(STORE / f, "hasu-web-reader's local store"), store_out / f)
-    for f in sorted((STORE / "live" / "costume").glob("*/*_avatar.json")):
-        n += copy(f, store_out / f.relative_to(STORE))
-    sizes["asset store"] = n
-    live = need(STORE / "live" / LIVE, "hasu-web-reader's local store")
-    n = 0
-    for part in LIVE_PARTS:
-        src = live / part
-        n += copy_tree(src, store_out / "live" / LIVE / part) if src.is_dir() else copy(need(src, "the recording"), store_out / "live" / LIVE / part)
-    sizes["recording"] = n
-    # the story scenes the walk plays (the slugs its scripts name)
-    slugs = sorted({m for f in (ROOT / "Assets" / "Campus" / "Scripts").rglob("*.cs")
-                    for m in re.findall(r'"(\d{3}-ep\d+-part\d+)"', f.read_text(encoding="utf-8"))})
-    n = sum(copy(need(MAIN / "public" / "data" / "scenarios" / f"{s}.json", "hasu-web-reader's scenarios"),
-                 hwr / "public" / "data" / "scenarios" / f"{s}.json") for s in slugs)
-    n += copy(need(MAIN / "public" / "data" / "live_costumes.json", "hasu-web-reader"), hwr / "public" / "data" / "live_costumes.json")
-    n += copy(need(MAIN / "src" / "live" / "stageCameras.json", "hasu-web-reader"), hwr / "src" / "live" / "stageCameras.json")
-    sizes[f"site data ({len(slugs)} scenes)"] = n
-
-    # The Buds' songs (without them a song refuses to start)
-    oggs = sorted((CACHE / "live" / LIVE).glob("*.ogg"))
-    if not oggs:
-        print(f"package_mac: no songs in {CACHE / 'live' / LIVE}: The Buds' show won't start (tools/make_live_audio.py)")
-    sizes[f"songs ({len(oggs)})"] = sum(copy(f, sa / "cache" / "live" / LIVE / f.name) for f in oggs)
 
     # The executable as the player template ships it. Unity re-signs its copy ad hoc with the bundle sealed in, so its
     # hash changes with every change to the build, and this Mac's Santa allows an ad-hoc binary by its hash: the template's

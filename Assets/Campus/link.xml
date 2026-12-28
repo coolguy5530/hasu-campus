@@ -1,0 +1,12 @@
+<!-- A player build (the WebGL spike, Editor/WebGLBuild.cs) keeps every type the game's bundles name: their scripts bind
+     to these assemblies by name, and no scene of ours uses them, so managed stripping would drop them. -->
+<linker>
+  <assembly fullname="Core" preserve="all"/>
+  <assembly fullname="MagicaClothV2" preserve="all"/>
+  <assembly fullname="HasuCampus" preserve="all"/>
+  <assembly fullname="Unity.RenderPipelines.Universal.Runtime" preserve="all"/>
+  <assembly fullname="Unity.RenderPipelines.Core.Runtime" preserve="all"/>
+  <assembly fullname="Unity.Timeline" preserve="all"/>
+  <assembly fullname="Unity.TextMeshPro" preserve="all"/>
+  <assembly fullname="UnityEngine.UI" preserve="all"/>
+</linker>

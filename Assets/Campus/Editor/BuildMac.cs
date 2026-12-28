@@ -29,6 +29,7 @@ namespace HasuCampus
             "Universal Render Pipeline/Particles/Simple Lit",
             "HasuCampus/AudienceBody",
             "HasuCampus/AudiencePenlight",
+            "HasuCampus/Invisible",
             "TextMeshPro/Mobile/Distance Field",
         };
 
@@ -61,7 +62,7 @@ namespace HasuCampus
         }
 
         /// <summary>Adds FoundByName to Graphics settings' Always Included Shaders, if not there yet.</summary>
-        static void IncludeShaders()
+        internal static void IncludeShaders()
         {
             var settings = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
             var list = settings.FindProperty("m_AlwaysIncludedShaders");
