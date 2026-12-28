@@ -432,6 +432,53 @@ build (2026-12-27): `python3`, `wasm-ld`, `llvm-ar`, `llvm-nm`, `wasm-opt`, `was
 `brotli` and the editor's `il2cpp`. A development build also needs `llvm-objcopy`, so the stack diagnostics use a release
 build with embedded symbols (`WEBGL_DEV=1`).
 
+**Keeping the site's copy in step** (#138). After a change merges to main, run `tools/web_sync.mjs` with the sandbox
+off, in a worktree kept for the web build and detached at that main. A build leaves the Library on WebGL, and a play-mode
+run on the Mac then reimports everything. The editor is the WebGL one above (`WEBGL_EDITOR` names another).
+
+    node tools/web_sync.mjs              # build if needed, package, check in Chrome, compare with the bucket
+    node tools/web_sync.mjs --upload     # only once the user has seen the plan and said yes
+    node tools/web_sync.mjs --status     # the beta's version of campus-web/ against the bucket's
+
+The first form:
+- rebuilds the player only when its sources changed since its last build (`out/web-sync.json`; `--rebuild` forces it):
+  `Assets`, `Packages` and `ProjectSettings`, committed or not, and MagicaCloth 2;
+- puts `ProjectSettings` back as committed after a build, which writes its WebGL-only settings there;
+- packages the data every time (`make_manifest.py --platform android` first when the iOS manifest is newer);
+- runs `web_walk_shots.mjs`;
+- compares the build with `gs://hasu-archive-assets/campus-web/` and writes what would go up to `out/web-sync-plan.json`.
+
+It takes `Local/` and the manifest as the checkout has them, as `build_mac.mjs` does.
+
+`web_walk_shots.mjs` gives numbers rather than pictures to look at (`out/web-walk-check.json`). It reads them from the
+start and end pictures:
+- the share of Unity's error magenta, counted as `CampusSmoke` counts it (fails above 0.01%; stage 38's purple lights
+  aren't counted);
+- how much the ground's brightness varies on either side of the member (fails below 4: a flat colour is no ground);
+- the sky's brightness.
+
+It also fails on a crash, a stall or an exception.
+
+`--upload` sends only the files that differ:
+- the bundles and the player compared by MD5;
+- the small files by their hash in `files.json`, since the bucket keeps them gzipped and its MD5 is of the gzip;
+- `files.json` last.
+
+Re-uploading an unchanged gzipped file would give it a new MD5 (gzip's header holds a time) and re-key the whole folder
+for every visitor. `--upload` refuses:
+- a plan from anything but a commit on origin/main with nothing uncommitted (a PR's plan is for its check);
+- a build that changed since its check.
+
+If an upload stops before `files.json` is up, the next run sends every small file again. It then plays the bucket's copy through the
+CDN (`WALK_CDN=<version>`, as `campus-full.html` loads it) under the folder's new version: a version the CDN hasn't
+seen, so every file comes fresh from the bucket.
+
+Last, it writes `out/web-sync-handoff.md`: the version hasu-web-reader's `update_asset_versions.py` will find, for a
+session there to regenerate, commit to `beta` and deploy. Until then the beta plays its old version. Under that version
+the CDN keeps whatever it already had, so after an upload it can mix two builds' files. On 2026-12-28 the beta's
+previous version (`c5ed16f9`), played after #137's upload, crashed on start: `TypeError … 'apply'` in
+`mainThreadEM_ASM`, the framework from one build and the wasm from the other. The new one (`1646d028`) played right.
+
 ## What's in it (2026-12-22)
 
 - Stage 38 as the game ships it (its own shaders, the sky's included), drawn with the game's Fes×LIVE URP settings

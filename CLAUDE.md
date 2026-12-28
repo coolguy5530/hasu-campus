@@ -56,6 +56,17 @@ Here:
   - look at many pictures (naming members across takes, frame checks) in subagents, which return text;
   - decide with numbers where the scripts give them, and never read the MP4s;
   - start a fresh session at each PR.
+- **The web build follows main** (#138, the user, 2026-12-27; README, "Keeping the site's copy in step"). The beta's
+  `campus-full.html` plays the bucket's `campus-web/`.
+  - Run it in a worktree kept for it (`.claude/worktrees/web-sync`), detached at the commit to check, not in the PR's
+    worktree: the build leaves the Library on WebGL, and switching back to the Mac costs a full reimport.
+  - A visible PR also runs `node tools/web_sync.mjs` (build, package, browser check; no upload) and reports the check's
+    numbers next to the editor video.
+  - Once a change merges, run it again on the merged main. `--upload` takes only a commit on origin/main, with nothing
+    uncommitted.
+  - Show the user the plan (what would go up, the check's numbers) and run `--upload` only after their OK, each time.
+  - Then give the user `out/web-sync-handoff.md`: a hasu-web-reader session regenerates the folder's version and deploys
+    the beta. Don't do that from here.
 - When a change is done: a PR here, one `/code-review`, the play-mode tests pass, then squash-merge; keep the branch.
   A change that is only docs is committed and pushed straight to main, with no branch or PR.
 - Unity 2022.3.62f2 only (the version that loads the game's bundles); the user's game-dev skills are written for Unity 6.
