@@ -875,9 +875,9 @@ namespace HasuCampus
             var me = boot.Player;
             if (map == null || me == null) return;
             // (not under Places' map, which covers the screen: it would show through)
-            bool shown = OnCampus && !(boot.Menu != null && boot.Menu.Atlas.Open);
-            mapLayer.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!shown) return;
+            bool visible = OnCampus && !(boot.Menu != null && boot.Menu.Atlas.Open);
+            mapLayer.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!visible) return;
             var panel = root.layout;
             float size = fullMap ? Mathf.Min(panel.width, panel.height) * 0.86f : MapSize;
             if (float.IsNaN(size) || size <= 0) size = MapSize;
