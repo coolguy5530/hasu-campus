@@ -7,6 +7,8 @@
 // WALK_QUERY adds to the page's query (addlights=vertex: the URP asset's own additional lights, WebShaders); WALK_TAG
 // names the outputs out/web-walk-<tag>…
 // WALK_LATENCY=<ms> delays every request that long (DevTools' network emulation), to time the start as from the CDN.
+// WALK_TURN=<px> first drags the camera round by that many pixels (+ is to the right, turning the view right; FollowCamera), and
+// WALK_KEY holds another key than W (s walks her back towards the camera, so what's ahead draws further and further off).
 // WALK_CDN=<version> plays the bucket's copy instead (gs://hasu-archive-assets/campus-web/), as the beta's campus-full.html
 // does: from the CDN on the signer's prefix signature, under v=<version>. The CDN keys on path + v, so a version it hasn't
 // seen yet fetches every file from the bucket afresh (tools/web_sync.mjs checks an upload so). WALK_FOLDER=<build id>
@@ -146,13 +148,20 @@ try {
   if (log.some((l) => l.includes("[campus] ready"))) {
     check.readySeconds = Math.round((Date.now() - t0) / 1000);
     await sleep(2000);
+    // focus the canvas (dragging by WALK_TURN pixels on the way), then hold the key
+    const turn = Number(process.env.WALK_TURN ?? 0);
+    await chrome.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 640, y: 360, button: "left", buttons: 1, clickCount: 1 });
+    for (let dx = 0; Math.abs(dx) < Math.abs(turn); dx += Math.sign(turn) * 10) {
+      await chrome.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 640 + dx, y: 360, button: "left", buttons: 1 });
+      await sleep(50);
+    }
+    await chrome.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 640 + turn, y: 360, button: "left", clickCount: 1 });
+    if (turn) await sleep(1000);
     await judge("start", await shot(join(out, `web-walk${tag}-start.png`)));
-    // focus the canvas, then hold W
-    await chrome.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 640, y: 360, button: "left", clickCount: 1 });
-    await chrome.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 640, y: 360, button: "left", clickCount: 1 });
     rmSync(frames, { recursive: true, force: true });
     mkdirSync(frames, { recursive: true });
-    const key = { key: "w", code: "KeyW", windowsVirtualKeyCode: 87, nativeVirtualKeyCode: 87 };
+    const letter = (process.env.WALK_KEY ?? "w").toLowerCase(), upper = letter.toUpperCase().charCodeAt(0);
+    const key = { key: letter, code: `Key${letter.toUpperCase()}`, windowsVirtualKeyCode: upper, nativeVirtualKeyCode: upper };
     await chrome.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
     const start = Date.now();
     let n = 0;
