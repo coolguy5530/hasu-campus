@@ -25,6 +25,12 @@ namespace HasuCampus
             public int speaker;
             /// <summary>What the story has each walk character in the talk doing on it, by character id (M5; none: empty).</summary>
             public Dictionary<int, Cue> cues = NoCues;
+            /// <summary>
+            /// Its voice (M5b: a clip id, CampusVoice; null: none) and the part of the clip it plays (s; end -1: to the
+            /// clip's end), where a recording is shared by several lines.
+            /// </summary>
+            public string voice;
+            public float voiceStart, voiceEnd = -1;
         }
 
         static readonly Dictionary<int, Cue> NoCues = new Dictionary<int, Cue>();
@@ -54,18 +60,20 @@ namespace HasuCampus
             public List<Event> events = new List<Event>();
         }
 
-        /// <summary>A command during a line: a motion or an expression, `at` s after the line's start.</summary>
+        /// <summary>A command during a line: a motion, an expression or a lip flap, `at` s after the line's start.</summary>
         public class Event
         {
             public float at;
-            public bool isMotion;
-            /// <summary>The motion's or the expression's name.</summary>
+            public bool isMotion, isLip;
+            /// <summary>The motion's or the expression's name (a lip flap: null).</summary>
             public string name;
             public int playType = 2;
             public bool immediate;
             public float normalizedTime;
-            /// <summary>An expression's transition (s), or -1 for the data's own.</summary>
+            /// <summary>An expression's transition (s), or -1 for the data's own; a lip flap's length (s).</summary>
             public float sec = -1;
+            /// <summary>A lip flap's interval (s: CharaLipCommand's 0.125 where the command gave none).</summary>
+            public float interval;
             /// <summary>A motion's breathing weight, where the command gave one.</summary>
             public float? breathing;
         }
@@ -167,24 +175,38 @@ namespace HasuCampus
             }).Where(t => t.lines.Count > 0).ToList();
 
         /// <summary>
-        /// A line: [ja, en, motion] (npcs.ts CampusLine), with who says it (a character id) 4th and its cues 5th where a
-        /// file has them, or an object (ja, en, motion, speaker or cid, cues).
+        /// A line: [ja, en, motion] (npcs.ts CampusLine), with who says it (a character id) 4th, its cues 5th and its
+        /// voice 6th where a file has them, or an object (ja, en, motion, speaker or cid, cues, voice).
         /// </summary>
         public static Line ParseLine(JToken l)
         {
+            Line line = null;
             if (l is JArray a && a.Count > 0)
-                return new Line
+                line = new Line
                 {
                     ja = (string)a[0], en = a.Count > 1 ? (string)a[1] : null, motion = a.Count > 2 ? (string)a[2] : null,
                     speaker = a.Count > 3 ? Speaker(a[3]) : 0, cues = a.Count > 4 ? Cues(a[4]) : NoCues,
                 };
-            if (l is JObject o)
-                return new Line
+            else if (l is JObject o)
+                line = new Line
                 {
                     ja = (string)o["ja"], en = (string)o["en"], motion = (string)o["motion"],
                     speaker = Speaker(o["speaker"] ?? o["cid"]), cues = Cues(o["cues"]),
                 };
-            return null;
+            if (line != null) Voice(line, l is JArray v ? (v.Count > 5 ? v[5] : null) : l["voice"]);
+            return line;
+        }
+
+        /// <summary>A line's voice: its clip id, or [id, start s, end s or null] (make_campus_npcs.py line_voice).</summary>
+        static void Voice(Line line, JToken v)
+        {
+            if (v is JArray part && part.Count > 0)
+            {
+                line.voice = (string)part[0];
+                line.voiceStart = part.Count > 1 ? (float?)part[1] ?? 0 : 0;
+                line.voiceEnd = part.Count > 2 ? (float?)part[2] ?? -1 : -1;
+            }
+            else if (v != null && v.Type == JTokenType.String) line.voice = (string)v;
         }
 
         /// <summary>A line's cues ({cid: {m, p, s, t, b, n, e, et, ec, ev}}: make_campus_npcs.py line_cues).</summary>
@@ -204,7 +226,13 @@ namespace HasuCampus
                 foreach (var e in c["ev"] as JArray ?? new JArray())
                 {
                     if (!(e is JArray x) || x.Count < 3) continue;
-                    var ev = new Event { at = (float)x[0], isMotion = (string)x[1] == "m", name = (string)x[2] };
+                    var ev = new Event { at = (float)x[0], isMotion = (string)x[1] == "m", isLip = (string)x[1] == "l" };
+                    if (ev.isLip)
+                    {
+                        ev.sec = (float)x[2];
+                        ev.interval = x.Count > 3 ? (float)x[3] : 0.125f;
+                    }
+                    else ev.name = (string)x[2];
                     if (ev.isMotion)
                     {
                         if (x.Count > 3) ev.playType = (int)x[3];
@@ -212,7 +240,7 @@ namespace HasuCampus
                         if (x.Count > 5) ev.normalizedTime = (float)x[5];
                         if (x.Count > 6 && x[6].Type != JTokenType.Null) ev.breathing = (float)x[6];
                     }
-                    else if (x.Count > 3) ev.sec = (float)x[3];
+                    else if (!ev.isLip && x.Count > 3) ev.sec = (float)x[3];
                     cue.events.Add(ev);
                 }
                 cues[cid] = cue;

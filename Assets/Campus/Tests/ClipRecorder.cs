@@ -17,7 +17,8 @@ using UnityEngine.SceneManagement;
 /// a frame the camera drew elsewhere (a test's picture borrowing it) isn't in the clip, nor one drawn while `pause` says
 /// so (a place loading). With CAMPUS_HUD_SHOTS=1 the HUD's panel (CampusPictures.DrawHud) is drawn over each frame.
 ///   var clip = ClipRecorder.Begin("walk", cam);  ...  clip.End();
-/// A test's teardown calls EndAll, so a clip a failed assert left running is closed.
+/// A test's teardown calls EndAll, so a clip a failed assert left running is closed. Sounds the test says were heard
+/// (Sound: the frame they start on, a file and the part of it) go to sound.txt in the folder, which make_clip.py mixes in.
 /// </summary>
 public class ClipRecorder : MonoBehaviour
 {
@@ -64,6 +65,17 @@ public class ClipRecorder : MonoBehaviour
         if (hud != null) CampusPictures.DrawHud(frame, hud);
         File.WriteAllBytes(Path.Combine(dir, $"{frames++:D5}.jpg"), frame.EncodeToJPG(92));
     }
+
+    /// <summary>The frames written so far (the next frame's number).</summary>
+    public int Frames => frames;
+
+    /// <summary>
+    /// A sound heard from frame `at` on (-1: the next frame): `from` to `to` s of an audio file (make_clip.py mixes it
+    /// into the MP4).
+    /// </summary>
+    public void Sound(string path, float from, float to, int at = -1) =>
+        File.AppendAllText(Path.Combine(dir, "sound.txt"), string.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "{0}\t{1}\t{2:F3}\t{3:F3}\n", at < 0 ? frames : at, Path.GetFullPath(path), from, to));
 
     /// <summary>Stop recording: the camera draws where it did before. Returns the frames' folder.</summary>
     public string End()
