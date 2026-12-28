@@ -214,7 +214,8 @@ if (!flags.has("--upload")) {
 
   const src = sources();
   if (flags.has("--rebuild") || state.sources !== src || !existsSync(join(build, "Build", "CampusWeb.loader.js"))) {
-    if (!existsSync(resolve(dirname(webEditor), "../PlaybackEngines/WebGLSupport"))) {
+    // (beside Unity.app: <install>/PlaybackEngines/WebGLSupport)
+    if (!existsSync(resolve(dirname(webEditor), "../../../PlaybackEngines/WebGLSupport"))) {
       console.error(`web_sync: no WebGL module beside ${webEditor} (README, "The WebGL editor"; WEBGL_EDITOR names another)`);
       process.exit(2);
     }
