@@ -178,7 +178,7 @@ public class CampusTalkMotionTest : CampusPlayModeTest
     }
 
     [UnityTest, Timeout(1800000)]
-    public IEnumerator GinkoTalkSpeaks() => Speaks(Ginko, 0, "ginko", byeDuringLast: true,
+    public IEnumerator GinkoTalkSpeaks() => Speaks(Ginko, 0, "ginko", byeDuringLast: true, living: true,
         "vo_adv_10500908_0888_m1031_01@kaho", "vo_adv_10500908_0889_m1041_01@ginko");
 
     /// <summary>
@@ -188,7 +188,7 @@ public class CampusTalkMotionTest : CampusPlayModeTest
     /// NORMAL_TUUJO's lip data.
     /// </summary>
     [UnityTest, Timeout(1800000)]
-    public IEnumerator OffScreenVoicesFlap() => Speaks(Sayaka, 18, "sayaka", byeDuringLast: false,
+    public IEnumerator OffScreenVoicesFlap() => Speaks(Sayaka, 18, "sayaka", byeDuringLast: false, living: false,
         "vo_adv_10301206_0434_m1031_01@kaho", "vo_adv_10301206_0435_m1032_01@sayaka");
 
     const int Sayaka = 1032;
@@ -196,10 +196,11 @@ public class CampusTalkMotionTest : CampusPlayModeTest
     /// <summary>
     /// Walking as Kaho, her talk `index` with `her` (who the next talk is, set in PlayerPrefs) with its voices: each starts
     /// as its line is shown and only the speaker's mouth flaps, closing after; with byeDuringLast, Bye 3 s into the last
-    /// line stops its voice. Clips talk-voice-&lt;name&gt; (the walk's camera) and talk-voice-&lt;name&gt;-faces (close on
+    /// line stops its voice; without living, the members stand at their spots (the courtyard's two stand 3.6 m apart, and
+    /// on the living campus she'd walk off). Clips talk-voice-&lt;name&gt; (the walk's camera) and talk-voice-&lt;name&gt;-faces (close on
     /// whoever speaks), the voices mixed in; with CAMPUS_TALK_BEFORE=1, silent (-before).
     /// </summary>
-    IEnumerator Speaks(int her, int index, string name, bool byeDuringLast, params string[] voices)
+    IEnumerator Speaks(int her, int index, string name, bool byeDuringLast, bool living, params string[] voices)
     {
         LogAssert.ignoreFailingMessages = true;
         Time.captureFramerate = 30;
@@ -208,6 +209,7 @@ public class CampusTalkMotionTest : CampusPlayModeTest
         var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
         camGo.AddComponent<Camera>();
         var boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
+        boot.enableLivingCampus = living;
         CampusBootstrap.VirtualStick = Vector2.zero;
         yield return null;
         var ui = HudShots(boot);
@@ -235,8 +237,11 @@ public class CampusTalkMotionTest : CampusPlayModeTest
         faceCam.fieldOfView = 24;
         faceCam.nearClipPlane = 0.05f;
         CampusMember speaker = kaho;
+        // (held still from Bye on: she walks off, and a camera 0.6 m in front of her would go through whoever's there)
+        bool aiming = true;
         void Aim()
         {
+            if (!aiming) return;
             var head = speaker.Animator.GetBoneTransform(HumanBodyBones.Head);
             var at = head.position + speaker.transform.up * 0.07f;
             faceCam.transform.position = at + speaker.transform.forward * 0.6f;
@@ -338,6 +343,7 @@ public class CampusTalkMotionTest : CampusPlayModeTest
 
         // Bye (during the last voice: it stops at once); her mouth closes and her live face is back after the crossfade
         boot.EndTalk();
+        aiming = false;
         Heard();
         Assert.IsNull(boot.Staging.Voice, "Bye didn't stop the voice");
         for (int f = 0; f < 19; f++) yield return Frame();
