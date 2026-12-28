@@ -298,7 +298,8 @@ namespace HasuCampus
                     head.style.marginBottom = 6;
                 }
                 n.row = Row(n);
-                n.row.RegisterCallback<PointerEnterEvent>(_ => Select(at));
+                // (not scrolled to: the rows would move under a still pointer, and the next one under it be picked)
+                n.row.RegisterCallback<PointerEnterEvent>(_ => Select(at, scroll: false));
                 n.row.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); Activate(at); });
                 listContent.Add(n.row);
             }
@@ -492,7 +493,9 @@ namespace HasuCampus
         }
 
         /// <summary>The place under the pointer or picked with the keys: its card beside the map, its node and row lit.</summary>
-        public void Select(int i)
+        public void Select(int i) => Select(i, true);
+
+        void Select(int i, bool scroll)
         {
             if (sheet == null || sheet.nodes.Count == 0) return;
             selected = Mathf.Clamp(i, 0, sheet.nodes.Count - 1);
@@ -502,6 +505,7 @@ namespace HasuCampus
             cardSub.text = n.sub ?? "";
             cardHint.text = n.area ? (n.here ? "You're in here · open its map" : "Open its map") : n.here ? "You are here" : "Go here";
             Paint();
+            if (!scroll) return;
             reveal = true;
             Reveal();
         }
@@ -767,7 +771,10 @@ namespace HasuCampus
                 }
             }
             Unmapped(CampusHallway.School, CampusDoors.In(CampusHallway.School).Where(d => CampusPlaces.CanVisit(d.to))
-                .Select(d => Place(d.to, CampusPlaces.NameOf(d.to), d.kind, null)));
+                .Select(d => Place(d.to, CampusPlaces.NameOf(d.to), d.kind, null))
+                .Concat(boot.StoryRooms.Contains(CampusRooms.Council)
+                    ? new[] { Place(CampusRooms.Council.id, CampusRooms.Council.card, CampusDoors.DoorKind.School, null, CampusRooms.Council.ja) }
+                    : new Node[0]));
             Unmapped(CampusHallway.Dorm, CampusRooms.All.Select(r => Place(r.id, r.en, CampusDoors.DoorKind.Dorm, null, r.ja))
                 .Concat(CampusDoors.In(CampusHallway.Dorm).Where(d => CampusPlaces.CanVisit(d.to)).Select(d => Place(d.to, CampusPlaces.NameOf(d.to), d.kind, null))));
             Unmapped(CampusDoors.ClubDoor, CampusDoors.In(CampusDoors.ClubDoor).Where(d => CampusPlaces.CanVisit(d.to))

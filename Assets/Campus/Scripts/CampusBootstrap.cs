@@ -788,17 +788,18 @@ namespace HasuCampus
         bool fetchingPlans, plansFetched;
 
         /// <summary>
-        /// The web player's collision meshes of the buildings with a map, which the maps are drawn from (fetched when a place
-        /// is first entered otherwise: WebFiles), then Places.
+        /// The web player's collision mesh of the club room, which its map is drawn from (fetched when the place is first
+        /// entered otherwise, WebFiles; the halls' come at boot: tools/package_web.py BOOT_COLLISION), then Places if
+        /// nothing else has the walk by then.
         /// </summary>
         IEnumerator FetchPlans()
         {
             fetchingPlans = true;
-            foreach (var id in new[] { CampusHallway.School, CampusHallway.Dorm, CampusDoors.ClubDoor })
-                yield return WebFiles.Ensure($"project/Local/collision_{id}.bin");
-            fetchingPlans = false;
+            try { yield return WebFiles.Ensure($"project/Local/collision_{CampusDoors.ClubDoor}.bin"); }
+            finally { fetchingPlans = false; }
+            // (tried once: without it the club room's places are in the campus's list)
             plansFetched = true;
-            ShowPlaces();
+            if (!Taken && !Performing && !Hud.MenuOpen && !Hud.MapOpen) ShowPlaces();
         }
 
         /// <summary>Time-of-day picker (K, or the HUD clock chip): auto cycle, pinned slot, or pause/resume.</summary>

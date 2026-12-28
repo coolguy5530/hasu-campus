@@ -472,8 +472,6 @@ namespace HasuCampus
             if (boot.Menu != null && boot.Menu.Open)
             {
                 ShowPrompt(null); UpdateCrowdButton(false); ShowClockChip(null); ShowAmbient(null); UpdateMap();
-                // (Places' map covers the screen: the minimap would show through it)
-                if (boot.Menu.Atlas.Open) mapLayer.style.display = DisplayStyle.None;
                 return;
             }
             if (Input.GetKeyDown(KeyCode.C)) ToggleMenu();
@@ -876,8 +874,10 @@ namespace HasuCampus
         {
             var me = boot.Player;
             if (map == null || me == null) return;
-            mapLayer.style.display = OnCampus ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!OnCampus) return;
+            // (not under Places' map, which covers the screen: it would show through)
+            bool shown = OnCampus && !(boot.Menu != null && boot.Menu.Atlas.Open);
+            mapLayer.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!shown) return;
             var panel = root.layout;
             float size = fullMap ? Mathf.Min(panel.width, panel.height) * 0.86f : MapSize;
             if (float.IsNaN(size) || size <= 0) size = MapSize;

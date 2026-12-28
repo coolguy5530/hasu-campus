@@ -29,16 +29,14 @@ namespace HasuCampus
                 report = $"no collision mesh: run tools/make_collision.py ({file})";
                 return null;
             }
-            using var r = new BinaryReader(File.OpenRead(file));
-            int nv = (int)r.ReadUInt32(), ni = (int)r.ReadUInt32();
-            var verts = new Vector3[nv];
-            for (int i = 0; i < nv; i++) verts[i] = new Vector3(-r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            var (verts, read) = Read(file);
+            int ni = read.Length;
             // both sides of every triangle: PhysX collides with a triangle's front only, and the campus has single planes
             // drawn from both sides (the gate road's hedge: crossed cards, which the browser's rays meet from either side)
             var tris = new int[ni * 2];
             for (int i = 0; i < ni; i += 3)
             {
-                int a = (int)r.ReadUInt32(), b = (int)r.ReadUInt32(), c = (int)r.ReadUInt32();
+                int a = read[i], b = read[i + 1], c = read[i + 2];
                 // mirrored, so each triangle's winding turned round; then its back
                 tris[i] = a; tris[i + 1] = c; tris[i + 2] = b;
                 tris[ni + i] = a; tris[ni + i + 1] = b; tris[ni + i + 2] = c;
@@ -62,8 +60,23 @@ namespace HasuCampus
                 door.center = CampusBootstrap.RoomDoor + new Vector3(0.05f, 1.3f, 0);
                 door.size = new Vector3(0.1f, 2.6f, 1.1f);
             }
-            report = $"collision {stage}: {nv} vertices, {ni / 3} triangles";
+            report = $"collision {stage}: {verts.Length} vertices, {ni / 3} triangles";
             return go;
+        }
+
+        /// <summary>
+        /// A collision mesh as its file has it (tools/make_collision.py's format): its vertices with x mirrored out of glTF
+        /// space, and its triangles' indices as written (their winding as glTF's; the mirror turns them round).
+        /// </summary>
+        public static (Vector3[] verts, int[] tris) Read(string file)
+        {
+            using var r = new BinaryReader(File.OpenRead(file));
+            int nv = (int)r.ReadUInt32(), ni = (int)r.ReadUInt32();
+            var verts = new Vector3[nv];
+            for (int i = 0; i < nv; i++) verts[i] = new Vector3(-r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            var tris = new int[ni];
+            for (int i = 0; i < ni; i++) tris[i] = (int)r.ReadUInt32();
+            return (verts, tris);
         }
 
         /// <summary>A collider on a mesh an earlier Load read (a place that keeps its mesh between visits).</summary>

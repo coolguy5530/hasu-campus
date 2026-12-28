@@ -9,7 +9,7 @@ namespace HasuCampus
     /// tools/make_collision.py: the game's own geometry, cut down as the browser's floor is): its floor (faces looking up,
     /// at the floor's height) filled, and the walls and furniture standing on it (faces looking sideways, between knee and
     /// head height) drawn as lines. Seen from above, turned so `up` (a direction on the floor) is the picture's top. Drawn
-    /// once each, and kept.
+    /// once each (a missing mesh is looked for again next time: the web player fetches some later), and kept.
     /// </summary>
     public sealed class CampusFloorPlan
     {
@@ -38,7 +38,8 @@ namespace HasuCampus
         /// </summary>
         public static CampusFloorPlan Of(string stage, Rect area, Vector2 up, float floorY = 0, int longSide = 1400)
         {
-            if (Drawn.TryGetValue(stage, out var kept)) return kept;
+            var key = $"{stage} {area} {up} {floorY} {longSide}";
+            if (Drawn.TryGetValue(key, out var kept)) return kept;
             var file = CampusColliders.FilePath(stage);
             if (!File.Exists(file)) { Debug.LogWarning($"[campus] no floor plan for {stage}: run tools/make_collision.py ({file})"); return null; }
 
@@ -57,17 +58,7 @@ namespace HasuCampus
             float perM = longSide / Mathf.Max(plan.size.x, plan.size.y);
             int w = Mathf.CeilToInt(plan.size.x * perM), h = Mathf.CeilToInt(plan.size.y * perM);
 
-            // (glTF space: x mirrored, as CampusColliders reads it)
-            Vector3[] verts;
-            uint[] tris;
-            using (var r = new BinaryReader(File.OpenRead(file)))
-            {
-                int nv = (int)r.ReadUInt32(), ni = (int)r.ReadUInt32();
-                verts = new Vector3[nv];
-                for (int i = 0; i < nv; i++) verts[i] = new Vector3(-r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-                tris = new uint[ni];
-                for (int i = 0; i < ni; i++) tris[i] = r.ReadUInt32();
-            }
+            var (verts, tris) = CampusColliders.Read(file);
             var px = new Color32[w * h];
             // a point's pixel, x across and y down (the texture's rows go up: Set flips them)
             Vector2 Pixel(Vector3 v) => (plan.Screen(new Vector2(v.x, v.z)) - lo) * perM;
@@ -98,7 +89,7 @@ namespace HasuCampus
             plan.texture.SetPixels32(px);
             plan.texture.Apply(false, true);
             Debug.Log($"[campus] floor plan {stage}: {w}×{h}, {tris.Length / 3} triangles, {walls.Count / 3} standing");
-            return Drawn[stage] = plan;
+            return Drawn[key] = plan;
         }
 
         /// <summary>A triangle filled, pixel centres inside it (either winding).</summary>
