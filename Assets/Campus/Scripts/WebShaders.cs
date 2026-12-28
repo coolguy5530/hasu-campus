@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -29,14 +30,45 @@ namespace HasuCampus
         static HashSet<string> missing;
         static Shader invisible;
 
-        /// <summary>Per-pixel additional lights with shadows (URP 14's asset has no setters for them).</summary>
+        /// <summary>
+        /// Per-pixel additional lights with shadows (URP 14's asset has no setters for them), unless the page asks for the
+        /// asset's own (?addlights=vertex); and a census of what's drawn once the walk is ready ("[campus] web census").
+        /// </summary>
         public static void ConfigurePipeline()
         {
+            Application.logMessageReceived -= CensusWhenReady;
+            Application.logMessageReceived += CensusWhenReady;
+            if (UnityEngine.Application.absoluteURL.Contains("addlights=vertex")) return;
             if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)) return;
             const BindingFlags F = BindingFlags.Instance | BindingFlags.NonPublic;
             var t = urp.GetType();
             t.GetField("m_AdditionalLightsRenderingMode", F)?.SetValue(urp, LightRenderingMode.PerPixel);
             t.GetField("m_AdditionalLightShadowsSupported", F)?.SetValue(urp, true);
+        }
+
+        static void CensusWhenReady(string message, string stack, LogType type)
+        {
+            if (!message.StartsWith("[campus] ready")) return;
+            Application.logMessageReceived -= CensusWhenReady;
+            new GameObject("WebCensus").AddComponent<Census>();
+        }
+
+        /// <summary>A few frames after the walk is ready: its lights, the shaders on screen, the global keywords.</summary>
+        class Census : MonoBehaviour
+        {
+            System.Collections.IEnumerator Start()
+            {
+                for (int i = 0; i < 30; i++) yield return null;
+                var lights = FindObjectsOfType<Light>()
+                    .GroupBy(l => $"{l.type}/{l.renderMode}/{(l.isActiveAndEnabled ? "on" : "off")}")
+                    .Select(g => $"{g.Key} ×{g.Count()} (max {g.Max(l => l.intensity):F1})");
+                var shaders = FindObjectsOfType<Renderer>().Where(r => r.isVisible).SelectMany(r => r.sharedMaterials)
+                    .GroupBy(m => m == null || m.shader == null ? "(none)" : m.shader.name)
+                    .OrderByDescending(g => g.Count()).Take(25).Select(g => $"{g.Key} ×{g.Count()}");
+                Debug.Log($"[campus] web census lights: {string.Join("; ", lights)} | shaders: {string.Join("; ", shaders)}" +
+                    $" | keywords: {string.Join(" ", Shader.enabledGlobalKeywords.Select(k => k.name))}");
+                Destroy(gameObject);
+            }
         }
 
         /// <summary>A bundle just loaded: its materials whose shader the player can't draw get HasuCampus/Invisible.</summary>

@@ -56,8 +56,24 @@ namespace HasuCampus
         /// <summary>A path a player's manifest names relative to its StreamingAssets, made whole; others as they are.</summary>
         public static string Unpack(string path) => Path.IsPathRooted(path) ? path : Path.Combine(packed, path);
 
-        /// <summary>A path the web player's manifest names relative to its StreamingAssets, as a URL.</summary>
-        public static string Url(string path) => url.TrimEnd('/') + "/" + path.Replace('\\', '/');
+        /// <summary>
+        /// A path the web player's manifest names relative to its StreamingAssets, as a URL, with the page's query for its
+        /// asset URLs (Plugins/WebGL/HasuWeb.jslib: a CDN's prefix signature), if it gives one.
+        /// </summary>
+        public static string Url(string path)
+        {
+            var u = url.TrimEnd('/') + "/" + path.Replace('\\', '/');
+            if (query == null) query = PageQuery();
+            return query.Length == 0 ? u : u + (u.Contains("?") ? "&" : "?") + query;
+        }
+
+        static string query;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern string HasuAssetQuery();
+        static string PageQuery() => (HasuAssetQuery() ?? "").TrimStart('?', '&');
+#else
+        static string PageQuery() => "";
+#endif
 
         /// <summary>Where a player writes what the editor writes to out/ (its pictures and logs).</summary>
         public static string Writable => writable;

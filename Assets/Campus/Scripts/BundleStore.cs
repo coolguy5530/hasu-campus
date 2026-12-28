@@ -34,6 +34,8 @@ namespace HasuCampus
         static readonly Dictionary<string, UnityWebRequestAsyncOperation> Fetching = new Dictionary<string, UnityWebRequestAsyncOperation>();
         /// <summary>The web player's bundles whose assets are loaded already (#119's preload, once each).</summary>
         static readonly HashSet<AssetBundle> Preloaded = new HashSet<AssetBundle>();
+        /// <summary>The web player's bundles whose materials WebShaders has seen (once each).</summary>
+        static readonly HashSet<AssetBundle> Fixed = new HashSet<AssetBundle>();
 
         /// <summary>The manifest's path: HASU_CAMPUS_MANIFEST, else campus_manifest.json beside Assets/ (HasuPaths.Project).</summary>
         public static string ManifestPath =>
@@ -105,7 +107,14 @@ namespace HasuCampus
             }
             if (scoped && !Array.TrueForAll(g.files, Loaded.ContainsKey)) { done(null); yield break; }
             Loaded.TryGetValue(g.main, out var b);
-            if (HasuPaths.Web && b != null && b.isStreamedSceneAssetBundle) yield return PreloadFor(g);
+            if (HasuPaths.Web)
+            {
+                // (once the whole group is in: a material loaded before the bundles of its textures and shader keeps them
+                // missing for good, and drew white)
+                foreach (var f in g.files)
+                    if (Loaded.TryGetValue(f, out var each) && each != null && Fixed.Add(each)) WebShaders.Fix(each);
+                if (b != null && b.isStreamedSceneAssetBundle) yield return PreloadFor(g);
+            }
             done(b);
         }
 
@@ -122,7 +131,7 @@ namespace HasuCampus
                 if (!Fetching.Remove(url)) { if (Loaded.ContainsKey(url)) yield break; continue; } // (another caller took it)
                 using var req = op.webRequest;
                 var bundle = req.result == UnityWebRequest.Result.Success ? DownloadHandlerAssetBundle.GetContent(req) : null;
-                if (bundle != null) { Loaded[url] = bundle; WebShaders.Fix(bundle); }
+                if (bundle != null) Loaded[url] = bundle;
                 else Debug.LogWarning($"[campus] bundle failed ({req.error}): {url}");
             }
         }
@@ -170,7 +179,7 @@ namespace HasuCampus
                 if (!Users.TryGetValue(f, out var n)) continue;
                 if (n > 1) { Users[f] = n - 1; continue; }
                 Users.Remove(f);
-                if (Loaded.TryGetValue(f, out var b) && b != null) { Preloaded.Remove(b); b.Unload(true); }
+                if (Loaded.TryGetValue(f, out var b) && b != null) { Preloaded.Remove(b); Fixed.Remove(b); b.Unload(true); }
                 Loaded.Remove(f);
             }
         }
@@ -180,6 +189,7 @@ namespace HasuCampus
             foreach (var b in Loaded.Values) if (b != null) b.Unload(true);
             Loaded.Clear();
             Preloaded.Clear();
+            Fixed.Clear();
             Users.Clear();
         }
     }
