@@ -192,7 +192,7 @@ For a hasu-web-reader session (docs/asset-server.md, "The campus walk's web buil
     uv run scripts/update_asset_versions.py
 
 then check that \`src/assetVersionsBeta.ts\` has \`"campus-web": "${v}"\`, commit it to \`beta\`, and deploy the beta.
-`;
+${uploaded ? "Do it right away: until then the beta's old version can get the CDN's old copies of some player files and the\nbucket's new ones of others, and a player mixed from two builds doesn't start.\n" : ""}`;
   writeFileSync(handoffPath, text);
   return text;
 }
