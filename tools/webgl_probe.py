@@ -6,6 +6,8 @@ for iOS, campus_manifest.android.json for Android). The game's 2-byte prefix is 
 bundles over HTTP can't skip it. A probe.json lists each group's files and its main bundle. The output is game data and
 stays git-ignored (under Build/).
 
+--inline-meshes (with --patch-target) copies each mesh's vertex data from the bundle's .resS into the mesh (#123).
+
 --patch-target N rewrites each serialized file's build target (20 = WebGL), for the case where a player refuses
 another platform's bundles. It needs UnityPy; run it with hasu-web-reader's venv:
     ~/github/hasu-web-reader/.venv/bin/python -I tools/webgl_probe.py --platform android --patch-target 20
@@ -28,16 +30,31 @@ PROJECT = Path(__file__).resolve().parent.parent
 GROUPS = ["3d_stage_38", "3d_costume_1006103101"]  # the campus, and Kaho in her campus uniform
 
 
-def patched(data: bytes, target: int) -> bytes:
+def patched(data: bytes, target: int, inline_meshes: bool = False) -> bytes:
     import UnityPy
     from UnityPy.enums import BuildTarget
 
     env = UnityPy.load(data)
-    for f in env.file.files.values():
+    for f in list(env.file.files.values()):
         if hasattr(f, "target_platform"):
             f.target_platform = BuildTarget(target)
             f._m_target_platform = target  # (what SerializedFile.save writes)
             f.mark_changed()
+        if not inline_meshes:
+            continue
+        # #123: a mesh whose vertex data streams from the bundle's .resS drew as spikes in the WebGL player (those in the
+        # scene's own static batches, inline, drew right): the data copied into the mesh itself
+        for o in getattr(f, "objects", {}).values():
+            if o.type.name != "Mesh":
+                continue
+            t = o.read_typetree()
+            sd = t.get("m_StreamData") or {}
+            if not sd.get("size"):
+                continue
+            res = env.file.files[sd["path"].split("/")[-1]]
+            t["m_VertexData"]["m_DataSize"] = bytes(res.bytes[sd["offset"]:sd["offset"] + sd["size"]])
+            t["m_StreamData"] = {"offset": 0, "size": 0, "path": ""}
+            o.save_typetree(t)
     return env.file.save(packer="lz4")
 
 
@@ -98,6 +115,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--platform", choices=["ios", "android"])
     ap.add_argument("--patch-target", type=int)
+    ap.add_argument("--inline-meshes", action="store_true", help="with --patch-target: meshes' streamed vertex data copied in (#123)")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--groups", default=",".join(GROUPS), help="the manifest groups to lay out, comma-separated")
     ap.add_argument("--from", dest="src", type=Path)
@@ -113,7 +131,7 @@ def main():
         raise SystemExit("--platform ios|android")
     manifest = PROJECT / ("campus_manifest.android.json" if a.platform == "android" else "campus_manifest.json")
     groups = {g["name"]: g for g in json.loads(manifest.read_text(encoding="utf-8"))["groups"]}
-    out = a.out or PROJECT / "Build" / "WebGLProbe" / (f"bundles-{a.platform}" + (f"-target{a.patch_target}" if a.patch_target else ""))
+    out = a.out or PROJECT / "Build" / "WebGLProbe" / (f"bundles-{a.platform}" + (f"-target{a.patch_target}" if a.patch_target else "") + ("-inline" if a.inline_meshes else ""))
     out.mkdir(parents=True, exist_ok=True)
     listing, written, total = [], set(), 0
     for name in a.groups.split(","):
@@ -128,7 +146,7 @@ def main():
             if data[2:9] == b"UnityFS":
                 data = data[2:]
             if a.patch_target:
-                data = patched(data, a.patch_target)
+                data = patched(data, a.patch_target, a.inline_meshes)
             (out / base).write_bytes(data)
             written.add(base)
             total += len(data)

@@ -57,9 +57,21 @@ namespace HasuCampus
 
         readonly List<AssetBundle> loaded = new List<AssetBundle>();
 
+        /// <summary>The page's query (a player only): bundles, sync, preload, and #123's knobs srpb=0, hdr=0, shadows=0, swap=1, only=, static=off|only.</summary>
+        readonly Dictionary<string, string> query = new Dictionary<string, string>();
+
         void Awake()
         {
             report = new Report { platform = Application.platform.ToString(), graphics = SystemInfo.graphicsDeviceVersion };
+            if (Application.platform == RuntimePlatform.WebGLPlayer)
+                foreach (var kv in new Uri(Application.absoluteURL).Query.TrimStart('?').Split('&').Select(p => p.Split('=')))
+                    if (kv[0].Length > 0) query[kv[0]] = kv.Length > 1 ? Uri.UnescapeDataString(kv[1]) : "";
+            // #123: what the game's GLES3 variants might expect differently from the editor's Metal ones
+            if (query.TryGetValue("srpb", out var srpb) && srpb == "0") UnityEngine.Rendering.GraphicsSettings.useScriptableRenderPipelineBatching = false;
+            if (query.TryGetValue("hdr", out var hdr) && hdr == "0" &&
+                UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) urp.supportsHDR = false;
+            if (query.TryGetValue("shadows", out var shadows) && shadows == "0" &&
+                UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp2) urp2.shadowDistance = 0f;
             Application.logMessageReceived += OnLog;
             Cam = new GameObject("ProbeCamera").AddComponent<Camera>();
             Cam.nearClipPlane = 0.05f;
@@ -191,9 +203,39 @@ namespace HasuCampus
         void Finish()
         {
             var mats = new HashSet<Material>();
+            var renderers = new List<Renderer>();
             for (int i = 0; i < SceneManager.sceneCount; i++)
-                foreach (var r in SceneManager.GetSceneAt(i).GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Renderer>(true)))
-                    foreach (var m in r.sharedMaterials) if (m != null) mats.Add(m);
+                renderers.AddRange(SceneManager.GetSceneAt(i).GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Renderer>(true)));
+            foreach (var r in renderers)
+                foreach (var m in r.sharedMaterials) if (m != null) mats.Add(m);
+            // #123: each shader with how many active renderers draw with it; only= keeps just those whose shader names it
+            string ShadersOf(Renderer r) => string.Join("|", r.sharedMaterials.Where(m => m != null && m.shader != null).Select(m => m.shader.name));
+            var drawn = renderers.Where(r => r.enabled && r.gameObject.activeInHierarchy).ToList();
+            Debug.Log("[probe] shaders " + string.Join("; ", drawn.SelectMany(r => r.sharedMaterials.Where(m => m != null && m.shader != null))
+                .GroupBy(m => m.shader.name).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} ×{g.Count()}")));
+            if (query.TryGetValue("only", out var only))
+                foreach (var r in drawn) r.enabled = ShadersOf(r).IndexOf(only, StringComparison.OrdinalIgnoreCase) >= 0;
+            // swap=1 draws the costume with the stage's own URP Unlit and her textures: her meshes without the game's toon shaders
+            if (query.TryGetValue("swap", out var swap) && swap == "1" && Costume != null)
+            {
+                var unlit = mats.Select(m => m.shader).FirstOrDefault(sh => sh != null && sh.name == "Universal Render Pipeline/Unlit");
+                if (unlit == null) Debug.LogError("[probe] no URP Unlit among the loaded materials");
+                else
+                    foreach (var r in Costume.GetComponentsInChildren<Renderer>(true))
+                        r.materials = r.sharedMaterials.Select(m =>
+                        {
+                            if (m == null) return m;
+                            var tex = m.HasProperty("_MainTex") ? m.GetTexture("_MainTex") : null;
+                            var copy = new Material(unlit) { name = m.name + " (unlit)" };
+                            if (tex != null) copy.SetTexture("_BaseMap", tex);
+                            copy.renderQueue = m.renderQueue;
+                            return copy;
+                        }).ToArray();
+            }
+            // static=off hides the renderers drawn from the scene's static-batch meshes, static=only shows just them
+            if (query.TryGetValue("static", out var stat))
+                foreach (var r in drawn) if (r.enabled) r.enabled = (stat == "only") == r.isPartOfStaticBatch;
+            Debug.Log($"[probe] static-batched renderers: {drawn.Count(r => r.isPartOfStaticBatch)} of {drawn.Count}");
             report.materials = mats.Count;
             report.unsupportedShaders = mats.Where(m => m.shader == null || !m.shader.isSupported)
                 .Select(m => m.shader == null ? "(none)" : m.shader.name).GroupBy(n => n)

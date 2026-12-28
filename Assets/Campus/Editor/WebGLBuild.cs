@@ -39,6 +39,8 @@ namespace HasuCampus
             // one strips its debug sections with llvm-objcopy, which this Mac's Santa blocks)
             bool dev = System.Environment.GetEnvironmentVariable("WEBGL_DEV") == "1";
             PlayerSettings.WebGL.debugSymbolMode = dev ? WebGLDebugSymbolMode.Embedded : WebGLDebugSymbolMode.Off;
+            // WEBGL_GPUSKIN=0: skinning on the CPU (#123: WebGL's GPU skinning goes through transform feedback, unlike Metal)
+            PlayerSettings.gpuSkinning = System.Environment.GetEnvironmentVariable("WEBGL_GPUSKIN") != "0";
             var t0 = System.DateTime.Now;
             var result = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
