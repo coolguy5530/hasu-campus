@@ -396,7 +396,8 @@ dmxRender.ts drives them). Bloom Garden Party's `camera.json` fits the camera mo
 only the song cameras (Timeline) and fixed cameras (the stream's 24 director cameras, a few seconds at each song's start
 and end), so its first view is **On air** (the user, 2026-12-27, on #122; `BroadcastCamera`, a port of broadcastCamera.ts; Target, LookAt and the
 others aren't ported and hold the last pose, and none is on air during a song). The other six play on the venue's
-materials with "No song lighting in the data"; the partial stand-ins the browser borrows for 3月度, ALC 第2部 and 撫子祭
+materials, the crowd in its own colours, with "No song lighting or crowd tracks in the data" (none has crowd tracks of
+its own); the partial stand-ins the browser borrows for 3月度, ALC 第2部 and 撫子祭
 are left out (D4, the user's decision of 2026-12-25), as are the Overture screens it times from the broadcast (蓮華祭,
 撫子祭: D5). The recordings' freezes the browser notes fall outside the songs (竜胆祭's Kosuzu 1413–2036 s, ALC 第2部's
 parked pose at 2073 s), so the picker (songs only) never plays them. 竜胆祭 sings Dream Believers twice on one timeline, so
