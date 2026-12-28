@@ -835,6 +835,15 @@ record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motio
 `tea` (CampusTeaTest), `boxes` (CampusBoxesTest), `fishing` (CampusFishingTest) and `rafting` (CampusRaftingTest).
 A new visible change records its own. Upload the MP4 to the docs bucket and link it in the PR, like the pictures.
 
+**The heavy lock's queue**: `node tools/queue_ui.mjs`, from Terminal.app, opens a page (http://127.0.0.1:7391) that
+refreshes every 2 s. It shows who holds the lock and for how long, who's waiting and in what order, the processes under
+each job (Unity, its shader compilers, Chrome) with their CPU and memory, and the Claude session each job came from
+(its id, first prompt and when it was last active, from the session's environment and transcript). Each job has a Kill
+button: it stops what the job runs first, so the job finishes by itself with its own cleanup (`run_unity.mjs` stops its
+compiler servers), then the job, then SIGKILL for whatever is left; the lock's own rules pass the lock on. The page only reads the
+lock's files. Start it from Terminal.app rather than a Claude session, whose sandbox may refuse the signals (the page
+says so if it does).
+
 A Unity project opens in one process at a time: working in another worktree, give it its own copy (its `Library/`
 can be copied from here with `rsync -a` to skip the first import, and `Assets/MagicaCloth2/` copied too). If a batch
 compile then fails with "Cannot open … `Library/Bee/artifacts/…/HasuCampus.dll` for writing … denied", delete the
