@@ -31,7 +31,8 @@ namespace HasuCampus
         public static void Report(float fraction)
         {
             if (!HasuPaths.Web || over || step == null) return;
-            int percent = Mathf.Clamp(Mathf.FloorToInt(from + (to - from) * Mathf.Clamp01(fraction)), 0, 99);
+            // (a step stops short of the next one's start, so the next step's name is shown when it begins)
+            int percent = Mathf.Clamp(Mathf.FloorToInt(from + (to - from) * Mathf.Clamp01(fraction)), 0, Mathf.Max((int)from, (int)to - 1));
             if (percent <= logged) return;
             logged = percent;
             Debug.Log($"[campus] starting {percent}% · {step}");
