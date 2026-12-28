@@ -286,6 +286,7 @@ namespace HasuCampus
                     n.name.style.paddingLeft = n.name.style.paddingRight = 10;
                     n.name.style.paddingTop = n.name.style.paddingBottom = 3;
                     CampusHud.Radius(n.name, 12);
+                    CampusHud.Border(n.name, 1, new Color(1, 1, 1, 0.35f)); // (its edge seen on the map's dark ground too)
                     // (its size known only once it's laid out: then the names are placed again)
                     n.name.RegisterCallback<GeometryChangedEvent>(e => { if (e.oldRect.size != e.newRect.size) Arrange(); });
                 }
@@ -417,6 +418,8 @@ namespace HasuCampus
             // each name where it covers the least of the nodes and the names placed before it, inside the map: beside its
             // node, away from the map's middle first
             var taken = shown.Select(n => new Rect(n.px - Vector2.one * n.radius, Vector2.one * n.radius * 2)).ToList();
+            // (and clear of the other nodes, so it reads as its own node's, not a neighbour's)
+            Rect Near(Node n) => new Rect(n.px - Vector2.one * (n.radius + 14), Vector2.one * (n.radius + 14) * 2);
             foreach (var n in shown)
             {
                 float lw = n.name.layout.width, lh = n.name.layout.height;
@@ -433,7 +436,8 @@ namespace HasuCampus
                 float best = float.MaxValue;
                 foreach (var t in tries)
                 {
-                    float cost = (Inside(t, size) ? 0 : 1e7f) + taken.Sum(o => Overlap(o, t));
+                    float cost = (Inside(t, size) ? 0 : 1e7f) + taken.Sum(o => Overlap(o, t))
+                        + shown.Where(o => o != n).Sum(o => Overlap(Near(o), t)) / 2;
                     if (cost < best) { best = cost; place = t; }
                 }
                 taken.Add(place);
@@ -637,7 +641,7 @@ namespace HasuCampus
         /// its length, from the bath to the stairs she comes in by on the right; the club room from its open side.</summary>
         public static readonly Rect CampusArea = Rect.MinMaxRect(-75, -55, 185, 110);
         static readonly Rect SchoolArea = Rect.MinMaxRect(-6, -3.6f, 28, 2.3f), DormArea = Rect.MinMaxRect(-8, -5, 4, 29),
-            ClubArea = Rect.MinMaxRect(-3.3f, -1.6f, 3.4f, 4.2f);
+            ClubArea = Rect.MinMaxRect(-3.3f, -1.6f, 3.4f, 6.6f);
 
         /// <summary>
         /// Every map, its places as the walk has them now: those whose data is here (CampusPlaces.CanVisit, the halls

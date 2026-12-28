@@ -798,8 +798,8 @@ are; a click goes there. The school hall, the dorm hall and the club room open a
 its doors, the members' rooms by their faces (the dorm's door leaves measured from our export of `ppadv190`). Nodes too
 close to read are pushed apart with a line back to their spot. Beside it, the place under the pointer (its card) and
 every place on the map in a list; the off-campus venues are in that list only (no door leads there), and a building
-without its data has its places there too. The 2nd hall's With×MEETS version (31) has no door of its own: its node goes
-by the 2nd hall's. `CampusAtlasTest` checks every place is on a map and goes somewhere from each.
+without its data has its places there too. The 2nd hall's With×MEETS version (31) has no door of its own, so it's in the
+list only. `CampusAtlasTest` checks every place is on a map and goes somewhere from each.
 - **Story sets** (`CampusPlaces`): each in a scene of its own, its root at the origin, with her where the story's
   characters stand while it's shown (the character viewer's `storySets.ts`), on the floor below, facing as its camera
   looks. The sets bring no light, so each gets a neutral one. Each has a collider from our export of it.
