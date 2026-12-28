@@ -68,6 +68,19 @@ namespace HasuCampus
         }
 
         static string query;
+
+        /// <summary>A number from the web page's own query (?name=N), for timing runs; `fallback` elsewhere or without it.</summary>
+        public static int WebOption(string name, int fallback)
+        {
+            if (!Web || !Uri.TryCreate(UnityEngine.Application.absoluteURL, UriKind.Absolute, out var page)) return fallback;
+            var q = page.Query.TrimStart('?');
+            foreach (var kv in q.Split('&'))
+            {
+                var p = kv.Split('=');
+                if (p.Length == 2 && p[0] == name && int.TryParse(p[1], out var n) && n > 0) return n;
+            }
+            return fallback;
+        }
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern string HasuAssetQuery();
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern string HasuAssetUrl(string path);

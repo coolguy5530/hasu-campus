@@ -269,6 +269,8 @@ namespace HasuCampus
             Performances = gameObject.AddComponent<PerformanceSession>();
             Performances.Host = this;
             Performances.Left += HallVersionBack;
+            // (the web player's bar through the start, WebProgress: the campus's 226 bundles take most of it)
+            WebProgress.Step("Downloading the campus", 0, 62);
             yield return LoadPlace(Campus, Campus);
             if (state == State.Failed) yield break;
             Talks = CampusTalks.For(PlayerCid);
@@ -277,6 +279,7 @@ namespace HasuCampus
 
             // the gaits and the standing motion
             AssetBundle standing = null, walkB = null, runB = null;
+            WebProgress.Step("Loading the walk's motions", 72, 76);
             yield return BundleStore.LoadGroup(Standing, b => standing = b);
             yield return BundleStore.LoadGroup(CampusMember.Walk.motion, b => walkB = b);
             yield return BundleStore.LoadGroup(CampusMember.Run.motion, b => runB = b);
@@ -290,6 +293,7 @@ namespace HasuCampus
 
             // her
             GameObject me = null;
+            WebProgress.Step($"Loading {Talks.Of(PlayerCid)?.name ?? "her"}", 76, 88);
             yield return Spawn(playerCostume, g => me = g);
             if (me == null) { Fail($"{playerCostume} didn't load"); yield break; }
             var cam = Camera.main != null ? Camera.main : Keep(new GameObject("Main Camera") { tag = "MainCamera" }).AddComponent<Camera>();
@@ -317,6 +321,7 @@ namespace HasuCampus
             if (enableLivingCampus)
             {
                 NavMesh = new CampusNavMesh();
+                WebProgress.Step("Laying out the members' paths", 88, 98);
                 yield return NavMesh.Build(campusCollider, new[] { Stage?.transform, Hikari?.transform });
                 // Night gathers outside the school's dorm door (the way to the dorm, CampusHallway.Entrance)
                 var dormDoor = CampusHallway.Entrance.FirstOrDefault(d => d.destination == CampusHallway.Dorm);
@@ -327,6 +332,7 @@ namespace HasuCampus
                 Living.SyncNewSlots();
             }
             state = State.Ready;
+            WebProgress.Done();
             if (spawnMembers) StartCoroutine(KeepMembers());
             Debug.Log($"[campus] ready, walking as {Player.name}; talks from {Talks.source}");
         }
@@ -396,8 +402,9 @@ namespace HasuCampus
                     yield break;
                 }
                 var path = stage.GetAllScenePaths()[0];
+                WebProgress.Step("Opening the campus", 62, 67);
                 var op = SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive);
-                while (!op.isDone) yield return null;
+                while (!op.isDone) { WebProgress.Report(op.progress / 0.9f); yield return null; }
                 var scene = SceneManager.GetSceneByPath(path);
                 SceneManager.SetActiveScene(scene);
                 foreach (var c in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Camera>(true))) c.gameObject.SetActive(false);
@@ -413,6 +420,7 @@ namespace HasuCampus
                     else campusCollider.SetActive(true);
                     if (campusCollider == null) { Fail(report); yield break; }
                     WatchSky(scene);
+                    WebProgress.Step("Dressing the stages", 67, 72);
                     yield return FieldStage.Load(savedSet, s => Stage = s);
                     if (Stage != null)
                     {

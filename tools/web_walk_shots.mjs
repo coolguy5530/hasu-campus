@@ -6,6 +6,7 @@
 //   node tools/web_walk_shots.mjs [seconds of walking, default 6]
 // WALK_QUERY adds to the page's query (addlights=vertex: the URP asset's own additional lights, WebShaders); WALK_TAG
 // names the outputs out/web-walk-<tag>…
+// WALK_LATENCY=<ms> delays every request that long (DevTools' network emulation), to time the start as from the CDN.
 // WALK_CDN=<version> plays the bucket's copy instead (gs://hasu-archive-assets/campus-web/), as the beta's campus-full.html
 // does: from the CDN on the signer's prefix signature, under v=<version>. The CDN keys on path + v, so a version it hasn't
 // seen yet fetches every file from the bucket afresh (tools/web_sync.mjs checks an upload so).
@@ -81,6 +82,12 @@ const check = { source: cdn ? `cdn v=${cdn}` : "Build/CampusWeb", readySeconds: 
 const crashed = (l) => l.startsWith("error: [campus]") || l.includes("[web-check]") || /out of memory|RuntimeError|Aborted/.test(l);
 try {
   // the page's console, kept for this script (Unity's default page doesn't keep it)
+  // WALK_LATENCY=<ms>: each request that long in coming (DevTools' network emulation), as from the CDN rather than this machine
+  if (process.env.WALK_LATENCY) {
+    if (!(Number(process.env.WALK_LATENCY) >= 0)) throw new Error(`WALK_LATENCY is milliseconds, a number: ${process.env.WALK_LATENCY}`);
+    await chrome.send("Network.enable");
+    await chrome.send("Network.emulateNetworkConditions", { offline: false, latency: Number(process.env.WALK_LATENCY), downloadThroughput: -1, uploadThroughput: -1 });
+  }
   await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__log = [];
     for (const k of ["log", "warn", "error"]) { const was = console[k]; console[k] = (...a) => { window.__log.push(k + ": " + a.join(" ")); was(...a); }; }` });
   const t0 = Date.now();
