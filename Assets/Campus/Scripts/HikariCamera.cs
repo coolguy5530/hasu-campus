@@ -118,7 +118,7 @@ namespace HasuCampus
         static readonly Take[] Shots =
         {
             // Terraces. Slow track across the wall, then a straight overhead push.
-            // The deck rim fixes the eye (tools/hikari/deck_camera.py): 407 px wide
+            // The deck rim fixes the eye (tools/hikari/deck_camera.py, on the film-dance branch): 407 px wide
             // and 43 px deep at 0:01.67 (768 x 432) puts the eye 15.2 m from the
             // deck's centre and 6.1 degrees above it, i.e. 1.6 m up. That is the
             // orbit below: target 0.72 m, range 15.1 m, pitch 3.4. The centre sits
@@ -163,7 +163,7 @@ namespace HasuCampus
             // Return.
             new Take(new Key(439, -16, 5.2f, 3.1f, 23, 2.75f, 1.25f, 1.5f),
                 new Key(472, -16, 5.0f, 3.1f, 23, 3.65f, 1.25f, 1.95f)),
-            // Two short pullbacks. Heights from the dancers' feet (tools/hikari/camera_lift.py):
+            // Two short pullbacks. Heights from the dancers' feet (tools/hikari/camera_lift.py, film-dance branch):
             // the eye stood about 0.9-1.0 m too high here and in the next shot.
             new Take(new Key(473, -38, 17, 5.9f, 36, 0, 0.18f),
                 new Key(504, -38, 17, 5.9f, 38.1f, 0, 0.23f)),

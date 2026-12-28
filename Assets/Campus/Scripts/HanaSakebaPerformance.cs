@@ -10,7 +10,9 @@ namespace HasuCampus
     /// <summary>
     /// Hana Sakeba Yume Kakeru on the field stage (M18): the movie's opening song, started from the field in front of
     /// the runways. Its shots (HanaSakebaCamera) and the curtain's cues are the film's; the stage is M14's FieldStage,
-    /// given back to the walk as it was. The film's backup dancers and crowd are left out (the user, 2026-12-25).
+    /// given back to the walk as it was. The film's backup dancers and crowd are left out (the user, 2026-12-25), and so
+    /// are the eleven: their dance reconstructed from the film lives on the film-dance branch, not main (the user,
+    /// 2026-12-28), so the song plays with the stage empty.
     /// </summary>
     public sealed class HanaSakebaPerformance : MonoBehaviour, IPerformanceShow
     {
@@ -20,26 +22,6 @@ namespace HasuCampus
         const float Clearance = 0.12f;
 
         public static string MusicPath => HasuPaths.PerformanceMedia("hanasakeba.ogg");
-
-        /// <summary>
-        /// The eleven's dance fitted from the film (tools/movie/fit.py; local, as the film is), in tools/movie/song.py's
-        /// cast order: Kaho, Kozue, Ginko, Sayaka, Tsuzuri, Kosuzu, Rurino, Megumi, Hime, Izumi and Ceras, each in her
-        /// series 3033 outfit. Without the file the song plays with the stage empty, as before.
-        /// </summary>
-        public string DancePath
-        {
-            get => dancePathSet ? dancePath : HasuPaths.PerformanceMedia("hanasakeba-dance.bin");
-            set { dancePath = value; dancePathSet = true; }
-        }
-        string dancePath;
-        bool dancePathSet;
-        public static readonly string[] Outfits = {
-            "3033103110", "3033102111", "3033104104", "3033103211", "3033102210", "3033104203",
-            "3033103310", "3033102310", "3033104303", "3033105103", "3033105204"
-        };
-        MovieDance dance;
-        Coroutine dancing;
-        public int PerformerCount => dance?.Count ?? 0;
 
         /// <summary>
         /// The film's day: the story's school yard set (its track, grass, trees, gym and sky dome; the game has no
@@ -165,9 +147,9 @@ namespace HasuCampus
         // (all the walking members: the campus they stand on is hidden under the school yard, which doesn't match it)
         IReadOnlyCollection<int> IPerformanceShow.HiddenMembers(PerformanceSong song) => CampusSchedule.Members;
         bool IPerformanceShow.Crowd => false;
-        // (the clock waits for the school yard and the dancers)
+        // (the clock waits for the school yard)
         bool IPerformanceShow.Preparing => Preparing;
-        public bool Preparing => loading != null || (dance != null && !dance.Ready);
+        public bool Preparing => loading != null;
         ViewLimits IPerformanceShow.Limits => new ViewLimits(42, -10, 24, -2, 6);
         IReadOnlyList<string> IPerformanceShow.Views => null;
         bool IPerformanceShow.Walkable => false;
@@ -180,31 +162,18 @@ namespace HasuCampus
         {
             Cue(0);
             loading = StartCoroutine(LoadYard(generation));
-            dance = MovieDance.Open(Stage.transform, DancePath, new MovieDance.Song
-            {
-                Name = "Hana Sakeba", Outfits = Outfits, Frames = HanaSakebaCamera.Frames,
-                Seconds = HanaSakebaCamera.FrameSeconds, IsCut = HanaSakebaCamera.IsCut,
-                FloorUnder = Stage.FloorUnder, Clearance = Clearance, SetNear = 0.6f
-            });
-            if (dance != null) dancing = StartCoroutine(dance.Load());
         }
 
         void IPerformanceShow.Draw(Camera camera, float seconds, ViewAdjust view)
         {
             HanaSakebaCamera.Sample(seconds).Apply(camera, Stage.transform, view.Yaw, view.Pitch, view.Distance,
                 eye => Stage.FloorUnder(eye) + Clearance);
-            dance?.Draw(seconds, camera);
             Cue(seconds);
         }
 
-        // The dancers first (their loading stopped, their costumes going with their own scene, the character light
-        // given back its layer and mask), then the yard and the set.
+        // The yard, then the set.
         void IPerformanceShow.End()
         {
-            if (dancing != null) StopCoroutine(dancing);
-            dancing = null;
-            dance?.Dispose();
-            dance = null;
             PutBackCampus();
             Stage.EndShow();
         }
