@@ -27,7 +27,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import FPS, LOCAL, OUT, load_dataset, read_track, span_channels  # noqa: E402
 from model import PARTS, WINDOW, Prior, canonical  # noqa: E402
 
-REST = np.array([-0.31, 0.21, 0.08, 0.92])  # tools/movie/gestures.py LOW
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "movie"))
+from gestures import LOW as RESTING_ARM  # noqa: E402
+
+REST = np.array(RESTING_ARM)  # the fit's resting arm
 PART_HIDDEN = 0.2
 SPAN_HIDDEN = 0.4
 NOISE = 0.05  # in spreads

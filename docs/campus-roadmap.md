@@ -34,7 +34,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), movie camera, 3D gallery and eight-member dance with planted feet and fitted framing (2026-12-25), named shot by shot in all 40 dancer shots (2026-12-25), audited frame by frame, close-ups sized from the eyes and overlaid on the film to under 0.5% of member-frames off, the set rearranged to the film's, with the lower canopy of shots 7-9 on the show's clock and arranged shot by shot (2026-12-26), the film's clear sky, dark hills, wall, step and blossom colour during the show (2026-12-27) | #35, #53 |
 | M17 | Start recorded Fes×LIVE performances at their own walkable stages | M17.0 done (2026-12-25, #72): the shared performance framework, Hikari its first show; M17a done (2026-12-25, #76): The Buds after Snowmelt's six songs on stage 38 from the recording; M17d done (2026-12-27, #85): the 1st music hall's four concerts; M17b done (2026-12-27, #98): The Buds' songs' own timelines from the game's bundles (lighting, moving lights, follow spots, song cameras, projection); scoped (2026-12-25): seven steps, Otome Anthology first, off-campus venues reachable | #34, #63–#69 |
 | M18 | Hana Sakeba Yume Kakeru on the field stage: the movie's opening MV in 3D, like M16 | PR 1 merged (2026-12-26, #91): the show on the field stage, the film's 110 takes, the curtain's cues, the school yard's day. PR 2 merged (2026-12-26, #101): the eleven's dance fitted from the film (`tools/movie/`, `MovieDance`). PR 3 merged (2026-12-26, #104): the stage re-keyed to where the film shows the members, feet that don't slide, film limb lengths. PR 4 merged (2026-12-26, #106): names that stay on their girl, steadier feet and faces; overlay 1.27% of the width as drawn, toward 0.5%. PR 5 merged (2026-12-27, #125): every take checked against the film, its camera corrected, Rurino and Hime the right way round, the members at their own proportions. Hikari onto the shared pieces is #103 | #86 |
-| M19 | A human-motion prior learned from the members' own concert motion, for the film dances | PR 1 merged (2026-12-27, #121): `tools/motion_prior/`, the concerts' songs on the film's clock (33 member-hours), their ranges, speeds and couplings, and a score of how human a film track moves. Hana Sakeba's arms sit at the resting pose in 69% of shown frames and its torso is out of the concerts' range in 11%; Hikari's legs reach a quarter of the concerts' fast speeds. PR 2 (in review): the learned prior and the unison cue in M18's fit (`fit.py --prior`). Unity's overlay goes from 1.61% to 1.54% held back, arms at rest from 69% to 39%, and the spine out of range from 11% to 0.3% | #120 |
+| M19 | A human-motion prior learned from the members' own concert motion, for the film dances | PR 1 merged (2026-12-27, #121): `tools/motion_prior/`, the concerts' songs on the film's clock (33 member-hours), their ranges, speeds and couplings, and a score of how human a film track moves. Hana Sakeba's arms sit at the resting pose in 69% of shown frames and its torso is out of the concerts' range in 11%; Hikari's legs reach a quarter of the concerts' fast speeds. PR 2 (in review): the learned prior and the unison cue in M18's fit (`fit.py --prior`). Unity's overlay goes from 1.61% to 1.53% held back, arms at rest from 69% to 39%, and the spine out of range from 11% to 0.3% | #120 |
 
 ## M19 — A motion prior from the concerts (#120)
 
@@ -81,14 +81,14 @@ PR 2 (`fit.py --prior`, `hookup.py`, `model.py`, `train.py`, `unison.py`, `fitch
 
 - Measured for Hana Sakeba (2026-12-27), on the track merged in #125:
   - **The fit, on its held-back frames:**
-    - all joints 10.47 → 9.76 px;
-    - elbows and wrists 12.53 → 11.44 px;
+    - all joints 10.47 → 9.74 px;
+    - elbows and wrists 12.53 → 11.42 px;
     - its fitted frames unchanged at 6.44 px.
   - **Unity's bones against the film:**
     - 1.20% → 1.18% of the width on every named frame;
-    - 1.61% → 1.54% on the held-back frames;
-    - 1.01% → 0.97% against the smoothed film;
-    - all joints 12.36 → 11.79 px, eyes 9.48 → 8.28 px.
+    - 1.61% → 1.53% on the held-back frames;
+    - 1.01% → 0.96% against the smoothed film;
+    - all joints 12.38 → 11.74 px, eyes 9.49 → 8.21 px.
   - **Feet:** planted feet slide in 0.7% of foot-frames, against 0.6% before.
   - **Against the concerts:**
     - arms at the resting pose 69% → 39%, the arms' typical speed 0.00× → 1.4×;
@@ -98,7 +98,7 @@ PR 2 (`fit.py --prior`, `hookup.py`, `model.py`, `train.py`, `unison.py`, `fitch
     the fit loses the film's joints; a stronger unison pull bought nothing.
 - **Unison is partial.** It guesses about a tenth of the arm-frames, the ones where the shown members agree; the prior
   moves the rest.
-- **Not yet done:**
+- **Not yet done (#132):**
   - MovieDance's chest rule (chest = spine, half on the upper chest) against the game's (chest twice the spine), which
     needs the fit's calibration redone;
   - the beat as a cue for hidden arms;

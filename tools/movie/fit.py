@@ -12,8 +12,8 @@ Local/<song>-fit/preview.npy, the projected joints.
 
 With --prior (M19, tools/motion_prior/hookup.py) the fit also keeps the members' motion like their own in the concerts:
 the prior's energy over 2 s windows (FIT_NATURAL), hidden arms toward the shown members' (FIT_UNISON), and the
-concerts' muscle limits instead of LOW and HIGH. It needs tools/motion_prior's Local/motion-prior/prior.pt and
-out/motion-prior/stats.json.
+concerts' muscle limits instead of LOW and HIGH (hookup.py says why). It needs tools/motion_prior's
+Local/motion-prior/prior.pt and out/motion-prior/stats.json.
 """
 
 import argparse
@@ -226,17 +226,17 @@ def fit(s, iterations=800, prior=False):
         weight = weight / (1 + (rel.norm(dim=-1) / (0.57 + 1.05 * leading[:, None])) ** 4)
         weight[local[:, :, 2] < 0.38] = 0
     print("tracked", int((weight.max(1).values > 0.11).sum()), "joints", int((weight > 0.15).sum()), flush=True)
-    floor_limit, ceiling = LOW, HIGH
+    muscle_low, muscle_high = LOW, HIGH
     if prior:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "motion_prior"))
         import json
         import hookup
         stats = json.loads((hookup.OUT / "stats.json").read_text())
-        floor_limit, ceiling = (T(x) for x in hookup.limits(stats))
-        natural_term = hookup.Natural(N, M, bounds)
+        muscle_low, muscle_high = (T(x) for x in hookup.limits(stats))
+        natural_term = hookup.Natural(N, M, bounds, stats)
         unison_term = hookup.Unison(bounds, hookup.arm_spread(stats))
-        # How surely the film shows each arm in a frame: its elbow and wrist both confidently marked (none on the
-        # held-back frames, so the cue's guesses there can be checked against the film).
+        # How surely the film shows each arm in a frame: its elbow and wrist both confidently marked. (The held-back
+        # frames show no one's, so the cue has nothing to copy there: they're covered by the frames around them.)
         w = weight.reshape(N, M, 15).numpy()
         arm_seen = np.clip((np.minimum(w[..., [5, 6]], w[..., [7, 8]]) - 0.05) / 0.2, 0, 1)
         print("prior on: natural", NATURAL, "unison", UNISON, "on", natural_term.device, flush=True)
@@ -286,13 +286,13 @@ def fit(s, iterations=800, prior=False):
         low = th.sigmoid((0.04 - (feet[..., 1] - ground.reshape(N, M, 1) - ankle.reshape(N, M, 1))) / 0.01) * still
         glide = feet[..., [0, 2]].diff(dim=0).square().sum(-1)
         contact = contact + (glide * low[1:] * low[:-1] * step[:, :, :1]).sum() * PLANT
-        limit = (((arms - ceiling).relu() + (floor_limit - arms).relu()).square().sum()) * 68
+        limit = (((arms - muscle_high).relu() + (muscle_low - arms).relu()).square().sum()) * 68
         natural = unison = th.zeros(())
         if prior:
             if iteration >= iterations // 4 and iteration % 50 == 0:
                 with th.no_grad():
                     share = unison_term.update(arms.reshape(N, M, 22)[..., :8].numpy(), arm_seen)
-                if iteration == iterations // 4:
+                if iteration < iterations // 4 + 50:
                     print(f"unison: {share:.1%} of arm-frames hidden and guessed", flush=True)
             natural = natural_term(arms.reshape(N, M, 22), placement(V).reshape(N, M, 2),
                                    (Y + V[:, 24:25]).reshape(N, M)) * NATURAL
@@ -323,7 +323,7 @@ def fit(s, iterations=800, prior=False):
         # (as fitted: the loss's own smoothing keeps the channels steady, and smoothing them again here moved the
         # drawn body off the landmarks it was fitted to)
         data = V.numpy().reshape(N, M, 25)
-        muscles = np.clip(motion + data[:, :, :22], floor_limit.numpy(), ceiling.numpy())
+        muscles = np.clip(motion + data[:, :, :22], muscle_low.numpy(), muscle_high.numpy())
         pos = root.copy()
         pos[:, :, :2] = placement(V).numpy().reshape(N, M, 2)
         pos[:, :, 2] += np.rad2deg(data[:, :, 24])

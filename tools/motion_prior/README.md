@@ -66,7 +66,8 @@ uv run --no-project --with numpy python -I tools/motion_prior/unison.py Local/ha
 `tools/movie/fit.py --prior` adds three terms (`hookup.py`), and the fit then writes the track as usual:
 - **Natural:** the prior's energy over 2 s windows of every member, once per arm, weight `FIT_NATURAL` (25).
 - **Unison:** hidden arms pulled toward the unison cue, weight `FIT_UNISON` (1).
-- **Limits:** the concerts' muscle limits in place of the fit's hand-set ones.
+- **Limits:** the concerts' muscle limits in place of the fit's hand-set ones. They're wider where the film needs it,
+  and Unity measures those poses closer to the film, though the fit's skeleton networks extrapolate there (`hookup.py`).
 
 `fitcheck.py` scores a fit on its held-back frames before Unity draws it.
 
@@ -74,9 +75,9 @@ For Hana Sakeba (2026-12-27), Unity's bones against the film:
 
 | | before | with the prior |
 |---|---|---|
-| Held back | 1.61% | 1.54% |
-| Against the smoothed film | 1.01% | 0.97% |
-| All joints | 12.36 px | 11.79 px |
+| Held back | 1.61% | 1.53% |
+| Against the smoothed film | 1.01% | 0.96% |
+| All joints | 12.38 px | 11.74 px |
 
 The motion against the concerts:
 

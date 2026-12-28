@@ -3,10 +3,11 @@
     uv run --no-project --with numpy --with scipy --with opencv-python-headless python -I tools/motion_prior/fitcheck.py \
         --song hanasakeba [Local/motion-prior/runs/<name>/preview.npy ...]
 
-The same frames and confidence rules as tools/movie/check_alignment.py (every sixth frame, named, confident, inside
-the picture), against fit.py's projected joints (preview.npy, the detector's marks on her drawn body) instead of
-Unity's bones. That's quick enough to compare the prior's weights before any Unity run. Without arguments it reads the
-song's own Local/<song>-fit/preview.npy.
+check_alignment.py's rules (every sixth frame, named, confident, inside the picture) against fit.py's projected joints
+(preview.npy, the detector's marks on her drawn body) instead of Unity's bones. A member counts where place.py has her
+in the take (place.npz "active"), not where Unity drew her, so its joints aren't quite check_alignment's set: compare
+fits with fitcheck, and Unity renders with check_alignment. It's quick enough to compare the prior's weights before any
+Unity run. Without arguments it reads the song's own Local/<song>-fit/preview.npy.
 """
 
 import argparse
