@@ -102,6 +102,9 @@ namespace HasuCampus
             public string TalkLabel => talkLabel ??= $"Talk to {data.name}";
             /// <summary>Her costume didn't load or set up: she isn't tried again.</summary>
             public bool failed;
+            /// <summary>The web player's failed loads of her costume, and when she may be tried again (Time.time).</summary>
+            public int tries;
+            public float retryAt;
 
             // M6 living campus state
             public CampusSchedule.DaySlot assignedSlot;
@@ -228,6 +231,18 @@ namespace HasuCampus
         /// </summary>
         static float NearM => Application.isMobilePlatform ? 32 : 48;
         static float FarM => Application.isMobilePlatform ? 48 : 70;
+        /// <summary>
+        /// Members built at once: one where her bundles are files; three in the web player, where each of a costume's
+        /// 74-214 bundles is a round trip to the CDN, so one at a time took 5-30 s each and those nearby stood missing
+        /// for a minute or more, shown on the minimap all the while (M12w, 2026-12-28).
+        /// </summary>
+        static int BuildingAtOnce => HasuPaths.Web ? 3 : 1;
+        /// <summary>
+        /// In the web player a member whose costume didn't load is tried again this many seconds later, this many times in
+        /// all: a bundle's fetch now and then fails with "Unknown Error" on both of BundleStore's tries.
+        /// </summary>
+        const float RetryS = 20;
+        const int WebTries = 3;
         /// <summary>She can talk to someone this close (m): campusStage.ts TALK_DISTANCE.</summary>
         public const float TalkDistance = 2.4f;
         /// <summary>
@@ -1008,7 +1023,7 @@ namespace HasuCampus
             }
         }
 
-        /// <summary>Build the members near you (one at a time) and free those far away, twice a second.</summary>
+        /// <summary>Build the members near you (nearest first, BuildingAtOnce at a time) and free those far away, twice a second.</summary>
         IEnumerator KeepMembers()
         {
             var wait = new WaitForSeconds(0.5f);
@@ -1019,9 +1034,12 @@ namespace HasuCampus
                     var p = Player.transform.position;
                     foreach (var s in Slots)
                         if (s.member != null && s != Talking && Vector3.Distance(s.spot, p) > FarM) Free(s);
-                    var next = Slots.Where(s => s.member == null && !s.building && !s.failed && Vector3.Distance(s.spot, p) < NearM)
-                        .OrderBy(s => Vector3.Distance(s.spot, p)).FirstOrDefault();
-                    if (next != null) yield return Build(next);
+                    var room = BuildingAtOnce - Slots.Count(s => s.building);
+                    if (room > 0)
+                        foreach (var next in Slots.Where(s => s.member == null && !s.building && !s.failed && Time.time >= s.retryAt
+                                     && Vector3.Distance(s.spot, p) < NearM)
+                                     .OrderBy(s => Vector3.Distance(s.spot, p)).Take(room).ToList())
+                            StartCoroutine(Build(next));
                 }
                 yield return wait;
             }
@@ -1036,9 +1054,11 @@ namespace HasuCampus
             {
                 AssetBundle motion = null;
                 yield return BundleStore.LoadGroup(idle, b => motion = b);
-                idles[idle] = CampusMember.Clip(motion, idle.Replace("mot_", "m_") + "@l");
+                var loaded = CampusMember.Clip(motion, idle.Replace("mot_", "m_") + "@l");
+                // (a web fetch that failed is tried again by the next member who stands so; she stands as usual meanwhile)
+                if (loaded != null || !HasuPaths.Web) idles[idle] = loaded;
             }
-            var clip = idles[idle] ?? idles[Standing];
+            var clip = (idles.TryGetValue(idle, out var own) ? own : null) ?? idles[Standing];
             var costume = CostumeOf(s.data.cid);
             GameObject go = null;
             yield return Spawn(costume, g => go = g);
@@ -1054,9 +1074,15 @@ namespace HasuCampus
             }
             if (go == null)
             {
+                BundleStore.Release(costume);
+                if (HasuPaths.Web && ++s.tries < WebTries)
+                {
+                    s.retryAt = Time.time + RetryS;
+                    Debug.LogWarning($"[campus] {s.data.name}: {costume} didn't load; tried again in {RetryS:F0} s");
+                    yield break;
+                }
                 Debug.LogWarning($"[campus] {s.data.name}: {costume} didn't load; not tried again");
                 s.failed = true;
-                BundleStore.Release(costume);
                 yield break;
             }
             if (!Slots.Contains(s))
