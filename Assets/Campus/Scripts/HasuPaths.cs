@@ -12,6 +12,10 @@ namespace HasuCampus
     /// A player build (the Mac app, README "Building the Mac app") has no project folder, checkout or cache: it reads
     /// copies of the pieces it uses from its StreamingAssets, laid out as on this machine (tools/package_mac.py):
     /// project/ (Local/, data/campus, the manifest), hasu-web-reader/ and cache/. It ignores the environment.
+    ///
+    /// The web player (M12w, README "The web build") has the same layout behind its StreamingAssets URL, written by
+    /// tools/package_web.py. WebBoot copies its small files into the player's in-memory file system at Root before the walk
+    /// starts, so they read as files here; the bundles stay behind their URLs (Url), which BundleStore fetches.
     /// </summary>
     public static class HasuPaths
     {
@@ -20,16 +24,24 @@ namespace HasuCampus
 #else
         public static readonly bool Packaged = true;
 #endif
+#if UNITY_WEBGL && !UNITY_EDITOR
+        public static readonly bool Web = true;
+#else
+        public static readonly bool Web = false;
+#endif
+        /// <summary>Where the web player's copies of the small files live in its in-memory file system (WebBoot).</summary>
+        public const string WebRoot = "/hasu";
 
         /// <summary>This project's folder, read once on the main thread at start (Application.dataPath can't be read off it).</summary>
         static string project = Directory.GetCurrentDirectory();
-        /// <summary>A player's StreamingAssets, and a folder it may write to.</summary>
-        static string packed = "", writable = "";
+        /// <summary>A player's StreamingAssets (the web player: WebRoot), and a folder it may write to; the web player's URL.</summary>
+        static string packed = "", writable = "", url = "";
 
         [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Init()
         {
-            packed = UnityEngine.Application.streamingAssetsPath;
+            packed = Web ? WebRoot : UnityEngine.Application.streamingAssetsPath;
+            url = UnityEngine.Application.streamingAssetsPath;
             writable = UnityEngine.Application.persistentDataPath;
             project = Packaged ? Path.Combine(packed, "project")
                 : Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, ".."));
@@ -43,6 +55,9 @@ namespace HasuCampus
 
         /// <summary>A path a player's manifest names relative to its StreamingAssets, made whole; others as they are.</summary>
         public static string Unpack(string path) => Path.IsPathRooted(path) ? path : Path.Combine(packed, path);
+
+        /// <summary>A path the web player's manifest names relative to its StreamingAssets, as a URL.</summary>
+        public static string Url(string path) => url.TrimEnd('/') + "/" + path.Replace('\\', '/');
 
         /// <summary>Where a player writes what the editor writes to out/ (its pictures and logs).</summary>
         public static string Writable => writable;

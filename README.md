@@ -348,6 +348,60 @@ Like the editor, the app needs its own Metal shader cache warmed from Terminal.a
 after a build adds a shader. From a Claude session before that, it crashes or hangs on a shader not yet cached, with
 `monolithic_metal.pcm … Operation not permitted` in the log.
 
+## The web build
+
+The walk in a browser, as a Unity WebGL player (M12w, `docs/campus-roadmap.md`; the user chose it over porting the
+features to the site's three.js campus, 2026-12-27). It needs the WebGL editor (below), the Android dump and the setup
+above. With the sandbox off:
+
+    uv run --with lz4 tools/make_manifest.py --platform android
+    UNITY_EDITOR=~/.cache/hasu-campus/unity-2022.3.62f2-webgl/Unity.app/Contents/MacOS/Unity \
+      node tools/run_unity.mjs -quit -buildTarget WebGL -executeMethod HasuCampus.WebGLBuild.Walk -logFile "$PWD/out/web-build.log"
+    uv run --with UnityPy==1.25.4 --with lz4 python -I tools/package_web.py
+    node tools/web_walk_shots.mjs
+
+`HasuCampus.WebGLBuild.Walk` builds a boot scene (`WebBoot`) and `Assets/Campus/Campus.unity` into `Build/CampusWeb`
+(git-ignored), with the Mac app's always-included shaders, except URP's `Particles/Simple Lit`. That one compiles with
+every keyword (153 MB of the player and most of an hour's build), and only the lake (private, not on the web) uses it.
+`tools/package_web.py` then writes the game data into its `StreamingAssets/`, laid out as the Mac app's, so
+`HasuPaths` reads it the same way. `web_walk_shots.mjs` serves the build, opens it in headless Chrome, waits for the
+walk, walks forward and writes `out/web-walk.mp4` and the page's console.
+
+**The bundles** are the game's **Android** builds. The iOS ones carry only Metal shaders; the Android ones also carry
+GLES3, which WebGL 2 draws with. `make_manifest.py --platform android` finds them: a bundle's file names (CAB-…) are the
+same on both platforms, so each iOS file is swapped for the Android one with the same names (read from its header). The
+extracted dump lives outside git, in `~/.cache/hasu-campus/android-dump/` (`llll-assets-android.7z` from
+hasu-web-reader's `data-inspect/android-dl/`). Each copy is changed in two ways:
+- re-marked WebGL (13 → 20), since a player refuses another platform's bundles, as the Mac app's are re-marked;
+- every mesh's vertex data copied from its bundle's `.resS` into the mesh. Streamed vertex data drew as spikes and a
+  magenta wash in the player (#123).
+
+The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only when their source changes.
+
+**The player at run time** (`HasuPaths.Web`):
+- `WebBoot` copies the small files (`files.json`: the manifest, `Local/`, `data/campus`, the site's pieces; about 84 MB)
+  into the player's in-memory file system at `/hasu`, so the walk reads them as files.
+- `BundleStore` fetches the bundles from their URLs, trying each twice (a fetch now and then fails with "Unknown
+  Error"). Before a scene opens, it loads the assets of the scene's other bundles: a scene from the game's bundles
+  otherwise never finishes opening in the player, its objects waiting on data read in the background (#119).
+- `WebShaders` switches the URP asset to per-pixel additional lights with shadows. Every GLES3 variant of the members'
+  toon shader was built for those, and the game's live asset's per-vertex setting left the members in shade colour with
+  their face layers solid (#123).
+- `WebShaders` also gives `HasuCampus/Invisible` (draws nothing) to the materials whose game shader has no GLES3
+  programs at all. `package_web.py` finds them in `project/web_shaders.json`; it's one shader, the eyes' highlight,
+  `Character/ToonShader_CharacterHighlight`. **So on the web the members' eyes have no highlight.** The Android build
+  has it only for Vulkan.
+
+Left out on the web: what the Mac app leaves out (the mirror's lake, the movies' media, FOT-RODIN), and for now The Buds'
+recording and songs (about 325 MB), so that show isn't offered.
+
+**The WebGL editor.** The WebGL module's tools are unsigned, and this Mac's Santa (Lockdown) blocks them until approved.
+The editor with the module is a `cp -c` clone of the usual one in `~/.cache/hasu-campus/unity-2022.3.62f2-webgl/`, with
+the module's package payload in `PlaybackEngines/WebGLSupport`, so hasu-web-reader's copy is untouched. Approved for a
+build (2026-12-27): `python3`, `wasm-ld`, `llvm-ar`, `llvm-nm`, `wasm-opt`, `wasm-emscripten-finalize`, `wasm-metadce`,
+`brotli` and the editor's `il2cpp`. A development build also needs `llvm-objcopy`, so the stack diagnostics use a release
+build with embedded symbols (`WEBGL_DEV=1`).
+
 ## What's in it (2026-12-22)
 
 - Stage 38 as the game ships it (its own shaders, the sky's included), drawn with the game's Fes×LIVE URP settings

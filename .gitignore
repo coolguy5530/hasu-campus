@@ -26,3 +26,5 @@ mono_crash*.json
 # the WebGL spike's generated scene (Editor/WebGLBuild.cs)
 /Assets/Campus/WebGLProbe.unity
 /Assets/Campus/WebGLProbe.unity.meta
+/Assets/Campus/WebBoot.unity
+/Assets/Campus/WebBoot.unity.meta
