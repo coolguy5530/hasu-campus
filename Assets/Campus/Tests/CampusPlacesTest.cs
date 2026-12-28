@@ -200,8 +200,8 @@ public class CampusPlacesTest : CampusPlayModeTest
         if (ui) yield return CampusPictures.ShotOverFrames(cam, "unity_m4_season_menu", 1280, 720, 3, ui);
         boot.Menu.Hide();
         boot.ShowPlaces();
-        // (the season, the campus, the M4 places, the Fes×LIVE venues' card (M17e), the rooms)
-        Assert.AreEqual(2 + CampusPlaces.Menu.Count(e => CampusPlaces.CanVisit(e.logicalId)) + (CampusPlaces.HasVenuesCard ? 1 : 0) + CampusRooms.All.Length + CampusRooms.Story.Count(r => r.available()), boot.Menu.Count, "the places list");
+        // (the campus's map, the buildings', the off-campus Fes×LIVE venues (M17e) in its list)
+        EveryPlaceOnTheMap(boot);
         if (ui) yield return CampusPictures.ShotOverFrames(cam, "unity_m4_places_menu", 1280, 720, 3, ui);
         boot.Menu.Hide();
         var clip = ClipRecorder.Begin("m4-places", cam, ui, pause: () => boot.Busy);

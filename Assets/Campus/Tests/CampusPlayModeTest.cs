@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using HasuCampus;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -11,6 +12,24 @@ public abstract class CampusPlayModeTest
     /// </summary>
     protected static void Shot(Camera cam, string name, int w = 960, int h = 720, System.Action<Texture2D> check = null)
         => CampusPictures.Shot(cam, name, w, h, null, check);
+
+    /// <summary>
+    /// Places' map (P) open, with every place the walk can go on one of its maps or in its list: the M4 places whose data
+    /// is here, the members' rooms, the halls and the council room whose data is here, the off-campus venues, and the
+    /// campus itself when she's elsewhere.
+    /// </summary>
+    protected static void EveryPlaceOnTheMap(CampusBootstrap boot)
+    {
+        var atlas = boot.Menu.Atlas;
+        NUnit.Framework.Assert.IsTrue(atlas.Open, "Places' map");
+        var on = atlas.Sheets.SelectMany(s => s.nodes).Select(n => n.id).ToList();
+        var want = CampusPlaces.Menu.Where(e => CampusPlaces.CanVisit(e.logicalId)).Select(e => e.logicalId)
+            .Concat(CampusRooms.All.Select(r => r.id)).Concat(boot.StoryRooms.Select(r => r.id))
+            .Concat(CampusPlaces.Venues.Where(v => CampusPlaces.CanVisit(v.id)).Select(v => v.id))
+            .Concat(boot.Place != CampusBootstrap.Campus ? new[] { CampusBootstrap.Campus } : new string[0]).ToList();
+        var missing = want.Except(on).ToList();
+        NUnit.Framework.Assert.IsEmpty(missing, $"places not on Places' maps: {string.Join(", ", missing)}");
+    }
 
     /// <summary>
     /// What a test tears down besides the walk: its own cameras, scenes, bundles. Called last, after the frames below

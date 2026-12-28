@@ -3,7 +3,7 @@ using System.Linq;
 namespace HasuCampus
 {
     /// <summary>
-    /// The season / date setting (M4, docs/campus-roadmap.md; the T key and the top of Places): which version of a place
+    /// The season / date setting (M4, docs/campus-roadmap.md; the T key and the button on Places' map): which version of a place
     /// that comes in several loads. Stage 38 is the game's December night (学校前2512, The Buds after Snowmelt) and never
     /// changes with it; ids that don't vary (the campus, the rooms, the hubs, concrete stage and ppadv ids) pass through.
     ///

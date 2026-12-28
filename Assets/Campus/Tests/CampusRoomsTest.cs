@@ -232,9 +232,11 @@ public class CampusRoomsTest : CampusPlayModeTest
         Log($"her z after running at the front wall: {boot.Player.transform.position.z:F2} (the wall, drawn from inside only, at 1.8)");
         Assert.Less(boot.Player.transform.position.z, 1.8f, "she went through the room's front wall");
 
-        // the places (P): a card for the campus and each room, the one she's in ticked
+        // the places (P): the dorm corridor's map, her room on it, the one she's in
         boot.ShowPlaces();
-        Assert.AreEqual(2 + CampusPlaces.Menu.Count(e => CampusPlaces.CanVisit(e.logicalId)) + (CampusPlaces.HasVenuesCard ? 1 : 0) + CampusRooms.All.Length + CampusRooms.Story.Count(r => r.available()), boot.Menu.Count, "the places list");
+        EveryPlaceOnTheMap(boot);
+        Assert.AreEqual(CampusHallway.Dorm, boot.Menu.Atlas.SheetId, "Places opens on the dorm corridor's map in her room");
+        Assert.AreEqual(CampusRooms.Of(boot.Place).en, boot.Menu.Atlas.Selected, "her room picked");
         yield return ShotWithUI(cam, "places");
         boot.Menu.Hide();
 

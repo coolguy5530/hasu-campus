@@ -14,7 +14,7 @@ namespace HasuCampus
     /// With×MEETS club room, lesson room and studio (whole scenes, 3d_stage_NN; names as the masterdata's livelocations
     /// has them), and the story's 3D sets behind the campus's and the hubs' doors (ppadv prefabs; names as the character
     /// viewer's story sets, hasu-web-reader's src/characters/storySets.ts), and the off-campus Fes×LIVE venues' stage scenes
-    /// (M17e: Places' "Fes×LIVE venues" card; HallConcerts.Venues).
+    /// (M17e: in Places' list, beside the campus map; HallConcerts.Venues).
     ///
     /// A story set stands where the story shows it about its characters: SpawnStorySet puts its root at the origin, and
     /// she starts where the story's characters stand while it's shown (storySets.ts
@@ -45,7 +45,7 @@ namespace HasuCampus
             public Vector3? exitAt;
             /// <summary>The scene's objects (by name) the walk hides when it loads: a set the songs never show.</summary>
             public string[] hide;
-            /// <summary>An off-campus Fes×LIVE venue (M17e): Places lists it on its "Fes×LIVE venues" card.</summary>
+            /// <summary>An off-campus Fes×LIVE venue (M17e): Places lists it beside the campus map (no door leads there).</summary>
             public bool isVenue;
         }
 
@@ -85,7 +85,7 @@ namespace HasuCampus
             Stage("07", "レッスンルーム", "Lesson room", true, "03");
             Stage("24", "撮影スタジオ", "Studio", true, "03");
             // M17e: the off-campus Fes×LIVE venues (HallConcerts.Venues; names as livelocations has them), each its own stage
-            // scene, reached from Places' "Fes×LIVE venues" card (the user's decision, 2026-12-27). She arrives behind the
+            // scene, reached from Places (the user's decision, 2026-12-27: its list, beside the campus map). She arrives behind the
             // audience on the centre line, facing the stage as the Stand camera does (yaw 180), a few steps from where Start
             // performance is (HallConcerts' reach), and its way back to the campus is a white disc behind her; both picked on
             // the floor of Local/collision_NN.bin (2026-12-27; docs/data-not-from-the-dump.md). The dome's post-show dressing
@@ -133,7 +133,7 @@ namespace HasuCampus
             // and rafting across it (RaftParty), from beside the fishing's disc
             Add(new PlaceDef { id = RaftParty.PlaceId, ja = "蓮ノ湖・いかだ", en = "Rafting across Lake Hasu", kind = PlaceKind.Minigame, parent = Campus });
 
-            // Places, in order, after the campus (the members' rooms and the halls' cards follow: CampusBootstrap.ShowPlaces)
+            // the logical places' names and their Japanese, as Places' map shows them (CampusAtlas), and their seasons
             AddMenu("school_hall", "Hall", "ppadv141_hall");
             AddMenu("classroom", "Classroom", "ppadv161_classroom");
             AddMenu("rooftop", "Rooftop, night", "ppadv169_rooftop_night");
@@ -171,8 +171,6 @@ namespace HasuCampus
 
         /// <summary>The off-campus Fes×LIVE venues (M17e), in the order of their concerts' dates.</summary>
         public static IEnumerable<PlaceDef> Venues => HallConcerts.Venues.Select(v => Of(v.Place)).Where(d => d != null);
-        /// <summary>Whether Places shows the "Fes×LIVE venues" card: a venue is set up locally (CanVisit).</summary>
-        public static bool HasVenuesCard => Venues.Any(v => CanVisit(v.id));
 
         static void Story(string id, string en, Vector3 spawn, float yaw, bool forCamera, string parent) =>
             Add(new PlaceDef { id = id, ja = id, en = en, kind = PlaceKind.StorySet, forCamera = forCamera, spawn = spawn, spawnYaw = yaw, parent = parent });
