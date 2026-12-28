@@ -27,7 +27,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
 | M10 | Minigames from the story: brewing tea, fishing, carrying boxes, rafting, where the story has them | done in Unity (2026-12-25): tea (#61), boxes (#74), fishing (#80), rafting (#40), on one minigame interface (#36); rules borrowed, rows approved; their HUDs redone in UI Toolkit in the game's rhythm-game look, with the text guide's words and key caps first across the campus (#70) | #12 (#36–#40) |
 | M11 | The rhythm game on a stage, the live behind the notes (flagship) | idea **(ask)**; charts to decode first | #13 |
-| M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | idea | #15 |
+| M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | scoped (2026-12-28, "M13" below): talks with you blend into each line's story camera (its cuts, pans and depth of field), placed on the campus by one transform per talk, and back | #15 |
 | M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23); a local Mac app: **done**, #115 (2026-12-27: `tools/build_mac.mjs`, the bundles re-marked for macOS, the private pieces left out; hosting it later, #114) | #14 |
 | M12w | The Unity walk in a browser, as a WebGL build (instead of rebuilding its features in the site's three.js campus) | **on the beta** (2026-12-28): hasu-web-reader's `campus-full.html` plays the walk from `gs://hasu-archive-assets/campus-web/` through the signer's prefix signatures (hasu-web-reader #693, #695), and replaces the three.js campus walk on desktop (the user, 2026-12-28); built from the game's Android bundles (`WebGLBuild.Walk`, `tools/package_web.py`; README, "The web build"), stage 38 and the members drawn as the editor's (#119, #123), the eyes without their highlight; about 40 MB on the wire before the walk, kept in the browser after; **the Fes×LIVE concerts on the web** (2026-12-28, #139): all twenty, their recordings and audio streamed from the archive's bucket (`live/`) through URLs the page signs (`window.hasuAssetUrl`, a hasu-web-reader change to `campus-full`), checked in headless Chrome against the real bucket at stage 38, both halls and the dome; Hikari and Hana Sakeba not on the web (private music); phones not yet. Kept in step with main by `tools/web_sync.mjs`: it builds what changed, checks it in headless Chrome with numbers, and uploads only the changed files after the user's OK; the version goes to hasu-web-reader as a handoff (#138) | #119, #123, #137, #138, #139 |
 | M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23) | #19 |
@@ -1134,6 +1134,90 @@ over about a second into the turn's story camera through that transform, the sce
 (and motions and expressions, M5), then back to the follow camera. Quest scenes (M8) play the same way. To check: the
 story's long lenses see past the members into whatever stands behind them on the campus (the story set had a wall or a
 backdrop there), and objects between camera and members that the set didn't have.
+
+Scoped 2026-12-28. Today a talk swings the follow camera to an over-the-shoulder view (`CampusBootstrap.TalkView`,
+`FollowCamera`) while `TalkStaging` plays each line's motion, expression and voice (M5, M5b).
+
+How the game does it, from hasu-web-reader's `dump.cs` (5.1.0) and `docs/story-reader.md` ("Story scripts", "Depth of
+field"):
+- **One frame.** `StoryModelSpace` holds the story camera (`storyCamera`: the `StoryCamera` prefab, vertical FOV 10°,
+  clip planes 0.3 / 1000), the cast (`modelParentTransform`) and the sets (`ItemShow` sets their local position). So
+  turn 0's set transform drops out: one rigid transform from her story pose carries the camera and both of you.
+- **Camera commands.**
+  - `カメラ移動` is `DOLocalMove` on `localPosition`; `カメラ回転` tweens `localEulerAngles` (`Quaternion.Euler`);
+    `カメラズーム` is `DOFieldOfView`.
+  - Easing argument 1 is Linear, anything else OutQuad; no time is a cut.
+  - A move still running at a line's message is sought into (`CameraMoveCommand.ReStart` 0x41300F4, then
+    `Goto(elapsed)`).
+- **Depth of field** is URP's Bokeh `DepthOfField` volume (`DepthOfFieldStartCommand` 0x4138A64). This project pins the
+  same URP, 14.0.12, so it's the game's own effect, not a port.
+
+Measured across `data/campus/` (2026-12-28; 1,232 talks with you, 2,775 lines; the scripts were throwaway, in `out/`):
+- **The lens.** FOV 10° on 2,773 lines (40° on 2), a median 2.2 m from a framed member's head (90% within 4.3 m): #15's
+  long lenses are close-ups at about 2 m.
+- **Cuts and pans.** 1,204 of the 1,543 line changes within talks cut the camera. 293 lines (11%) pan or turn during
+  the line (368 moves, 181 turns, 79 of them already running at the line's message). No zooms.
+- **Depth of field** is on for 2,756 lines.
+- **The cast.** 601 lines (22%) frame someone of the story who isn't in the talk; 43 frame neither of you; on 177 (6%)
+  one of you moves, turns, or appears or vanishes during the line. You're shown in 1,101 talks. You stand a median
+  1.1 m from her (90% within 2.2 m).
+- **Clear shots.** A line is clear when the segment from its camera to each framed member's head misses
+  `Local/collision_38.bin` and no surface is within the 0.3 m near clip. At her spot:
+
+  | Placement | Lines clear | Talks clear throughout | Your story spot is floor, no wall between you |
+  |---|---|---|---|
+  | A: her campus facing | 92% (gym 60%) | 88% | 91% |
+  | B: you stay on the side you came from (mean over 24 approach directions) | 94% | 91% | 92% |
+  | C: the best of 24 turns about her spot | 100% | 100% | 1,106 / 1,109 |
+
+  On the living campus (400 talks at random floor points within 10 m of the schedule's spots), B clears 93% of lines
+  and C 100%.
+
+The user's decisions (2026-12-28):
+- **Placement: B, then C.** She stays where she is. The talk is turned so the story's line from her to you points to
+  where you came from. Where any line of the talk would be blocked, or your story spot isn't floor, the nearest of 24
+  turns that clears them all is used instead.
+- **The absent cast:** a shot that frames someone not on the walk is kept as the story has it, with her place empty.
+- **Mid-line moves:** turns (`char_rotate`) play in place; positions stay where the talk's first line put them.
+- **Depth of field is in M13.**
+- **The defaults, as proposed:**
+  - a 1 s smoothstep blend in and out (position, rotation, `tan(fov/2)`);
+  - you step to your story place during the blend in, and where the story doesn't show you, you stand outside every
+    shot;
+  - a line still blocked (other walkers, an odd spot) pulls the camera in front of the obstruction along its line and
+    widens the FOV to keep the framing, as `FollowCamera` pulls in.
+- **Composed, each a row in `docs/data-not-from-the-dump.md`:**
+  - where the scene is set on the campus (B then C);
+  - you stepping to your place, and your place off-shot;
+  - the blends;
+  - the pull-in fallback;
+  - the absent cast left out of shots;
+  - positions held through a talk.
+- **Talks with you only.** The members' own chats (298 meets), quest scenes (M8) and Sachi seated at the council table
+  (today's view) are left as they are.
+
+The plan, in one PR:
+1. **Data.** `tools/make_campus_npcs.py` writes:
+   - a 7th element on each line, `shot`: the camera's position, rotation and FOV at the line's message; its timed moves,
+     turns and zooms (`[t, kind, to, duration, easing]`, with `from` and `elapsed` for one already running); and the
+     depth of field (focus, focal length, aperture, or off) with its timed changes (`light_dof`). A line's voice is
+     null where it has a shot but no voice.
+   - per talk, `stage`: her and your story position and yaw on its first line, for the transform.
+
+   Don't run `--site`: a hasu-web-reader session copies the data over.
+2. **Unity.**
+   - `CampusTalks`: parse `shot` and `stage`.
+   - A `TalkCamera`: places the talk (B then C, against the place's colliders), blends in, plays each line's shot
+     through the transform (cuts, tweens with the game's easings, sought where already running), runs the pull-in
+     fallback, and blends back to the follow camera behind you.
+   - `CampusBootstrap`: `StartTalk` / `EndTalk` hand over to it instead of `TalkView`; you step to your place.
+   - `TalkStaging`: play `char_rotate` turns.
+   - The depth of field: a global URP Volume with Bokeh `DepthOfField` (5 blades, curvature 1), weighted in and out
+     with the blends.
+3. **Checks.**
+   - EditMode: the transform rule against hand-made cases, the shot's parsing, the easings.
+   - PlayMode: a talk's camera matches each line's shot through its transform, and is back behind you after it.
+   - A before-and-after clip for the PR.
 
 **Its own repo** (the user, 2026-12-22): this repo, [coolguy5530/hasu-campus](https://github.com/coolguy5530/hasu-campus),
 public, moved out of this repo's `unity/CampusWalk` with its history (`git filter-repo`), so Unity's churn stays out of
