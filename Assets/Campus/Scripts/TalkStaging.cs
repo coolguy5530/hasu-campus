@@ -76,7 +76,7 @@ namespace HasuCampus
         readonly Dictionary<string, AudioClip> voices = new Dictionary<string, AudioClip>();
         AudioSource voiceSource;
         CampusTalks.Line voiceLine;
-        int herCid;
+        int herCid, begins;
         CampusMember voiceSpeaker;
         float voiceClock;
         bool voicePlaying;
@@ -87,8 +87,7 @@ namespace HasuCampus
         public IReadOnlyList<string> Held => held;
         public bool Loaded(string motion) => clips.ContainsKey(motion);
         public bool Loading => loading.Count > 0;
-        /// <summary>Whether the talk's voices have all loaded (or failed); the voice on now (its id, or null) and how far in (s, in its clip).</summary>
-        public bool VoicesLoaded => talk == null || talk.lines.All(l => l.voice == null || voices.ContainsKey(l.voice));
+        /// <summary>The voice on now (its id, or null) and how far in (s, in its clip).</summary>
         public string Voice => voicePlaying ? voiceLine.voice : null;
         public float VoiceTime => voicePlaying ? voiceLine.voiceStart + voiceClock : 0;
         /// <summary>Whether the voice on now is audible (CampusVoice's gate), this frame.</summary>
@@ -117,8 +116,10 @@ namespace HasuCampus
             // each face from the EmotionData of the first line she's on (a line naming another swaps it: OnLine)
             foreach (var (cid, cue) in cues.GroupBy(c => c.Key).Select(g => (g.Key, g.First().Value)))
                 Face(cid, cue);
+            // (a load that comes in after its talk, or after the same talk was ended and begun again, is let go)
+            int begun = ++begins;
             foreach (var id in t.lines.Select(l => l.voice).Where(v => v != null && speak).Distinct())
-                StartCoroutine(CampusVoice.Load(id, clip => { if (talk == t) voices[id] = clip; else if (clip != null) Destroy(clip); }));
+                StartCoroutine(CampusVoice.Load(id, clip => { if (begins == begun && talk != null) voices[id] = clip; else if (clip != null) Destroy(clip); }));
             boot.Hud.LineShown += OnLine;
         }
 
@@ -149,6 +150,8 @@ namespace HasuCampus
             if (!Active) return;
             boot.Hud.LineShown -= OnLine;
             StopVoice();
+            // (and a [キャラ口パク開始] still running, as leaving its line does)
+            foreach (var m in cast.Values) if (m != null && m.StoryFace != null && m.StoryFace.ForcedLip) m.StoryFace.CloseABLip();
             if (voiceSource != null) voiceSource.clip = null;
             foreach (var clip in voices.Values) if (clip != null) Destroy(clip);
             voices.Clear();
@@ -231,7 +234,7 @@ namespace HasuCampus
             if (voiceLine.voiceStart >= clip.length) { voiceLine = null; return; }
             if (voiceSource == null)
             {
-                if (FindObjectOfType<AudioListener>() == null && Camera.main != null) Camera.main.gameObject.AddComponent<AudioListener>();
+                CampusSound.EnsureListener();
                 voiceSource = gameObject.AddComponent<AudioSource>();
                 voiceSource.playOnAwake = false;
                 voiceSource.spatialBlend = 0;
@@ -239,6 +242,8 @@ namespace HasuCampus
             voiceSource.clip = clip;
             voiceSource.time = voiceLine.voiceStart;
             voiceSource.Play();
+            // (the sound card's clock, not the game's: a hitch can't carry a shared recording into the next line's part)
+            if (voiceLine.voiceEnd >= 0) voiceSource.SetScheduledEndTime(AudioSettings.dspTime + (voiceLine.voiceEnd - voiceLine.voiceStart));
             voiceClock = 0;
             voicePlaying = true;
         }
@@ -271,10 +276,7 @@ namespace HasuCampus
             float end = voiceLine.voiceEnd >= 0 ? Mathf.Min(voiceLine.voiceEnd, clip.length) : clip.length;
             if (at >= end)
             {
-                voiceSource.Stop();
-                voicePlaying = false;
-                voiceLine = null;
-                Audible = false;
+                StopVoice();
                 return;
             }
             Audible = CampusVoice.Level(clip, at) > CampusVoice.AudibleLevel;

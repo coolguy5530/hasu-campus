@@ -45,9 +45,10 @@ public class CampusTalkMotionTest : CampusPlayModeTest
 
     static float Moved(Vector3[] a, Vector3[] b) => a.Zip(b, (x, y) => Vector3.Distance(x, y)).Sum();
 
-    /// <summary>How far (0–100) her face is from an emotion's keys: the largest difference.</summary>
+    /// <summary>How far (0–100) her face is from an emotion's keys: the largest difference (but the mouth's while her voice flaps it: M5b).</summary>
     static float FaceOff(CampusMember m, string emotion) =>
-        m.StoryFace.KeysOf(emotion).Max(k => Mathf.Abs(m.Face.ShapeWeight(k.shape) - k.value));
+        m.StoryFace.KeysOf(emotion).Where(k => !(m.StoryFace.LipSyncing && k.shape == m.StoryFace.LipShape))
+            .Max(k => Mathf.Abs(m.Face.ShapeWeight(k.shape) - k.value));
 
     [UnityTest, Timeout(1800000)]
     public IEnumerator GinkoTalkPlaysTheStory()

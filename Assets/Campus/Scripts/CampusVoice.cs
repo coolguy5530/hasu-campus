@@ -1,8 +1,6 @@
 using System;
 using System.Collections;
-using System.IO;
 using UnityEngine;
-using UnityEngine.Networking;
 
 namespace HasuCampus
 {
@@ -26,25 +24,7 @@ namespace HasuCampus
         public static string PathOf(string id) => HasuPaths.Local("voice", id + ".ogg");
 
         /// <summary>A voice clip, decompressed (its samples are read for the gate), or null (logged) without it.</summary>
-        public static IEnumerator Load(string id, Action<AudioClip> done)
-        {
-            var path = Path.GetFullPath(PathOf(id));
-            if (!File.Exists(path))
-            {
-                Debug.LogWarning($"[campus] no {path}: run tools/make_talk_voices.py");
-                done(null);
-                yield break;
-            }
-            using (var req = UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri, AudioType.OGGVORBIS))
-            {
-                ((DownloadHandlerAudioClip)req.downloadHandler).streamAudio = false;
-                yield return req.SendWebRequest();
-                var clip = req.result == UnityWebRequest.Result.Success ? DownloadHandlerAudioClip.GetContent(req) : null;
-                if (clip != null) clip.name = id;
-                else Debug.LogWarning($"[campus] voice {id} didn't load: {req.error}");
-                done(clip);
-            }
-        }
+        public static IEnumerator Load(string id, Action<AudioClip> done) => CampusSound.LoadOgg(PathOf(id), id, "tools/make_talk_voices.py", done);
 
         static float[] buffer = new float[0];
 

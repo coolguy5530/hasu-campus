@@ -23,24 +23,45 @@ namespace HasuCampus
             foreach (var id in ids)
             {
                 if (Clips.ContainsKey(id)) continue;
-                var path = Path.GetFullPath(PathOf(id));
-                if (!File.Exists(path)) { Debug.LogWarning($"[campus] no {path}: run tools/make_ui_assets.py"); Clips[id] = null; continue; }
-                using (var req = UnityWebRequestMultimedia.GetAudioClip("file://" + path, AudioType.OGGVORBIS))
-                {
-                    yield return req.SendWebRequest();
-                    var clip = req.result == UnityWebRequest.Result.Success ? DownloadHandlerAudioClip.GetContent(req) : null;
-                    if (clip != null) clip.name = id;
-                    else Debug.LogWarning($"[campus] {id} didn't load: {req.error}");
-                    Clips[id] = clip;
-                }
+                yield return LoadOgg(PathOf(id), id, "tools/make_ui_assets.py", clip => Clips[id] = clip);
             }
+        }
+
+        /// <summary>
+        /// An Ogg Vorbis file in Local/ as a clip named `id`, decompressed (its samples can be read), or null (logged, with
+        /// the tool that writes it) without it.
+        /// </summary>
+        public static IEnumerator LoadOgg(string file, string id, string tool, System.Action<AudioClip> done)
+        {
+            var path = Path.GetFullPath(file);
+            if (!File.Exists(path))
+            {
+                Debug.LogWarning($"[campus] no {path}: run {tool}");
+                done(null);
+                yield break;
+            }
+            using (var req = UnityWebRequestMultimedia.GetAudioClip(new System.Uri(path).AbsoluteUri, AudioType.OGGVORBIS))
+            {
+                ((DownloadHandlerAudioClip)req.downloadHandler).streamAudio = false;
+                yield return req.SendWebRequest();
+                var clip = req.result == UnityWebRequest.Result.Success ? DownloadHandlerAudioClip.GetContent(req) : null;
+                if (clip != null) clip.name = id;
+                else Debug.LogWarning($"[campus] {id} didn't load: {req.error}");
+                done(clip);
+            }
+        }
+
+        /// <summary>Something to hear with: an AudioListener on the main camera where the scene has none.</summary>
+        public static void EnsureListener()
+        {
+            if (Object.FindObjectOfType<AudioListener>() == null && Camera.main != null) Camera.main.gameObject.AddComponent<AudioListener>();
         }
 
         /// <summary>Play a loaded sound effect on a new source on `owner`; the source (null without the clip).</summary>
         public static AudioSource Play(MonoBehaviour owner, string id, float volume = 1, float fadeIn = 0, bool loop = false)
         {
             if (!Clips.TryGetValue(id, out var clip) || clip == null) return null;
-            if (Object.FindObjectOfType<AudioListener>() == null && Camera.main != null) Camera.main.gameObject.AddComponent<AudioListener>();
+            EnsureListener();
             var s = owner.gameObject.AddComponent<AudioSource>();
             s.clip = clip;
             s.loop = loop;
