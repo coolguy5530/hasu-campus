@@ -152,8 +152,8 @@ terraces towards the round deck. On the first terrace, front steps or deck, pres
 **Start performance**. The camera follows the song from the terraces to overhead shots, pulls back through
 the blue flowers and moves up among the floating pictures. Drag to turn or scroll to zoom. After you let go,
 your adjustment eases away and the camera continues on cue. **Esc** or **Leave** restores the walk and its lens.
-With a local `hikari-dance.bin`, the eight members appear in their series 3033 live costumes.
-Without one you can still watch the stage and camera sequence. The game has no Hikari dance recording.
+The stage is empty: the game has no Hikari dance recording, and the dance reconstructed from the film lives on the
+`film-dance` branch, not main (the user, 2026-12-28).
 The camera follows [cuts and background motion](docs/campus-roadmap.md#m16--hikari-no-naka-de-hana-saite-music-and-lights-35-53)
 from the supplied movie through the amphitheater and the light field. The floating frames that appear during
 the gold wave have their own 3D sets. The ending follows the stars, 25 framed views and the sunrise lookout.
@@ -169,10 +169,7 @@ Optional, for the supplied 1080p cut only, with ffmpeg on PATH:
 This writes the monochrome credit lettering and end marks to `Local/hikari-credits/`. The camera centers
 each framed view if those files are absent. The old `hikari-screens` movie clips are no longer used.
 
-For the dancers, put the fitted track beside the song. Refit older tracks for the camera corrections,
-planted feet and 1:25 turn. Rerun `uv run tools/make_manifest.py` to include
-the eight LiveMic props. See [Reconstructing Hikari](tools/hikari/README.md) to fit a track from the
-supplied movie. Keep the movie, the pose data and the soundtrack out of Git and public clips.
+Keep the movie and the soundtrack out of Git and public clips.
 
 **Hana Sakeba Yume Kakeru** (M18, #86) is the movie's song on the field stage (M14). Stand on the field in front of the
 runways' round ends and press **E** or **Start performance** (on the decks E still works the curtain). The camera
@@ -181,9 +178,8 @@ end, up over the middle runway, behind the stage out to the grandstand. The curt
 parts on the staircase at the film's cue, 12:45, and the walk's set comes back afterwards. The sky is the day dome of the
 story's school yard set (`ppadv159_schoolyard`) while it plays. Drag and scroll as at Hikari; **Esc** or **Leave**
 returns to the walk. The game has no music, motion or MV for the song. The film's backup dancers and crowd are left out
-([approved](docs/data-not-from-the-dump.md)). The eleven dance where the film has them, in their series 3033 outfits,
-if a dance track fitted from the film is in `Local/hanasakeba-dance.bin` or `~/.cache/hasu-campus/`. Without it the
-stage stays empty. See [Fitting a movie song's dance](tools/movie/README.md).
+([approved](docs/data-not-from-the-dump.md)), and the stage is empty: the eleven's dance reconstructed from the film
+lives on the `film-dance` branch, not main (the user, 2026-12-28).
 Put the song in `Local/hanasakeba.ogg` or `~/.cache/hasu-campus/hanasakeba.ogg`, and rerun
 `uv run tools/make_manifest.py` for the sky. `tools/movie/wire.py` draws the stage's outline over a movie frame
 through a take's camera, and `tools/movie/solve.py` fits a camera to marked points, without a Unity run. Keep the
@@ -266,9 +262,8 @@ several songs, the walk's menu picks first; such a show's bar gets **Replay** (R
 title, subtitle and note chip ("No song lighting in the data") are the song's. `PerformanceAudio` plays a segment of a
 file (from a start, for a length) and streams files over 8 MB (a concert's recording) instead of decoding them
 whole. A show that loads as it starts says so (`Preparing`): the clock waits for it (up to two minutes, then it
-fails). Hikari has one song and no crowd, so there's no picker and no Replay. With the local dance it prepares while the
-eight load, as before, and its `End` takes down the dancers (their bundles and the character light) and then the field.
-It hides no members: the eight's walking copies stay as they were, and hiding them (M17's D8) waits for the user.
+fails). Hikari has one song and no crowd, so there's no picker and no Replay, and nothing to prepare: its `End` takes
+down the set's show look and then the field. It hides no members, and hiding them (M17's D8) waits for the user.
 
 ## Building the Mac app
 
@@ -323,7 +318,7 @@ Unity itself is allowed, by its team ID. `santactl fileinfo <path>` tells whethe
 The app is game data: it stays in the git-ignored `out/`, never committed or uploaded. Left out, and the packaging
 fails if one gets in:
 - the 蓮を散歩 mirror's lake (`lake.bin`), so fishing and rafting have no door or menu entry;
-- the movies' songs, credits and the Hikari dance track (`hikari*`, `hanasakeba*`), so Hikari and Hana Sakeba say what's
+- the movies' songs and credits (`hikari*`, `hanasakeba*`), so Hikari and Hana Sakeba say what's
   missing as they do without them in the editor;
 - FOT-RODIN, so the minigames' HUD falls back to the game's other faces.
 

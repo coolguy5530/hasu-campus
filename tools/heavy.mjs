@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs a heavy command that isn't Unity (a GPU pose pass, say) once the Mac's heavy lock is ours, as run_unity.mjs does
 // for Unity (hasu-web-reader's scripts/heavy_lock.mjs). Exits with the command's code.
-//   node tools/heavy.mjs uv run --python 3.14 tools/movie/landmarks.py --song hanasakeba /path/to/movie.mkv --device mps
+//   node tools/heavy.mjs uv run --no-project --with torch python -I path/to/a_gpu_job.py
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
