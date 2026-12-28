@@ -99,6 +99,7 @@ namespace HasuCampus
             for (int i = 0; i < g.files.Length; i++)
             {
                 var f = g.files[i];
+                WebProgress.Report(i / (float)g.files.Length); // (the walk's start, in the web player: the step that's downloading)
                 if (scoped && !HasuPaths.Web && !File.Exists(f)) { done(null); yield break; }
                 Users[f] = Users.TryGetValue(f, out var n) ? n + 1 : 1;
                 acquired++;
@@ -121,6 +122,7 @@ namespace HasuCampus
                 else Loaded[f] = req.assetBundle;
             }
             if (scoped && !Array.TrueForAll(g.files, Loaded.ContainsKey)) { done(null); yield break; }
+            WebProgress.Report(1f);
             Loaded.TryGetValue(g.main, out var b);
             if (HasuPaths.Web)
             {
