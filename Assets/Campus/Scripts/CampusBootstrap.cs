@@ -789,7 +789,7 @@ namespace HasuCampus
                     pick = () => StartCoroutine(GoTo(logical)),
                     picture = CampusMenu.Pictures.Place(resolved),
                 });
-                if (logical == "dainiongakudou" && CampusPlaces.Venues.Any())
+                if (logical == CampusDoors.DainiDoor && CampusPlaces.HasVenuesCard)
                     items.Add(new CampusMenu.Item
                     {
                         label = VenuesCard, sub = "Fes×LIVE会場", on = currentPlaceDef != null && currentPlaceDef.isVenue, pick = ShowVenues,
@@ -806,16 +806,17 @@ namespace HasuCampus
 
         /// <summary>
         /// The off-campus Fes×LIVE venues (M17e: the user's decision, 2026-12-27), each loading the game's own stage scene
-        /// (no spot on the campus leads there): under each name, its livelocations name and its concerts' dates.
+        /// (no spot on the campus leads there), those set up locally (CampusPlaces.CanVisit): under each name, its
+        /// livelocations name and its concerts' dates.
         /// </summary>
         public void ShowVenues()
         {
             if (Performing) return;
             var items = new List<CampusMenu.Item>();
-            foreach (var def in CampusPlaces.Venues)
+            foreach (var def in CampusPlaces.Venues.Where(v => CampusPlaces.CanVisit(v.id)))
             {
                 var id = def.id;
-                var dates = HallConcerts.Of(id)?.Lives.Select(LiveShow.DateOf).Distinct() ?? Enumerable.Empty<string>();
+                var dates = HallConcerts.Of(id)?.Lives.Where(LiveRecording.InStore).Select(LiveShow.DateOf).Distinct() ?? Enumerable.Empty<string>();
                 items.Add(new CampusMenu.Item
                 {
                     label = def.en, sub = string.Join("  ·  ", new[] { def.ja }.Concat(dates)), on = Place == id,

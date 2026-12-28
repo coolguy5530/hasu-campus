@@ -165,8 +165,15 @@ namespace HasuCampus
                             at = new Vector3(foot.x - Mathf.Sign(foot.x) * 1.0f, 0, foot.z); // (a step out from the door into the corridor)
                         }
                     }
-                    pos = spec.exact && Physics.Raycast(at + Vector3.up, Vector3.down, out var floor, 3f, ~0, QueryTriggerInteraction.Ignore)
-                        ? floor.point : openSpot(at);
+                    if (!spec.exact) pos = openSpot(at);
+                    else if (Physics.Raycast(at + Vector3.up, Vector3.down, out var floor, 3f, ~0, QueryTriggerInteraction.Ignore) && floor.normal.y > 0.7f)
+                        pos = floor.point;
+                    else
+                    {
+                        // (its spot isn't on the floor: the collision has changed since it was picked)
+                        Debug.LogWarning($"[campus] {logicalPlace}'s way out at {at:F2} isn't on its floor: moved to the nearest open floor");
+                        pos = openSpot(at);
+                    }
                     if (logicalPlace == CampusBootstrap.Campus) CampusResolved[spec.to] = pos;
                     Debug.Log($"[campus] door {logicalPlace} → {spec.to} at {pos:F2}");
                 }

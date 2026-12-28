@@ -37,7 +37,7 @@ ROOMS = {"06": 1031, "09": 1032, "10": 1022, "11": 1021, "12": 1023, "15": 1033,
          "32": 1051, "34": 1052}
 # M4: dated 1st & 2nd music halls (01/18/19/22/25, 26/31/33/35/37/39) and With×MEETS club/lesson/studio rooms (03/07/24)
 EXTRA_STAGES = ["01", "18", "19", "22", "25", "26", "31", "33", "35", "37", "39", "03", "07", "24"]
-# M17e: the off-campus Fes×LIVE venues, reached from Places' "Fes×LIVE venues" card (CampusVenues.cs): the dome (30),
+# M17e: the off-campus Fes×LIVE venues, reached from Places' "Fes×LIVE venues" card (CampusPlaces.cs, HallConcerts.cs): the dome (30),
 # Kanazawa Castle Park (21), the prefectural library (23), Mt. Utatsu (04), Kanazawa Station east plaza (02), Tokumitsu
 # beach (36)
 VENUE_STAGES = ["30", "21", "23", "04", "02", "36"]

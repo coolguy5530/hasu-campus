@@ -45,8 +45,9 @@ from make_manifest import EXTRA_STAGES, ROOMS, STORY_SETS, VENUE_STAGES  # noqa:
 
 PLACES = ["38", *ROOMS, *HALLS, *EXTRA_STAGES, *VENUE_STAGES, *STORY_SETS]
 SKIP = re.compile(r"fixture|movingspot|beam|effect|skyeffect|flare|laser|outfield_base|audience|mob_", re.I)
-# a set the walk hides (CampusVenues.HiddenSets): the dome's post-show dressing, which the browser shows only in the
-# エキシビション's AFTER talk (its venueSets.ts), never in a song; static-batched nodes name their renderer's path
+# a set the walk hides (CampusPlaces' venues, PlaceDef.hide: by name, at any depth): the dome's post-show dressing, which
+# the browser shows only in the エキシビション's AFTER talk (its venueSets.ts), never in a song; static-batched nodes name
+# their renderer's path
 HIDDEN = {"30": ("Sc_bg030_AkibaDome_AfterMC",)}
 # and at the venues the pale light's glow over the audience floor (VFX_pale_light*/powa_Floor, an effect mesh curving up
 # to 2.8 m over it, which the material checks don't catch); the 1st hall's versions have it too and keep it for now
@@ -121,7 +122,7 @@ def write(stage: str):
         # a story set's root goes at the origin in Unity, scaled there as the story scales it (CampusPlaces.SpawnStorySet)
         m = parent if (is_story and is_root) else (parent @ local(nd))
         p = f"{path}/{nd.get('name', '')}"
-        if any(p.startswith(f"/3d_stage_{stage}/{h}") or str(extras.get("renderer", "")).startswith(f"{h}/") for h in HIDDEN.get(stage, ())):
+        if any(f"/{h}/" in p + "/" or f"/{h}/" in "/" + str(extras.get("renderer", "")) for h in HIDDEN.get(stage, ())):
             return
         if "mesh" in nd and not nd.get("skin") and (KEEP.search(p) or not SKIP.search(p)) and not (stage in VENUE_STAGES and VENUE_SKIP.search(p)):
             for pr in j["meshes"][nd["mesh"]]["primitives"]:

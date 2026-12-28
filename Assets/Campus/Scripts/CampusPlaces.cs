@@ -171,6 +171,8 @@ namespace HasuCampus
 
         /// <summary>The off-campus Fes×LIVE venues (M17e), in the order of their concerts' dates.</summary>
         public static IEnumerable<PlaceDef> Venues => HallConcerts.Venues.Select(v => Of(v.Place)).Where(d => d != null);
+        /// <summary>Whether Places shows the "Fes×LIVE venues" card: a venue is set up locally (CanVisit).</summary>
+        public static bool HasVenuesCard => Venues.Any(v => CanVisit(v.id));
 
         static void Story(string id, string en, Vector3 spawn, float yaw, bool forCamera, string parent) =>
             Add(new PlaceDef { id = id, ja = id, en = en, kind = PlaceKind.StorySet, forCamera = forCamera, spawn = spawn, spawnYaw = yaw, parent = parent });
@@ -182,10 +184,20 @@ namespace HasuCampus
 
         /// <summary>
         /// Whether a place's data is here: the lake's minigames need Local/lake.bin (from the private mirror backup,
-        /// tools/make_lake.py; the Mac app has none), so without it they have no door or menu entry.
+        /// tools/make_lake.py; the Mac app has none), so without it they have no door or menu entry; an off-campus venue
+        /// needs its stage, collision and a recording (VenueHere).
         /// </summary>
         public static bool CanVisit(string logicalId) =>
-            logicalId != FishParty.PlaceId && logicalId != RaftParty.PlaceId || System.IO.File.Exists(LakePlace.PathOf);
+            (logicalId != FishParty.PlaceId && logicalId != RaftParty.PlaceId || System.IO.File.Exists(LakePlace.PathOf))
+            && (Of(logicalId)?.isVenue != true || VenueHere(logicalId));
+
+        /// <summary>
+        /// Whether an off-campus venue is set up locally (M17e): its stage in the manifest (tools/make_manifest.py), its
+        /// collision (make_collision.py) and a concert of it in the local live store; else Places doesn't list it.
+        /// </summary>
+        static bool VenueHere(string id) =>
+            BundleStore.Has($"3d_stage_{id}") && System.IO.File.Exists(CampusColliders.FilePath(id))
+            && HallConcerts.Of(id)?.Lives.Any(LiveRecording.InStore) == true;
 
         /// <summary>A concrete place (a stage number, a room's id, a ppadv id), or null.</summary>
         public static PlaceDef Of(string assetId) => assetId != null && ById.TryGetValue(assetId, out var def) ? def : null;
