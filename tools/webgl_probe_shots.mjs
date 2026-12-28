@@ -69,7 +69,7 @@ try {
       await sleep(1000);
       lines = await chrome.evaluate("window.__probeLog || []", 15000).catch(() => [...lines, "[probe] (the page didn't answer)"]);
     }
-    writeFileSync(join(out, `webgl-spike-${folder}-console.txt`), (await chrome.evaluate("window.__pageLog || []")).join("\n"));
+    writeFileSync(join(out, `webgl-spike-${folder}${process.env.PROBE_TAG ? "-" + process.env.PROBE_TAG : ""}-console.txt`), (await chrome.evaluate("window.__pageLog || []")).join("\n"));
     const heapMB = await chrome.evaluate("window.unity && unity.Module && unity.Module.HEAPU8 ? unity.Module.HEAPU8.length / 1048576 : null");
     console.log(`== ${folder} (${((Date.now() - t0) / 1000).toFixed(0)} s, wasm heap ${heapMB} MB)`);
     for (const l of lines) console.log(l.slice(0, 6000));
@@ -83,7 +83,7 @@ try {
       await chrome.evaluate(`unity.SendMessage("WebGLProbe", "ShowView", "${v}")`);
       await sleep(1500);
       const { data } = await chrome.send("Page.captureScreenshot", { format: "png" });
-      const png = join(out, `webgl-spike-${folder}-view${v}.png`);
+      const png = join(out, `webgl-spike-${folder}${process.env.PROBE_TAG ? "-" + process.env.PROBE_TAG : ""}-view${v}.png`);
       writeFileSync(png, Buffer.from(data, "base64"));
       console.log("wrote", png);
     }
