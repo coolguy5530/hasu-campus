@@ -758,6 +758,23 @@ namespace HasuCampus
             talkWindowGo.SetActive(false);
         }
 
+        /// <summary>
+        /// A camera of its own for the message window (TalkCamera's, while the story's depth of field is up: drawn after
+        /// the main camera's post-processing, so the window isn't blurred with the scene behind it); null: the main camera.
+        /// </summary>
+        public Camera TalkWindowCamera
+        {
+            get => talkWindowCamera;
+            set
+            {
+                talkWindowCamera = value;
+                if (Talking) BindTalkCamera();
+            }
+        }
+        Camera talkWindowCamera;
+        /// <summary>The layer the message window is on while it has a camera of its own (Unity's built-in UI layer).</summary>
+        public const int WindowLayer = 5;
+
         void BindTalkCamera()
         {
             if (talkCanvas == null) return;
@@ -767,9 +784,14 @@ namespace HasuCampus
                 talkCanvas.enabled = false;
                 return;
             }
-            var cam = Camera.main;
+            var cam = TalkWindowCamera != null ? TalkWindowCamera : Camera.main;
             if (cam == null) return;
             if (talkCanvas.worldCamera != cam) talkCanvas.worldCamera = cam;
+            // (on its own camera, the window's layer is the one that camera draws and the main camera leaves out; every
+            // time, for the text's sub-meshes TextMeshPro adds as a line needs them)
+            int layer = cam == TalkWindowCamera ? WindowLayer : 0;
+            if (layer != 0 || talkCanvasGo.layer != 0)
+                foreach (var t in talkCanvasGo.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
             float plane = cam.nearClipPlane + 0.05f;
             if (!Mathf.Approximately(talkCanvas.planeDistance, plane)) talkCanvas.planeDistance = plane;
             talkCanvas.enabled = Talking;

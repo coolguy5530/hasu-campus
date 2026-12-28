@@ -87,6 +87,8 @@ public class CampusParityTest : CampusPlayModeTest
         var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
         camGo.AddComponent<Camera>();
         var boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
+        // (parity with the browser, whose talk has the over-the-shoulder view: M13's story cameras are Unity's alone so far)
+        boot.storyCameras = false;
         CampusBootstrap.VirtualStick = Vector2.zero;
         yield return null;
         ui = new RenderTexture(W, H, 24);

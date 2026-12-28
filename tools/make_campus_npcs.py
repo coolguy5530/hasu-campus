@@ -29,8 +29,10 @@ Each line keeps its English where the reader has one (the reader's order: curate
 line number for the reader's `?line=` link, the motion the story gives the speaker on it (a char_motion in the line,
 else the one she's in), her characterId, and 5th, where the story has any, its cues (line_cues): the story motion and
 expression of each walk character in the talk on that line (in npcs.json the speaker's, in npcs-<cid>.json both of the
-pair's), which the Unity walk plays (docs/campus-roadmap.md M5), and 6th its voice (line_voice: M5b). So a line is
-[ja, en, motion, cid, cues, voice], cues {} where a voiced line has none, and the voice left off where it has none.
+pair's), which the Unity walk plays (docs/campus-roadmap.md M5), 6th its voice (line_voice: M5b), and 7th in talks
+with you its shot (line_shot: the story's camera, where the two of you stand and face, the depth of field and their
+commands during the line: M13). So a line is [ja, en, motion, cid, cues, voice, shot], cues {} where a voiced line has
+none, the voice null where a shot follows and it has none; the members' own meetings ("meet") leave the shot off.
 
 Where in a zone she stands is the campus walk's own (SPOTS, picked on the walkable floor of stage 38: a row in
 hasu-web-reader's docs/data-not-from-the-dump.md); she stands in her most common standing motion at that zone's places (not seated,
@@ -126,9 +128,9 @@ SCHOOL_SET_GROUPS = ("School", "Club")
 # the "School" group was made by matching names, so it also holds the dorm's lounge, corridors and an empty dorm room
 NOT_SCHOOL_SET = re.compile(r"lounge|dorm|emptyroom")
 MAX_LINES = 3
-# talks kept per member (the first, by term): enough to come back to, small enough for a phone (npcs.json about 72 kB;
-# each per-player npcs-<cid>.json, the file a phone downloads, about 140 kB with the meetings' exchanges and the lines'
-# cues and voices, 34 kB gzipped; 2026-12-27)
+# talks kept per member (the first, by term): enough to come back to, small enough for a phone (npcs.json about 96 kB;
+# each per-player npcs-<cid>.json, the file a phone downloads, about 180 kB with the meetings' exchanges and the lines'
+# cues, voices and shots, 37 kB gzipped; 2026-12-28)
 MAX_TALKS = 20
 # a talk shorter than this in all (Japanese characters, less dots and marks) says too little alone ("……え？")
 MIN_CHARS = 12
@@ -237,12 +239,89 @@ def line_voice(turn: dict) -> str | list | None:
     return [vid, round(start, 3), round(end, 3) if end is not None else None]
 
 
-def with_cues(line: list, keep: tuple[int, ...]) -> list:
-    """A line [ja, en, motion, cid, cues, voice] with only `keep`'s cues, cut short after what it has: [ja, en, motion,
-    cid] where it has neither cues of theirs nor a voice."""
+def _r(v: list, n: int = 3) -> list:
+    return [round(float(x), n) for x in v]
+
+
+def line_shot(turn: dict, cids: set[int]) -> dict:
+    """A line's story camera (M13), in the story's own space (StoryModelSpace's: Unity's, as the scripts give it):
+      c  the camera as the line's message appears: position, rotation (Unity Euler degrees), vertical FOV;
+      p  where each of `cids` shown at the line's start stands and faces, by character id: [x, y, z, yaw];
+      d  the depth of field ([focus m, focal length mm, aperture], or 0 where it's off);
+      ev its commands during the line, t in seconds from the line's start (turnOffsetSec), in order:
+         [t, "m", position, s, easing] a camera move and [t, "r", rotation, s, easing] a turn (easing 1 Linear, else
+         OutQuad), each with [from, elapsed s] after it where the game seeks into it (a move still running at the
+         message: build_scenarios.py resumed_moves) or starts it from a cut; [t, "z", fov, s, linear 0/1] a zoom;
+         [t, "d", dof or 0, s] a depth-of-field change; [t, "t", cid, yaw] one of `cids` turning (キャラ向き変更)."""
+    sb = turn.get("stateBefore") or {}
+    cam = sb.get("camera") or {}
+    shot: dict = {"c": _r(cam.get("position") or [0, 0, -10]) + _r(cam.get("rotation") or [0, 0, 0], 2) + [cam.get("fov") or 10]}
+    chars = sb.get("characters") or {}
+    poses = {str(c["characterId"]): _r(c["position"]) + [round(float((c.get("rotation") or [0, 0, 0])[1]), 2)]
+             for c in chars.values() if c.get("characterId") in cids and c.get("visible") and c.get("position")}
+    if poses:
+        shot["p"] = poses
+
+    def dof(lighting: dict | None):
+        d = (lighting or {}).get("dof") or {}
+        return _r([d["focusDistance"], d["focalLength"], d["aperture"]]) if d.get("enabled") else 0
+
+    shot["d"] = dof(sb.get("lighting"))
+    ev = []
+    for e in turn.get("intraEvents") or []:
+        t = round(e.get("turnOffsetSec") or 0, 2)
+        kind = e.get("type")
+        if kind in ("camera_move", "camera_rotate"):
+            to = e.get("position") if kind == "camera_move" else e.get("rotation")
+            if not to:
+                continue
+            x = [t, "m" if kind == "camera_move" else "r", _r(to, 3 if kind == "camera_move" else 2),
+                 round(e.get("duration") or 0, 3), int(e.get("easing") or 0)]
+            if e.get("from") is not None or e.get("elapsedSec"):
+                x += [_r(e["from"]) if e.get("from") is not None else None, round(e.get("elapsedSec") or 0, 3)]
+            ev.append(x)
+        elif kind == "camera_zoom" and e.get("fov"):
+            ev.append([t, "z", e["fov"], round(e.get("duration") or 0, 3), 1 if e.get("ease") == "linear" else 0])
+        elif kind == "light_dof":
+            ev.append([t, "d", dof(e.get("lighting")), round(e.get("duration") or 0, 3)])
+        elif kind == "char_rotate" and e.get("rotation"):
+            cid = (chars.get(e.get("character") or "") or {}).get("characterId")
+            if cid in cids:
+                ev.append([t, "t", cid, round(float(e["rotation"][1]), 2)])
+    if ev:
+        shot["ev"] = ev
+    return shot
+
+
+def with_cues(line: list, keep: tuple[int, ...], shot: bool = True) -> list:
+    """A line [ja, en, motion, cid, cues, voice, shot] with only `keep`'s cues (and poses and turns in its shot), cut
+    short after what it has: [ja, en, motion, cid] where it has neither cues of theirs nor a voice nor (with `shot`) a
+    shot; the voice is null where a shot follows it."""
     cues = {k: v for k, v in (line[4] if len(line) > 4 else {}).items() if int(k) in keep and v}
     voice = line[5] if len(line) > 5 else None
+    s = line[6] if shot and len(line) > 6 else None
+    if s:
+        s = dict(s)
+        if "p" in s:
+            s["p"] = {k: v for k, v in s["p"].items() if int(k) in keep}
+            if not s["p"]:
+                del s["p"]
+        if "ev" in s:
+            s["ev"] = [e for e in s["ev"] if e[1] != "t" or e[2] in keep]
+            if not s["ev"]:
+                del s["ev"]
+        return line[:4] + [cues, voice, s]
     return line[:4] + [cues, voice] if voice else line[:4] + [cues] if cues else line[:4]
+
+
+def without_shot(line: list) -> list:
+    """A line with its shot left off, cut short as with_cues cuts it."""
+    line = line[:6]
+    if len(line) == 6 and line[5] is None:
+        line = line[:5]
+    if len(line) == 5 and not line[4]:
+        line = line[:4]
+    return line
 
 
 def term_rank(slug: str) -> int:
@@ -315,14 +394,15 @@ def main():
             en = next((tr[k]["text"].strip() for k in EN_ORDER if tr.get(k, {}).get("text")), None)
             cues = line_cues(turn, cids, times)
             voice = line_voice(turn)
-            dturns.append((cid, place, zone, turn["lineNumber"], [text, en, motion or standing, cid, cues, voice]))
+            shot = line_shot(turn, cids)
+            dturns.append((cid, place, zone, turn["lineNumber"], [text, en, motion or standing, cid, cues, voice, shot]))
             if not zone:
                 run = None  # elsewhere: a zone solo talk ends
                 continue
             names_ja[cid][name] += 1
             if standing and not NOT_STANDING.search(motions.get(standing, "")):
                 idles[(cid, zone)][standing] += 1
-            line = with_cues([text, en, motion or standing, cid, cues, voice], (cid,))
+            line = with_cues([text, en, motion or standing, cid, cues, voice, shot], (cid,))
             lines_in[(cid, zone)] += 1
             if not MARKS.sub("", text):
                 continue  # only dots or marks ("……。"): nothing to read alone, though the talk goes on past it
@@ -427,9 +507,11 @@ def main():
             return None
         return next((pid for pid, n, _ in PLACES if n.search(note)), None)
 
-    def talk_out(t: dict, used: dict[int, int]) -> dict:
+    def talk_out(t: dict, used: dict[int, int], shots: bool = True) -> dict:
+        """A talk as the file has it; the members' own meetings (shots False) leave the lines' shots out (M13 plays
+        talks with you only)."""
         p = used.setdefault(t["part"], len(used))
-        out = {"p": p, "l": t["line"], "lines": t["lines"]}
+        out = {"p": p, "l": t["line"], "lines": t["lines"] if shots else [without_shot(l) for l in t["lines"]]}
         at = campus_place(t["place"])
         if at:
             out["at"] = at
@@ -473,7 +555,7 @@ def main():
                 at = campus_place(t["place"])
                 if at and len(by_place[at]) < MEET_PER_PLACE:
                     by_place[at].append(t)
-            meet = [talk_out(t, p_used_parts) for pid, _, _ in PLACES for t in by_place[pid]]
+            meet = [talk_out(t, p_used_parts, shots=False) for pid, _, _ in PLACES for t in by_place[pid]]
             meet_counts[(min(pcid, ncid), max(pcid, ncid))] = {pid: len(by_place[pid]) for pid, _, _ in PLACES if by_place[pid]}
             p_npcs.append({**base, "talks": out_talks, "meet": meet})
         p_part_list = [None] * len(p_used_parts)

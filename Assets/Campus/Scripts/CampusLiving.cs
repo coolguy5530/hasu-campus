@@ -165,7 +165,8 @@ namespace HasuCampus
                 {
                     talking.member.wantSpeed = 0f;
                     var toPlayer = boot.Player.transform.position - talking.member.transform.position;
-                    talking.member.wantYaw = Mathf.Atan2(toPlayer.x, toPlayer.z) * Mathf.Rad2Deg;
+                    // (unless the story's cameras hold the talk: its turns are theirs, M13 TalkCamera)
+                    if (boot.TalkCam == null || !boot.TalkCam.Holds) talking.member.wantYaw = Mathf.Atan2(toPlayer.x, toPlayer.z) * Mathf.Rad2Deg;
                     talking.spot = talking.member.transform.position;
                     talking.yaw = talking.member.transform.eulerAngles.y;
                 }

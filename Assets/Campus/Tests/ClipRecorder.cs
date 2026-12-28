@@ -1,10 +1,12 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using HasuCampus;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -60,10 +62,21 @@ public class ClipRecorder : MonoBehaviour
 
     void Drawn(ScriptableRenderContext context, Camera c)
     {
-        if (c != cam || cam.targetTexture != rt || (pause?.Invoke() ?? false)) return;
+        if (c != Last || cam.targetTexture != rt || (pause?.Invoke() ?? false)) return;
         CampusPictures.Read(rt, frame);
         if (hud != null) CampusPictures.DrawHud(frame, hud);
         File.WriteAllBytes(Path.Combine(dir, $"{frames++:D5}.jpg"), frame.EncodeToJPG(92));
+    }
+
+    /// <summary>The last camera to draw into the frame: the camera, or the last overlay stacked on it (M13's message window).</summary>
+    Camera Last
+    {
+        get
+        {
+            var stack = cam != null ? cam.GetUniversalAdditionalCameraData()?.cameraStack : null;
+            var last = stack?.LastOrDefault(c => c != null && c.isActiveAndEnabled);
+            return last != null ? last : cam;
+        }
     }
 
     /// <summary>The frames written so far (the next frame's number).</summary>
