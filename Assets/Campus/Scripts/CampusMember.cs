@@ -27,7 +27,8 @@ namespace HasuCampus
     /// The costume prefab's Animator (with the avatar) is on a child of the prefab's root; this sits on the root.
     ///
     /// After the pose, each frame: the game's helper bones (SubBones), the face rig's copy of the body (FaceBones) and
-    /// her face (FaceRig: the normal expression with story mode's blink), in that order; then a story costume's UTJ
+    /// her face (FaceRig: the normal expression with story mode's blink; in a talk, the story's own expressions instead,
+    /// StoryEmotion, M5), in that order; then a story costume's UTJ
     /// SpringBone, all before MagicaCloth (which runs after every LateUpdate). They stand in for the game's own scripts,
     /// which the prefab loads without (SpringBone binds to our copy of UTJ's package, Assets/ThirdParty).
     /// </summary>
@@ -111,14 +112,25 @@ namespace HasuCampus
         CharacterController body;
         PlayableGraph graph;
         AnimationMixerPlayable mixer;
-        /// <summary>Over the gaits, a story motion (Act): `top` blends the gaits (0) with `act` (1), whose two slots crossfade.</summary>
+        /// <summary>
+        /// Over the gaits, a story motion (Act): `top` blends the gaits (0) with `act` (1), whose slots crossfade: the
+        /// newest rises to 1 over ActBlend while the others share what's left as they had it, so a motion started during
+        /// another's crossfade blends from the pose on screen (three slots; a fourth in 0.5 s takes the faintest's place).
+        /// </summary>
         AnimationMixerPlayable top, act;
-        struct ActSlot { public AnimationClipPlayable p; public AnimationClip a, l; public bool inLoop; }
-        readonly ActSlot[] slots = new ActSlot[2];
+        /// <summary>A story motion in a slot: its @i, @a and @l (any may be missing), the one playing, and whether that's the last.</summary>
+        struct ActSlot { public AnimationClipPlayable p; public AnimationClip i, a, l, playing; public bool inLoop; }
+        const int ActSlots = 3;
+        readonly ActSlot[] slots = new ActSlot[ActSlots];
+        readonly float[] slotWeight = new float[ActSlots];
         int actSlot = -1;
-        float topWeight, actFade = 1;
+        float topWeight;
+        /// <summary>The breathing layer's weight while she's in the story motion.</summary>
+        float actBreathing;
         bool acting;
         double actClock;
+        StoryEmotion storyFace;
+        bool storyFaceEnding;
         AnimationLayerMixerPlayable layers;
         AnimationClipPlayable idleP, walkP, runP, breathP;
         Stride walk, run;
@@ -191,7 +203,7 @@ namespace HasuCampus
             graph.Connect(idleP, 0, mixer, 0);
             if (walkStride is Stride w) { walk = w; walkP = AnimationClipPlayable.Create(graph, w.clip); graph.Connect(walkP, 0, mixer, 1); }
             if (runStride is Stride r) { run = r; runP = AnimationClipPlayable.Create(graph, r.clip); graph.Connect(runP, 0, mixer, 2); }
-            act = AnimationMixerPlayable.Create(graph, 2);
+            act = AnimationMixerPlayable.Create(graph, ActSlots);
             top = AnimationMixerPlayable.Create(graph, 2);
             graph.Connect(mixer, 0, top, 0);
             graph.Connect(act, 0, top, 1);
@@ -285,7 +297,7 @@ namespace HasuCampus
             mixer.SetInputWeight(0, weights.x);
             if (walkP.IsValid()) mixer.SetInputWeight(1, weights.y);
             if (runP.IsValid()) mixer.SetInputWeight(2, weights.z);
-            if (breathP.IsValid()) layers.SetInputWeight(1, BreathingWeight * weights.x * (1 - topWeight));
+            if (breathP.IsValid()) layers.SetInputWeight(1, BreathingWeight * weights.x * (1 - topWeight) + actBreathing * topWeight);
         }
 
         // A performance can start in mid-stride. Clear the gait blend before holding
@@ -307,23 +319,45 @@ namespace HasuCampus
         public double ActTime => actClock;
         /// <summary>Whether the story motion has played its @a and holds its @l.</summary>
         public bool ActInLoop => actSlot >= 0 && slots[actSlot].inLoop;
+        /// <summary>The story motion's clip playing now (m_00_02140@a), or null.</summary>
+        public string ActClip => actSlot >= 0 && slots[actSlot].playing != null ? slots[actSlot].playing.name : null;
+        /// <summary>How much of her pose is the story motion's (0: the gaits'; it crossfades over ActBlend).</summary>
+        public float ActWeight => topWeight;
 
         /// <summary>
         /// Play a story motion as the scripts do (playType 2): a 0.5 s crossfade from whatever she's doing into its @a,
         /// started `from` s in, then its @l over and over (a held end pose, for most). Without an @l she holds @a's end.
         /// EndAct crossfades back to standing (or walking). Works while she's held.
         /// </summary>
-        public void Act(AnimationClip a, AnimationClip l, double from = 0)
+        public void Act(AnimationClip a, AnimationClip l, double from = 0) => Act(null, a, l, from);
+
+        /// <summary>
+        /// A story motion from its @i (the controller's in → action → loop, each clip on into the next as it ends; any of
+        /// them may be missing): playType 0 passes its @i, 2 none, 1 only its @l. `from` s into the first; `breathing` the
+        /// breathing layer's weight while she's in it (a story command's, the game's 0.2 without one; 0 for the minigames,
+        /// as before); `cut` puts her in it at once, with no crossfade (即時再生).
+        /// </summary>
+        public void Act(AnimationClip i, AnimationClip a, AnimationClip l, double from, float breathing = 0, bool cut = false)
         {
-            if (!graph.IsValid() || (a == null && l == null)) return;
-            int next = actSlot < 0 ? 0 : 1 - actSlot;
-            Fill(next, a ?? l, from);
+            var first = i ?? a ?? l;
+            if (!graph.IsValid() || first == null) return;
+            // an empty slot, else the faintest (its share goes to the one playing, so the shares still make 1)
+            int next = -1;
+            for (int k = 0; k < ActSlots; k++)
+                if (k != actSlot && (next < 0 || !slots[k].p.IsValid() || (slots[next].p.IsValid() && slotWeight[k] < slotWeight[next]))) next = k;
+            if (slots[next].p.IsValid() && actSlot >= 0) slotWeight[actSlot] += slotWeight[next];
+            Fill(next, first, from);
+            slots[next].i = i;
             slots[next].a = a;
             slots[next].l = l;
-            slots[next].inLoop = a == null;
+            slots[next].playing = first;
+            slots[next].inLoop = first == l;
             bool fromGait = topWeight <= 0.001f;
             actSlot = next;
-            actFade = fromGait ? 1 : 0;
+            if (fromGait || cut) for (int k = 0; k < ActSlots; k++) slotWeight[k] = k == next ? 1 : 0;
+            else slotWeight[next] = 0;
+            if (cut) topWeight = 1;
+            actBreathing = breathing;
             acting = true;
             actClock = 0;
             ApplyAct();
@@ -337,16 +371,80 @@ namespace HasuCampus
         {
             acting = false;
             topWeight = 0;
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < ActSlots; i++)
             {
+                slotWeight[i] = 0;
                 if (!slots[i].p.IsValid()) continue;
                 graph.Disconnect(act, i);
                 slots[i].p.Destroy();
                 slots[i] = default;
             }
             actSlot = -1;
-            actFade = 1;
+            actBreathing = 0;
             ApplyAct();
+        }
+
+        bool SlotHas(int k, AnimationClip[] clips)
+        {
+            bool Has(AnimationClip c) => c != null && System.Array.IndexOf(clips, c) >= 0;
+            var s = slots[k];
+            return s.p.IsValid() && (Has(s.i) || Has(s.a) || Has(s.l));
+        }
+
+        /// <summary>Whether any of a story motion's clips are still in her pose (with any weight).</summary>
+        public bool Shows(params AnimationClip[] clips)
+        {
+            if (topWeight <= 0) return false;
+            for (int k = 0; k < ActSlots; k++)
+                if (SlotHas(k, clips) && (k == actSlot || slotWeight[k] > 1e-4f)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// A story motion's clips about to be unloaded: a slot still holding one of them (one faded out leaves its clip in
+        /// its slot) is emptied, and the whole story motion goes at once if she's in it.
+        /// </summary>
+        public void Forget(params AnimationClip[] clips)
+        {
+            for (int k = 0; k < ActSlots; k++)
+            {
+                if (!SlotHas(k, clips)) continue;
+                if (k == actSlot) { ClearAct(); return; }
+                graph.Disconnect(act, k);
+                slots[k].p.Destroy();
+                slots[k] = default;
+                if (actSlot >= 0) slotWeight[actSlot] += slotWeight[k];
+                slotWeight[k] = 0;
+                ApplyAct();
+            }
+        }
+
+        /// <summary>Whether she sits (or is about to: her seat is being found).</summary>
+        public bool Seated => Seat != null || seatTries > 0;
+
+        /// <summary>The story's face, while a talk has it (null: her live face, FaceRig).</summary>
+        public StoryEmotion StoryFace => storyFace;
+
+        /// <summary>
+        /// Her face driven by the story's expressions (a talk's start): from what it shows now, so nothing jumps; her
+        /// live face stops drawing until EndStoryFace. A face already going back keeps where it had got to.
+        /// </summary>
+        public void StartStoryFace(StoryEmotion story)
+        {
+            if (story == null) return;
+            storyFace = story;
+            storyFaceEnding = false;
+        }
+
+        /// <summary>
+        /// Back to her live face (a talk's end): the story's face goes to its first emotion (NORMAL_TUUJO, which it starts
+        /// at: SetData) over its transition, then her live face draws again.
+        /// </summary>
+        public void EndStoryFace()
+        {
+            if (storyFace == null || storyFaceEnding) return;
+            storyFaceEnding = true;
+            storyFace.Play(storyFace.First);
         }
 
         /// <summary>
@@ -376,7 +474,7 @@ namespace HasuCampus
 
         void ApplyAct()
         {
-            for (int i = 0; i < 2; i++) act.SetInputWeight(i, i == actSlot ? actFade : 1 - actFade);
+            for (int i = 0; i < ActSlots; i++) act.SetInputWeight(i, slotWeight[i]);
             top.SetInputWeight(0, 1 - topWeight);
             top.SetInputWeight(1, topWeight);
             ApplyWeights();
@@ -388,17 +486,23 @@ namespace HasuCampus
             actClock += dt;
             topWeight = Mathf.MoveTowards(topWeight, acting ? 1 : 0, dt / ActBlend);
             if (!acting && topWeight <= 0) { ClearAct(); return; }
-            actFade = Mathf.MoveTowards(actFade, 1, dt / ActBlend);
-            for (int i = 0; i < 2; i++)
+            // the newest rises; the others keep their proportions in what's left
+            float was = slotWeight[actSlot], now = Mathf.MoveTowards(was, 1, dt / ActBlend);
+            for (int k = 0; k < ActSlots; k++)
+                if (k != actSlot) slotWeight[k] = was < 1 ? slotWeight[k] * (1 - now) / (1 - was) : 0;
+            slotWeight[actSlot] = now;
+            for (int i = 0; i < ActSlots; i++)
             {
                 var s = slots[i];
-                if (!s.p.IsValid() || s.inLoop || s.a == null) continue;
+                if (!s.p.IsValid() || s.inLoop || s.playing == null) continue;
                 double t = s.p.GetTime();
-                if (t < s.a.length) continue;
-                // @a is over: on into @l (the controller's own state after it), or hold @a's end
-                if (s.l != null) Fill(i, s.l, t - s.a.length);
-                else { s.p.SetTime(s.a.length); s.p.SetSpeed(0); }
-                slots[i].inLoop = true;
+                if (t < s.playing.length) continue;
+                // @i or @a is over: on into the controller's next state (@i → @a → @l), or hold the last one's end
+                var next = s.playing == s.i ? s.a ?? s.l : s.playing == s.a ? s.l : null;
+                if (next != null) Fill(i, next, t - s.playing.length);
+                else { s.p.SetTime(s.playing.length); s.p.SetSpeed(0); }
+                slots[i].playing = next ?? s.playing;
+                slots[i].inLoop = next == null || next == s.l;
             }
             ApplyAct();
         }
@@ -501,11 +605,24 @@ namespace HasuCampus
             // (the face rig is a sibling put on the body by world position: copied every frame, or her face stays behind
             // as she walks; only the helpers and the face's shapes are thinned out far away)
             faceBones?.Copy();
-            if (held || rigStride <= 1 || (Time.frameCount + lodPhase) % rigStride == 0)
+            // (a talk's story face every frame: its transitions and blink run on its own clock)
+            bool liveFaceBack = false;
+            if (storyFace != null)
+            {
+                storyFace.Update(Time.deltaTime);
+                if (storyFaceEnding && !storyFace.Transitioning && !storyFace.Blinking)
+                {
+                    storyFace = null;
+                    storyFaceEnding = false;
+                    face?.Redraw();
+                    liveFaceBack = true;
+                }
+            }
+            if (held || rigStride <= 1 || (Time.frameCount + lodPhase) % rigStride == 0 || liveFaceBack)
             {
                 if (helperBones) subBones?.Update();
                 else subBones?.Rest();
-                if (face != null)
+                if (face != null && storyFace == null)
                 {
                     int slot = face.SlotOf(expression ?? "expression_normal");
                     face.Apply(slot, slot, 1, FaceRig.RestMouth, BlinkAt(clock));
@@ -592,6 +709,15 @@ namespace HasuCampus
         {
             var c = motion == null ? null : motion.LoadAllAssets<RuntimeAnimatorController>().FirstOrDefault();
             return c == null ? null : c.animationClips.FirstOrDefault(x => x.name == clipName);
+        }
+
+        /// <summary>A story motion's @i, @a and @l (mot_00_02140 → m_00_02140@i …) from its bundle; null for any it lacks.</summary>
+        public static (AnimationClip i, AnimationClip a, AnimationClip l) Clips(AssetBundle bundle, string motion)
+        {
+            var c = bundle == null ? null : bundle.LoadAllAssets<RuntimeAnimatorController>().FirstOrDefault();
+            string name = motion.Replace("mot_", "m_");
+            AnimationClip Of(string state) => c == null ? null : c.animationClips.FirstOrDefault(x => x.name == name + state);
+            return (Of("@i"), Of("@a"), Of("@l"));
         }
     }
 }

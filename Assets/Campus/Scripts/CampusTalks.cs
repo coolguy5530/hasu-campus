@@ -23,6 +23,51 @@ namespace HasuCampus
             public string ja, en, motion;
             /// <summary>Who says it (a character id); 0: the member you're talking to.</summary>
             public int speaker;
+            /// <summary>What the story has each walk character in the talk doing on it, by character id (M5; none: empty).</summary>
+            public Dictionary<int, Cue> cues = NoCues;
+        }
+
+        static readonly Dictionary<int, Cue> NoCues = new Dictionary<int, Cue>();
+
+        /// <summary>
+        /// One character's story motion and expression on a line (make_campus_npcs.py line_cues): as the line's message
+        /// appears, and her commands during it.
+        /// </summary>
+        public class Cue
+        {
+            /// <summary>Her motion (null: none given), its playType (MotionHandler.MotionPlayType: 0 in, 1 loop, 2 action).</summary>
+            public string motion;
+            public int playType = 2;
+            /// <summary>Whether the motion starts on this line (else she's been in it since an earlier one: in its @l).</summary>
+            public bool starts;
+            /// <summary>The breathing layer's weight the command gave, or null (the game's 0.2).</summary>
+            public float? breathing;
+            /// <summary>A 即時再生's normalized time in its start state (a cut, no blend), or null for a 再生 (a blend).</summary>
+            public float? normalizedTime;
+            /// <summary>For a motion under way since an earlier line: how long since its command (s), where known.</summary>
+            public float? elapsed;
+            /// <summary>Her expression (an EmotionData emotion's name, or null) and its transition (s; null: the data's own).</summary>
+            public string emotion;
+            public float? emotionSec;
+            /// <summary>Her EmotionData where it isn't her usual one (null: the usual).</summary>
+            public string controller;
+            public List<Event> events = new List<Event>();
+        }
+
+        /// <summary>A command during a line: a motion or an expression, `at` s after the line's start.</summary>
+        public class Event
+        {
+            public float at;
+            public bool isMotion;
+            /// <summary>The motion's or the expression's name.</summary>
+            public string name;
+            public int playType = 2;
+            public bool immediate;
+            public float normalizedTime;
+            /// <summary>An expression's transition (s), or -1 for the data's own.</summary>
+            public float sec = -1;
+            /// <summary>A motion's breathing weight, where the command gave one.</summary>
+            public float? breathing;
         }
 
         public class Talk
@@ -121,22 +166,58 @@ namespace HasuCampus
                 lines = t["lines"].Select(ParseLine).Where(l => l != null).ToList(),
             }).Where(t => t.lines.Count > 0).ToList();
 
-        /// <summary>A line: [ja, en, motion] (npcs.ts CampusLine), with who says it (a character id) 4th where a file has it, or an object (ja, en, motion, speaker or cid).</summary>
-        static Line ParseLine(JToken l)
+        /// <summary>
+        /// A line: [ja, en, motion] (npcs.ts CampusLine), with who says it (a character id) 4th and its cues 5th where a
+        /// file has them, or an object (ja, en, motion, speaker or cid, cues).
+        /// </summary>
+        public static Line ParseLine(JToken l)
         {
             if (l is JArray a && a.Count > 0)
                 return new Line
                 {
                     ja = (string)a[0], en = a.Count > 1 ? (string)a[1] : null, motion = a.Count > 2 ? (string)a[2] : null,
-                    speaker = a.Count > 3 ? Speaker(a[3]) : 0,
+                    speaker = a.Count > 3 ? Speaker(a[3]) : 0, cues = a.Count > 4 ? Cues(a[4]) : NoCues,
                 };
             if (l is JObject o)
                 return new Line
                 {
                     ja = (string)o["ja"], en = (string)o["en"], motion = (string)o["motion"],
-                    speaker = Speaker(o["speaker"] ?? o["cid"]),
+                    speaker = Speaker(o["speaker"] ?? o["cid"]), cues = Cues(o["cues"]),
                 };
             return null;
+        }
+
+        /// <summary>A line's cues ({cid: {m, p, s, t, b, n, e, et, ec, ev}}: make_campus_npcs.py line_cues).</summary>
+        static Dictionary<int, Cue> Cues(JToken v)
+        {
+            if (!(v is JObject o) || !o.HasValues) return NoCues;
+            var cues = new Dictionary<int, Cue>();
+            foreach (var p in o.Properties())
+            {
+                if (!int.TryParse(p.Name, out var cid) || !(p.Value is JObject c)) continue;
+                var cue = new Cue
+                {
+                    motion = (string)c["m"], playType = (int?)c["p"] ?? 2, starts = ((int?)c["s"] ?? 0) == 1,
+                    breathing = (float?)c["b"], normalizedTime = (float?)c["n"], elapsed = (float?)c["t"],
+                    emotion = (string)c["e"], emotionSec = (float?)c["et"], controller = (string)c["ec"],
+                };
+                foreach (var e in c["ev"] as JArray ?? new JArray())
+                {
+                    if (!(e is JArray x) || x.Count < 3) continue;
+                    var ev = new Event { at = (float)x[0], isMotion = (string)x[1] == "m", name = (string)x[2] };
+                    if (ev.isMotion)
+                    {
+                        if (x.Count > 3) ev.playType = (int)x[3];
+                        if (x.Count > 4) ev.immediate = (int)x[4] == 1;
+                        if (x.Count > 5) ev.normalizedTime = (float)x[5];
+                        if (x.Count > 6 && x[6].Type != JTokenType.Null) ev.breathing = (float)x[6];
+                    }
+                    else if (x.Count > 3) ev.sec = (float)x[3];
+                    cue.events.Add(ev);
+                }
+                cues[cid] = cue;
+            }
+            return cues;
         }
 
         static int Speaker(JToken v) => v == null || v.Type == JTokenType.Null ? 0 : v.Type == JTokenType.Integer ? (int)v : int.TryParse((string)v, out var c) ? c : 0;

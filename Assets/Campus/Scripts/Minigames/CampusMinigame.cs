@@ -90,8 +90,8 @@ namespace HasuCampus
         {
             AssetBundle b = null;
             yield return LoadGroup(motion, x => b = x);
-            string c = motion.Replace("mot_", "m_");
-            into[motion] = (CampusMember.Clip(b, c + "@a"), CampusMember.Clip(b, c + "@l"));
+            var (_, a, l) = CampusMember.Clips(b, motion);
+            into[motion] = (a, l);
             bool ok = into[motion].a != null || into[motion].l != null;
             if (!ok) Debug.LogError($"[campus] {motion} didn't load (run tools/make_manifest.py again?)");
             done(ok);
