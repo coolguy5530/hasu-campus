@@ -107,7 +107,8 @@ namespace HasuCampus
                 {
                     // (the next few of the group's downloads under way while this one is waited for: one at a time, stage
                     // 38's 226 took most of a minute of the CDN's round trips before the walk could start)
-                    for (int k = i; k < Math.Min(g.files.Length, i + Ahead); k++)
+                    // (no more than Ahead under way in all, whoever started them: several places' and members' loads overlap)
+                    for (int k = i + 1; k < Math.Min(g.files.Length, i + Ahead) && Fetching.Count < Ahead; k++)
                         if (!Loaded.ContainsKey(g.files[k]) && !Fetching.ContainsKey(g.files[k])) StartFetch(g.files[k]);
                     yield return Fetch(f);
                     continue;
@@ -135,10 +136,7 @@ namespace HasuCampus
             done(b);
         }
 
-        /// <summary>
-        /// One bundle into the web player: fetched from its URL (the game's prefix is gone: tools/package_web.py), tried
-        /// twice, as a fetch now and then fails with "Unknown Error" (M12w).
-        /// </summary>
+        /// <summary>A bundle's download started and listed in Fetching, for Fetch (or a later caller) to take.</summary>
         static UnityWebRequestAsyncOperation StartFetch(string url)
         {
             // (kept in the browser by Unity's bundle cache, keyed by the file's name, itself a hash of the game's content:
@@ -150,6 +148,10 @@ namespace HasuCampus
             return Fetching[url] = request.SendWebRequest();
         }
 
+        /// <summary>
+        /// One bundle into the web player: fetched from its URL (the game's prefix is gone: tools/package_web.py), tried
+        /// twice, as a fetch now and then fails with "Unknown Error" (M12w).
+        /// </summary>
         static IEnumerator Fetch(string url)
         {
             for (int attempt = 0; attempt < 2 && !Loaded.ContainsKey(url); attempt++)
@@ -206,6 +208,16 @@ namespace HasuCampus
 
         static void Release(Group g, int count)
         {
+            // (downloads started ahead for files this load never reached, and that no load uses: stopped and freed, rather
+            // than left finished in Fetching with their bundles loaded)
+            for (int i = count; i < g.files.Length; i++)
+            {
+                var f = g.files[i];
+                if (Users.ContainsKey(f) || !Fetching.TryGetValue(f, out var op)) continue;
+                Fetching.Remove(f);
+                op.webRequest.Abort();
+                op.webRequest.Dispose();
+            }
             for (int i = 0; i < count; i++)
             {
                 var f = g.files[i];
@@ -220,6 +232,8 @@ namespace HasuCampus
         public static void UnloadAll()
         {
             foreach (var b in Loaded.Values) if (b != null) b.Unload(true);
+            foreach (var op in Fetching.Values) { op.webRequest.Abort(); op.webRequest.Dispose(); }
+            Fetching.Clear();
             Loaded.Clear();
             Preloaded.Clear();
             Fixed.Clear();

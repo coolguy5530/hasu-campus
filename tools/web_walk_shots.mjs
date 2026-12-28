@@ -84,6 +84,7 @@ try {
   // the page's console, kept for this script (Unity's default page doesn't keep it)
   // WALK_LATENCY=<ms>: each request that long in coming (DevTools' network emulation), as from the CDN rather than this machine
   if (process.env.WALK_LATENCY) {
+    if (!(Number(process.env.WALK_LATENCY) >= 0)) throw new Error(`WALK_LATENCY is milliseconds, a number: ${process.env.WALK_LATENCY}`);
     await chrome.send("Network.enable");
     await chrome.send("Network.emulateNetworkConditions", { offline: false, latency: Number(process.env.WALK_LATENCY), downloadThroughput: -1, uploadThroughput: -1 });
   }

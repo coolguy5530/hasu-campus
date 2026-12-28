@@ -72,8 +72,8 @@ namespace HasuCampus
         /// <summary>A number from the web page's own query (?name=N), for timing runs; `fallback` elsewhere or without it.</summary>
         public static int WebOption(string name, int fallback)
         {
-            if (!Web) return fallback;
-            var q = new Uri(UnityEngine.Application.absoluteURL).Query.TrimStart('?');
+            if (!Web || !Uri.TryCreate(UnityEngine.Application.absoluteURL, UriKind.Absolute, out var page)) return fallback;
+            var q = page.Query.TrimStart('?');
             foreach (var kv in q.Split('&'))
             {
                 var p = kv.Split('=');
