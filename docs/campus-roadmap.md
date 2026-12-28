@@ -32,7 +32,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23) | #19 |
 | M15 | Hikari no Naka de Hana Saite at the outdoor amphitheater | Unity walk (2026-12-24) | #28 |
 | M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), movie camera, 3D gallery and eight-member dance with planted feet and fitted framing (2026-12-25), named shot by shot in all 40 dancer shots (2026-12-25), audited frame by frame, close-ups sized from the eyes and overlaid on the film to under 0.5% of member-frames off, the set rearranged to the film's, with the lower canopy of shots 7-9 on the show's clock and arranged shot by shot (2026-12-26), the film's clear sky, dark hills, wall, step and blossom colour during the show (2026-12-27). **The dancers are on the `film-dance` branch, not main (the user, 2026-12-28): main's show plays with the stage empty.** | #35, #53 |
-| M17 | Start recorded Fes×LIVE performances at their own walkable stages | M17.0 done (2026-12-25, #72): the shared performance framework, Hikari its first show; M17a done (2026-12-25, #76): The Buds after Snowmelt's six songs on stage 38 from the recording; M17d done (2026-12-27, #85): the 1st music hall's four concerts; M17b done (2026-12-27, #98): The Buds' songs' own timelines from the game's bundles (lighting, moving lights, follow spots, song cameras, projection); M17c done (2026-12-27, #122): the 2nd music hall's eight concerts, 竜胆祭 and Bloom Garden Party with their own lighting; scoped (2026-12-25): seven steps, Otome Anthology first, off-campus venues reachable | #34, #63–#69 |
+| M17 | Start recorded Fes×LIVE performances at their own walkable stages | M17.0 done (2026-12-25, #72): the shared performance framework, Hikari its first show; M17a done (2026-12-25, #76): The Buds after Snowmelt's six songs on stage 38 from the recording; M17d done (2026-12-27, #85): the 1st music hall's four concerts; M17b done (2026-12-27, #98): The Buds' songs' own timelines from the game's bundles (lighting, moving lights, follow spots, song cameras, projection); M17c done (2026-12-27, #122): the 2nd music hall's eight concerts, 竜胆祭 and Bloom Garden Party with their own lighting; M17e in review (2026-12-27, #134): the seven concerts at the six off-campus venues, through Places' "Fes×LIVE venues" card; scoped (2026-12-25): seven steps, Otome Anthology first, off-campus venues reachable | #34, #63–#69 |
 | M18 | Hana Sakeba Yume Kakeru on the field stage: the movie's opening MV in 3D, like M16 | PR 1 merged (2026-12-26, #91): the show on the field stage, the film's 110 takes, the curtain's cues, the school yard's day. PR 2 merged (2026-12-26, #101): the eleven's dance fitted from the film (`tools/movie/`, `MovieDance`). PR 3 merged (2026-12-26, #104): the stage re-keyed to where the film shows the members, feet that don't slide, film limb lengths. PR 4 merged (2026-12-26, #106): names that stay on their girl, steadier feet and faces; overlay 1.27% of the width as drawn, toward 0.5%. PR 5 merged (2026-12-27, #125): every take checked against the film, its camera corrected, Rurino and Hime the right way round, the members at their own proportions. Hikari onto the shared pieces is #103. **The dancers are on the `film-dance` branch, not main (the user, 2026-12-28): main's show plays with the stage empty.** | #86 |
 | M19 | A human-motion prior learned from the members' own concert motion, for the film dances | PR 1 merged (2026-12-27, #121): `tools/motion_prior/`, the concerts' songs on the film's clock (33 member-hours), their ranges, speeds and couplings, and a score of how human a film track moves. Hana Sakeba's arms sit at the resting pose in 69% of shown frames and its torso is out of the concerts' range in 11%; Hikari's legs reach a quarter of the concerts' fast speeds. PR 2 merged (2026-12-28, #131): the learned prior and the unison cue in M18's fit (`fit.py --prior`). Unity's overlay goes from 1.61% to 1.53% held back, arms at rest from 69% to 39%, and the spine out of range from 11% to 0.3% **Moved to the `film-dance` branch with the dancers (the user, 2026-12-28): it isn't on main.** | #120 |
 
@@ -378,7 +378,7 @@ own audience figures left standing still with no crowd tracks (D10); M17d below.
 | M17b | Original lighting and timelines, after a one-session spike: **done**, #98 (The Buds' 13 timelines from the game's bundles) | M17a | L–XL | #65 |
 | M17c | 2nd music hall, eight concerts (37 and 39 with original lighting): **done**, #122 | M17b | L | #66 |
 | M17d | 1st music hall, four MRS concerts, the 2023 twist fix, gaps shown: **done**, #85 | M17a | M | #67 |
-| M17e | The off-campus venues, through a Places entry loading the game's own stage scenes | M17a | M | #68 |
+| M17e | The off-campus venues, through a Places entry loading the game's own stage scenes: **in review**, #134 | M17a | M | #68 |
 | M17f | With×MEETS streams in their rooms (#6): **on hold** (the user, 2026-12-25) | M17a | M–L | #69 |
 
 M17.0 (PR #72): `PerformanceSession` (the walk locked and given back, the clock, failure, the drag, Leave and Esc,
@@ -436,6 +436,28 @@ are left out (D4, the user's decision of 2026-12-25), as are the Overture screen
 parked pose at 2073 s), so the picker (songs only) never plays them. 竜胆祭 sings Dream Believers twice on one timeline, so
 `make_live_audio.py` names each cut by its start too. Inside the halls the campus's members aren't loaded, so no walking
 copies need hiding; she stays in the crowd as herself.
+
+M17e (#134): the seven concerts held off campus, each at the game's own stage scene for its venue, reached from a
+"Fes×LIVE venues" card in Places (P) after the music halls that lists the six (the user's decision of 2026-12-27, on
+#68; no spot on the campus leads there): 11月度 at Kanazawa Castle Park (21), 1月度 at the prefectural library (23),
+104期OPENING！ on Mt. Utatsu (04), TWINKLE STAR FESTIVAL!! at Kanazawa Station's east plaza (02), the play-off and its
+exhibition in the dome (30), A Day in Summer Light on Tokumitsu beach (36), each a `HallConcerts` of one place
+(`HallConcerts.Venues`). She arrives behind the audience facing the stage, out of Start performance's reach, walks the
+venue's floor (`tools/make_collision.py` on our export of its stage, with the venues' pale-light glow left out and the
+beach's sand, named like a crowd, kept) and starts from the floor where the scene's own audience figures stand (21, 23,
+04, 02, as in the 1st hall) or from a block of the crowd (the beach's area 0, the dome's centre block, area 2); a white
+"Back to the campus" disc behind her and Places' Campus card take her back to where she left the campus. None of the
+seven has song lighting in the data (the beach's timelines aren't in the dump): the venue keeps its materials and the
+chip says so, at the dome with its LED screens, which the browser rebuilds from the broadcast for its beta, left out
+(D5). The dome's and the beach's crowds show while a song plays, in their own colours (no crowd tracks; the browser's
+derived penlights left out) with the operator's reactions; the other four's own figures stand as the scene has them
+(D10). The dome's post-show dressing, which the browser shows only in the exhibition's AFTER talk, is hidden (and out of
+its collision). The exhibition sings four songs on one timeline, so their cuts are named by their starts. One song a
+concert matches the browser's LiveStage at five fixed times within 0.05 cm (hips, head, elbows, wrists) and 0.00° (arm
+and leg bones); 1月度's costumes keep half of each limb's roll, and Unity's own twist distribution would have put its
+limbs up to 28.8° off (11月度's: 0.0°, no roll at its times); each song's audio sits 0.00 ms from the show's. Left out,
+as Unity loads them as missing scripts: stage 02's time-driven objects (its fountain clocks and Shinkansen,
+`Inspix.TimedAsset`, which the browser animates from `3d_stage_02_timed.json`) stand still (#133).
 
 For a hasu-web-reader session (M17c): Bloom Garden Party's `dmx.json` calls stage 39's 24 lasers "other" (their shader is
 `Noriben/noribenLaserLightSc`, as on 37, which `export_live_dmx.py` now calls "laser"): exported before the lasers were,

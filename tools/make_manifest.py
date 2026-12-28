@@ -37,6 +37,10 @@ ROOMS = {"06": 1031, "09": 1032, "10": 1022, "11": 1021, "12": 1023, "15": 1033,
          "32": 1051, "34": 1052}
 # M4: dated 1st & 2nd music halls (01/18/19/22/25, 26/31/33/35/37/39) and With×MEETS club/lesson/studio rooms (03/07/24)
 EXTRA_STAGES = ["01", "18", "19", "22", "25", "26", "31", "33", "35", "37", "39", "03", "07", "24"]
+# M17e: the off-campus Fes×LIVE venues, reached from Places' "Fes×LIVE venues" card (CampusPlaces.cs, HallConcerts.cs): the dome (30),
+# Kanazawa Castle Park (21), the prefectural library (23), Mt. Utatsu (04), Kanazawa Station east plaza (02), Tokumitsu
+# beach (36)
+VENUE_STAGES = ["30", "21", "23", "04", "02", "36"]
 # M4: story 3D sets (prefab bundles) behind campus & hub doors (CampusPlaces.cs, CampusDoors.cs)
 STORY_SETS = [
     "ppadv141_hall", "ppadv161_classroom", "ppadv169_rooftop_night",
@@ -68,12 +72,13 @@ FISH_PROPS = ["ppadv303_fishingrod_tsuzuri", "ppadv613_getfish"]
 # and the broken one, the human-sized splash
 RAFT_MOTIONS = ["mot_00_04320", "mot_00_04321", "mot_00_04330", "mot_00_04322"]
 RAFT_PROPS = ["ppadv328_raft", "ppadv337_watersplash_rack", "ppadv329_woodstick", "ppadv331_woodstick_broke", "ppadv346_watersplash_humansize"]
-# M17a/M17c/M17d: the recorded Fes×LIVE concerts the walk plays (LiveShow: The Buds after Snowmelt on stage 38, the four
-# in the 1st music hall, the eight in the 2nd), from the local live store: each member's costumes (index.json
+# M17a/M17c/M17d/M17e: the recorded Fes×LIVE concerts the walk plays (LiveShow: The Buds after Snowmelt on stage 38, the
+# four in the 1st music hall, the eight in the 2nd, the seven at the off-campus venues), from the local live store: each member's costumes (index.json
 # members[].costumes) and hand props (items.json: 3d_item_<id:D9>, as the browser's items.ts itemAssetId)
 LIVES = ["fes-20251228", "fes-20231030", "fes-20231030-2", "fes-20231228", "fes-20240229",
          "fes-20240328", "fes-20241028", "fes-20241028-2", "fes-20250330", "fes-20250430", "fes-20250629",
-         "fes-20251031", "fes-20260330"]
+         "fes-20251031", "fes-20260330",
+         "fes-20250126", "fes-20250126-2", "fes-20231129", "fes-20240131", "fes-20240429", "fes-20240731", "fes-20250829"]
 # M17b/M17c: the concerts whose show timelines survive in the game's bundles (The Buds', 竜胆祭's, Bloom Garden Party's;
 # none of the others' is in the bundle index)
 LIT = ["fes-20251228", "fes-20251031", "fes-20260330"]
@@ -148,7 +153,7 @@ def main():
     catalog = json.loads((MAIN / "public" / "data" / "live_costumes.json").read_text(encoding="utf-8"))
     wears = set(cids) | set(ROOMS.values())
     wardrobe = [c["id"] for c in catalog["costumes"] if c["exported"] and c["characterId"] in wears]
-    wanted = [(f"3d_stage_{n}", SCENE.format(n)) for n in ["38", *ROOMS, *EXTRA_STAGES]]
+    wanted = [(f"3d_stage_{n}", SCENE.format(n)) for n in ["38", *ROOMS, *EXTRA_STAGES, *VENUE_STAGES]]
     wanted += [(s, s) for s in STORY_SETS]
     wanted += [(c, c) for c in dict.fromkeys([costume(c) for c in cids + TEA_GUESTS] + wardrobe)]
     wanted += [(m, m) for m in dict.fromkeys(MOTIONS + TEA_MOTIONS + BOX_MOTIONS + FISH_MOTIONS + RAFT_MOTIONS + [n["idle"] for n in npcs["npcs"]])]

@@ -13,7 +13,8 @@ namespace HasuCampus
     /// (CampusRooms.All), the story rooms (CampusRooms.Story: the school's and the dorm's hallways, #54, and the council room), the music halls' dated versions and the
     /// With×MEETS club room, lesson room and studio (whole scenes, 3d_stage_NN; names as the masterdata's livelocations
     /// has them), and the story's 3D sets behind the campus's and the hubs' doors (ppadv prefabs; names as the character
-    /// viewer's story sets, hasu-web-reader's src/characters/storySets.ts).
+    /// viewer's story sets, hasu-web-reader's src/characters/storySets.ts), and the off-campus Fes×LIVE venues' stage scenes
+    /// (M17e: Places' "Fes×LIVE venues" card; HallConcerts.Venues).
     ///
     /// A story set stands where the story shows it about its characters: SpawnStorySet puts its root at the origin, and
     /// she starts where the story's characters stand while it's shown (storySets.ts
@@ -37,6 +38,15 @@ namespace HasuCampus
             public bool isMemberRoom;
             /// <summary>Where its way out leads (a logical place: the campus, a hall, the club room), or null for the campus.</summary>
             public string parent;
+            /// <summary>
+            /// Where its way out stands, where it isn't the usual spot (CampusDoors.ExitAt): the off-campus venues', on their
+            /// floor right there (not moved to the nearest open floor, which could be in Start performance's reach).
+            /// </summary>
+            public Vector3? exitAt;
+            /// <summary>The scene's objects (by name) the walk hides when it loads: a set the songs never show.</summary>
+            public string[] hide;
+            /// <summary>An off-campus Fes×LIVE venue (M17e): Places lists it on its "Fes×LIVE venues" card.</summary>
+            public bool isVenue;
         }
 
         public sealed class MenuEntry
@@ -74,6 +84,21 @@ namespace HasuCampus
             Stage("03", "部室", "Club room", true, Campus);
             Stage("07", "レッスンルーム", "Lesson room", true, "03");
             Stage("24", "撮影スタジオ", "Studio", true, "03");
+            // M17e: the off-campus Fes×LIVE venues (HallConcerts.Venues; names as livelocations has them), each its own stage
+            // scene, reached from Places' "Fes×LIVE venues" card (the user's decision, 2026-12-27). She arrives behind the
+            // audience on the centre line, facing the stage as the Stand camera does (yaw 180), a few steps from where Start
+            // performance is (HallConcerts' reach), and its way back to the campus is a white disc behind her; both picked on
+            // the floor of Local/collision_NN.bin (2026-12-27; docs/data-not-from-the-dump.md). The dome's post-show dressing
+            // (Sc_bg030_AkibaDome_AfterMC), drawn over its show set in the same places, is hidden: the browser shows it only in
+            // the exhibition's AFTER talk, never in a song (its venueSets.ts).
+            Venue("21", "金沢城公園特設ステージ", "Kanazawa Castle Park", new Vector3(0, -1.23f, 19f), new Vector3(0, -1.23f, 21f));
+            // (the library's audience fills its bowl's floor up to the stepped seating behind it, so she arrives in the
+            // centre aisle just behind the audience and its disc stands at the head of the next aisle, 4.4 m to the side)
+            Venue("23", "石川県立図書館特設ステージ", "Prefectural library", new Vector3(0, -1.28f, 12.3f), new Vector3(4.4f, -1.28f, 12.3f));
+            Venue("04", "卯辰山公園ふれあい広場ステージ", "Mt. Utatsu", new Vector3(0, -1.27f, 20.5f), new Vector3(0, -1.27f, 22.5f));
+            Venue("02", "金沢駅東広場(鼓門)", "Kanazawa Station east plaza", new Vector3(0, -1.26f, 20.5f), new Vector3(0, -1.26f, 22.5f));
+            Venue("30", "ドーム", "The dome", new Vector3(0, -1.8f, 54f), new Vector3(-3f, -1.8f, 55.5f), "Sc_bg030_AkibaDome_AfterMC");
+            Venue("36", "徳光海岸2508", "Tokumitsu beach", new Vector3(0, -1.21f, 16f), new Vector3(0, -1.2f, 18f));
             foreach (var r in CampusRooms.All)
                 Add(new PlaceDef { id = r.id, ja = r.ja, en = r.en, kind = PlaceKind.StageScene, forCamera = true, isMemberRoom = true, parent = r.exitTo });
             foreach (var r in CampusRooms.Story)
@@ -137,6 +162,18 @@ namespace HasuCampus
         static void Stage(string id, string ja, string en, bool forCamera, string parent) =>
             Add(new PlaceDef { id = id, ja = ja, en = en, kind = PlaceKind.StageScene, forCamera = forCamera, parent = parent });
 
+        static void Venue(string id, string ja, string en, Vector3 spawn, Vector3 exit, params string[] hide) =>
+            Add(new PlaceDef
+            {
+                id = id, ja = ja, en = en, kind = PlaceKind.StageScene, spawn = spawn, spawnYaw = 180, parent = Campus,
+                exitAt = exit, hide = hide, isVenue = true,
+            });
+
+        /// <summary>The off-campus Fes×LIVE venues (M17e), in the order of their concerts' dates.</summary>
+        public static IEnumerable<PlaceDef> Venues => HallConcerts.Venues.Select(v => Of(v.Place)).Where(d => d != null);
+        /// <summary>Whether Places shows the "Fes×LIVE venues" card: a venue is set up locally (CanVisit).</summary>
+        public static bool HasVenuesCard => Venues.Any(v => CanVisit(v.id));
+
         static void Story(string id, string en, Vector3 spawn, float yaw, bool forCamera, string parent) =>
             Add(new PlaceDef { id = id, ja = id, en = en, kind = PlaceKind.StorySet, forCamera = forCamera, spawn = spawn, spawnYaw = yaw, parent = parent });
 
@@ -147,10 +184,20 @@ namespace HasuCampus
 
         /// <summary>
         /// Whether a place's data is here: the lake's minigames need Local/lake.bin (from the private mirror backup,
-        /// tools/make_lake.py; the Mac app has none), so without it they have no door or menu entry.
+        /// tools/make_lake.py; the Mac app has none), so without it they have no door or menu entry; an off-campus venue
+        /// needs its stage, collision and a recording (VenueHere).
         /// </summary>
         public static bool CanVisit(string logicalId) =>
-            logicalId != FishParty.PlaceId && logicalId != RaftParty.PlaceId || System.IO.File.Exists(LakePlace.PathOf);
+            (logicalId != FishParty.PlaceId && logicalId != RaftParty.PlaceId || System.IO.File.Exists(LakePlace.PathOf))
+            && (Of(logicalId)?.isVenue != true || VenueHere(logicalId));
+
+        /// <summary>
+        /// Whether an off-campus venue is set up locally (M17e): its stage in the manifest (tools/make_manifest.py), its
+        /// collision (make_collision.py) and a concert of it in the local live store; else Places doesn't list it.
+        /// </summary>
+        static bool VenueHere(string id) =>
+            BundleStore.Has($"3d_stage_{id}") && System.IO.File.Exists(CampusColliders.FilePath(id))
+            && HallConcerts.Of(id)?.Lives.Any(LiveRecording.InStore) == true;
 
         /// <summary>A concrete place (a stage number, a room's id, a ppadv id), or null.</summary>
         public static PlaceDef Of(string assetId) => assetId != null && ById.TryGetValue(assetId, out var def) ? def : null;

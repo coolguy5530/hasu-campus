@@ -15,13 +15,14 @@ namespace HasuCampus
     /// live store (LiveRecording; the members as LivePerformer, the crowd's tracks as LiveAudience where the venue has a
     /// crowd) to each song's own cut of the show's audio (tools/make_live_audio.py →
     /// ~/.cache/hasu-campus/live/&lt;live&gt;/&lt;timeline&gt;.ogg; missing, the song refuses to start). Its songs are the recording's
-    /// (index.json timelines of kind song) and only they are in the picker (D12). Three venues have them:
+    /// (index.json timelines of kind song) and only they are in the picker (D12). These venues have them:
     /// - The Buds after Snowmelt (fes-20251228) on stage 38 by the school steps, started from the gate road's front block
     ///   of the crowd (BudsShow), the crowd playing the show's tracks;
     /// - the 1st music hall's four (fes-20231030, -2, fes-20231228, fes-20240229: HallConcerts.First), started from the hall
     ///   floor in front of the stage, each in the hall's version it was held in;
     /// - the 2nd music hall's eight (HallConcerts.Second), started from its crowd's front block, each in its version, the
-    ///   hall's crowd playing their tracks.
+    ///   hall's crowd playing their tracks;
+    /// - the off-campus venues' seven (HallConcerts.Venues, M17e), each at its own stage scene, reached from Places.
     ///
     /// A concert whose songs' own timelines survive in the game's bundles (`timelines`: The Buds', 竜胆祭's, Bloom Garden
     /// Party's) plays each song's on the venue (M17b, SongStage: the lighting, the moving lights, lasers and follow spots,
@@ -283,6 +284,7 @@ namespace HasuCampus
         /// <summary>Whether a point (in its place) is in the venue: over the floor it starts from.</summary>
         public bool InReach(Vector3 p) => reach.Contains(new Vector2(p.x, p.z)) && Mathf.Abs(p.y - reachY) < 2;
         public Rect ReachArea => reach;
+        public float ReachY => reachY;
 
         // ------------------------------------------------------------------ the show
 

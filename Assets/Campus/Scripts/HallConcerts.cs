@@ -36,6 +36,23 @@ namespace HasuCampus
     /// 2026-12-25). The hall's crowd (3d_stage_NN_audience.json, CampusCrowd) shows while a song plays, playing 竜胆祭's and
     /// Bloom Garden Party's own tracks (audience.json). Start performance is on the crowd's front block, the floor right
     /// before the stage (its area 0), as at The Buds' stage.
+    ///
+    /// The off-campus venues (M17e, #68), each the game's own stage scene reached from Places' "Fes×LIVE venues" card (the
+    /// user's decision of 2026-12-27; CampusPlaces.Venues), one place with one version each:
+    /// - Kanazawa Castle Park (21): 103期11月度 (fes-20231129); the prefectural library (23): 103期1月度 (fes-20240131), the
+    ///   two 2023 recordings whose costumes keep half of each limb's roll (LivePerformer.TwistKept); Mt. Utatsu (04):
+    ///   104期OPENING！ (fes-20240429); Kanazawa Station east plaza (02): TWINKLE STAR FESTIVAL!! (fes-20240731). None has a
+    ///   crowd layout (3d_stage_NN_audience.json) or crowd tracks, so, as in the 1st hall, the scene's own audience figures
+    ///   (Mob001…) stand as it has them and Start performance is on their floor, from the stage's edge to the Stand camera;
+    /// - the dome (30): the play-off (fes-20250126) and its exhibition (fes-20250126-2); Tokumitsu beach (36): A Day in
+    ///   Summer Light (fes-20250829). Their crowds (3d_stage_30/36_audience.json) show while a song plays, in their own
+    ///   colours (the concerts' audience.json have no crowd tracks, and the browser's penlights derived from the rosters are
+    ///   left out, D5), with the operator's reactions (index.json audienceReactions); Start performance is on the block
+    ///   straight before the stage (the dome's area 2, its centre block on the arena floor: its area 0 is a side stand; the
+    ///   beach's area 0).
+    /// None of the seven has song lighting in the data (the beach's timelines aren't in the dump either), so each keeps its
+    /// venue's materials and the chip says so; the dome's LED screens, which the browser rebuilds from the broadcast for its
+    /// beta, are left out (D5), and its chip says that too.
     /// </summary>
     public sealed class HallConcerts
     {
@@ -68,19 +85,39 @@ namespace HasuCampus
 
         /// <summary>The scene's own audience figures in the 1st hall (audience_All's children), whose floor the reach is.</summary>
         const string Figure = "audience_001_Lod3_OneAnimator";
+        /// <summary>The off-campus venues' own audience figures (audience_All's / UT_audience_All's Mob001 and Mob001_15FPS).</summary>
+        const string VenueFigure = "Mob001";
         /// <summary>How far the reach stands out round the figures or seats (m).</summary>
         const float ReachMargin = 0.5f;
 
-        public static readonly HallConcerts First = new HallConcerts("hall1", "1st music hall", "ongakudou",
-            "No song lighting or crowd tracks in the data",
-            new[] { "fes-20231030", "fes-20231030-2", "fes-20231228", "fes-20240229" }, Array.Empty<string>(), false, FiguresReach);
+        /// <summary>The chip where neither song lighting nor crowd tracks are in the data.</summary>
+        public const string Unlit = "No song lighting or crowd tracks in the data";
 
-        public static readonly HallConcerts Second = new HallConcerts("hall2", "2nd music hall", "dainiongakudou",
-            "No song lighting or crowd tracks in the data",
+        public static readonly HallConcerts First = new HallConcerts("hall1", "1st music hall", "ongakudou", Unlit,
+            new[] { "fes-20231030", "fes-20231030-2", "fes-20231228", "fes-20240229" }, Array.Empty<string>(), false, FiguresReach(Figure));
+
+        public static readonly HallConcerts Second = new HallConcerts("hall2", "2nd music hall", "dainiongakudou", Unlit,
             new[] { "fes-20240328", "fes-20241028", "fes-20241028-2", "fes-20250330", "fes-20250430", "fes-20250629", "fes-20251031", "fes-20260330" },
-            new[] { "fes-20251031", "fes-20260330" }, true, FrontBlockReach);
+            new[] { "fes-20251031", "fes-20260330" }, true, CrowdBlockReach(0));
 
-        public static readonly IReadOnlyList<HallConcerts> All = new[] { First, Second };
+        // M17e: the off-campus venues, in the order of their concerts' dates
+        public static readonly HallConcerts CastlePark = new HallConcerts("castle", "Kanazawa Castle Park", "21", Unlit,
+            new[] { "fes-20231129" }, Array.Empty<string>(), false, FiguresReach(VenueFigure));
+        public static readonly HallConcerts Library = new HallConcerts("library", "Prefectural library", "23", Unlit,
+            new[] { "fes-20240131" }, Array.Empty<string>(), false, FiguresReach(VenueFigure));
+        public static readonly HallConcerts Utatsu = new HallConcerts("utatsu", "Mt. Utatsu", "04", Unlit,
+            new[] { "fes-20240429" }, Array.Empty<string>(), false, FiguresReach(VenueFigure));
+        public static readonly HallConcerts Station = new HallConcerts("station", "Kanazawa Station east plaza", "02", Unlit,
+            new[] { "fes-20240731" }, Array.Empty<string>(), false, FiguresReach(VenueFigure));
+        public static readonly HallConcerts Dome = new HallConcerts("dome", "The dome", "30", "No song lighting, crowd tracks or screens in the data",
+            new[] { "fes-20250126", "fes-20250126-2" }, Array.Empty<string>(), true, CrowdBlockReach(2));
+        public static readonly HallConcerts Beach = new HallConcerts("beach", "Tokumitsu beach", "36", Unlit,
+            new[] { "fes-20250829" }, Array.Empty<string>(), true, CrowdBlockReach(0));
+
+        /// <summary>The off-campus venues (M17e), in date order: Places' "Fes×LIVE venues" card lists them.</summary>
+        public static readonly IReadOnlyList<HallConcerts> Venues = new[] { CastlePark, Library, Utatsu, Station, Dome, Beach };
+
+        public static readonly IReadOnlyList<HallConcerts> All = new[] { First, Second }.Concat(Venues).ToArray();
 
         /// <summary>The hall a place id is a version of, or null.</summary>
         public static HallConcerts Of(string assetId) => assetId == null ? null : All.FirstOrDefault(h => h.IsVersion(assetId));
@@ -98,29 +135,33 @@ namespace HasuCampus
         }
 
         /// <summary>
-        /// The 1st hall's floor in front of the stage: the footprint of the scene's own audience figures from the stage's
-        /// edge to the Stand camera (3d_cameraparam_NN), with the margin.
+        /// The floor in front of the stage where the scene's own audience figures stand (the 1st hall's, the off-campus
+        /// venues without a crowd layout): their footprint from the stage's edge to the Stand camera (3d_cameraparam_NN),
+        /// with the margin.
         /// </summary>
-        static (bool, Rect, float) FiguresReach(Scene scene, string assetId)
+        static Func<Scene, string, (bool, Rect, float)> FiguresReach(string figure) => (scene, assetId) =>
         {
             var cams = LiveShow.ReadCameras("3d_stage_" + assetId);
             var stand = cams.FirstOrDefault(c => c.name == "Stand");
             if (stand == null || !scene.IsValid()) return (false, default, 0);
             var figures = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true))
-                .Where(t => t.name.StartsWith(Figure, StringComparison.Ordinal) && t.position.z <= stand.position.z)
+                .Where(t => t.name.StartsWith(figure, StringComparison.Ordinal) && t.position.z <= stand.position.z)
                 .Select(t => t.position).ToList();
             if (figures.Count == 0) return (false, default, 0);
             var r = Rect.MinMaxRect(figures.Min(p => p.x) - ReachMargin, figures.Min(p => p.z) - ReachMargin,
                 figures.Max(p => p.x) + ReachMargin, figures.Max(p => p.z) + ReachMargin);
             return (true, r, figures.Average(p => p.y));
-        }
+        };
 
-        /// <summary>The 2nd hall's crowd's front block (3d_stage_NN_audience.json's area 0, the floor right before the stage).</summary>
-        static (bool, Rect, float) FrontBlockReach(Scene scene, string assetId)
+        /// <summary>
+        /// A block of the venue's crowd (3d_stage_NN_audience.json's area: the 2nd hall's and the beach's 0, the floor right
+        /// before the stage; the dome's 2, its centre block on the arena floor).
+        /// </summary>
+        static Func<Scene, string, (bool, Rect, float)> CrowdBlockReach(int area) => (scene, assetId) =>
         {
             var layout = CampusCrowd.Layout("3d_stage_" + assetId);
-            return layout != null && CampusCrowd.AreaBounds(layout, 0, ReachMargin, out var r, out float y) ? (true, r, y) : (false, default, 0);
-        }
+            return layout != null && CampusCrowd.AreaBounds(layout, area, ReachMargin, out var r, out float y) ? (true, r, y) : (false, default, 0);
+        };
 
         /// <summary>
         /// The hall's venue in a version just loaded: its concerts (those the local store has), started from its floor, a

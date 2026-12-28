@@ -41,10 +41,19 @@ HALLS = {"school": "ppadv148_schoolhouse_hallway2f", "dorm": "ppadv190_corridor_
 # and the With×MEETS club rooms, the story sets (CampusPlaces.cs)
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
-from make_manifest import EXTRA_STAGES, ROOMS, STORY_SETS  # noqa: E402
+from make_manifest import EXTRA_STAGES, ROOMS, STORY_SETS, VENUE_STAGES  # noqa: E402
 
-PLACES = ["38", *ROOMS, *HALLS, *EXTRA_STAGES, *STORY_SETS]
+PLACES = ["38", *ROOMS, *HALLS, *EXTRA_STAGES, *VENUE_STAGES, *STORY_SETS]
 SKIP = re.compile(r"fixture|movingspot|beam|effect|skyeffect|flare|laser|outfield_base|audience|mob_", re.I)
+# a set the walk hides (CampusPlaces' venues, PlaceDef.hide: by name, at any depth): the dome's post-show dressing, which
+# the browser shows only in the エキシビション's AFTER talk (its venueSets.ts), never in a song; static-batched nodes name
+# their renderer's path
+HIDDEN = {"30": ("Sc_bg030_AkibaDome_AfterMC",)}
+# and at the venues the pale light's glow over the audience floor (VFX_pale_light*/powa_Floor, an effect mesh curving up
+# to 2.8 m over it, which the material checks don't catch); the 1st hall's versions have it too and keep it for now
+VENUE_SKIP = re.compile(r"powa_floor", re.I)
+# but the beach's sand where its crowd stands is a floor, not the crowd ("beach_Audience (batched)")
+KEEP = re.compile(r"/beach_Audience")
 CT = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}
 NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
@@ -113,7 +122,9 @@ def write(stage: str):
         # a story set's root goes at the origin in Unity, scaled there as the story scales it (CampusPlaces.SpawnStorySet)
         m = parent if (is_story and is_root) else (parent @ local(nd))
         p = f"{path}/{nd.get('name', '')}"
-        if "mesh" in nd and not nd.get("skin") and not SKIP.search(p):
+        if any(f"/{h}/" in p + "/" or f"/{h}/" in "/" + str(extras.get("renderer", "")) for h in HIDDEN.get(stage, ())):
+            return
+        if "mesh" in nd and not nd.get("skin") and (KEEP.search(p) or not SKIP.search(p)) and not (stage in VENUE_STAGES and VENUE_SKIP.search(p)):
             for pr in j["meshes"][nd["mesh"]]["primitives"]:
                 if pr.get("mode", 4) != 4 or not solid(pr.get("material")):
                     left += 1

@@ -250,6 +250,10 @@ namespace HasuCampus
         }
 
         public int Count => rows.Count;
+        /// <summary>The list's heading ("Places"), and an item's name (checks find a card by it).</summary>
+        public string Heading => title.text;
+        public string LabelAt(int i) => rows[i].item.label;
+        public int IndexOf(string label) => rows.FindIndex(r => r.item.label == label);
 
         /// <summary>Move the highlight to an item, scrolled into view.</summary>
         public void Select(int i)

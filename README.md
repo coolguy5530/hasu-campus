@@ -39,11 +39,13 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 3. From this repo's root, with hasu-web-reader's dump (`data-inspect/ios-full`) and bundle index (`.inspect-tmp/ios_index.jsonl`):
    - `uv run tools/make_manifest.py` lists the bundles in `campus_manifest.json` for stage 38, eleven rooms,
      the members' exported costumes, motions, both outdoor sets, the council room, both halls, and M4's places: the
-     music halls' dated versions, the With×MEETS club room, lesson room and studio, and fifteen story sets (about 540
-     groups, 7 MB). Rerun all three setup commands after pulling a change that adds places.
+     music halls' dated versions, the With×MEETS club room, lesson room and studio, and fifteen story sets; the six
+     off-campus Fes×LIVE venues (M17e); and the recorded concerts' costumes, props and timelines (about 650 groups, 7 MB).
+     Rerun all three setup commands after pulling a change that adds places.
    - `uv run --with numpy --with brotli python -I tools/make_collision.py`: each place's collision
-     mesh from our exports of stage 38, the rooms, both halls and M4's places → `Local/collision_<id>.bin` (the game's own
-     meshes are unreadable to scripts; missing GLBs in the local store are skipped with a warning)
+     mesh from our exports of stage 38, the rooms, both halls, M4's places and the off-campus venues →
+     `Local/collision_<id>.bin` (the game's own meshes are unreadable to scripts; missing GLBs in the local store are
+     skipped with a warning)
    - `uv run --with pillow --with fonttools --with brotli python -I tools/make_ui_assets.py`: the
      story's face icons as PNGs → `Local/charaicon/`, the costume and place thumbnails for the wardrobe's and the
      places' cards as JPEGs → `Local/costume-thumb/`, `Local/room-thumb/` (the store's are WebP, which Unity can't decode), and the
@@ -64,18 +66,19 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
      combo digits, its judgement words (PERFECT, GOOD, MISS), its ring gauges and clock icon, its rank hexagon, its RESULT
      letters, its speech bubble and its glossy square button (the key caps), with their nine-slice borders in
      `borders.json`. Never committed (game data), like the fonts.
-   - `uv run --with numpy python -I tools/make_live_audio.py fes-20251228 fes-20231030 fes-20231030-2 fes-20231228 fes-20240229 fes-20240328 fes-20241028 fes-20241028-2 fes-20250330 fes-20250430 fes-20250629 fes-20251031 fes-20260330`:
-     each song of The Buds after Snowmelt (M17a), of the 1st music hall's four concerts (M17d) and of the 2nd's eight
-     (M17c) cut from the show's `audio.m4a` in the local live store into `~/.cache/hasu-campus/live/<live>/<timeline>.ogg`
-     (a timeline a show sings twice, 竜胆祭's Dream Believers: `<timeline>_<its start's second>.ogg`; ffmpeg; never
-     committed or uploaded), with a 20 s reference of each song's start decoded straight from the show's audio beside it
-     (`.ref.f32`, for `CampusBudsTest`, `CampusHallConcertTest` and `CampusHall2ConcertTest`). Without a song's Ogg, that
-     song refuses to start.
+   - `uv run --with numpy python -I tools/make_live_audio.py fes-20251228 fes-20231030 fes-20231030-2 fes-20231228 fes-20240229 fes-20240328 fes-20241028 fes-20241028-2 fes-20250330 fes-20250430 fes-20250629 fes-20251031 fes-20260330 fes-20231129 fes-20240131 fes-20240429 fes-20240731 fes-20250126 fes-20250126-2 fes-20250829`:
+     each song of The Buds after Snowmelt (M17a), of the 1st music hall's four concerts (M17d), of the 2nd's eight
+     (M17c) and of the off-campus venues' seven (M17e) cut from the show's `audio.m4a` in the local live store into
+     `~/.cache/hasu-campus/live/<live>/<timeline>.ogg` (a timeline a show sings more than once, 竜胆祭's Dream Believers,
+     the exhibition's four on one: `<timeline>_<its start's second>.ogg`; ffmpeg; never committed or uploaded), with a 20 s
+     reference of each song's start decoded straight from the show's audio beside it (`.ref.f32`, for `CampusBudsTest`,
+     `CampusHallConcertTest`, `CampusHall2ConcertTest` and `CampusVenuesTest`). Without a song's Ogg, that song refuses
+     to start.
    - For the checks only: `node --experimental-transform-types tools/live_reference.mjs <live>` (once for each of the five
-     above, and for fes-20251031 and fes-20260330) runs hasu-web-reader's own live viewer parsers and solver (its `src/live` at `origin/main`, read with
+     above, for fes-20251031 and fes-20260330, and for the off-campus seven) runs hasu-web-reader's own live viewer parsers and solver (its `src/live` at `origin/main`, read with
      `git show`, copied to a scratch folder) on the same chunks and writes what they give to
      `out/live-reference/<live>.json` (git-ignored), which `LiveChunksTest`, `CampusBudsTest`,
-     `CampusHallConcertTest` and `CampusHall2ConcertTest` compare against.
+     `CampusHallConcertTest`, `CampusHall2ConcertTest` and `CampusVenuesTest` compare against.
    - `uv run --with UnityPy==1.25.4 python -I tools/make_dmx_forms.py`: the moving lights' waveforms (the game's
      `XmlExportedForms`, read from the client APK as `make_game_fonts.py` reads it) → `Local/dmx_forms.json` (never
      committed). Without it the concert's songs play on the venue's own materials and the bar's chip says so (M17b).
@@ -90,7 +93,7 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 Near a member, **E** (or the Talk button) talks to her; Space, Enter or a click for her next line, Esc or Bye to close.
 **M** (or a click on the minimap) opens the whole map; **C** (or Characters) picks who you walk as; **B** (or the
 Crowd pill on the campus) toggles The Buds' crowd on the gate road. **P**: the places (the season / date at the top,
-the campus, M4's places in the season's version, the rooms and the halls). **T**: the season / date (which versions of
+the campus, M4's places in the season's version, the off-campus Fes×LIVE venues' card, the rooms and the halls). **T**: the season / date (which versions of
 the music halls and the story's sets load; the campus stays December). **K** (or a click on the clock chip below the minimap): the time of day (the 48-minute
 auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume). In her own room, E by her wardrobe (or F
 anywhere in it, for now): her outfits. In a list, the arrow keys and Enter, or a click; Esc closes it.
@@ -247,6 +250,24 @@ the data: the hall keeps its own materials and the bar's chip says so (the brows
 hall stages for 3月度, ALC 第2部 and 撫子祭; they aren't used here). Run `tools/make_manifest.py` again for their
 costumes, props and timelines and `tools/make_live_audio.py` for their songs. Inside the halls the campus's members
 aren't loaded, so there are no walking copies to hide.
+
+**The off-campus Fes×LIVE venues** (M17e, #68): the seven concerts held away from the school, each at the game's own
+stage scene for its venue: 103期11月度 (2023-11-29) at Kanazawa Castle Park (21), 103期1月度 (2024-01-31) at the
+prefectural library (23), 104期OPENING！ (2024-04-29) on Mt. Utatsu (04), TWINKLE STAR FESTIVAL!! (2024-07-31) at
+Kanazawa Station's east plaza (02), the Love Live! play-off (2025-01-26, eleven members) and its exhibition (the same
+day) in the dome (30), and A Day in Summer Light (2025-08-29) on Tokumitsu beach (36). Places (**P**) has a
+**Fes×LIVE venues** card after the music halls; it lists the six, and each loads its stage scene (no spot on the campus
+leads there). She arrives behind the audience facing the stage; walk forward to the audience in front of it (where the
+scene's own audience figures stand, or the crowd's block before the stage at the dome and the beach) and press **E** or
+**Start performance** (the dome lists its two concerts first). The views, **V**, **G**, **N**, **R** and **Esc** are as
+in the halls. None of the seven has song lighting in the data, so each venue keeps its own materials and the bar's chip
+says so; the dome's LED screens, which the browser rebuilds from the broadcast for its beta, aren't drawn (the chip says
+that too), and its post-show dressing, which the browser shows only in the exhibition's AFTER talk, is hidden. The dome
+and the beach have crowd layouts: their crowds show while a song plays, in their own colours (the concerts have no crowd
+tracks of their own) with the operator's reactions; the other four have none, so their own audience figures stand as
+the scene has them. A white **Back to the campus** disc stands behind where she arrives, and Places' Campus card works
+too: both take her back to where she left the campus. Run `tools/make_manifest.py`, `make_collision.py` and
+`make_ui_assets.py` again for the venues, and `tools/make_live_audio.py` for their songs.
 
 **Performances in general** (M17.0, #63): Hikari is the first show on a shared framework that M17's recorded
 concerts plug into. A place registers its venues as it loads (`PerformanceVenues`: a place, a volume to stand in and
@@ -653,6 +674,17 @@ performer's hips, head, elbows and wrists at five fixed times against the browse
 within 1°, the song's venue and member lighting at the browser's sample times (none may differ), On air's cuts, the
 frame time with eleven on stage, and the clips `hall2-rindou` and `hall2-bloom`; `AudioOnTheShowsClock` checks a song of
 each concert's Ogg against the show's audio, the clock, a failure mid-song in another version and missing audio.
+`CampusVenuesTest` (M17e) plays the off-campus venues' seven through the real walk: `SevenConcertsFromTheirVenues`
+opens Places from a spot on the campus, checks the Fes×LIVE venues card after the music halls and its six, then for each
+venue: its stage scene (the dome without its post-show dressing), where she arrives (on the floor, facing the stage, out
+of reach, the disc behind her), walking its floor into reach, each concert started from the picker on a fixed clock (the
+chip, the Arena camera, the dome's and the beach's crowds shown in their own colours), the Stand camera, walking in the
+audience, Leave giving the walk back in the venue, then back to the campus by the disc or by Places to the exact spot,
+facing, outfit and schedule slot (`out/unity_venues_*.png`, the `venues-montage` clip of the seven and `venues-walk`,
+up the dome's arena floor); `OneSongEachAtFixedTimes` plays a song of each on a fixed clock with every performer's hips,
+head, elbows and wrists at five fixed times against the browser's LiveStage (within 2 cm) and her limbs within 1° (the
+2023 ones' twist shares as in the 1st hall), and the frame time with the play-off's eleven; `AudioOnTheShowsClock` checks
+each song's Ogg against the show's audio, the clock, a failure mid-song, missing audio and the disc back.
 `CampusHall2LightingTest` runs `CampusBudsLightingTest`'s comparison on 竜胆祭's 14 timelines (stage 37) and Bloom
 Garden Party's 21 (stage 39), the fixtures' states included (`out/unity_hall2lit_*.png`).
 `CampusCrowdTest` checks the default-off roaming state, toggles The Buds' crowd via `B`, verifies animated rigs,
@@ -719,7 +751,7 @@ record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `wardrobe` 
 `hanasakeba` (CampusHanaSakebaTest),
 `performance-framework` (CampusPerformanceSessionTest),
 `crowd-off` and `crowd` (CampusCrowdTest), `buds-otome` and `buds-songs` (CampusBudsTest), `hall1-<live>` and `hall1-gap` (CampusHallConcertTest), `hall2-montage`,
-`hall2-rindou` and `hall2-bloom` (CampusHall2ConcertTest), `m6-living` (CampusLivingTest), `m4-places` (CampusPlacesTest),
+`hall2-rindou` and `hall2-bloom` (CampusHall2ConcertTest), `venues-montage` and `venues-walk` (CampusVenuesTest), `m6-living` (CampusLivingTest), `m4-places` (CampusPlacesTest),
 `tea` (CampusTeaTest), `boxes` (CampusBoxesTest), `fishing` (CampusFishingTest) and `rafting` (CampusRaftingTest).
 A new visible change records its own. Upload the MP4 to the docs bucket and link it in the PR, like the pictures.
 

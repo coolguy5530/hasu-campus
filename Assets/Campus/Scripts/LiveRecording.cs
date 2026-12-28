@@ -122,6 +122,8 @@ namespace HasuCampus
         readonly Dictionary<int, List<Item>> items = new Dictionary<int, List<Item>>();
 
         public static string StoreDirectory(string id) => Path.Combine(AssetStore.Root, "live", id);
+        /// <summary>Whether a recording is in the local live store (its index.json).</summary>
+        public static bool InStore(string id) => File.Exists(Path.Combine(StoreDirectory(id), "index.json"));
 
         /// <summary>The concert from the local store; throws if its index is missing or unreadable.</summary>
         public static LiveRecording Load(string id)
