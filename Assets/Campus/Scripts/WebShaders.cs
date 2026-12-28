@@ -59,16 +59,26 @@ namespace HasuCampus
             System.Collections.IEnumerator Start()
             {
                 for (int i = 0; i < 30; i++) yield return null;
-                var lights = FindObjectsOfType<Light>()
-                    .GroupBy(l => $"{l.type}/{l.renderMode}/{(l.isActiveAndEnabled ? "on" : "off")}")
-                    .Select(g => $"{g.Key} ×{g.Count()} (max {g.Max(l => l.intensity):F1})");
-                var shaders = FindObjectsOfType<Renderer>().Where(r => r.isVisible).SelectMany(r => r.sharedMaterials)
-                    .GroupBy(m => m == null || m.shader == null ? "(none)" : m.shader.name)
-                    .OrderByDescending(g => g.Count()).Take(25).Select(g => $"{g.Key} ×{g.Count()}");
-                Debug.Log($"[campus] web census lights: {string.Join("; ", lights)} | shaders: {string.Join("; ", shaders)}" +
-                    $" | keywords: {string.Join(" ", Shader.enabledGlobalKeywords.Select(k => k.name))}");
+                Debug.Log($"[campus] web census {Line(25)}");
                 Destroy(gameObject);
             }
+        }
+
+        /// <summary>
+        /// What's drawn now: the lights, the `top` most used shaders of the visible renderers (marked "unsupported" where
+        /// the player can't draw them: Unity's magenta error shader), the global keywords.
+        /// </summary>
+        public static string Line(int top)
+        {
+            var lights = UnityEngine.Object.FindObjectsOfType<Light>()
+                .GroupBy(l => $"{l.type}/{l.renderMode}/{(l.isActiveAndEnabled ? "on" : "off")}")
+                .Select(g => $"{g.Key} ×{g.Count()} (max {g.Max(l => l.intensity):F1})");
+            var shaders = UnityEngine.Object.FindObjectsOfType<Renderer>().Where(r => r.isVisible).SelectMany(r => r.sharedMaterials)
+                .GroupBy(m => m == null || m.shader == null ? "(none)" : m.shader.name)
+                .OrderByDescending(g => g.Count()).Take(top)
+                .Select(g => $"{g.Key} ×{g.Count()}{(g.All(m => m != null && m.shader != null && !m.shader.isSupported) ? " (unsupported)" : "")}");
+            return $"lights: {string.Join("; ", lights)} | shaders: {string.Join("; ", shaders)}" +
+                   $" | keywords: {string.Join(" ", Shader.enabledGlobalKeywords.Select(k => k.name))}";
         }
 
         /// <summary>A bundle just loaded: its materials whose shader the player can't draw get HasuCampus/Invisible.</summary>

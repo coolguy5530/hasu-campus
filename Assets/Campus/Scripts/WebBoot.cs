@@ -12,8 +12,9 @@ namespace HasuCampus
     /// first place (WebFiles: all of files.json but the lazy ones) into the player's in-memory file system, so the walk reads
     /// them as files as the Mac app does, then opens the walk (the build's second scene). The bundles stay behind their URLs
     /// (BundleStore). It logs "[campus] loading N% of M MB" every 5% for the page around it (hasu-web-reader's
-    /// campus-full), and doesn't open the walk with a file missing. Outside the web player it opens the walk at once. Its
-    /// steps are timed (StartUp).
+    /// campus-full), and doesn't open the walk with a file missing. Then the Fes×LIVE concerts' indexes, from the archive's
+    /// bucket where the page signs its files (WebLive, #139). Outside the web player it opens the walk at once. Its steps
+    /// are timed (StartUp).
     /// </summary>
     public class WebBoot : MonoBehaviour
     {
@@ -54,6 +55,11 @@ namespace HasuCampus
             }
             Debug.Log($"[campus] web files: {boot.Length} of {WebFiles.All.Count()} ({total / 1e6:F0} MB; the rest when their places are entered)");
             StartUp.Step("the start's files in");
+            // the concerts' indexes from the archive's bucket, where the page signs its files (#139): the places list their
+            // concerts from them, and the rest of a song's recording comes when it starts (WebLive)
+            status = "Loading the concerts…";
+            yield return WebLive.FetchIndexes();
+            StartUp.Step("the concerts' indexes in");
             WebShaders.ConfigurePipeline();
             SceneManager.LoadScene(1);
         }

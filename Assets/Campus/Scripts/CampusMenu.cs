@@ -53,7 +53,10 @@ namespace HasuCampus
         /// <summary>The highlight still to scroll into view, once the items have their layout.</summary>
         bool reveal;
 
-        public bool Open => layer.style.display == DisplayStyle.Flex;
+        /// <summary>Places' map (P), on the same panel: open, it counts as the menu's (Open, Keys, Hide).</summary>
+        public readonly CampusAtlas Atlas;
+
+        public bool Open => layer.style.display == DisplayStyle.Flex || Atlas.Open;
 
         public CampusMenu(CampusHud hud)
         {
@@ -99,6 +102,7 @@ namespace HasuCampus
             layer.Add(viewport);
             layer.style.display = DisplayStyle.None;
             hud.Root.Add(layer);
+            Atlas = new CampusAtlas(hud);
         }
 
         /// <summary>
@@ -107,8 +111,9 @@ namespace HasuCampus
         /// </summary>
         public void Show(string heading, IList<Item> items, FontDefinition? labelFont = null)
         {
+            Atlas.Hide(); // (a list from the map, the season / date, takes its place)
             // (the same list again, as after a change of clothes: it stays where it was, no jump to the top and back)
-            bool refresh = Open && heading == title.text;
+            bool refresh = layer.style.display == DisplayStyle.Flex && heading == title.text;
             content.Clear();
             rows.Clear();
             if (!refresh) ScrollTo(0);
@@ -228,13 +233,22 @@ namespace HasuCampus
             return l;
         }
 
-        public void Hide() => layer.style.display = DisplayStyle.None;
+        public void Hide()
+        {
+            layer.style.display = DisplayStyle.None;
+            Atlas.Hide();
+        }
 
-        public void Destroy() => layer.RemoveFromHierarchy();
+        public void Destroy()
+        {
+            layer.RemoveFromHierarchy();
+            Atlas.Destroy();
+        }
 
         /// <summary>The keys while a list is open: the arrows (or WASD) move, Enter picks, Esc closes.</summary>
         public void Keys()
         {
+            if (Atlas.Open) { Atlas.Keys(); return; }
             if (!Open || rows.Count == 0) return;
             // (items just made have no size until the panel's next layout: the highlight is shown once they do)
             if (reveal) Reveal();

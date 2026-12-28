@@ -20,8 +20,8 @@ namespace HasuCampus
         [Serializable] public class Entry { public string path; public long size; public string hash; public bool lazy; }
         [Serializable] class Listing { public Entry[] files; }
 
-        /// <summary>Downloads at once: the CDN speaks HTTP/2, so many share one connection.</summary>
-        const int Parallel = 16;
+        /// <summary>Downloads at once: the CDN speaks HTTP/2, so many share one connection (at 16, 100 ms of latency held 1,623 files to 33 s).</summary>
+        static readonly int Parallel = HasuPaths.WebOption("parallel", 32);
         /// <summary>
         /// Seconds one file may take before it counts as failed (and is tried again): UnityWebRequest has no timeout of its
         /// own, so one stalled request held the loading at the same percentage for good. (The whole request, not idle
@@ -34,6 +34,14 @@ namespace HasuCampus
         public static IEnumerable<Entry> All => ByPath.Values;
         static string Cache => Path.Combine(Application.persistentDataPath, "hasu-files");
         static string Target(Entry e) => Path.Combine(HasuPaths.WebRoot, e.path);
+
+        /// <summary>Whether a path in the in-memory file system (under HasuPaths.WebRoot) is one of files.json's, fetched or not.</summary>
+        public static bool Listed(string path)
+        {
+            var root = HasuPaths.WebRoot + "/";
+            path = path.Replace('\\', '/');
+            return path.StartsWith(root, StringComparison.Ordinal) && ByPath.ContainsKey(path.Substring(root.Length));
+        }
 
         /// <summary>files.json; the error, or null.</summary>
         public static IEnumerator LoadListing(Action<string> done)

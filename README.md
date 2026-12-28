@@ -53,6 +53,8 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
      used only without the whole font, next). Run it again for the school hall, dorm hall and council room cards, and M4's places' cards.
      It also writes the tea's story background as a PNG → `Local/story_bg/`, its card, and its sound effects as Ogg
      Vorbis → `Local/sound/` (ffmpeg; the store's are WebM, which Unity can't play).
+   - `uv run python -I tools/make_talk_voices.py`: the talks' voices (every clip `data/campus/` names) as Ogg Vorbis →
+     `Local/voice/` (ffmpeg, about 25 s, 107 MB; the store's are WebM). Run it again after `make_campus_npcs.py`.
    - `python3 -I tools/make_lake.py`: the lake for the fishing, from the private backup of the 蓮を散歩 mirror
      (`~/.cache/hasu-campus/site-mirror-backup/`) → `Local/lake.bin` (never committed: not the game's, and not ours)
    - `uv run --with UnityPy==1.25.4 python -I tools/make_game_fonts.py`: the game's own fonts, whole, from the client
@@ -92,8 +94,12 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 **Controls**: WASD or the arrow keys (keys run, Shift walks), drag with a mouse button to turn the view, the wheel zooms.
 Near a member, **E** (or the Talk button) talks to her; Space, Enter or a click for her next line, Esc or Bye to close.
 **M** (or a click on the minimap) opens the whole map; **C** (or Characters) picks who you walk as; **B** (or the
-Crowd pill on the campus) toggles The Buds' crowd on the gate road. **P**: the places (the season / date at the top,
-the campus, M4's places in the season's version, the off-campus Fes×LIVE venues' card, the rooms and the halls). **T**: the season / date (which versions of
+Crowd pill on the campus) toggles The Buds' crowd on the gate road. **P**: Places, a map of the campus from above with a
+node at each door (the halls' in the season's version); click one to go there. The school hall, the dorm hall and the
+club room open their own floor plans (drawn from their collision meshes), with a node at each door, the members' rooms
+by their faces. Beside the map: the place under the pointer, and every place on the map in a list, with the off-campus
+Fes×LIVE venues under it; W/S and A/D move, Enter goes, Esc backs out to the campus and closes, T or its button the
+season / date. It opens on the building she's in, her arrow where she is. **T**: the season / date (which versions of
 the music halls and the story's sets load; the campus stays December). **K** (or a click on the clock chip below the minimap): the time of day (the 48-minute
 auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume). In her own room, E by her wardrobe (or F
 anywhere in it, for now): her outfits. In a list, the arrow keys and Enter, or a click; Esc closes it.
@@ -255,9 +261,9 @@ aren't loaded, so there are no walking copies to hide.
 stage scene for its venue: 103期11月度 (2023-11-29) at Kanazawa Castle Park (21), 103期1月度 (2024-01-31) at the
 prefectural library (23), 104期OPENING！ (2024-04-29) on Mt. Utatsu (04), TWINKLE STAR FESTIVAL!! (2024-07-31) at
 Kanazawa Station's east plaza (02), the Love Live! play-off (2025-01-26, eleven members) and its exhibition (the same
-day) in the dome (30), and A Day in Summer Light (2025-08-29) on Tokumitsu beach (36). Places (**P**) has a
-**Fes×LIVE venues** card after the music halls; it lists the six, and each loads its stage scene (no spot on the campus
-leads there). She arrives behind the audience facing the stage; walk forward to the audience in front of it (where the
+day) in the dome (30), and A Day in Summer Light (2025-08-29) on Tokumitsu beach (36). Places (**P**) lists
+the six beside the campus's map, under **Off campus · Fes×LIVE venues**, and each loads its stage scene (no spot on the
+campus leads there). She arrives behind the audience facing the stage; walk forward to the audience in front of it (where the
 scene's own audience figures stand, or the crowd's block before the stage at the dome and the beach) and press **E** or
 **Start performance** (the dome lists its two concerts first). The views, **V**, **G**, **N**, **R** and **Esc** are as
 in the halls. None of the seven has song lighting in the data, so each venue keeps its own materials and the bar's chip
@@ -265,7 +271,7 @@ says so; the dome's LED screens, which the browser rebuilds from the broadcast f
 that too), and its post-show dressing, which the browser shows only in the exhibition's AFTER talk, is hidden. The dome
 and the beach have crowd layouts: their crowds show while a song plays, in their own colours (the concerts have no crowd
 tracks of their own) with the operator's reactions; the other four have none, so their own audience figures stand as
-the scene has them. A white **Back to the campus** disc stands behind where she arrives, and Places' Campus card works
+the scene has them. A white **Back to the campus** disc stands behind where she arrives, and Places' **Campus** works
 too: both take her back to where she left the campus. Run `tools/make_manifest.py`, `make_collision.py` and
 `make_ui_assets.py` again for the venues, and `tools/make_live_audio.py` for their songs.
 
@@ -375,6 +381,7 @@ above. With the sandbox off:
       node tools/run_unity.mjs -quit -buildTarget WebGL -executeMethod HasuCampus.WebGLBuild.Walk -logFile "$PWD/out/web-build.log"
     uv run --with UnityPy==1.25.4 --with lz4 python -I tools/package_web.py
     node tools/web_walk_shots.mjs
+    node tools/web_live_shots.mjs     # the concerts, from the archive's real bucket (below)
 
 On the site (hasu-web-reader's beta, `campus-full.html`) it's served from `gs://hasu-archive-assets/campus-web/`, the
 same layout, through the signer's prefix signatures. The small files go up gzipped (`gcloud storage cp -Z`: about half
@@ -432,8 +439,38 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
   `Character/ToonShader_CharacterHighlight`. **So on the web the members' eyes have no highlight.** The Android build
   has it only for Vulkan.
 
-Left out on the web: what the Mac app leaves out (the mirror's lake, the movies' media, FOT-RODIN), and for now The Buds'
-recording and songs (about 325 MB), so that show isn't offered.
+**The concerts** (#139): every Fes×LIVE show plays on the web (The Buds at stage 38, both music halls' twelve, the
+off-campus venues' seven), its recording and audio **streamed from the archive's bucket** (`live/<id>/`) as the site's
+live viewer streams them, never in the build (`package_web.py` fails if any gets in) nor in git. The page signs each
+bucket path for the player: `window.hasuAssetUrl(path)` (`HasuWeb.jslib`, `HasuPaths.AssetUrl`) returns a URL the
+browser can GET for a path such as `live/fes-20251228/motion/chunk_0003.bin`, as the site's own `assetUrl` builds one
+(the CDN, the directory's `v`, the `live/` prefix signature). Without it no concert is offered. `WebLive` writes what it
+fetches into the in-memory file system where the Mac reads the local store, so the shows read files as before:
+- at the start, after the start-up files, every concert's `index.json` and the lit ones' `camera.json` (23 requests,
+  about 0.7 MB decoded): the places list their concerts from them;
+- when a song starts, its `expressions.json` and `items.json`, the crowd's tracks where the venue plays them
+  (`audience.json` and its timelines), and the motion, helper-bone and lip chunks it spans with one either side
+  (`LiveRecording.ChunkRange`; the motion chunks `index.json` lists). The concert bar says "Getting the recording… N%
+  (M MB)" meanwhile. They go again when the show is left; the costumes, props, timelines and venues are bundles like any
+  other (`BundleStore`).
+- **The audio** (`WebAudioTrack`): the concert's whole `audio.m4a` in the browser's own `<audio>` element, from the
+  song's start (the browser fetches only what it plays, with range requests), its time the song's clock. Unity's own
+  audio can't decode AAC in WebGL, and the Mac's per-song Ogg cuts aren't on the web. The clock is held until the output
+  has started, as the site's live viewer holds its own (`src/live/clock.ts`: Chrome's time runs on one buffer, then holds
+  while the output starts), then eased onto the audio's time on each fresh sample; it freezes while the audio waits for
+  data and fails after 20 s of that (a network's stall, not a disk's 3 s), or if the audio stops before the song's end.
+- **The projection on the school building** (The Buds' songs): a WebGL player can't play a `VideoClip`, so `SongScreens`
+  plays the archive's export of the same clip, `live/screen/<clip>.mp4`, by URL.
+- `tools/web_live_shots.mjs` checks it all in headless Chrome against the real bucket: it serves the build, gets the
+  signer's prefix signatures for its page (the signer allows `127.0.0.1`), signs as the site does, and opens the page with
+  `livecheck=1`, so `WebLiveCheck` starts a song at stage 38, in each music hall and at the dome, and leaves each. It
+  writes the frames, a clip per venue, the console and the download sizes (resource timing) into `out/web-live/<time>/`.
+  Each song's audio logs how far the clock read each frame was from the audio's own time (`[campus] audio …`).
+
+**Hikari and Hana Sakeba** aren't playable on the web: their music is private (never in the build), so starting either
+says "… music is private, so it isn't on the web."
+
+Left out on the web: what the Mac app leaves out (the mirror's lake, the movies' media, FOT-RODIN).
 
 **The WebGL editor.** The WebGL module's tools are unsigned, and this Mac's Santa (Lockdown) blocks them until approved.
 The editor with the module is a `cp -c` clone of the usual one in `~/.cache/hasu-campus/unity-2022.3.62f2-webgl/`, with
@@ -459,6 +496,10 @@ The first form:
 - compares the build with `gs://hasu-archive-assets/campus-web/` and writes what would go up to `out/web-sync-plan.json`.
 
 It takes `Local/` and the manifest as the checkout has them, as `build_mac.mjs` does.
+
+`run_unity.mjs` warns about a cold Metal cache on every web build. The warning is about the editor's own drawing in the
+batch run. The player's shaders are GLES3 and the check draws in Chrome, so unlike a play-mode run it doesn't void the
+check (seen on every build so far, each of them checked with no magenta).
 
 `web_walk_shots.mjs` gives numbers rather than pictures to look at (`out/web-walk-check.json`). It reads them from the
 start and end pictures:
@@ -538,7 +579,13 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   game's skip seeks it (from its command's time); a line's own commands run at their times. Her face is the story's for the talk (`StoryEmotion`, a port of
   `Tecotec.EmotionHandler`: 0.2 s linear transitions, the story's blink), from what the live face drew. When the talk
   ends she goes back to standing over 0.5 s and her face to NORMAL_TUUJO, then the live face draws again (both composed,
-  rows in `docs/data-not-from-the-dump.md`). The voices and the lip flap are M5b.
+  rows in `docs/data-not-from-the-dump.md`).
+- Each line's voice plays as it's shown (M5b, `CampusVoice`: `Local/voice/`), only the part of a recording shared by
+  several lines that's its own, and stops at the next line or Bye. While it's audible (the reader's gate: the RMS of its
+  last 1024 samples over −45.6 dBFS) the speaker's mouth flaps as the story's does (`StoryEmotion.PlayABLip`: Mouth_A
+  among 0, 40 and 70 every 0.125 s, closing 0.2 s after); a line's `[キャラ口パク開始]` flaps a mouth without a voice.
+  A speaker the story keeps off screen on a line (no expression, so no flap in the game) flaps with NORMAL_TUUJO's lip
+  data (composed, a row in `docs/data-not-from-the-dump.md`).
 - The fonts are the game's own, from the APK's built-in data (`resources.assets`, where each TextMeshPro font's
   source `Font` ships whole; `tools/make_game_fonts.py` → `Local/fonts/`, opened at run time as dynamic SDF fonts; never
   in the project). The message line and name: Klee One SemiBold, whole (the game's `KleeOne-SemiBold SDF`; without it
@@ -714,8 +761,13 @@ logs a warning. A run from a Claude session sees this, because the Metal compile
 
 `Assets/Campus/Tests/CampusWalkTest.cs` drives her with a scripted stick and writes pictures to `out/`;
 `CampusTalkMotionTest.cs` (M5) talks to Ginko as Kaho: each line's story motion and expression on both, Ginko's own
-commands 2 s into the second line, and both back to standing and their live faces after; `StoryEmotionTest` (EditMode)
-checks the story face against the characters' EmotionData, the lines' cues, and every cued motion in the manifest.
+commands 2 s into the second line, and both back to standing and their live faces after; its `GinkoTalkSpeaks` (M5b)
+plays the same talk's voices, each as its line is shown, with only the speaker's mouth flapping, closing after it, and
+Bye stopping it (clips `talk-voice-ginko` and `talk-voice-ginko-faces`, close on the speaker, with the voices mixed
+in), and `OffScreenVoicesFlap` a talk with Sayaka whose lines are off-screen voices in the story (the composed flap:
+`talk-voice-sayaka`, `talk-voice-sayaka-faces`);
+`StoryEmotionTest` (EditMode) checks the story face and its lip flap against the characters' EmotionData, the voice
+gate, the lines' cues and voices, every cued motion in the manifest and every voice in `Local/voice/`.
 `CampusParityTest.cs` checks the minimap, a talk with Ginko (the prompt, her turning, the window, the camera back),
 the character menu and walking as Sayaka, and members freed far away. With `CAMPUS_HUD_SHOTS=1` its pictures include
 the HUD (its panel drawn into a texture, and the message window's TextMeshPro canvas drawn by the camera): run that
@@ -881,9 +933,12 @@ session's Unity had started, in that session's sandbox, and fail to write this p
 **Clips for PRs** (CLAUDE.md: PRs show the change on video). `ClipRecorder` (in the tests) saves every frame a camera draws
 between `Begin` and `End` as JPEGs in `out/clips/<name>/`, at the tests' 30 frames a second of game time, with the HUD
 over them when `CAMPUS_HUD_SHOTS=1`. It leaves out frames the camera drew elsewhere, and any while its `pause` holds (a
-place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg. The tests
-record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motion-ginko` and, with
-`CAMPUS_TALK_BEFORE=1`, `talk-motion-ginko-before` (CampusTalkMotionTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
+place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg, with
+the sounds a test said were heard (`ClipRecorder.Sound`: a file's part from a frame on, listed in the folder's
+`sound.txt`) mixed in. The tests
+record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motion-ginko`, `talk-voice-ginko`,
+`talk-voice-ginko-faces`, `talk-voice-sayaka` and `talk-voice-sayaka-faces` and, with `CAMPUS_TALK_BEFORE=1`, their
+`-before` (CampusTalkMotionTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
 `council` and `dorm` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest),
 `hanasakeba` (CampusHanaSakebaTest),
 `performance-framework` (CampusPerformanceSessionTest),

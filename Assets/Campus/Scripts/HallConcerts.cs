@@ -37,7 +37,7 @@ namespace HasuCampus
     /// Bloom Garden Party's own tracks (audience.json). Start performance is on the crowd's front block, the floor right
     /// before the stage (its area 0), as at The Buds' stage.
     ///
-    /// The off-campus venues (M17e, #68), each the game's own stage scene reached from Places' "Fes×LIVE venues" card (the
+    /// The off-campus venues (M17e, #68), each the game's own stage scene reached from Places' list beside the campus map (the
     /// user's decision of 2026-12-27; CampusPlaces.Venues), one place with one version each:
     /// - Kanazawa Castle Park (21): 103期11月度 (fes-20231129); the prefectural library (23): 103期1月度 (fes-20240131), the
     ///   two 2023 recordings whose costumes keep half of each limb's roll (LivePerformer.TwistKept); Mt. Utatsu (04):
@@ -114,7 +114,7 @@ namespace HasuCampus
         public static readonly HallConcerts Beach = new HallConcerts("beach", "Tokumitsu beach", "36", Unlit,
             new[] { "fes-20250829" }, Array.Empty<string>(), true, CrowdBlockReach(0));
 
-        /// <summary>The off-campus venues (M17e), in date order: Places' "Fes×LIVE venues" card lists them.</summary>
+        /// <summary>The off-campus venues (M17e), in date order, as Places lists them.</summary>
         public static readonly IReadOnlyList<HallConcerts> Venues = new[] { CastlePark, Library, Utatsu, Station, Dome, Beach };
 
         public static readonly IReadOnlyList<HallConcerts> All = new[] { First, Second }.Concat(Venues).ToArray();

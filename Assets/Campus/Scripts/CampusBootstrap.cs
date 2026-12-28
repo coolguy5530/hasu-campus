@@ -83,6 +83,8 @@ namespace HasuCampus
         bool AtStage => Stage != null && !Stage.Moving && Near == null && Stage.InReach(Player.transform.position);
         public CampusTalks Talks { get; private set; }
         public CampusMap Map { get; private set; }
+        /// <summary>The campus from above for Places' map (CampusAtlas.CampusArea), drawn with the minimap's.</summary>
+        public CampusMap AtlasMap { get; private set; }
         public CampusNavMesh NavMesh { get; private set; }
         public CampusSchedule Schedule { get; private set; }
         public CampusLiving Living { get; private set; }
@@ -163,6 +165,8 @@ namespace HasuCampus
         public IReadOnlyList<CampusHallway.Door> Doors => doors;
         /// <summary>The school's two entrances (the map's pin names them).</summary>
         public IReadOnlyList<CampusHallway.Door> Entrances => entrances;
+        /// <summary>The halls and the council room whose data is here (CampusRooms.Story's available).</summary>
+        public IReadOnlyList<CampusRooms.StoryRoom> StoryRooms => available;
         /// <summary>The M4 discs in the place she's in (CampusDoors).</summary>
         public IReadOnlyList<CampusDoors.DoorInstance> ActiveDoors => activeDoors;
         readonly List<CampusDoors.DoorInstance> activeDoors = new List<CampusDoors.DoorInstance>();
@@ -266,6 +270,8 @@ namespace HasuCampus
             Performances.Host = this;
             Performances.Left += HallVersionBack;
             StartUp.Step("the walk's scene open");
+            // (the web player's bar through the start, WebProgress: the campus's 226 bundles take most of it)
+            WebProgress.Step("Downloading the campus", 0, 62);
             yield return LoadPlace(Campus, Campus);
             if (state == State.Failed) yield break;
             StartUp.Step("the campus built");
@@ -275,6 +281,7 @@ namespace HasuCampus
 
             // the gaits and the standing motion
             AssetBundle standing = null, walkB = null, runB = null;
+            WebProgress.Step("Loading the walk's motions", 72, 76);
             yield return BundleStore.LoadGroup(Standing, b => standing = b);
             yield return BundleStore.LoadGroup(CampusMember.Walk.motion, b => walkB = b);
             yield return BundleStore.LoadGroup(CampusMember.Run.motion, b => runB = b);
@@ -289,6 +296,7 @@ namespace HasuCampus
 
             // her
             GameObject me = null;
+            WebProgress.Step($"Loading {Talks.Of(PlayerCid)?.name ?? "her"}", 76, 88);
             yield return Spawn(playerCostume, g => me = g);
             if (me == null) { Fail($"{playerCostume} didn't load"); yield break; }
             StartUp.Step("her model built");
@@ -302,6 +310,7 @@ namespace HasuCampus
             MakePlayer(me, Floor(start), startYaw);
             Follow.yaw = startYaw;
             Map = CampusMap.Render(new[] { me });
+            AtlasMap = CampusMap.RenderArea(new[] { me }, CampusAtlas.CampusArea, 6);
             Menu = new CampusMenu(Hud);
             foreach (var room in CampusRooms.Story)
             {
@@ -317,6 +326,7 @@ namespace HasuCampus
             if (enableLivingCampus)
             {
                 NavMesh = new CampusNavMesh();
+                WebProgress.Step("Laying out the members' paths", 88, 98);
                 yield return NavMesh.Build(campusCollider, new[] { Stage?.transform, Hikari?.transform });
                 // Night gathers outside the school's dorm door (the way to the dorm, CampusHallway.Entrance)
                 var dormDoor = CampusHallway.Entrance.FirstOrDefault(d => d.destination == CampusHallway.Dorm);
@@ -328,6 +338,7 @@ namespace HasuCampus
                 StartUp.Step("the living campus made (NavMesh)");
             }
             state = State.Ready;
+            WebProgress.Done();
             if (spawnMembers) StartCoroutine(KeepMembers());
             Debug.Log($"[campus] ready, walking as {Player.name}; talks from {Talks.source}");
             StartUp.Over("the walk up");
@@ -399,8 +410,9 @@ namespace HasuCampus
                 }
                 var path = stage.GetAllScenePaths()[0];
                 StartUp.Step($"stage {assetId}'s bundles in");
+                WebProgress.Step("Opening the campus", 62, 67);
                 var op = SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive);
-                while (!op.isDone) yield return null;
+                while (!op.isDone) { WebProgress.Report(op.progress / 0.9f); yield return null; }
                 StartUp.Step($"stage {assetId}'s scene open");
                 var scene = SceneManager.GetSceneByPath(path);
                 SceneManager.SetActiveScene(scene);
@@ -418,6 +430,7 @@ namespace HasuCampus
                     if (campusCollider == null) { Fail(report); yield break; }
                     StartUp.Step("the campus's collision mesh in");
                     WatchSky(scene);
+                    WebProgress.Step("Dressing the stages", 67, 72);
                     yield return FieldStage.Load(savedSet, s => Stage = s);
                     StartUp.Step("the field stage loaded");
                     if (Stage != null)
@@ -627,7 +640,7 @@ namespace HasuCampus
         }
 
         /// <summary>
-        /// Change the season / date (T, or the top of Places). Stage 38 stays December night (the user, 2026-12-25: option
+        /// Change the season / date (T, or the button on Places' map). Stage 38 stays December night (the user, 2026-12-25: option
         /// A); in a place whose version changes she's taken to the new version. Not while she's moving.
         /// </summary>
         public void SetSeason(CampusSeason.Season season)
@@ -781,71 +794,33 @@ namespace HasuCampus
             WardrobeBounds = room != null && room.OwnedBy(PlayerCid) ? CampusRooms.Wardrobe(room, PlaceScene) : null;
         }
 
-        /// <summary>The card in Places that lists the off-campus Fes×LIVE venues (M17e).</summary>
-        public const string VenuesCard = "Fes×LIVE venues";
-
         /// <summary>
-        /// The places: the season / date, the campus, the M4 places (in the season's version) with the off-campus Fes×LIVE
-        /// venues' card after the music halls (M17e), every room and hall.
+        /// Places (P): the map (CampusAtlas) of the campus, with the buildings' own maps (the school's hallway, the dorm
+        /// corridor, the club room) and the off-campus Fes×LIVE venues (M17e) in its list; the season / date on its button.
         /// </summary>
         public void ShowPlaces()
         {
-            if (Performing) return;
-            var items = new List<CampusMenu.Item>
-            {
-                new CampusMenu.Item { label = $"Season / Date: {CampusSeason.ShortLabel(Season)}", sub = $"{CampusSeason.JaLabel(Season)}  ·  T", pick = ShowSeasons },
-                new CampusMenu.Item { label = "Campus", sub = "学校前2512", on = Place == Campus, pick = () => StartCoroutine(GoTo(Campus)),
-                    picture = CampusMenu.Pictures.Place(Campus) },
-            };
-            foreach (var entry in CampusPlaces.Menu)
-            {
-                if (!CampusPlaces.CanVisit(entry.logicalId)) continue;
-                var logical = entry.logicalId;
-                var resolved = CampusSeason.Resolve(logical, Season);
-                var def = CampusPlaces.Of(resolved);
-                items.Add(new CampusMenu.Item
-                {
-                    label = entry.en,
-                    sub = entry.isSeasonal && def != null ? def.ja : entry.ja,
-                    on = LogicalPlace == logical,
-                    pick = () => StartCoroutine(GoTo(logical)),
-                    picture = CampusMenu.Pictures.Place(resolved),
-                });
-                if (logical == CampusDoors.DainiDoor && CampusPlaces.HasVenuesCard)
-                    items.Add(new CampusMenu.Item
-                    {
-                        label = VenuesCard, sub = "Fes×LIVE会場", on = currentPlaceDef != null && currentPlaceDef.isVenue, pick = ShowVenues,
-                        picture = CampusMenu.Pictures.Place("30"),
-                    });
-            }
-            void AddRoom(CampusRooms.Room r, string label) =>
-                items.Add(new CampusMenu.Item { label = label, sub = r.ja, on = Place == r.id, pick = () => StartCoroutine(GoTo(r.id)),
-                    picture = CampusMenu.Pictures.Place(r.id) });
-            foreach (var r in CampusRooms.All) AddRoom(r, r.en);
-            foreach (var r in available) AddRoom(r, r.card);
-            Menu.Show("Places", items);
+            if (Performing || fetchingPlans) return;
+            if (HasuPaths.Web && !plansFetched) { StartCoroutine(FetchPlans()); return; }
+            Menu.Atlas.Travel = id => StartCoroutine(GoTo(id));
+            Menu.Atlas.Show(CampusAtlas.Build(this), $"Season / Date: {CampusSeason.ShortLabel(Season)}", ShowSeasons);
         }
 
+        bool fetchingPlans, plansFetched;
+
         /// <summary>
-        /// The off-campus Fes×LIVE venues (M17e: the user's decision, 2026-12-27), each loading the game's own stage scene
-        /// (no spot on the campus leads there), those set up locally (CampusPlaces.CanVisit): under each name, its
-        /// livelocations name and its concerts' dates.
+        /// The web player's collision mesh of the club room, which its map is drawn from (fetched when the place is first
+        /// entered otherwise, WebFiles; the halls' come at boot: tools/package_web.py BOOT_COLLISION), then Places if
+        /// nothing else has the walk by then.
         /// </summary>
-        public void ShowVenues()
+        IEnumerator FetchPlans()
         {
-            if (Performing) return;
-            var items = new List<CampusMenu.Item>();
-            foreach (var def in CampusPlaces.Venues.Where(v => CampusPlaces.CanVisit(v.id)))
-            {
-                var id = def.id;
-                var dates = HallConcerts.Of(id)?.Lives.Where(LiveRecording.InStore).Select(LiveShow.DateOf).Distinct() ?? Enumerable.Empty<string>();
-                items.Add(new CampusMenu.Item
-                {
-                    label = def.en, sub = string.Join("  ·  ", new[] { def.ja }.Concat(dates)), on = Place == id,
-                    pick = () => StartCoroutine(GoTo(id)), picture = CampusMenu.Pictures.Place(id),
-                });
-            }
-            Menu.Show(VenuesCard, items);
+            fetchingPlans = true;
+            try { yield return WebFiles.Ensure($"project/Local/collision_{CampusDoors.ClubDoor}.bin"); }
+            finally { fetchingPlans = false; }
+            // (tried once: without it the club room's places are in the campus's list)
+            plansFetched = true;
+            if (!Taken && !Performing && !Hud.MenuOpen && !Hud.MapOpen) ShowPlaces();
         }
 
         /// <summary>Time-of-day picker (K, or the HUD clock chip): auto cycle, pinned slot, or pause/resume.</summary>
@@ -1521,7 +1496,9 @@ namespace HasuCampus
                     Destroy(c);
                 }
             CampusHallway.Forget();
+            CampusFloorPlan.Forget();
             Menu?.Destroy();
+            foreach (var m in new[] { Map, AtlasMap }) if (m?.texture != null) Destroy(m.texture);
             if (PlaceScene.IsValid() && PlaceScene.isLoaded) SceneManager.UnloadSceneAsync(PlaceScene);
         }
 

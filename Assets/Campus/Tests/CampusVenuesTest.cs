@@ -12,15 +12,15 @@ using Object = UnityEngine.Object;
 
 /// <summary>
 /// The off-campus Fes×LIVE venues (M17e, #68) through the real walk, from the local live store and audio:
-/// - `SevenConcertsFromTheirVenues`: from a spot on the campus, Places (P) shows the "Fes×LIVE venues" card after the
-///   music halls, and it lists the six venues; each loads the game's own stage scene (the dome without its post-show
+/// - `SevenConcertsFromTheirVenues`: from a spot on the campus, Places (P) opens on the campus's map with the six venues
+///   in its list beside it, in date order; each loads the game's own stage scene (the dome without its post-show
 ///   dressing), she arrives behind the audience facing the stage, out of Start performance's reach, with a white "Back to
 ///   the campus" disc behind her; she walks the venue's floor (its own collision) into reach; each of the seven concerts
 ///   starts from the picker (the dome's two from its list), plays a few seconds on a fixed clock (the chip, the Arena
 ///   camera, the dome's and the beach's crowds shown in their own colours, the other four's scene figures standing as the
 ///   scene has them), and Leave gives the walk back in the venue; then back to the campus by the disc or by Places, to the
-///   exact spot, facing, outfit and schedule slot she left. Pictures out/unity_venues_*.png (the Places menu and the card's
-///   list, each venue where she arrives, each concert), clips `venues-montage` (the seven) and `venues-walk` (walking up
+///   exact spot, facing, outfit and schedule slot she left. Pictures out/unity_venues_*.png (Places' map with a venue picked,
+///   each venue where she arrives, each concert), clips `venues-montage` (the seven) and `venues-walk` (walking up
 ///   the dome's arena floor to the stage).
 /// - `OneSongEachAtFixedTimes`: a song of each concert on a fixed clock: every performer's hips, head, elbows and wrists at
 ///   the song's five fixed times against the browser's LiveStage (out/live-reference, tools/live_reference.mjs: within
@@ -163,27 +163,21 @@ public class CampusVenuesTest : CampusPlayModeTest
         });
     }
 
-    /// <summary>Places (P), its "Fes×LIVE venues" card, then a venue from its list.</summary>
+    /// <summary>Places (P): the campus's map, the venues in its list beside it, then a venue from it.</summary>
     static IEnumerator ByPlaces(CampusBootstrap boot, HallConcerts venue, Camera cam = null, RenderTexture ui = null)
     {
         yield return Key(boot, KeyCode.P);
-        Assert.IsTrue(boot.Menu.Open, "P: Places");
-        Assert.AreEqual("Places", boot.Menu.Heading);
-        int card = boot.Menu.IndexOf(CampusBootstrap.VenuesCard);
-        Assert.Greater(card, 0, "the Fes×LIVE venues card in Places");
-        Assert.AreEqual("2nd music hall", boot.Menu.LabelAt(card - 1), "after the music halls");
-        // (the card highlighted, scrolled into view, for the picture)
-        boot.Menu.Select(card);
-        if (ui) yield return CampusPictures.ShotOverFrames(cam, "unity_venues_places_menu", 1280, 720, 3, ui);
+        var atlas = boot.Menu.Atlas;
+        Assert.IsTrue(atlas.Open, "P: Places' map");
+        Assert.AreEqual(CampusBootstrap.Campus, atlas.SheetId, "the campus's map");
+        var venues = HallConcerts.Venues.Select(v => CampusPlaces.Of(v.Place).en).ToList();
+        CollectionAssert.AreEqual(venues, atlas.Labels.Where(venues.Contains), "the six venues in its list, in date order");
+        var name = CampusPlaces.Of(venue.Place).en;
+        // (the venue picked, its card beside the map, for the picture)
+        atlas.Select(name);
+        if (ui) yield return CampusPictures.ShotOverFrames(cam, "unity_venues_places_map", 1280, 720, 3, ui);
         yield return Frames(5);
-        boot.Menu.Pick(card);
-        Assert.IsTrue(boot.Menu.Open, "the card's list");
-        Assert.AreEqual(CampusBootstrap.VenuesCard, boot.Menu.Heading);
-        CollectionAssert.AreEqual(HallConcerts.Venues.Select(v => CampusPlaces.Of(v.Place).en), Enumerable.Range(0, boot.Menu.Count).Select(boot.Menu.LabelAt),
-            "the six venues, in date order");
-        if (ui) yield return CampusPictures.ShotOverFrames(cam, "unity_venues_menu", 1280, 720, 3, ui);
-        yield return Frames(5);
-        boot.Menu.Pick(boot.Menu.IndexOf(CampusPlaces.Of(venue.Place).en));
+        Assert.IsTrue(atlas.Pick(name), $"{name} in Places");
         yield return Settle(boot, venue.Place);
     }
 
@@ -401,7 +395,7 @@ public class CampusVenuesTest : CampusPlayModeTest
                     Assert.AreEqual(0, show ? show.Performers.Count() : 0, $"{live}: the performers unloaded");
                 }
 
-                // Back to the campus: by the disc (every other venue) or by Places' Campus card, to the spot she left.
+                // Back to the campus: by the disc (every other venue) or by Places' Campus, to the spot she left.
                 if (back++ % 2 == 0)
                 {
                     // (a step before it, towards the stage: out of the venue's reach still)
@@ -413,10 +407,8 @@ public class CampusVenuesTest : CampusPlayModeTest
                 else
                 {
                     yield return Key(boot, KeyCode.P);
-                    Assert.IsTrue(boot.Menu.Open);
-                    int campus = boot.Menu.IndexOf("Campus");
-                    Assert.GreaterOrEqual(campus, 0);
-                    boot.Menu.Pick(campus);
+                    Assert.IsTrue(boot.Menu.Atlas.Open);
+                    Assert.IsTrue(boot.Menu.Atlas.Pick("Campus"), "the way back to the campus in Places");
                 }
                 yield return Settle(boot, CampusBootstrap.Campus);
                 yield return Frames(10);
