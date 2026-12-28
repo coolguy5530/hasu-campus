@@ -494,6 +494,7 @@ namespace HasuCampus
                     StartUp.Step("the crowd and The Buds' stage made");
                     // the day and the months (the clock's hour, the season's dressing), over all of the above
                     Daylight = CampusDaylight.Attach(scene, this);
+                    yield return Daylight.LoadPieces();
                 }
                 else if ((roomCollider = Keep(CampusColliders.Load(assetId, def.forCamera, out report))) == null)
                 {

@@ -141,7 +141,7 @@ namespace HasuCampus
         /// <summary>Every look's recoloured textures and evened-out maps, kept for the walk's next visit to the campus.</summary>
         static readonly Dictionary<string, Texture2D> Made = new Dictionary<string, Texture2D>();
 
-        /// <summary>Relight the campus scene she's on (after its stages and sets are in place).</summary>
+        /// <summary>Relight the campus scene she's on (after its stages and sets are in place); then LoadPieces.</summary>
         public static CampusDaylight Attach(Scene scene, CampusBootstrap boot)
         {
             var go = new GameObject("Daylight");
@@ -152,7 +152,6 @@ namespace HasuCampus
             day.Find();
             boot.Performances.Beginning += day.ShowBegins;
             boot.Performances.Left += day.ShowLeft;
-            day.StartCoroutine(day.LoadPieces());
             return day;
         }
 
@@ -380,8 +379,11 @@ namespace HasuCampus
 
         // ------------------------------------------------------------------ the day's pieces
 
-        /// <summary>The yard's dome, stage 33's sprays and stage 04's petal material (each held by the campus's scene).</summary>
-        IEnumerator LoadPieces()
+        /// <summary>
+        /// Load the day's pieces: the yard's dome, stage 33's sprays and stage 04's petal material (each held by the
+        /// campus's scene), as part of the campus's own load.
+        /// </summary>
+        public IEnumerator LoadPieces()
         {
             loading = true;
             AssetBundle yard = null, branches = null, blossomBundle = null, petalBundle = null;

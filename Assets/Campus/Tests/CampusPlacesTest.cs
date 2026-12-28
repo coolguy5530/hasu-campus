@@ -172,7 +172,8 @@ public class CampusPlacesTest : CampusPlayModeTest
         int lake = CampusPlaces.CanVisit(FishParty.PlaceId) ? 2 : 0; // (the lake's discs only with Local/lake.bin)
         Assert.AreEqual(5 + lake, boot.ActiveDoors.Count, "the campus's M4 discs (and the lake's, M10c and M10d)");
 
-        // 1. The season / date: stage 38 stays December night (its snow too); the halls' versions follow their concerts.
+        // 1. The season / date: stage 38 isn't reloaded, CampusDaylight takes its snow away outside December and February;
+        // the halls' versions follow their concerts.
         Assert.AreEqual(CampusSeason.Season.WinterDec, boot.Season);
         Assert.AreEqual("22", CampusSeason.Resolve("ongakudou", CampusSeason.Season.WinterDec)); // 103期12月度 (2023-12-28)
         Assert.AreEqual("25", CampusSeason.Resolve("ongakudou", CampusSeason.Season.WinterFeb)); // 103期2月度 (2024-02-29)
@@ -189,7 +190,8 @@ public class CampusPlacesTest : CampusPlayModeTest
             boot.SetSeason(s);
             yield return null;
             Assert.AreEqual(CampusBootstrap.Campus, boot.Place, "stage 38 reloaded on a season change");
-            Assert.AreEqual(snowBefore, CountActiveSnow(boot.PlaceScene), "stage 38's snow changed");
+            bool winter = CampusDaylight.DressingOf(s) == CampusDaylight.Dressing.Winter;
+            Assert.AreEqual(winter ? snowBefore : 0, CountActiveSnow(boot.PlaceScene), winter ? "stage 38's snow in winter" : "stage 38's snow put away");
         }
         if (CampusPictures.HudShots) boot.Hud.Panel.targetTexture = ui = new RenderTexture(1280, 720, 24);
         boot.KeyDown = k => k == KeyCode.T;
