@@ -779,9 +779,26 @@ namespace HasuCampus
         /// </summary>
         public void ShowPlaces()
         {
-            if (Performing) return;
+            if (Performing || fetchingPlans) return;
+            if (HasuPaths.Web && !plansFetched) { StartCoroutine(FetchPlans()); return; }
             Menu.Atlas.Travel = id => StartCoroutine(GoTo(id));
             Menu.Atlas.Show(CampusAtlas.Build(this), $"Season / Date: {CampusSeason.ShortLabel(Season)}", ShowSeasons);
+        }
+
+        bool fetchingPlans, plansFetched;
+
+        /// <summary>
+        /// The web player's collision meshes of the buildings with a map, which the maps are drawn from (fetched when a place
+        /// is first entered otherwise: WebFiles), then Places.
+        /// </summary>
+        IEnumerator FetchPlans()
+        {
+            fetchingPlans = true;
+            foreach (var id in new[] { CampusHallway.School, CampusHallway.Dorm, CampusDoors.ClubDoor })
+                yield return WebFiles.Ensure($"project/Local/collision_{id}.bin");
+            fetchingPlans = false;
+            plansFetched = true;
+            ShowPlaces();
         }
 
         /// <summary>Time-of-day picker (K, or the HUD clock chip): auto cycle, pinned slot, or pause/resume.</summary>

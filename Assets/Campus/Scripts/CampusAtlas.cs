@@ -65,8 +65,8 @@ namespace HasuCampus
             public float Aspect => picture != null ? picture.width / (float)picture.height : 16f / 9;
         }
 
-        /// <summary>The panel's parts (reference px): the margins, the header's height, the side panel's width.</summary>
-        const float Margin = 40, Top = 124, SideW = 460, CardW = SideW - 40, CardH = CardW * 9 / 16;
+        /// <summary>The panel's parts (reference px): the margins, the map's top, the side panel's width, its card, the map's edge.</summary>
+        const float Margin = 40, Top = 124, SideW = 460, CardW = SideW - 40, CardH = CardW * 9 / 16, Edge = 3;
         static readonly Color Accent = new Color32(0x9d, 0xb8, 0xff, 0xff), Grey = new Color32(0x8a, 0x90, 0x9c, 0xff),
             LabelBack = new Color(0.06f, 0.06f, 0.1f, 0.82f), Soft = new Color(1, 1, 1, 0.75f);
 
@@ -131,7 +131,7 @@ namespace HasuCampus
             canvas.style.overflow = Overflow.Hidden;
             canvas.style.backgroundColor = (Color)new Color32(0x0d, 0x14, 0x24, 0xff); // (the minimap's)
             CampusHud.Radius(canvas, 24);
-            CampusHud.Border(canvas, 3, new Color(1, 1, 1, 0.8f));
+            CampusHud.Border(canvas, Edge, new Color(1, 1, 1, 0.8f));
             picture = new VisualElement { pickingMode = PickingMode.Ignore };
             picture.style.position = Position.Absolute;
             picture.style.left = picture.style.top = picture.style.right = picture.style.bottom = 0;
@@ -261,7 +261,7 @@ namespace HasuCampus
             listTitle.text = s.id == CampusBootstrap.Campus ? "Places on the campus" : $"Places in the {char.ToLowerInvariant(s.title[0])}{s.title.Substring(1)}";
             picture.style.backgroundImage = s.picture != null ? new StyleBackground(s.picture) : new StyleBackground(StyleKeyword.None);
             canvas.style.display = s.picture != null ? DisplayStyle.Flex : DisplayStyle.None;
-            note.text = s.picture != null ? "" : "No map here: run tools/make_collision.py. The list has its places.";
+            note.text = s.picture != null ? "" : "Its floor plan isn't here (Local/collision_*.bin, tools/make_collision.py): the list has its places.";
 
             // the nodes and their names on the map, the rows in the list
             foreach (var child in canvas.Children().Where(c => c != picture && c != lines && c != arrow).ToList()) child.RemoveFromHierarchy();
@@ -386,7 +386,8 @@ namespace HasuCampus
             canvas.style.top = (fh - ch) / 2;
             canvas.style.width = cw;
             canvas.style.height = ch;
-            var size = new Vector2(cw, ch);
+            // (inside its edge, where the picture and the nodes are)
+            var size = new Vector2(cw - 2 * Edge, ch - 2 * Edge);
 
             var shown = sheet.nodes.Where(n => n.dot != null).ToList();
             foreach (var n in shown) n.px = Vector2.Scale(n.spot, size);
