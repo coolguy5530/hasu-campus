@@ -27,7 +27,7 @@ namespace HasuCampus
     ///
     /// Performances (M16, M17): a place registers its venues when it loads (Performances.Venues: the campus, Hikari at
     /// the amphitheater and The Buds after Snowmelt at its stage; each version of the 1st music hall, its four concerts, and
-    /// of the 2nd, its eight and its crowd);
+    /// of the 2nd, its eight and its crowd; each off-campus venue, reached from Places' "Fes×LIVE venues" card, its own);
     /// in reach of one, E (Start performance) hands the walk to the PerformanceSession, which gives it back as it was.
     /// This is its host (IPerformanceHost): the camera, her, the living campus, the crowd and the menu. A hall concert of
     /// another version of the hall reloads the hall in its version first and the season's back after (D7).
@@ -387,6 +387,10 @@ namespace HasuCampus
                 var scene = SceneManager.GetSceneByPath(path);
                 SceneManager.SetActiveScene(scene);
                 foreach (var c in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Camera>(true))) c.gameObject.SetActive(false);
+                // a set the songs never show (the dome's post-show dressing over its show set: PlaceDef.hide)
+                if (def.hide != null && def.hide.Length > 0)
+                    foreach (var t in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true)).Where(t => def.hide.Contains(t.name)).ToList())
+                        t.gameObject.SetActive(false);
                 PlaceScene = scene;
                 string report = null;
                 if (assetId == Campus)
@@ -426,7 +430,7 @@ namespace HasuCampus
                     failed = report;
                 }
                 // the music halls' concerts, in each of their versions (M17d: the 1st's four; M17c: the 2nd's eight, its crowd
-                // playing their tracks)
+                // playing their tracks), and the off-campus venues' (M17e: the dome's and the beach's crowds playing theirs)
                 if (failed == null && HallConcerts.Of(assetId) is HallConcerts concerts &&
                     concerts.Register(Performances.Venues, scene, assetId, Performances, StartInHallVersion, () => Crowd) != null && concerts.HasCrowd)
                     Crowd = CampusCrowd.Load(scene, false, $"3d_stage_{assetId}");
@@ -755,7 +759,13 @@ namespace HasuCampus
             WardrobeBounds = room != null && room.OwnedBy(PlayerCid) ? CampusRooms.Wardrobe(room, PlaceScene) : null;
         }
 
-        /// <summary>The places: the season / date, the campus, the M4 places (in the season's version), every room and hall.</summary>
+        /// <summary>The card in Places that lists the off-campus Fes×LIVE venues (M17e).</summary>
+        public const string VenuesCard = "Fes×LIVE venues";
+
+        /// <summary>
+        /// The places: the season / date, the campus, the M4 places (in the season's version) with the off-campus Fes×LIVE
+        /// venues' card after the music halls (M17e), every room and hall.
+        /// </summary>
         public void ShowPlaces()
         {
             if (Performing) return;
@@ -779,6 +789,12 @@ namespace HasuCampus
                     pick = () => StartCoroutine(GoTo(logical)),
                     picture = CampusMenu.Pictures.Place(resolved),
                 });
+                if (logical == "dainiongakudou" && CampusPlaces.Venues.Any())
+                    items.Add(new CampusMenu.Item
+                    {
+                        label = VenuesCard, sub = "Fes×LIVE会場", on = currentPlaceDef != null && currentPlaceDef.isVenue, pick = ShowVenues,
+                        picture = CampusMenu.Pictures.Place("30"),
+                    });
             }
             void AddRoom(CampusRooms.Room r, string label) =>
                 items.Add(new CampusMenu.Item { label = label, sub = r.ja, on = Place == r.id, pick = () => StartCoroutine(GoTo(r.id)),
@@ -786,6 +802,27 @@ namespace HasuCampus
             foreach (var r in CampusRooms.All) AddRoom(r, r.en);
             foreach (var r in available) AddRoom(r, r.card);
             Menu.Show("Places", items);
+        }
+
+        /// <summary>
+        /// The off-campus Fes×LIVE venues (M17e: the user's decision, 2026-12-27), each loading the game's own stage scene
+        /// (no spot on the campus leads there): under each name, its livelocations name and its concerts' dates.
+        /// </summary>
+        public void ShowVenues()
+        {
+            if (Performing) return;
+            var items = new List<CampusMenu.Item>();
+            foreach (var def in CampusPlaces.Venues)
+            {
+                var id = def.id;
+                var dates = HallConcerts.Of(id)?.Lives.Select(LiveShow.DateOf).Distinct() ?? Enumerable.Empty<string>();
+                items.Add(new CampusMenu.Item
+                {
+                    label = def.en, sub = string.Join("  ·  ", new[] { def.ja }.Concat(dates)), on = Place == id,
+                    pick = () => StartCoroutine(GoTo(id)), picture = CampusMenu.Pictures.Place(id),
+                });
+            }
+            Menu.Show(VenuesCard, items);
         }
 
         /// <summary>Time-of-day picker (K, or the HUD clock chip): auto cycle, pinned slot, or pause/resume.</summary>

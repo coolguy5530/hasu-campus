@@ -77,7 +77,9 @@ const expressions = JSON.parse(readFileSync(join(base, "expressions.json"), "utf
 // The song (index timelines, kind song) whose fixed times are checked, one per concert: The Buds' Otome Anthology (M17a);
 // in the 1st music hall (M17d) 10月度 第1部's Runway, 第2部's Nonfiction Hero Show, 12月度's On your mark and 2月度's
 // Trick & Cute; in the 2nd (M17c) 竜胆祭's Hajimari no Hane Oto (its eight) and Bloom Garden Party's Ima, Kako, Mirai no
-// Sangenshoku (its eleven) (each with every performer on stage at its fixed times)
+// Sangenshoku (its eleven); at the off-campus venues (M17e) the play-off's Edelied (its eleven), the exhibition's KEY of
+// Like!, 11月度's On your mark, 1月度's Yup! Yup! Yup!, 104期OPENING's On your mark (104th Ver.), TWINKLE STAR's Nonfiction
+// Hero Show (104th Ver.) and Summer Light's Natsumeki Pain (105th Ver.) (each with every performer on stage at its fixed times)
 const SONGS = {
   "fes-20251228": "3d_timeline_0050162381",
   "fes-20231030": "3d_timeline_0031971191",
@@ -86,6 +88,13 @@ const SONGS = {
   "fes-20240229": "3d_timeline_3031136251",
   "fes-20251031": "3d_timeline_0050158371",
   "fes-20260330": "3d_timeline_0050259391",
+  "fes-20250126": "3d_timeline_0031672301",
+  "fes-20250126-2": "3d_timeline_0031659301",
+  "fes-20231129": "3d_timeline_3031016211",
+  "fes-20240131": "3d_timeline_0031806231",
+  "fes-20240429": "3d_timeline_3041019041",
+  "fes-20240731": "3d_timeline_0041053021",
+  "fes-20250829": "3d_timeline_2031058361",
 };
 const songTimeline = process.env.LIVE_REF_SONG ?? SONGS[live];
 if (!songTimeline) throw new Error(`no song for ${live}: set LIVE_REF_SONG`);
