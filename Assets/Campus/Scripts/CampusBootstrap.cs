@@ -1500,6 +1500,7 @@ namespace HasuCampus
         /// <summary>Everything it made goes with it: her, the members, the colliders, the menu, the place's scene.</summary>
         void OnDestroy()
         {
+            if (state == State.Loading) StartUp.Over("the walk closed before it was up");
             if (Performing) Performances.Leave();
             if (Game != null) Game.Cleanup();
             Application.logMessageReceived -= SkyVariantFellBack;

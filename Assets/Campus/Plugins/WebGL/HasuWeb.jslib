@@ -5,8 +5,9 @@
 // The start in a hidden tab (StartUp): the player's main loop runs on animation frames, which a hidden tab doesn't get,
 // so the start (its downloads, its scenes) stood still until the tab was shown. Until StartUp says the walk is up, a
 // hidden tab's frames come from a MessageChannel instead, which browsers don't hold back in the background (unlike
-// timers, held to one a second, then one a minute); once it's up, a hidden tab rests again. The tab going and coming
-// back is logged ("[campus] start: …") with the page's clock.
+// timers, held to one a second, then one a minute); once it's up, a hidden tab rests again. So does one whose start
+// never ended (a script's exception stops it without a word), after 10 minutes. The tab going and coming back is logged
+// ("[campus] start: …") with the page's clock.
 mergeInto(LibraryManager.library, {
   HasuAssetQuery: function () {
     var q = (typeof window !== "undefined" && window.hasuAssetQuery) || "";
@@ -20,6 +21,8 @@ mergeInto(LibraryManager.library, {
   $HasuStart__postset: "HasuStart.install();",
   $HasuStart: {
     starting: true,
+    /** the page's clock (ms) after which a hidden tab rests even if the walk isn't up */
+    limit: 600000,
     /** the frame callbacks asked for and not yet run, each once-only */
     waiting: [],
     queue: [],
@@ -42,6 +45,10 @@ mergeInto(LibraryManager.library, {
       };
       var raf = Browser.requestAnimationFrame;
       Browser.requestAnimationFrame = function (func) {
+        if (HasuStart.starting && performance.now() > HasuStart.limit) {
+          HasuStart.starting = false;
+          console.log("[campus] start: not over after " + HasuStart.limit / 1000 + " s; a hidden tab rests again");
+        }
         if (!HasuStart.starting) return raf(func);
         var ran = false;
         var once = function (t) {
@@ -55,9 +62,22 @@ mergeInto(LibraryManager.library, {
         if (document.hidden) HasuStart.soon(once);
         else raf(once);
       };
+      // the time hidden before now (Chrome lists the page's visibility since it opened; elsewhere it's counted from here)
+      var seen = performance.getEntriesByType ? performance.getEntriesByType("visibility-state") : [];
+      seen.forEach(function (e) {
+        if (e.name === "hidden" && HasuStart.hiddenSince < 0) HasuStart.hiddenSince = e.startTime;
+        else if (e.name === "visible" && HasuStart.hiddenSince >= 0) {
+          HasuStart.hiddenMs += e.startTime - HasuStart.hiddenSince;
+          HasuStart.hiddenSince = -1;
+        }
+      });
       if (document.hidden) {
-        HasuStart.hiddenSince = performance.now();
-        console.log("[campus] start: the tab is in the background at " + HasuStart.seconds() + "; loading on there");
+        if (HasuStart.hiddenSince < 0) HasuStart.hiddenSince = performance.now();
+        console.log("[campus] start: the tab is in the background (since " + (HasuStart.hiddenSince / 1000).toFixed(1) +
+          " s) at " + HasuStart.seconds() + "; loading on there");
+      } else if (HasuStart.hiddenSince >= 0) {
+        HasuStart.hiddenMs += performance.now() - HasuStart.hiddenSince;
+        HasuStart.hiddenSince = -1;
       }
       document.addEventListener("visibilitychange", HasuStart.changed);
     },

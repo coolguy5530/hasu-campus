@@ -49,24 +49,24 @@ namespace HasuCampus
 
         /// <summary>
         /// The files into the in-memory file system: from the browser's copy where it has one with the same hash, else
-        /// fetched, a few at once. `progress` gets the bytes done after each; those that fail go to `failed`. During the start
-        /// (StartUp) it logs where they came from and how long each source took.
+        /// fetched, a few at once. `progress` gets the bytes done after each; those that fail go to `failed`. `timed`, it logs
+        /// where they came from and how long each source took (StartUp).
         /// </summary>
-        public static IEnumerator Fetch(IEnumerable<Entry> files, List<Entry> failed, Action<long> progress)
+        public static IEnumerator Fetch(IEnumerable<Entry> files, List<Entry> failed, Action<long> progress, bool timed = false)
         {
             var queue = new Queue<Entry>();
             int there = 0, kept = 0;
             long keptBytes = 0, fetchedBytes = 0;
-            var clock = System.Diagnostics.Stopwatch.StartNew();
+            double from = StartUp.Now();
             foreach (var e in files)
             {
                 if (File.Exists(Target(e))) { there++; progress(e.size); continue; }
                 if (FromCache(e)) { kept++; keptBytes += e.size; progress(e.size); continue; }
                 queue.Enqueue(e);
             }
-            double reading = clock.Elapsed.TotalSeconds;
+            double reading = StartUp.Now() - from;
             int asked = queue.Count;
-            clock.Restart();
+            from = StartUp.Now();
             var running = new List<(Entry e, UnityWebRequestAsyncOperation op)>();
             while (queue.Count > 0 || running.Count > 0)
             {
@@ -90,8 +90,8 @@ namespace HasuCampus
                     progress(e.size);
                 }
             }
-            if (StartUp.IsOver) yield break;
-            double fetching = clock.Elapsed.TotalSeconds;
+            if (!timed || StartUp.IsOver) yield break;
+            double fetching = StartUp.Now() - from;
             Debug.Log($"[campus] start: files: {there + kept + asked} ({there} there already; {kept} from the browser's copy, " +
                 $"{keptBytes / 1e6:F1} MB in {reading:F1} s; {asked - failed.Count} of {asked} fetched, {fetchedBytes / 1e6:F1} MB in " +
                 $"{fetching:F1} s{(fetching > 0 && fetchedBytes > 0 ? $", {fetchedBytes / 1e6 / fetching:F1} MB/s" : "")})");

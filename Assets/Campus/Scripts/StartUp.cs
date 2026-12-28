@@ -22,7 +22,7 @@ namespace HasuCampus
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void PlayerStarted()
         {
-            if (HasuPaths.Web) LogDownloads();
+            HasuLogDownloads();
             Step("the player started (downloaded, compiled, the engine up)");
         }
 
@@ -41,26 +41,24 @@ namespace HasuCampus
             if (IsOver) return;
             Step(what);
             IsOver = true;
-            if (!HasuPaths.Web) return;
-            double hidden = HiddenSeconds();
+            double hidden = HasuHiddenSeconds();
             if (hidden > 0) Debug.Log($"[campus] start: the tab was in the background for {hidden:F1} s of it");
-            StartOver();
+            HasuStartOver();
         }
+
+        /// <summary>The start's clock, in seconds: the page's in the web player, else since the player started.</summary>
+        public static double Now() => HasuNow();
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern double HasuNow();
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern double HasuHiddenSeconds();
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void HasuStartOver();
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void HasuLogDownloads();
-        static double Now() => HasuNow();
-        static double HiddenSeconds() => HasuHiddenSeconds();
-        static void StartOver() => HasuStartOver();
-        static void LogDownloads() => HasuLogDownloads();
 #else
-        static double Now() => Time.realtimeSinceStartupAsDouble;
-        static double HiddenSeconds() => 0;
-        static void StartOver() { }
-        static void LogDownloads() { }
+        static double HasuNow() => Time.realtimeSinceStartupAsDouble;
+        static double HasuHiddenSeconds() => 0;
+        static void HasuStartOver() { }
+        static void HasuLogDownloads() { }
 #endif
     }
 }

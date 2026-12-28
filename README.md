@@ -413,7 +413,8 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
 - **It loads in a background tab too.** The player's main loop runs on animation frames, which a hidden tab doesn't
   get, so a walk opened in a tab left behind stood still until it was shown. Until the walk is ready, a hidden tab's
   frames come from a `MessageChannel` (`HasuWeb.jslib`), which browsers don't throttle the way they throttle timers. Once
-  it's ready, a hidden tab rests again. `WALK_HIDDEN=1 node tools/web_walk_shots.mjs` loads it behind another tab.
+  it's ready, a hidden tab rests again; so does one whose start hasn't ended after 10 minutes (an exception can stop a
+  start without a word). `WALK_HIDDEN=1 node tools/web_walk_shots.mjs` loads it behind another tab.
 - **The start is timed** (`StartUp`): each step logs `[campus] start: <step> at 41.2 s (+3.1 s)`, on the page's clock
   (seconds since it opened), from the page's own load, the signer's signatures and the player's four files (the
   browser's resource timing) to the walk being ready. The small files say where they came from (already there, the

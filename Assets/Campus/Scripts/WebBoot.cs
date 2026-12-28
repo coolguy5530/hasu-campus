@@ -38,12 +38,12 @@ namespace HasuCampus
             total = boot.Sum(e => e.size);
             // every file once, then once more for those that failed
             var failed = new List<WebFiles.Entry>();
-            yield return WebFiles.Fetch(boot, failed, Progress);
+            yield return WebFiles.Fetch(boot, failed, Progress, timed: true);
             if (failed.Count > 0)
             {
                 var again = failed.ToArray();
                 failed.Clear();
-                yield return WebFiles.Fetch(again, failed, Progress);
+                yield return WebFiles.Fetch(again, failed, Progress, timed: true);
             }
             if (failed.Count > 0)
             {

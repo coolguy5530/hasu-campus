@@ -93,6 +93,7 @@ try {
   let walkTab = null;
   if (hidden) {
     walkTab = (await chrome.send("Target.getTargets")).targetInfos.find((t) => t.type === "page" && t.attached)?.targetId;
+    if (!walkTab) throw new Error("WALK_HIDDEN: the walk's tab wasn't found");
     const front = await chrome.send("Target.createTarget", { url: "about:blank" });
     await chrome.send("Target.activateTarget", { targetId: front.targetId });
     await sleep(500);
@@ -149,8 +150,9 @@ try {
     if (hidden) {
       check.hiddenAtReady = await chrome.evaluate("document.hidden");
       if (!check.hiddenAtReady) check.failures.push("the walk's tab wasn't hidden when the walk was ready");
-      if (walkTab) await chrome.send("Target.activateTarget", { targetId: walkTab });
+      await chrome.send("Target.activateTarget", { targetId: walkTab });
       await sleep(500);
+      if (await chrome.evaluate("document.hidden")) check.failures.push("the walk's tab didn't come to the front");
     }
     await sleep(2000);
     await judge("start", await shot(join(out, `web-walk${tag}-start.png`)));

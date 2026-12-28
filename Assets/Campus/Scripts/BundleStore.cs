@@ -128,16 +128,20 @@ namespace HasuCampus
             done(b);
         }
 
-        /// <summary>`done`, logging first how long the group took from now and what it downloaded (a quick one isn't logged).</summary>
+        /// <summary>
+        /// `done`, logging first how long the group took from now and what was downloaded meanwhile (a quick one isn't
+        /// logged; the start loads its groups one at a time, so that's the group's own).
+        /// </summary>
         static Action<AssetBundle> Timed(string name, Action<AssetBundle> done)
         {
-            var clock = System.Diagnostics.Stopwatch.StartNew();
+            double from = StartUp.Now();
             int fetchedBefore = fetched;
             ulong bytesBefore = fetchedBytes;
             return b =>
             {
-                if (!StartUp.IsOver && clock.Elapsed.TotalSeconds >= 0.05)
-                    Debug.Log($"[campus] start: bundles {name}: {clock.Elapsed.TotalSeconds:F1} s" + (HasuPaths.Web
+                double took = StartUp.Now() - from;
+                if (!StartUp.IsOver && took >= 0.05)
+                    Debug.Log($"[campus] start: bundles {name}: {took:F1} s" + (HasuPaths.Web
                         ? $", {fetched - fetchedBefore} downloaded ({(fetchedBytes - bytesBefore) / 1e6:F1} MB)" : ""));
                 done(b);
             };
