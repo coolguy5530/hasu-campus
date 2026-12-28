@@ -432,16 +432,18 @@ build (2026-12-27): `python3`, `wasm-ld`, `llvm-ar`, `llvm-nm`, `wasm-opt`, `was
 `brotli` and the editor's `il2cpp`. A development build also needs `llvm-objcopy`, so the stack diagnostics use a release
 build with embedded symbols (`WEBGL_DEV=1`).
 
-**Keeping the site's copy in step** (#138). After a change merges to main, run `tools/web_sync.mjs` from a worktree on
-that main, with the sandbox off:
+**Keeping the site's copy in step** (#138). After a change merges to main, run `tools/web_sync.mjs` with the sandbox
+off, in a worktree kept for the web build and detached at that main. A build leaves the Library on WebGL, and a play-mode
+run on the Mac then reimports everything. The editor is the WebGL one above (`WEBGL_EDITOR` names another).
 
     node tools/web_sync.mjs              # build if needed, package, check in Chrome, compare with the bucket
     node tools/web_sync.mjs --upload     # only once the user has seen the plan and said yes
     node tools/web_sync.mjs --status     # the beta's version of campus-web/ against the bucket's
 
 The first form:
-- rebuilds the player only when its sources (`Assets`, `Packages`, `ProjectSettings`, committed or not) changed since its
-  last build (`out/web-sync.json`; `--rebuild` forces it);
+- rebuilds the player only when its sources changed since its last build (`out/web-sync.json`; `--rebuild` forces it):
+  `Assets`, `Packages` and `ProjectSettings`, committed or not, and MagicaCloth 2;
+- puts `ProjectSettings` back as committed after a build, which writes its WebGL-only settings there;
 - packages the data every time (`make_manifest.py --platform android` first when the iOS manifest is newer);
 - runs `web_walk_shots.mjs`;
 - compares the build with `gs://hasu-archive-assets/campus-web/` and writes what would go up to `out/web-sync-plan.json`.
@@ -463,7 +465,11 @@ It also fails on a crash, a stall or an exception.
 - `files.json` last.
 
 Re-uploading an unchanged gzipped file would give it a new MD5 (gzip's header holds a time) and re-key the whole folder
-for every visitor. `--upload` refuses if the build changed since its check. It then plays the bucket's copy through the
+for every visitor. `--upload` refuses:
+- a plan from anything but a commit on origin/main with nothing uncommitted (a PR's plan is for its check);
+- a build that changed since its check.
+
+If an upload stops before `files.json` is up, the next run sends every small file again. It then plays the bucket's copy through the
 CDN (`WALK_CDN=<version>`, as `campus-full.html` loads it) under the folder's new version: a version the CDN hasn't
 seen, so every file comes fresh from the bucket.
 

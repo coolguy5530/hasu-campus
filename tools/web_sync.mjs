@@ -27,7 +27,9 @@ const out = join(project, "out");
 const build = join(project, "Build", "CampusWeb");
 const BUCKET = "gs://hasu-archive-assets", FOLDER = "campus-web";
 const statePath = join(out, "web-sync.json"), planPath = join(out, "web-sync-plan.json"), handoffPath = join(out, "web-sync-handoff.md");
-const webEditor = process.env.UNITY_EDITOR ?? resolve(homedir(), ".cache/hasu-campus/unity-2022.3.62f2-webgl/Unity.app/Contents/MacOS/Unity");
+// the editor with the WebGL module (README, "The WebGL editor"); WEBGL_EDITOR overrides it, not UNITY_EDITOR, which often
+// names the usual editor
+const webEditor = process.env.WEBGL_EDITOR ?? resolve(homedir(), ".cache/hasu-campus/unity-2022.3.62f2-webgl/Unity.app/Contents/MacOS/Unity");
 const flags = new Set(process.argv.slice(2));
 mkdirSync(out, { recursive: true });
 
@@ -56,8 +58,19 @@ function sources() {
   const h = createHash("sha1");
   h.update(capture("git", ["rev-parse", ...paths.map((p) => `HEAD:${p}`)]));
   h.update(capture("git", ["diff", "HEAD", "--binary", "--", ...paths]));
-  for (const f of String(capture("git", ["ls-files", "--others", "--exclude-standard", "--", ...paths])).split("\n").filter(Boolean))
-    h.update(f).update(readFileSync(join(project, f)));
+  for (const f of String(capture("git", ["ls-files", "-z", "--others", "--exclude-standard", "--", ...paths])).split("\0").filter(Boolean)) {
+    const path = join(project, f);
+    if (existsSync(path) && statSync(path).isFile()) h.update(f).update(readFileSync(path));
+  }
+  // MagicaCloth 2 is compiled in but git-ignored (paid): its files' names, sizes and times
+  const walk = (dir) => {
+    for (const e of existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []) {
+      const path = join(dir, e.name);
+      if (e.isDirectory()) walk(path);
+      else { const st = statSync(path); h.update(`${relative(project, path)} ${st.size} ${st.mtimeMs}`); }
+    }
+  };
+  walk(join(project, "Assets", "MagicaCloth2"));
   h.update(`WEBGL_DEV=${process.env.WEBGL_DEV ?? ""} WEBGL_GPUSKIN=${process.env.WEBGL_GPUSKIN ?? ""}`);
   return h.digest("hex");
 }
@@ -124,18 +137,35 @@ function betaVersion() {
 }
 
 /** What differs from the bucket: the build's files to upload, and the bucket's the build no longer has. */
-function compare(files, objects) {
+function compare(files, objects, unfinished = readJson(statePath, {}).uploading) {
   const remoteListing = bucketListing();
   const remoteHashes = new Map(remoteListing ? JSON.parse(remoteListing).files.map((e) => [`StreamingAssets/${e.path}`, e.hash]) : []);
   const changed = files.filter((f) => {
     const o = objects.get(f.rel);
     if (!o || o.gz !== f.gz) return true;
     if (f.rel === "StreamingAssets/files.json") return readFileSync(f.path, "utf8") !== remoteListing;
-    if (f.gz) return remoteHashes.get(f.rel) !== f.fp;
+    // (after an upload that stopped before files.json, the listing no longer says what the objects hold)
+    if (f.gz) return unfinished || remoteHashes.get(f.rel) !== f.fp;
     return o.md5 !== f.fp;
   });
   const have = new Set(files.map((f) => f.rel));
   return { changed, stale: [...objects.keys()].filter((rel) => !have.has(rel)).sort() };
+}
+
+/**
+ * web_walk_shots.mjs on the local build ("") or on the bucket's copy under a version, with none of the caller's WALK_
+ * variables; its check, passed only if the script exited 0 having written a new one.
+ */
+function walkCheck(cdnVersion) {
+  const tag = cdnVersion ? "cdn" : "";
+  const file = join(out, `web-walk${tag ? `-${tag}` : ""}-check.json`);
+  rmSync(file, { force: true });
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("WALK_")));
+  if (cdnVersion) Object.assign(env, { WALK_CDN: cdnVersion, WALK_TAG: tag });
+  const r = spawnSync("node", [join(project, "tools", "web_walk_shots.mjs")], { stdio: "inherit", cwd: project, env });
+  const check = readJson(file, { pass: false, failures: [`no ${relative(project, file)}`] });
+  if (r.status !== 0 && check.pass) Object.assign(check, { pass: false, failures: [`web_walk_shots.mjs exited ${r.status ?? r.signal}`] });
+  return check;
 }
 
 const buildId = (files) => sha1(files.map((f) => `${f.rel}\t${f.fp}`).join("\n")).slice(0, 12);
@@ -169,10 +199,10 @@ then check that \`src/assetVersionsBeta.ts\` has \`"campus-web": "${v}"\`, commi
 
 if (flags.has("--status")) {
   const v = version(bucketObjects()), beta = betaVersion();
-  console.log(`web_sync: the bucket's ${FOLDER}/ is at ${v}, the beta plays ${beta ?? "(couldn't read)"}` +
-    (v === beta ? ": in step" : ": the beta is behind (out/web-sync-handoff.md)"));
-  if (v !== beta) handoff({ v, beta });
-  process.exit(0);
+  console.log(`web_sync: the bucket's ${FOLDER}/ is at ${v}, the beta plays ${beta ?? "(couldn't read it: gh api)"}` +
+    (!beta ? "" : v === beta ? ": in step" : ": the beta is behind (out/web-sync-handoff.md)"));
+  if (beta && v !== beta) handoff({ v, beta });
+  process.exit(beta ? 0 : 1);
 }
 
 if (!flags.has("--upload")) {
@@ -184,16 +214,22 @@ if (!flags.has("--upload")) {
 
   const src = sources();
   if (flags.has("--rebuild") || state.sources !== src || !existsSync(join(build, "Build", "CampusWeb.loader.js"))) {
+    if (!existsSync(resolve(dirname(webEditor), "../PlaybackEngines/WebGLSupport"))) {
+      console.error(`web_sync: no WebGL module beside ${webEditor} (README, "The WebGL editor"; WEBGL_EDITOR names another)`);
+      process.exit(2);
+    }
     console.log("web_sync: building the player (the WebGL editor, through the heavy lock)");
     const log = join(out, "web-build.log");
+    const settingsClean = !String(capture("git", ["status", "--porcelain", "--", "ProjectSettings"])).trim();
     run("node", [join(project, "tools", "run_unity.mjs"), "-quit", "-buildTarget", "WebGL",
       "-executeMethod", "HasuCampus.WebGLBuild.Walk", "-logFile", log], { env: { ...process.env, UNITY_EDITOR: webEditor } });
     if (!readFileSync(log, "utf8").includes("[webgl] Succeeded")) {
       console.error(`web_sync: the build didn't succeed (${log})`);
       process.exit(1);
     }
-    // the build puts back the player settings it shares with the Mac app; if the checkout's sources now differ, the
-    // next run would build again for nothing, so say so
+    // The build puts back the player settings it shares with the Mac app but leaves its WebGL-only ones in
+    // ProjectSettings.asset; put back as committed when they were before, so the next run doesn't build again for nothing.
+    if (settingsClean) run("git", ["checkout", "--", "ProjectSettings"]);
     if (sources() !== src) console.warn("web_sync: the build changed the player's sources (git status): commit or restore them");
     writeFileSync(statePath, JSON.stringify({ ...state, sources: src, built: commit(), builtAt: new Date().toISOString() }, null, 2));
   } else {
@@ -201,8 +237,7 @@ if (!flags.has("--upload")) {
   }
 
   run("uv", ["run", "--with", "UnityPy==1.25.4", "--with", "lz4", "python", "-I", "tools/package_web.py"]);
-  const checked = spawnSync("node", [join(project, "tools", "web_walk_shots.mjs")], { stdio: "inherit", cwd: project });
-  const check = readJson(join(out, "web-walk-check.json"), { pass: false, failures: ["no out/web-walk-check.json"] });
+  const check = walkCheck("");
 
   const files = localFiles(), objects = bucketObjects();
   const { changed, stale } = compare(files, objects);
@@ -212,14 +247,14 @@ if (!flags.has("--upload")) {
     changed: changed.map(({ rel, size, gz, fp }) => ({ rel, size, gz, fp })), stale,
   }, null, 2));
   console.log(`\nweb_sync: ${summary(changed, stale)}`);
-  console.log(`  the bucket's ${FOLDER}/ is at ${v}; the beta plays ${beta ?? "(couldn't read)"}${v === beta ? "" : " (behind the bucket)"}`);
-  if (checked.status !== 0 || !check.pass) {
+  console.log(`  the bucket's ${FOLDER}/ is at ${v}; the beta plays ${beta ?? "(couldn't read it: gh api)"}${beta && v !== beta ? " (behind the bucket)" : ""}`);
+  if (!check.pass) {
     console.error(`web_sync: the browser check failed (${(check.failures ?? []).join("; ")}): nothing should go up`);
     process.exit(1);
   }
   console.log("  the browser check passed: out/web-walk.mp4, out/web-walk-check.json");
   if (changed.length || stale.length) console.log(`  to upload, once the user says so: node tools/web_sync.mjs --upload${stale.length ? " [--prune]" : ""}`);
-  else if (v !== beta) {
+  else if (beta && v !== beta) {
     handoff({ v, beta });
     console.log(`  nothing to upload, but the beta is behind: ${handoffPath}`);
   }
@@ -234,6 +269,14 @@ if (!plan) {
 }
 if (!plan.check?.pass) {
   console.error("web_sync: the plan's browser check failed: nothing goes up");
+  process.exit(1);
+}
+// only main goes on the site: a merged commit, nothing uncommitted (a PR's plan is for its check)
+spawnSync("git", ["fetch", "-q", "origin", "main"], { cwd: project, stdio: "inherit" });
+const onMain = spawnSync("git", ["merge-base", "--is-ancestor", "HEAD", "origin/main"], { cwd: project }).status === 0;
+if (plan.commit.endsWith("+changes") || !onMain || commit() !== plan.commit) {
+  console.error(`web_sync: the plan is from ${plan.commit}, the checkout at ${commit()}: only a commit on origin/main, ` +
+    "with nothing uncommitted, goes up (run node tools/web_sync.mjs again from a worktree on main)");
   process.exit(1);
 }
 const files = localFiles();
@@ -256,6 +299,9 @@ const passes = [
   ["player", (f) => where(f.rel) === "player"],
   ["listing", (f) => f.rel === "StreamingAssets/files.json"],
 ];
+// files.json names the small files' hashes, which compare() goes by: until it's up, they're all taken as changed
+const setUploading = (uploading) => writeFileSync(statePath, JSON.stringify({ ...readJson(statePath, {}), uploading }, null, 2));
+if (changed.some((f) => f.gz)) setUploading(true);
 for (const [name, pick] of passes) {
   const fs = changed.filter(pick);
   if (!fs.length) continue;
@@ -269,6 +315,7 @@ for (const [name, pick] of passes) {
   run("gcloud", ["storage", "cp", "-r", ...gz, ...readdirSync(stage).map((e) => join(stage, e)), `${BUCKET}/${FOLDER}/`]);
 }
 rmSync(stageRoot, { recursive: true, force: true });
+setUploading(false);
 if (stale.length && flags.has("--prune")) {
   console.log(`web_sync: deleting ${stale.length} file(s) the build no longer has`);
   run("gcloud", ["storage", "rm", "-I"], { input: stale.map((rel) => `${BUCKET}/${FOLDER}/${rel}`).join("\n"), stdio: ["pipe", "inherit", "inherit"] });
@@ -276,7 +323,7 @@ if (stale.length && flags.has("--prune")) {
 
 const after = bucketObjects();
 const v = version(after);
-const left = compare(files, after);
+const left = compare(files, after, false);
 if (left.changed.length) {
   console.error(`web_sync: ${left.changed.length} file(s) still differ after the upload, the first ${left.changed[0].rel}`);
   process.exit(1);
@@ -289,10 +336,7 @@ const uploaded = `Uploaded ${changed.length} file(s) (${mb(changed.reduce((s, f)
 console.log(`web_sync: ${uploaded}`);
 
 // the bucket's copy through the CDN, under the version the beta will get (a version the CDN hasn't seen: every file fresh)
-const cdn = spawnSync("node", [join(project, "tools", "web_walk_shots.mjs")], {
-  stdio: "inherit", cwd: project, env: { ...process.env, WALK_CDN: v, WALK_TAG: "cdn" },
-});
-const cdnCheck = readJson(join(out, "web-walk-cdn-check.json"), { pass: false, failures: ["no out/web-walk-cdn-check.json"] });
+const cdnCheck = walkCheck(v);
 const said = cdnCheck.pass ? `passed, ready in ${cdnCheck.readySeconds} s (out/web-walk-cdn.mp4)` : `FAILED: ${cdnCheck.failures.join("; ")}`;
 console.log(`\n${handoff({ v, beta: betaVersion(), uploaded, cdnCheck: said })}`);
-process.exit(cdn.status === 0 && cdnCheck.pass ? 0 : 1);
+process.exit(cdnCheck.pass ? 0 : 1);
