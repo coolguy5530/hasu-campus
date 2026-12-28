@@ -70,10 +70,30 @@ namespace HasuCampus
         static string query;
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern string HasuAssetQuery();
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern string HasuAssetUrl(string path);
         static string PageQuery() => (HasuAssetQuery() ?? "").TrimStart('?', '&');
+        static string PageAssetUrl(string path) => HasuAssetUrl(path);
 #else
         static string PageQuery() => "";
+        static string PageAssetUrl(string path) => null;
 #endif
+
+        /// <summary>
+        /// The web player: a URL for a file in the archive's bucket (a path such as "live/fes-20251228/audio.m4a"), signed by
+        /// the page as the site signs its own (window.hasuAssetUrl, Plugins/WebGL/HasuWeb.jslib), or null where the page
+        /// gives none (and outside the web player). #139: the concerts' recordings and audio come from there (WebLive).
+        /// </summary>
+        public static string AssetUrl(string bucketPath)
+        {
+            var u = PageAssetUrl(bucketPath);
+            return string.IsNullOrEmpty(u) ? null : u;
+        }
+
+        /// <summary>
+        /// Whether a file is there to read: on the disk, or in the web player listed in files.json though not fetched yet
+        /// (a lazy one: a place's collision mesh, fetched when the place is first entered, WebFiles).
+        /// </summary>
+        public static bool Here(string path) => File.Exists(path) || Web && WebFiles.Listed(path);
 
         /// <summary>Where a player writes what the editor writes to out/ (its pictures and logs).</summary>
         public static string Writable => writable;

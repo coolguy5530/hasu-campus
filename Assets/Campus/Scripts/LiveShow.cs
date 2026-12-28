@@ -38,7 +38,7 @@ namespace HasuCampus
     /// make_dmx_forms.py). Over a stretch the archive's recording lacks (index.json gaps) the performers hold their last
     /// frame and the chip says "No recording here", as the browser's viewer holds them.
     /// </summary>
-    public sealed class LiveShow : MonoBehaviour, IPerformanceShow
+    public sealed class LiveShow : MonoBehaviour, IPerformanceShow, IPerformanceProgress
     {
         /// <summary>The wheel's zoom: degrees of field of view per notch.</summary>
         const float ZoomStep = 2;
@@ -77,9 +77,14 @@ namespace HasuCampus
         /// <summary>The concert's date (yyyy-mm-dd, from its id), or null.</summary>
         public string Date => DateOf(Recording.Id);
         public IReadOnlyList<FixedCamera> Cameras => cameras;
-        /// <summary>The song's clock (tests give a clock of their own); the default is its local Ogg.</summary>
-        public Func<Camera, LiveSong, IPerformanceTrack> OpenTrack = LocalAudio;
-        static readonly Func<Camera, LiveSong, IPerformanceTrack> LocalAudio = (cam, song) => new PerformanceAudio(cam, song.AudioPath);
+        /// <summary>
+        /// The song's clock (tests give a clock of their own); the default is its local Ogg, in the web player its stretch of
+        /// the concert's audio.m4a from the archive's bucket (WebAudioTrack, #139).
+        /// </summary>
+        public Func<Camera, LiveSong, IPerformanceTrack> OpenTrack = DefaultAudio;
+        static readonly Func<Camera, LiveSong, IPerformanceTrack> DefaultAudio = HasuPaths.Web
+            ? (cam, song) => new WebAudioTrack(song.Recording.Id, song.Start, song.Length)
+            : (Func<Camera, LiveSong, IPerformanceTrack>)((cam, song) => new PerformanceAudio(cam, song.AudioPath));
         /// <summary>A check's clock for every concert, before OpenTrack (the 1st hall makes its shows again when it reloads, D7).</summary>
         public static Func<Camera, LiveSong, IPerformanceTrack> ClockForChecks;
         /// <summary>A check's folder for every song's audio instead of ~/.cache/hasu-campus/live/&lt;live&gt; (an empty one: all missing).</summary>
@@ -120,6 +125,8 @@ namespace HasuCampus
         Exception failure;
         LiveSong song;
         int view;
+        /// <summary>The web player's fetch of the song's recording under way: files done, of how many, and the bytes (#139).</summary>
+        (int done, int total, long bytes)? fetching;
 
         public bool Active => Session != null && ReferenceEquals(Session.Show, this);
         public LiveSong Song => song;
@@ -297,6 +304,9 @@ namespace HasuCampus
         public bool HasCrowd => crowd;
         bool IPerformanceShow.Crowd => crowd;
         public bool Preparing => loading != null && failure == null;
+        /// <summary>The concert bar's words while it prepares, in the web player while the song's recording downloads; else null.</summary>
+        public string Progress => Preparing && fetching is (int done, int total, long bytes) && total > 0
+            ? $"Getting the recording… {100 * done / total}%  ({bytes / 1e6:F1} MB)" : null;
         /// <summary>Whether the song playing has its own timeline on the venue, so its cameras (and On air) are the first views.</summary>
         bool SongCameras => timelines && (song == null || song.Note == null);
         IReadOnlyList<string> IPerformanceShow.Views => SongCameras ? viewNames : fixedNames;
@@ -354,6 +364,22 @@ namespace HasuCampus
                 loadingRoot.SetParent(root, false);
                 SceneManager.MoveGameObjectToScene(root.gameObject, scene);
             }
+            if (HasuPaths.Web)
+            {
+                // the song's recording from the archive's bucket (WebLive): its expressions and props, the crowd's tracks
+                // where the venue plays them, the chunks it spans
+                string error = null;
+                float t0 = Time.realtimeSinceStartup;
+                fetching = (0, 0, 0);
+                yield return WebLive.FetchSong(Recording, s.Start, s.End, crowd && !audienceRead,
+                    (done, total, bytes) => { if (gen == generation) fetching = (done, total, bytes); }, e => error = e);
+                if (gen != generation) yield break;
+                var got = fetching;
+                fetching = null;
+                if (error != null) { failure = new IOException(error); yield break; }
+                Recording.ReadDetails();
+                Debug.Log($"[campus] {s.Title} ({Recording.Id}): its recording's {got?.total} files, {got?.bytes / 1e6:F1} MB, in {Time.realtimeSinceStartup - t0:F1} s");
+            }
             foreach (var (member, costume) in s.Performers.SelectMany(cid =>
                          Recording.Members.Where(m => m.cid == cid).SelectMany(m => m.CostumesDuring(s.Start, s.End).Select(c => (m, c)))))
             {
@@ -392,7 +418,7 @@ namespace HasuCampus
                 yield return null;
                 if (gen != generation) yield break;
             }
-            if (!window.HasMotion(window.ChunkAt(s.Start + 1))) { failure = new IOException("The song's motion isn't in the local store"); yield break; }
+            if (!window.HasMotion(window.ChunkAt(s.Start + 1))) { failure = new IOException(HasuPaths.Web ? "The song's motion didn't arrive" : "The song's motion isn't in the local store"); yield break; }
             chunks = window;
             if (crowd && !audienceRead)
             {
@@ -523,21 +549,30 @@ namespace HasuCampus
             performers.Clear();
             itemPrefabs.Clear();
             failure = null;
+            fetching = null;
+            // (the web player's chunks of the concert go with it: the next visit fetches a song's again)
+            if (Recording != null) WebLive.Forget(Recording);
             if (scene.IsValid() && scene.isLoaded) SceneManager.UnloadSceneAsync(scene);
             scene = default;
             root = loadingRoot = null;
         }
 
         string IPerformanceShow.Describe(Exception error) =>
-            error is FileNotFoundException f && (f.FileName ?? "").EndsWith(".ogg", StringComparison.OrdinalIgnoreCase)
+            HasuPaths.Web ? (error is FileNotFoundException ? NoArchive : $"Couldn’t play {title} from the archive.")
+            : error is FileNotFoundException f && (f.FileName ?? "").EndsWith(".ogg", StringComparison.OrdinalIgnoreCase)
                 ? MusicMissing
                 : error is FileNotFoundException ? $"{title}: the recording isn't in the local store."
                 : $"Couldn’t play {title}.";
 
         public const string MusicMissing = "Music missing. Run tools/make_live_audio.py.";
+        /// <summary>The web player's words where the page signs no files from the archive (window.hasuAssetUrl, #139).</summary>
+        public const string NoArchive = "This page doesn't load the concerts from the archive.";
 
-        /// <summary>Whether a song's local audio is there (the default clock's file; a check's own clock always is).</summary>
-        public bool HasAudio(LiveSong s) => ClockForChecks != null || OpenTrack != LocalAudio || File.Exists(s.AudioPath);
+        /// <summary>
+        /// Whether a song's audio is there (the default clock's local file; in the web player, a page that signs the archive's
+        /// files; a check's own clock always is).
+        /// </summary>
+        public bool HasAudio(LiveSong s) => ClockForChecks != null || OpenTrack != DefaultAudio || (HasuPaths.Web ? WebLive.Available : File.Exists(s.AudioPath));
 
         void OnDisable()
         {

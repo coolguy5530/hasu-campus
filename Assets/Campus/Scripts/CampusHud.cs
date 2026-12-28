@@ -454,7 +454,7 @@ namespace HasuCampus
                 if (second != lastSecond || second < 0)
                 {
                     lastSecond = second;
-                    elapsed.text = second < 0 ? "Getting ready…" :
+                    elapsed.text = second < 0 ? session.PrepareStatus ?? "Getting ready…" :
                         $"{second / 60}:{second % 60:00}  /  {(int)session.Duration / 60}:{(int)session.Duration % 60:00}";
                     progress.style.width = Length.Percent(second < 0 ? 0 : 100f * second / session.Duration);
                 }

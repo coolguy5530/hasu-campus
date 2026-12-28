@@ -32,6 +32,8 @@ namespace HasuCampus
         public string Title => Song?.Title ?? Show?.Title;
         public string Subtitle => Song?.Subtitle;
         public string Note => Song?.NoteAt(Seconds);
+        /// <summary>The concert bar's words while the show prepares, where it says (IPerformanceProgress), else null.</summary>
+        public string PrepareStatus => Active ? (Show as IPerformanceProgress)?.Progress : null;
         public bool HasNextSong => Active && SongIndex + 1 < Show.Songs.Count;
         /// <summary>Replay and Next song are offered (the bar's buttons, R and N) where the show has more than one song.</summary>
         public bool OffersSongs => Active && Show.Songs.Count > 1;
