@@ -15,6 +15,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M2 | Play as anyone: a character menu; talks become real exchanges between you and her | in progress (pair talks done 2026-12-22; Unity character menu done 2026-12-23; the browser's menu left) | #9 |
 | M3 | Rooms and wardrobe: each member's room to walk into; her wardrobe opens the costume changer | done in Unity (2026-12-23): rooms, the way in and out, a wardrobe in all 11; the browser's rooms not started | #10 |
 | M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | Unity walk (2026-12-25, `m4-places-seasons`): doors from #54's halls, the campus and the club room; the halls and story sets by season / date; Places (P) as a map of the campus with the halls' floor plans (2026-12-28, #143); the browser's not started | #4 |
+| M4 | The campus by day and through the year: the K clock's morning, day and dusk; December's snow, the other months green, spring's blossom | Unity walk (2026-12-28, `campus-day`): stage 38 relit with its own shaders, 蓮を散歩's lights, the yard's sky, stage 33's blossom and stage 04's petals | — |
 | M4 | Student council room (生徒会室) at warm dusk | Unity walk (2026-12-24) | #33 |
 | M3/M4 | Walk through the school entrances and along the corridors to all twelve rooms | Unity walk (2026-12-24) | #52 |
 | M3/M4 | Sachi seated in the council room; a member's room starts just inside its front door | Unity walk (2026-12-25) | #58 |
@@ -720,7 +721,8 @@ for that door in the story.
 
 **Student council room (#33).** Enter at the 生徒会室 plaque or choose **Council room** in Places.
 The sliding doors opposite the windows lead back to the school hall.
-The [approved reconstruction](data-not-from-the-dump.md) keeps the campus at December night.
+The [approved reconstruction](data-not-from-the-dump.md) kept the campus at December night (by day and through the
+year since 2026-12-28: M4's `CampusDaylight`).
 
 The iOS index (49,007 bundles checked 2026-12-24) has the council furniture and story pictures, with no
 matching room scene or prop set. The wall junction, ceiling grid and cabinets in 043 and the furnished view
@@ -803,6 +805,13 @@ list only. `CampusAtlasTest` checks every place is on a map and goes somewhere f
 - **Story sets** (`CampusPlaces`): each in a scene of its own, its root at the origin, with her where the story's
   characters stand while it's shown (the character viewer's `storySets.ts`), on the floor below, facing as its camera
   looks. The sets bring no light, so each gets a neutral one. Each has a collider from our export of it.
+- **The campus by day and through the year** (`CampusDaylight`; the user, 2026-12-28, replacing option A for stage 38).
+  The game has no campus by day, so stage 38 is relit with its own shaders: the K clock's Morning, Lunch and After school
+  are 蓮を散歩's morning, day and dusk; Night stays the game's own. Each lightbake renderer gets an evened-out copy of its
+  baked map and the hour's tint; the lamps' glow, the moon, the stars and the clouds go by day, and the story's school
+  yard dome is the sky. December and February keep the snow; the other months hide it and green the trees and lawns,
+  March and April planting stage 33's blossom where 蓮を散歩 had its cherry trees, with stage 04's petals falling. Shows
+  play on the game's night. The rules are in [data-not-from-the-dump.md](data-not-from-the-dump.md).
 - Left out: the other versions of the classroom (162, 163), the story's club room (124, 134, 144, 155, …) and lesson
   room (138), whose names don't say when they're from; dating them from the episodes that show them is #56.
 

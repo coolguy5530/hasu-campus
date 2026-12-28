@@ -70,6 +70,8 @@ namespace HasuCampus
         public TalkCamera TalkCam { get; private set; }
         public FieldStage Stage { get; private set; }
         public HikariStage Hikari { get; private set; }
+        /// <summary>The campus by day and through the year (CampusDaylight), while she's on it.</summary>
+        public CampusDaylight Daylight { get; private set; }
         /// <summary>The minigame of the place she's in (M10: CampusMinigame), and each by its kind.</summary>
         public CampusMinigame Game { get; private set; }
         public TeaParty Tea => Game as TeaParty;
@@ -490,6 +492,8 @@ namespace HasuCampus
                         Performances.Venues.Add("buds", Campus, BudsShow.Venue, buds.InReach, buds, buds);
                     }
                     StartUp.Step("the crowd and The Buds' stage made");
+                    // the day and the months (the clock's hour, the season's dressing), over all of the above
+                    Daylight = CampusDaylight.Attach(scene, this);
                 }
                 else if ((roomCollider = Keep(CampusColliders.Load(assetId, def.forCamera, out report))) == null)
                 {
@@ -539,6 +543,7 @@ namespace HasuCampus
             resident = null;
             bool minigame = currentPlaceDef != null && currentPlaceDef.kind == CampusPlaces.PlaceKind.Minigame;
             if (Game != null) Game.Cleanup();
+            Daylight = null; // (it goes with the campus's scene)
             bool releaseStage = Stage != null;
             bool releaseHikari = Hikari != null;
             if (releaseStage) savedSet = Stage.Current;
@@ -683,8 +688,8 @@ namespace HasuCampus
         }
 
         /// <summary>
-        /// Change the season / date (T, or the button on Places' map). Stage 38 stays December night (the user, 2026-12-25: option
-        /// A); in a place whose version changes she's taken to the new version. Not while she's moving.
+        /// Change the season / date (T, or the button on Places' map). On the campus CampusDaylight dresses stage 38 for it (the
+        /// user, 2026-12-28); in a place whose version changes she's taken to the new version. Not while she's moving.
         /// </summary>
         public void SetSeason(CampusSeason.Season season)
         {
