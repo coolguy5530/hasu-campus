@@ -360,6 +360,11 @@ above. With the sandbox off:
     uv run --with UnityPy==1.25.4 --with lz4 python -I tools/package_web.py
     node tools/web_walk_shots.mjs
 
+On the site (hasu-web-reader's beta, `campus-full.html`) it's served from `gs://hasu-archive-assets/campus-web/`, the
+same layout, through the signer's prefix signatures. The small files go up gzipped (`gcloud storage cp -Z`: about half
+the bytes, the JSON a seventh), the bundles and the player as they are; after an upload hasu-web-reader regenerates the
+folder's version.
+
 `HasuCampus.WebGLBuild.Walk` builds a boot scene (`WebBoot`) and `Assets/Campus/Campus.unity` into `Build/CampusWeb`
 (git-ignored), with the Mac app's always-included shaders, except URP's `Particles/Simple Lit`. That one compiles with
 every keyword (153 MB of the player and most of an hour's build), and only the lake (private, not on the web) uses it.
@@ -379,8 +384,16 @@ hasu-web-reader's `data-inspect/android-dl/`). Each copy is changed in two ways:
 The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only when their source changes.
 
 **The player at run time** (`HasuPaths.Web`):
-- `WebBoot` copies the small files (`files.json`: the manifest, `Local/`, `data/campus`, the site's pieces; about 84 MB)
-  into the player's in-memory file system at `/hasu`, so the walk reads them as files.
+- `WebBoot` copies the small files the walk reads before its first place into the player's in-memory file system at
+  `/hasu`, so the walk reads them as files (`WebFiles`; `files.json` lists every small file with its size, a content hash
+  and whether it's lazy). That's about 99 MB before gzip, roughly 40 MB on the wire. The places' own collision meshes are
+  lazy: `BundleStore` fetches one when its place is first entered. Every request has a 300 s timeout (UnityWebRequest has
+  none, and one stalled request froze the loading), 16 run at once, and a file that fails is tried again; the walk
+  doesn't open with one missing. Progress goes to the console as `[campus] loading N% of M MB`, for the page around the
+  player (hasu-web-reader's `campus-full.html`).
+- **The browser keeps a copy.** Each small file is also written to Unity's `persistentDataPath` (IndexedDB) under its
+  hash, and the bundles go through Unity's bundle cache, keyed by their names (content hashes). A later visit loads them
+  from there; the browser's own HTTP cache never matches, as the signed URLs change every visit.
 - `BundleStore` fetches the bundles from their URLs, trying each twice (a fetch now and then fails with "Unknown
   Error"). Before a scene opens, it loads the assets of the scene's other bundles: a scene from the game's bundles
   otherwise never finishes opening in the player, its objects waiting on data read in the background (#119).
@@ -388,7 +401,8 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
   toon shader was built for those, and the game's live asset's per-vertex setting left the members in shade colour with
   their face layers solid (#123).
 - `WebShaders` also gives `HasuCampus/Invisible` (draws nothing) to the materials whose game shader has no GLES3
-  programs at all. `package_web.py` finds them in `project/web_shaders.json`; it's one shader, the eyes' highlight,
+  programs at all, found both in a bundle's materials and in its prefabs' renderers: the costumes' materials come only
+  as their prefab's dependencies, so a pass over the bundle's materials alone missed the eyes' highlight (#137). `package_web.py` finds them in `project/web_shaders.json`; it's one shader, the eyes' highlight,
   `Character/ToonShader_CharacterHighlight`. **So on the web the members' eyes have no highlight.** The Android build
   has it only for Vulkan.
 
