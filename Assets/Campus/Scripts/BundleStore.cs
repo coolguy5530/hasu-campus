@@ -128,12 +128,17 @@ namespace HasuCampus
             {
                 if (!Fetching.TryGetValue(url, out var op)) Fetching[url] = op = UnityWebRequestAssetBundle.GetAssetBundle(url).SendWebRequest();
                 while (!op.isDone) yield return null;
-                if (!Fetching.Remove(url)) { if (Loaded.ContainsKey(url)) yield break; continue; } // (another caller took it)
+                // (only the caller that finds its own request still listed takes it: another waiting on the same one
+                // never touches it, and on a failure goes round to the taker's retry or a try of its own)
+                if (!Fetching.TryGetValue(url, out var listed) || listed != op) continue;
+                Fetching.Remove(url);
                 using var req = op.webRequest;
                 var bundle = req.result == UnityWebRequest.Result.Success ? DownloadHandlerAssetBundle.GetContent(req) : null;
                 if (bundle != null) Loaded[url] = bundle;
                 else Debug.LogWarning($"[campus] bundle failed ({req.error}): {url}");
             }
+            // (a caller whose last turn was another's request waits for that one's retry to finish)
+            while (!Loaded.ContainsKey(url) && Fetching.TryGetValue(url, out var pending) && !pending.isDone) yield return null;
         }
 
         /// <summary>

@@ -37,9 +37,31 @@ namespace HasuCampus
                 listing = JsonUtility.FromJson<Listing>(req.downloadHandler.text);
             }
             foreach (var e in listing.files) total += e.size;
-            var queue = new Queue<Entry>(listing.files);
+            // every file once, then once more for those that failed; the walk doesn't open with any still missing
+            var failed = new List<Entry>();
+            yield return Fetch(listing.files, failed);
+            if (failed.Count > 0)
+            {
+                var again = failed.ToArray();
+                failed.Clear();
+                yield return Fetch(again, failed);
+            }
+            if (failed.Count > 0)
+            {
+                status = $"Couldn't load the campus: {failed.Count} of its files didn't arrive ({failed[0].path}). Reload the page to try again.";
+                Debug.LogError($"[campus] web files: {failed.Count} failed, the first {failed[0].path}");
+                yield break;
+            }
+            Debug.Log($"[campus] web files: {listing.files.Length}, {total / 1e6:F0} MB");
+            WebShaders.ConfigurePipeline();
+            SceneManager.LoadScene(1);
+        }
+
+        /// <summary>The files into the in-memory file system, a few at once; those that fail go to `failed`.</summary>
+        IEnumerator Fetch(Entry[] files, List<Entry> failed)
+        {
+            var queue = new Queue<Entry>(files);
             var running = new List<(Entry e, UnityWebRequestAsyncOperation op)>();
-            int failed = 0;
             while (queue.Count > 0 || running.Count > 0)
             {
                 while (running.Count < Parallel && queue.Count > 0)
@@ -54,7 +76,7 @@ namespace HasuCampus
                     if (!op.isDone) continue;
                     running.RemoveAt(i);
                     using var req = op.webRequest;
-                    if (req.result != UnityWebRequest.Result.Success) { failed++; Debug.LogWarning($"[campus] {e.path}: {req.error}"); continue; }
+                    if (req.result != UnityWebRequest.Result.Success) { failed.Add(e); Debug.LogWarning($"[campus] {e.path}: {req.error}"); continue; }
                     var to = Path.Combine(HasuPaths.WebRoot, e.path);
                     Directory.CreateDirectory(Path.GetDirectoryName(to));
                     File.WriteAllBytes(to, req.downloadHandler.data);
@@ -62,9 +84,6 @@ namespace HasuCampus
                 }
                 status = $"Loading the campus… {done * 100 / Math.Max(total, 1)}%";
             }
-            Debug.Log($"[campus] web files: {listing.files.Length - failed} of {listing.files.Length}, {total / 1e6:F0} MB");
-            WebShaders.ConfigurePipeline();
-            SceneManager.LoadScene(1);
         }
 
         void OnGUI()

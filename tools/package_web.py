@@ -95,8 +95,6 @@ def main() -> None:
     if not args.bundles_only:
         mac.need(args.build / "index.html", "build it first: WebGLBuild.Walk")
     sa = args.build / "StreamingAssets"
-    if sa.exists():
-        shutil.rmtree(sa)
     sizes: dict[str, int] = {}
 
     manifest = json.loads(mac.need(ROOT / "campus_manifest.android.json",
@@ -115,6 +113,8 @@ def main() -> None:
     if args.bundles_only:
         print(f"package_web: {len(files)} bundles patched in {PATCHED}")
         return
+    if sa.exists():
+        shutil.rmtree(sa)
     sizes["bundles"] = sum(mac.copy(patched[f], sa / "bundles" / names[f]) for f in files)
     for g in manifest["groups"]:
         g["main"] = f"bundles/{names[g['main']]}"

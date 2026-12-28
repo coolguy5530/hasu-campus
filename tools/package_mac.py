@@ -170,7 +170,6 @@ def main() -> None:
     sa = need(data, "not a Unity Mac player") / "StreamingAssets"
     if sa.exists():
         shutil.rmtree(sa)
-    hwr = sa / "hasu-web-reader"
     sizes: dict[str, int] = {}
 
     # the bundles, and the manifest naming them relative to StreamingAssets

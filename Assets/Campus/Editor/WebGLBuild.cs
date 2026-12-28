@@ -26,7 +26,7 @@ namespace HasuCampus
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             new GameObject("WebGLProbe").AddComponent<WebGLProbe>();
             EditorSceneManager.SaveScene(scene, ProbeScene);
-            Build(new[] { ProbeScene }, ProbeOut);
+            if (!Build(new[] { ProbeScene }, ProbeOut)) EditorApplication.Exit(1);
         }
 
         public static void Walk()
@@ -53,7 +53,8 @@ namespace HasuCampus
                 list.DeleteArrayElementAtIndex(at);
                 settings.ApplyModifiedPropertiesWithoutUndo();
             }
-            try { Build(new[] { BootScene, WalkScene }, WalkOut); }
+            bool built = false;
+            try { built = Build(new[] { BootScene, WalkScene }, WalkOut); }
             finally
             {
                 if (at >= 0)
@@ -65,9 +66,26 @@ namespace HasuCampus
                     AssetDatabase.SaveAssets();
                 }
             }
+            if (!built) EditorApplication.Exit(1);
         }
 
-        static void Build(string[] scenes, string output)
+        /// <summary>
+        /// The player, with the WebGL player settings it needs; the settings shared with the other platforms (GPU skinning,
+        /// engine code stripping) are put back afterwards, so the Mac app's stay as committed. Whether it succeeded.
+        /// </summary>
+        static bool Build(string[] scenes, string output)
+        {
+            bool wasGpuSkinning = PlayerSettings.gpuSkinning, wasStripEngineCode = PlayerSettings.stripEngineCode;
+            try { return BuildWithSettings(scenes, output); }
+            finally
+            {
+                PlayerSettings.gpuSkinning = wasGpuSkinning;
+                PlayerSettings.stripEngineCode = wasStripEngineCode;
+                AssetDatabase.SaveAssets();
+            }
+        }
+
+        static bool BuildWithSettings(string[] scenes, string output)
         {
             PlayerSettings.SetGraphicsAPIs(BuildTarget.WebGL, new[] { GraphicsDeviceType.OpenGLES3 });
             PlayerSettings.stripEngineCode = false;
@@ -93,7 +111,7 @@ namespace HasuCampus
             });
             var s = result.summary;
             Debug.Log($"[webgl] {s.result}: {s.totalErrors} errors, {s.totalSize / 1e6:F1} MB, {(System.DateTime.Now - t0).TotalMinutes:F1} min → {Path.GetFullPath(output)}");
-            if (s.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+            return s.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
         }
     }
 }
