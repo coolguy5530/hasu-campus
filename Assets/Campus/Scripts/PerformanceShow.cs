@@ -13,6 +13,18 @@ namespace HasuCampus
         /// <summary>The note for a concert whose song lighting isn't in the data (the user, 2026-12-25: no made-up cues).</summary>
         public const string NoSongLighting = "No song lighting in the data";
 
+        /// <summary>
+        /// Why a show whose music is private (Hikari's, Hana Sakeba's: the movie's songs, README "Building the Mac app") won't
+        /// play in the web player (#139): its file is never on the web. The words shown when it's started there.
+        /// </summary>
+        public static string PrivateOnWeb(string show) => $"{show}'s music is private, so it isn't on the web.";
+
+        /// <summary>The web player's refusal of a private song (PrivateOnWeb).</summary>
+        public sealed class PrivateMusicException : NotSupportedException
+        {
+            public PrivateMusicException() : base("The song's music is private: never in the web build") { }
+        }
+
         /// <summary>The note while the recording has nothing (its gaps: the performers hold their last frame, as the browser's viewer does).</summary>
         public const string NoRecording = "No recording here";
 
@@ -105,6 +117,13 @@ namespace HasuCampus
         void Unload();
         /// <summary>The words shown for 4 s when it fails.</summary>
         string Describe(Exception error);
+    }
+
+    /// <summary>A show that says how its preparing goes (the concert bar's words then): LiveShow in the web player, its recording's download.</summary>
+    public interface IPerformanceProgress
+    {
+        /// <summary>The words for the bar while it prepares, or null for the bar's own ("Getting ready…").</summary>
+        string Progress { get; }
     }
 
     /// <summary>What a PerformanceSession needs from the walk (CampusBootstrap; a test's stand-in).</summary>

@@ -377,6 +377,7 @@ above. With the sandbox off:
       node tools/run_unity.mjs -quit -buildTarget WebGL -executeMethod HasuCampus.WebGLBuild.Walk -logFile "$PWD/out/web-build.log"
     uv run --with UnityPy==1.25.4 --with lz4 python -I tools/package_web.py
     node tools/web_walk_shots.mjs
+    node tools/web_live_shots.mjs     # the concerts, from the archive's real bucket (below)
 
 On the site (hasu-web-reader's beta, `campus-full.html`) it's served from `gs://hasu-archive-assets/campus-web/`, the
 same layout, through the signer's prefix signatures. The small files go up gzipped (`gcloud storage cp -Z`: about half
@@ -424,8 +425,38 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
   `Character/ToonShader_CharacterHighlight`. **So on the web the members' eyes have no highlight.** The Android build
   has it only for Vulkan.
 
-Left out on the web: what the Mac app leaves out (the mirror's lake, the movies' media, FOT-RODIN), and for now The Buds'
-recording and songs (about 325 MB), so that show isn't offered.
+**The concerts** (#139): every Fes×LIVE show plays on the web (The Buds at stage 38, both music halls' twelve, the
+off-campus venues' seven), its recording and audio **streamed from the archive's bucket** (`live/<id>/`) as the site's
+live viewer streams them, never in the build (`package_web.py` fails if any gets in) nor in git. The page signs each
+bucket path for the player: `window.hasuAssetUrl(path)` (`HasuWeb.jslib`, `HasuPaths.AssetUrl`) returns a URL the
+browser can GET for a path such as `live/fes-20251228/motion/chunk_0003.bin`, as the site's own `assetUrl` builds one
+(the CDN, the directory's `v`, the `live/` prefix signature). Without it no concert is offered. `WebLive` writes what it
+fetches into the in-memory file system where the Mac reads the local store, so the shows read files as before:
+- at the start, after the start-up files, every concert's `index.json` and the lit ones' `camera.json` (23 requests,
+  about 0.7 MB decoded): the places list their concerts from them;
+- when a song starts, its `expressions.json` and `items.json`, the crowd's tracks where the venue plays them
+  (`audience.json` and its timelines), and the motion, helper-bone and lip chunks it spans with one either side
+  (`LiveRecording.ChunkRange`; the motion chunks `index.json` lists). The concert bar says "Getting the recording… N%
+  (M MB)" meanwhile. They go again when the show is left; the costumes, props, timelines and venues are bundles like any
+  other (`BundleStore`).
+- **The audio** (`WebAudioTrack`): the concert's whole `audio.m4a` in the browser's own `<audio>` element, from the
+  song's start (the browser fetches only what it plays, with range requests), its time the song's clock. Unity's own
+  audio can't decode AAC in WebGL, and the Mac's per-song Ogg cuts aren't on the web. The clock is held until the output
+  has started, as the site's live viewer holds its own (`src/live/clock.ts`: Chrome's time runs on one buffer, then holds
+  while the output starts), then eased onto the audio's time on each fresh sample; it freezes while the audio waits for
+  data and fails after 20 s of that (a network's stall, not a disk's 3 s), or if the audio stops before the song's end.
+- **The projection on the school building** (The Buds' songs): a WebGL player can't play a `VideoClip`, so `SongScreens`
+  plays the archive's export of the same clip, `live/screen/<clip>.mp4`, by URL.
+- `tools/web_live_shots.mjs` checks it all in headless Chrome against the real bucket: it serves the build, gets the
+  signer's prefix signatures for its page (the signer allows `127.0.0.1`), signs as the site does, and opens the page with
+  `livecheck=1`, so `WebLiveCheck` starts a song at stage 38, in each music hall and at the dome, and leaves each. It
+  writes the frames, a clip per venue, the console and the download sizes (resource timing) into `out/web-live/<time>/`.
+  Each song's audio logs how far the clock read each frame was from the audio's own time (`[campus] audio …`).
+
+**Hikari and Hana Sakeba** aren't playable on the web: their music is private (never in the build), so starting either
+says "… music is private, so it isn't on the web."
+
+Left out on the web: what the Mac app leaves out (the mirror's lake, the movies' media, FOT-RODIN).
 
 **The WebGL editor.** The WebGL module's tools are unsigned, and this Mac's Santa (Lockdown) blocks them until approved.
 The editor with the module is a `cp -c` clone of the usual one in `~/.cache/hasu-campus/unity-2022.3.62f2-webgl/`, with

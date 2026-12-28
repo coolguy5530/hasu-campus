@@ -24,7 +24,9 @@ namespace HasuCampus
         internal PerformanceSession Session;
         public bool Preparing => false;
         public string CreditDirectory { get; set; }
-        public Func<Camera, IPerformanceTrack> OpenTrack = cam => new PerformanceAudio(cam, PerformanceAudio.HikariPath);
+        /// <summary>The song's clock: its local file (private: never in the web player, which refuses it and says why).</summary>
+        public Func<Camera, IPerformanceTrack> OpenTrack = cam =>
+            HasuPaths.Web ? throw new PerformanceSong.PrivateMusicException() : new PerformanceAudio(cam, PerformanceAudio.HikariPath);
         public bool Active => Session != null && ReferenceEquals(Session.Show, this);
         public float Seconds => Active ? Session.Seconds : 0;
         public float Duration => Active ? Session.Duration : 0;
@@ -98,7 +100,8 @@ namespace HasuCampus
         void IPerformanceShow.Unload() { }
 
         string IPerformanceShow.Describe(Exception error) =>
-            error is FileNotFoundException ? "Music missing. Add Local/hikari.ogg." : "Couldn’t play Hikari.";
+            error is PerformanceSong.PrivateMusicException ? PerformanceSong.PrivateOnWeb("Hikari")
+            : error is FileNotFoundException ? "Music missing. Add Local/hikari.ogg." : "Couldn’t play Hikari.";
 
         void OnDisable() => Leave();
     }

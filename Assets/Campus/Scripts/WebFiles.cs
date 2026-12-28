@@ -35,6 +35,14 @@ namespace HasuCampus
         static string Cache => Path.Combine(Application.persistentDataPath, "hasu-files");
         static string Target(Entry e) => Path.Combine(HasuPaths.WebRoot, e.path);
 
+        /// <summary>Whether a path in the in-memory file system (under HasuPaths.WebRoot) is one of files.json's, fetched or not.</summary>
+        public static bool Listed(string path)
+        {
+            var root = HasuPaths.WebRoot + "/";
+            path = path.Replace('\\', '/');
+            return path.StartsWith(root, StringComparison.Ordinal) && ByPath.ContainsKey(path.Substring(root.Length));
+        }
+
         /// <summary>files.json; the error, or null.</summary>
         public static IEnumerator LoadListing(Action<string> done)
         {
