@@ -15,8 +15,10 @@
 // src/live/clock.ts): after play() Chrome's currentTime runs on by one output buffer, holds while the output starts
 // (50-270 ms), and only then runs, so the clock is held until the audio's time has paused and moved RESUME_S on, or has
 // moved RUN_MAX_MS with no pause; then it runs on the page's clock, eased onto the audio's time on each fresh sample
-// (snapped past SNAP_S), and freezes while the audio waits for data. Each read notes how far the clock is from the
-// audio's own time, for the sync check (HasuAudioStats).
+// (snapped past SNAP_S), and freezes while the audio waits for data or is paused by the browser (then played again,
+// once a second). The element pauses itself at the song's end, so a hidden tab (Unity's loop stopped) doesn't play on
+// into the next song. Each read notes how far the clock is from the audio's own time, for the sync check
+// (HasuAudioStats: a histogram in 0.1 ms steps).
 mergeInto(LibraryManager.library, {
   $HasuAudio: {
     tracks: {},
@@ -44,7 +46,7 @@ mergeInto(LibraryManager.library, {
         // (the viewer's hold: released once the audio's time, having first moved, fell STALL_MS behind the page's
         // clock and then moved RESUME_S past where it stalled, or has moved RUN_MAX_MS with no such pause)
         if (isNaN(t.movedSince)) {
-          if (at > t.holdFrom + HasuAudio.MOVED_S) { t.movedSince = now; t.movedFrom = at; t.lastAt = at; t.lastAtTime = now; }
+          if (at > t.holdFrom + HasuAudio.MOVED_S) { t.movedSince = now; t.lastAt = at; t.lastAtTime = now; }
           return -1;
         }
         if (at !== t.lastAt) { t.lastAt = at; t.lastAtTime = now; }
@@ -57,12 +59,20 @@ mergeInto(LibraryManager.library, {
         t.baseAt = now;
         t.lastAudio = at;
       }
-      // freeze while the audio waits for data, or isn't playing (a stall): from where the clock stood
+      // the song's end: held there (the element paused itself, or is about to)
+      if (t.atEnd) return t.end;
+      // freeze while the audio waits for data, or isn't playing (a stall, or the browser paused it: played again, once a
+      // second): from where the clock stood
       var clock = t.base + (t.waiting || a.paused ? 0 : (now - t.baseAt) / 1000);
       if (t.waiting || a.paused) {
         t.base = clock;
         t.baseAt = now;
         if (!t.frozenSince) t.frozenSince = now;
+        if (a.paused && !t.ended && now - (t.resumedAt || 0) > 1000) {
+          t.resumedAt = now;
+          var p = a.play();
+          if (p && p.catch) p.catch(function () {});
+        }
         return clock;
       }
       t.frozenSince = 0;
@@ -77,18 +87,18 @@ mergeInto(LibraryManager.library, {
       if (clock < t.lastClock) clock = t.lastClock;
       t.lastClock = clock;
       // the sync check: the clock against the audio's own time now
-      var off = (clock - at) * 1000;
-      t.offsets.push(off);
+      var off = Math.abs(clock - at) * 1000;
+      t.frames++;
+      t.sum += off;
+      if (off > t.max) t.max = off;
+      t.bins[Math.min(t.bins.length - 1, Math.floor(off * 10))]++;
       return clock;
     },
   },
 
+  HasuAssetQuery__deps: ["$HasuAudio"],
   HasuAssetQuery: function () {
-    var q = (typeof window !== "undefined" && window.hasuAssetQuery) || "";
-    var size = lengthBytesUTF8(q) + 1;
-    var buf = _malloc(size);
-    stringToUTF8(q, buf, size);
-    return buf;
+    return HasuAudio.str((typeof window !== "undefined" && window.hasuAssetQuery) || "");
   },
 
   HasuAssetUrl__deps: ["$HasuAudio"],
@@ -111,9 +121,9 @@ mergeInto(LibraryManager.library, {
     a.preload = "auto";
     var t = {
       audio: a, start: start, end: end, error: "", playing: false, released: false, waiting: false, ended: false,
-      holdFrom: start, movedSince: NaN, movedFrom: NaN, stalledAt: NaN, lastAt: NaN, lastAtTime: 0,
-      base: 0, baseAt: 0, lastAudio: -1, lastClock: -1, frozenSince: 0, snaps: 0, offsets: [], opened: performance.now(),
-      startedAt: 0,
+      holdFrom: start, movedSince: NaN, stalledAt: NaN, lastAt: NaN, lastAtTime: 0, atEnd: false, resumedAt: 0,
+      base: 0, baseAt: 0, lastAudio: -1, lastClock: -1, frozenSince: 0, snaps: 0,
+      frames: 0, sum: 0, max: 0, bins: new Uint32Array(1001),
     };
     a.addEventListener("error", function () {
       t.error = (a.error && (a.error.message || "media error " + a.error.code)) || "the audio failed to load";
@@ -125,6 +135,10 @@ mergeInto(LibraryManager.library, {
     a.addEventListener("waiting", function () { t.waiting = true; });
     a.addEventListener("playing", function () { t.waiting = false; });
     a.addEventListener("ended", function () { t.ended = true; });
+    // (the song's end, also with Unity's loop stopped in a hidden tab: the file plays on past it otherwise)
+    a.addEventListener("timeupdate", function () {
+      if (!t.atEnd && t.released && a.currentTime >= end) { t.atEnd = true; a.pause(); }
+    });
     // (the media fragment seeks before the first byte; loadedmetadata makes sure)
     a.src = url + "#t=" + start.toFixed(3);
     a.load();
@@ -139,7 +153,6 @@ mergeInto(LibraryManager.library, {
     var t = HasuAudio.tracks[id];
     if (!t || t.playing) return;
     t.playing = true;
-    t.startedAt = performance.now();
     t.holdFrom = Math.max(t.start, t.audio.currentTime);
     var p = t.audio.play();
     if (p && p.catch) p.catch(function (e) { if (!t.error) t.error = "the browser didn't play the audio (" + (e && e.message || e) + ")"; });
@@ -155,11 +168,13 @@ mergeInto(LibraryManager.library, {
     return clock < 0 ? -1 : clock - t.start;
   },
 
-  // 0 playing (or preparing), 1 frozen waiting for data, 2 the file ended, 3 an error (HasuAudioError).
+  // 0 playing (or preparing), 1 frozen (waiting for data, or paused by the browser), 2 the file ended, 3 an error
+  // (HasuAudioError), 4 the song's end reached.
   HasuAudioState__deps: ["$HasuAudio"],
   HasuAudioState: function (id) {
     var t = HasuAudio.tracks[id];
     if (!t || t.error) return 3;
+    if (t.atEnd) return 4;
     if (t.ended) return 2;
     return t.released && (t.waiting || t.audio.paused) ? 1 : 0;
   },
@@ -182,12 +197,12 @@ mergeInto(LibraryManager.library, {
   HasuAudioStats: function (id) {
     var t = HasuAudio.tracks[id];
     if (!t) return HasuAudio.str("");
-    var o = t.offsets.map(Math.abs).sort(function (x, y) { return x - y; });
-    var n = o.length, a = t.audio, buffered = 0;
+    var n = t.frames, a = t.audio, buffered = 0, p95 = 0;
     for (var i = 0; i < a.buffered.length; i++) buffered += a.buffered.end(i) - a.buffered.start(i);
+    for (var k = 0, c = 0; k < t.bins.length; k++) { c += t.bins[k]; if (c >= n * 0.95) { p95 = (k + 1) / 10; break; } }
     var s = n === 0 ? "no frames" :
-      n + " frames, clock vs audio mean " + (o.reduce(function (x, y) { return x + y; }, 0) / n).toFixed(1) + " ms, p95 " +
-      o[Math.min(n - 1, Math.floor(n * 0.95))].toFixed(1) + " ms, max " + o[n - 1].toFixed(1) + " ms";
+      n + " frames, clock vs audio mean " + (t.sum / n).toFixed(1) + " ms, p95 under " + p95.toFixed(1) + " ms, max " +
+      t.max.toFixed(1) + " ms";
     s += ", " + t.snaps + " snaps, " + buffered.toFixed(0) + " s buffered";
     return HasuAudio.str(s);
   },

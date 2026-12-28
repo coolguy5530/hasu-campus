@@ -11,7 +11,8 @@ namespace HasuCampus
     /// clock, then eased onto the audio's time). The browser fetches only the stretch it plays, with range requests. As
     /// PerformanceAudio does with a local file: zero length while it prepares (the session holds the show at its start),
     /// up to 30 s from the first read; a stop before the song's end, an error or a stall fail it, the stall after
-    /// StallSeconds (a network's, not a disk's: the picture holds meanwhile); the song's end pauses it.
+    /// StallSeconds (a network's, not a disk's: the picture holds meanwhile; a pause the browser made counts too, while
+    /// the element is played again); the song's end pauses it, in the browser itself (a hidden tab stops Unity's loop).
     /// </summary>
     public sealed class WebAudioTrack : IPerformanceTrack
     {
@@ -45,6 +46,8 @@ namespace HasuCampus
             if (!played) { Native.Play(id); played = true; }
             int state = Native.State(id);
             if (state == 3) throw new IOException(Native.Error(id));
+            // (the element paused itself at the song's end)
+            if (state == 4) { Finish(); return (length, length); }
             double t = Native.Time(id);
             if (t < 0)
             {

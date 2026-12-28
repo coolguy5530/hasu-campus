@@ -127,6 +127,8 @@ namespace HasuCampus
         int view;
         /// <summary>The web player's fetch of the song's recording under way: files done, of how many, and the bytes (#139).</summary>
         (int done, int total, long bytes)? fetching;
+        /// <summary>Whether this show fetched a song's chunks into the file system since it was last left (Unload forgets them).</summary>
+        bool fetched;
 
         public bool Active => Session != null && ReferenceEquals(Session.Show, this);
         public LiveSong Song => song;
@@ -371,8 +373,11 @@ namespace HasuCampus
                 string error = null;
                 float t0 = Time.realtimeSinceStartup;
                 fetching = (0, 0, 0);
+                fetched = true;
+                // (End and Unload leave this to run on: it aborts its downloads and stops once the generation moves on)
                 yield return WebLive.FetchSong(Recording, s.Start, s.End, crowd && !audienceRead,
-                    (done, total, bytes) => { if (gen == generation) fetching = (done, total, bytes); }, e => error = e);
+                    (done, total, bytes) => { if (gen == generation) fetching = (done, total, bytes); }, e => error = e,
+                    () => gen != generation);
                 if (gen != generation) yield break;
                 var got = fetching;
                 fetching = null;
@@ -525,10 +530,12 @@ namespace HasuCampus
         // colours and triggers back to the crowd's own.
         void IPerformanceShow.End()
         {
-            // (a Prepare loading the song's timeline runs on and puts it back itself: its loads aren't scoped to a scene)
-            bool loadingStage = stageLoading == generation;
+            // (a Prepare loading the song's timeline runs on and puts it back itself: its loads aren't scoped to a scene; one
+            // fetching the song's recording on the web runs on to abort its downloads)
+            bool runsOn = stageLoading == generation || fetching != null;
             generation++;
-            if (loading != null && !loadingStage) StopCoroutine(loading);
+            fetching = null;
+            if (loading != null && !runsOn) StopCoroutine(loading);
             loading = null;
             // the venue back as it was (its materials, lights, objects) before the performers go
             stage?.Dispose();
@@ -550,8 +557,10 @@ namespace HasuCampus
             itemPrefabs.Clear();
             failure = null;
             fetching = null;
-            // (the web player's chunks of the concert go with it: the next visit fetches a song's again)
-            if (Recording != null) WebLive.Forget(Recording);
+            // (the web player's chunks of the concert go with it, where this show fetched them: the next visit fetches a song's
+            // again; a show that played nothing leaves another's alone)
+            if (fetched && Recording != null) WebLive.Forget(Recording);
+            fetched = false;
             if (scene.IsValid() && scene.isLoaded) SceneManager.UnloadSceneAsync(scene);
             scene = default;
             root = loadingRoot = null;

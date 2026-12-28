@@ -62,23 +62,27 @@ namespace HasuCampus
 
         /// <summary>
         /// What a song needs besides its bundles and audio (the class's summary), into the file system: `progress` gets the
-        /// files done, of how many, and the bytes; the error (a needed file that didn't come), or null.
+        /// files done, of how many, and the bytes; the error (a needed file that didn't come), or null. The JSON comes
+        /// first (audience.json names the crowd's tracks), then the tracks and chunks, so the count only goes up. Once
+        /// `cancelled` says so (the song ended or another began), the downloads under way are aborted and it stops
+        /// without calling `done`.
         /// </summary>
-        public static IEnumerator FetchSong(LiveRecording rec, float from, float to, bool crowd, Action<int, int, long> progress, Action<string> done)
+        public static IEnumerator FetchSong(LiveRecording rec, float from, float to, bool crowd, Action<int, int, long> progress,
+            Action<string> done, Func<bool> cancelled = null)
         {
             if (!Available) { done("no page to sign the archive's files"); yield break; }
-            var files = SongFiles(rec, from, to, crowd).Select(f => (rec.Id, f.rel, f.needed)).ToList();
+            var all = SongFiles(rec, from, to, crowd);
+            var json = all.Where(f => f.rel.EndsWith(".json")).Select(f => (rec.Id, f.rel, f.needed)).ToList();
             var failed = new List<string>();
-            int total = files.Count, count = 0;
             long start = Bytes;
-            yield return Fetch(files, failed, () => progress?.Invoke(++count, total, Bytes - start));
-            if (failed.Count == 0 && crowd)
-            {
-                // the crowd's tracks: the timelines audience.json names (its own: LiveAudience leaves the stand-ins out)
-                var more = AudienceFiles(rec).Select(p => (rec.Id, p, false)).ToList();
-                total += more.Count;
-                yield return Fetch(more, failed, () => progress?.Invoke(++count, total, Bytes - start));
-            }
+            yield return Fetch(json, failed, null, cancelled);
+            if (cancelled?.Invoke() == true) yield break;
+            // the crowd's tracks (the timelines audience.json names: its own, LiveAudience leaves the stand-ins out), the chunks
+            var rest = (crowd ? AudienceFiles(rec).Select(p => (rec.Id, p, false)) : Enumerable.Empty<(string, string, bool)>())
+                .Concat(all.Where(f => !f.rel.EndsWith(".json")).Select(f => (rec.Id, f.rel, f.needed))).ToList();
+            int count = 0;
+            if (failed.Count == 0) yield return Fetch(rest, failed, () => progress?.Invoke(++count, rest.Count, Bytes - start), cancelled);
+            if (cancelled?.Invoke() == true) yield break;
             done(failed.Count > 0 ? $"{failed.Count} of the recording's files didn't arrive ({failed[0]})" : null);
         }
 
@@ -137,9 +141,10 @@ namespace HasuCampus
 
         /// <summary>
         /// Files into the file system, a few at once, each tried twice; one already there is skipped, and a 404 counts as
-        /// absent (failed only where `needed`). `each` after every file.
+        /// absent (failed only where `needed`). `each` after every file. Once `cancelled` says so, those under way are
+        /// aborted and it stops.
         /// </summary>
-        static IEnumerator Fetch(IList<(string id, string rel, bool needed)> files, List<string> failed, Action each)
+        static IEnumerator Fetch(IList<(string id, string rel, bool needed)> files, List<string> failed, Action each, Func<bool> cancelled = null)
         {
             var queue = new Queue<(string id, string rel, bool needed, int tries)>(files.Select(f => (f.id, f.rel, f.needed, 0)));
             var running = new List<((string id, string rel, bool needed, int tries) f, UnityWebRequestAsyncOperation op)>();
@@ -156,6 +161,15 @@ namespace HasuCampus
                     running.Add((f, req.SendWebRequest()));
                 }
                 yield return null;
+                if (cancelled?.Invoke() == true)
+                {
+                    foreach (var (_, op) in running)
+                    {
+                        op.webRequest.Abort();
+                        op.webRequest.Dispose();
+                    }
+                    yield break;
+                }
                 for (int i = running.Count - 1; i >= 0; i--)
                 {
                     var (f, op) = running[i];

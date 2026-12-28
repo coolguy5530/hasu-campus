@@ -35,7 +35,9 @@ public class WebLiveTest
                 string first = $"motion/chunk_{(int)((song.start + 1) / rec.ChunkSeconds):D4}.bin";
                 Assert.IsTrue(list.Any(f => f.rel == first && f.needed), $"{id} {song.titleEn ?? song.label}: {first}, under its first second");
                 foreach (var kind in new[] { "sub", "lip" })
-                    foreach (var have in Directory.GetFiles(Path.Combine(rec.Directory, kind)).Select(Path.GetFileName))
+                    foreach (var have in Directory.Exists(Path.Combine(rec.Directory, kind))
+                                 ? Directory.GetFiles(Path.Combine(rec.Directory, kind), "chunk_????.bin").Select(Path.GetFileName)
+                                 : Enumerable.Empty<string>())
                     {
                         int n = int.Parse(have.Substring(6, 4));
                         var (lo, hi) = rec.ChunkRange(song.start, song.end);

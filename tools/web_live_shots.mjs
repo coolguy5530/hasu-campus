@@ -127,7 +127,7 @@ try {
         frameNo = 0;
         mkdirSync(join(frameRoot, capturing), { recursive: true });
         report.timings[`${m[1]} prepared`] = +(+at() - (startedAt[m[1]] ?? 0)).toFixed(1);
-      } else if ((m = /livecheck (\w+) census at [\d.]+ s: (.*)$/.exec(l))) report.census[m[1]] = m[2];
+      } else if ((m = /livecheck (\w+) census at [\d.]+ s: (.*)/.exec(l))) report.census[m[1]] = m[2];
       else if ((m = /livecheck (\w+) magenta ([\d.]+)%/.exec(l))) report.magenta[m[1]] = +m[2];
       else if ((m = /livecheck (\w+) played/.exec(l))) {
         await shot(join(out, `${m[1]}.jpg`));
@@ -135,7 +135,7 @@ try {
         report.timings[`${m[1]} frames`] = frameNo;
         report.timings[`${m[1]} seconds`] = +(+at() - (startedAt[m[1]] ?? 0)).toFixed(1);
       } else if ((m = /livecheck (\w+) left/.exec(l))) marks[`${m[1]} left`] = logAt[shown];
-      else if ((m = /\[campus\] audio (\S+) at ([\d.]+) s: (.*)$/.exec(l))) report.sync[`${m[1]} at ${m[2]} s`] = m[3];
+      else if ((m = /\[campus\] audio (\S+) at ([\d.]+) s: (.*)/.exec(l))) report.sync[`${m[1]} at ${m[2]} s`] = m[3];
     }
   }
   console.log(`after ${at()} s`);
