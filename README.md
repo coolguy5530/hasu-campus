@@ -262,9 +262,8 @@ several songs, the walk's menu picks first; such a show's bar gets **Replay** (R
 title, subtitle and note chip ("No song lighting in the data") are the song's. `PerformanceAudio` plays a segment of a
 file (from a start, for a length) and streams files over 8 MB (a concert's recording) instead of decoding them
 whole. A show that loads as it starts says so (`Preparing`): the clock waits for it (up to two minutes, then it
-fails). Hikari has one song and no crowd, so there's no picker and no Replay. With the local dance it prepares while the
-eight load, as before, and its `End` takes down the dancers (their bundles and the character light) and then the field.
-It hides no members: the eight's walking copies stay as they were, and hiding them (M17's D8) waits for the user.
+fails). Hikari has one song and no crowd, so there's no picker and no Replay, and nothing to prepare: its `End` takes
+down the set's show look and then the field. It hides no members, and hiding them (M17's D8) waits for the user.
 
 ## Building the Mac app
 
@@ -319,7 +318,7 @@ Unity itself is allowed, by its team ID. `santactl fileinfo <path>` tells whethe
 The app is game data: it stays in the git-ignored `out/`, never committed or uploaded. Left out, and the packaging
 fails if one gets in:
 - the 蓮を散歩 mirror's lake (`lake.bin`), so fishing and rafting have no door or menu entry;
-- the movies' songs, credits and the Hikari dance track (`hikari*`, `hanasakeba*`), so Hikari and Hana Sakeba say what's
+- the movies' songs and credits (`hikari*`, `hanasakeba*`), so Hikari and Hana Sakeba say what's
   missing as they do without them in the editor;
 - FOT-RODIN, so the minigames' HUD falls back to the game's other faces.
 

@@ -29,7 +29,7 @@ namespace HasuCampus
         /// <summary>Song time (s) of a film time.</summary>
         public static float Song(double movie) => (float)(movie - SongStart);
 
-        /// <summary>The song's film frames, as the dance fit counts them (tools/movie/song.py): song frame 0 is the
+        /// <summary>The song's film frames, as the dance fit counted them (film-dance branch): song frame 0 is the
         /// film's frame FirstFrame, the first at or after SongStart.</summary>
         public const int FirstFrame = 15605, Frames = 4907;
 

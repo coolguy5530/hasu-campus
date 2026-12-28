@@ -199,7 +199,7 @@ namespace HasuCampus
                 new Key(855, 2, -8.90f, 8.9f, 39, 0, 1.38f),
                 new Key(884, -11.5f, -10.20f, 8.3f, 39, 0, 1.4f)),
             // Descend into the trio and pull away. No cut as the formation changes.
-            // The first three heights from the dancers' feet (camera_lift.py), tapering out
+            // The first three heights from the dancers' feet (camera_lift.py, film-dance branch), tapering out
             // as the camera reaches them.
             new Take(new Key(885, 0, 17.8f, 9.6f, 41, 0, 0.16f),
                 new Key(916, 0, 14.1f, 8, 36, 0, 0.47f),
