@@ -94,7 +94,7 @@ namespace HasuCampus
             layer = new VisualElement();
             layer.style.position = Position.Absolute;
             layer.style.left = layer.style.right = layer.style.top = layer.style.bottom = 0;
-            layer.style.backgroundColor = new Color(0.02f, 0.03f, 0.07f, 0.86f);
+            layer.style.backgroundColor = new Color(0.02f, 0.03f, 0.07f, 0.9f);
             layer.RegisterCallback<ClickEvent>(e => e.StopPropagation()); // (a click on it is the map's, not the walk's)
             layer.RegisterCallback<WheelEvent>(e => e.StopPropagation());
 
@@ -414,22 +414,28 @@ namespace HasuCampus
                 n.dot.style.top = n.px.y - n.radius;
             }
 
+            // each name where it covers the least of the nodes and the names placed before it, inside the map: beside its
+            // node, away from the map's middle first
             var taken = shown.Select(n => new Rect(n.px - Vector2.one * n.radius, Vector2.one * n.radius * 2)).ToList();
             foreach (var n in shown)
             {
-                var lw = n.name.layout.width;
-                var lh = n.name.layout.height;
+                float lw = n.name.layout.width, lh = n.name.layout.height;
                 if (!(lw > 0) || !(lh > 0)) { lw = NameOnMap(n).Length * 10 + 20; lh = 28; }
-                var mid = size / 2;
-                bool upper = n.px.y < mid.y;
-                var below = new Rect(n.px.x - lw / 2, n.px.y + n.radius + 4, lw, lh);
-                var above = new Rect(n.px.x - lw / 2, n.px.y - n.radius - 4 - lh, lw, lh);
-                var right = new Rect(n.px.x + n.radius + 6, n.px.y - lh / 2, lw, lh);
-                var left = new Rect(n.px.x - n.radius - 6 - lw, n.px.y - lh / 2, lw, lh);
-                var tries = upper ? new[] { above, below, right, left } : new[] { below, above, right, left };
-                var place = tries.FirstOrDefault(r => Inside(r, size) && !taken.Any(t => t.Overlaps(r)));
-                if (place == default) place = tries.FirstOrDefault(r => Inside(r, size));
-                if (place == default) place = tries[0];
+                float r = n.radius, gap = 4;
+                var below = new Rect(n.px.x - lw / 2, n.px.y + r + gap, lw, lh);
+                var above = new Rect(n.px.x - lw / 2, n.px.y - r - gap - lh, lw, lh);
+                var right = new Rect(n.px.x + r + gap + 2, n.px.y - lh / 2, lw, lh);
+                var left = new Rect(n.px.x - r - gap - 2 - lw, n.px.y - lh / 2, lw, lh);
+                var tries = n.px.y < size.y / 2
+                    ? new[] { above, below, right, left, Shift(above, lw / 2), Shift(above, -lw / 2), Shift(below, lw / 2), Shift(below, -lw / 2) }
+                    : new[] { below, above, right, left, Shift(below, lw / 2), Shift(below, -lw / 2), Shift(above, lw / 2), Shift(above, -lw / 2) };
+                Rect place = tries[0];
+                float best = float.MaxValue;
+                foreach (var t in tries)
+                {
+                    float cost = (Inside(t, size) ? 0 : 1e7f) + taken.Sum(o => Overlap(o, t));
+                    if (cost < best) { best = cost; place = t; }
+                }
                 taken.Add(place);
                 n.name.style.left = place.x;
                 n.name.style.top = place.y;
@@ -449,7 +455,13 @@ namespace HasuCampus
             Paint();
         }
 
-        static bool Inside(Rect r, Vector2 size) => r.xMin >= 4 && r.yMin >= 4 && r.xMax <= size.x - 4 && r.yMax <= size.y - 4;
+        static bool Inside(Rect r, Vector2 size) => r.xMin >= 6 && r.yMin >= 6 && r.xMax <= size.x - 6 && r.yMax <= size.y - 6;
+
+        static Rect Shift(Rect r, float x) => new Rect(r.x + x, r.y, r.width, r.height);
+
+        /// <summary>How much of two boxes overlaps (px²).</summary>
+        static float Overlap(Rect a, Rect b) =>
+            Mathf.Max(0, Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin)) * Mathf.Max(0, Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin));
 
         /// <summary>A thin line from each node pushed aside back to where its door is, and a dot there.</summary>
         void DrawLeaders(MeshGenerationContext ctx)
@@ -624,7 +636,7 @@ namespace HasuCampus
         /// the bottom); the school's hallway along its length, the stairs she comes up on the left; the dorm corridor along
         /// its length, from the bath to the stairs she comes in by on the right; the club room from its open side.</summary>
         public static readonly Rect CampusArea = Rect.MinMaxRect(-75, -55, 185, 110);
-        static readonly Rect SchoolArea = Rect.MinMaxRect(-6, -6.5f, 28, 2.3f), DormArea = Rect.MinMaxRect(-8, -5, 4, 29),
+        static readonly Rect SchoolArea = Rect.MinMaxRect(-6, -3.6f, 28, 2.3f), DormArea = Rect.MinMaxRect(-8, -5, 4, 29),
             ClubArea = Rect.MinMaxRect(-3.3f, -1.6f, 3.4f, 4.2f);
 
         /// <summary>
@@ -656,8 +668,8 @@ namespace HasuCampus
                 s.meYaw = player.eulerAngles.y;
             }
 
-            // the campus: the school steps' two entrances, the doors' discs, the 2nd hall's With×MEETS version by its
-            // door (no door of its own); the way back where she left it, and the venues, in the list only
+            // the campus: the school steps' two entrances, the doors' discs; the 2nd hall's With×MEETS version, the way
+            // back where she left it and the venues in the list only
             var campus = new Sheet { id = Campus, title = "Campus", ja = CampusPlaces.Of(Campus)?.ja, up = new Vector2(0, -1) };
             if (boot.AtlasMap is CampusMap map)
             {
@@ -672,7 +684,8 @@ namespace HasuCampus
             {
                 if (!CampusPlaces.CanVisit(to)) continue;
                 campus.nodes.Add(Place(to, CampusPlaces.NameOf(to), kind, at));
-                if (to == CampusDoors.DainiDoor && CampusPlaces.CanVisit("31")) campus.nodes.Add(Place("31", CampusPlaces.NameOf("31"), kind, at));
+                // (the 2nd hall's With×MEETS version has no door of its own: in the list, after the 2nd hall)
+                if (to == CampusDoors.DainiDoor && CampusPlaces.CanVisit("31")) campus.nodes.Add(Place("31", CampusPlaces.NameOf("31"), kind, null));
             }
             Me(campus, Campus);
             string section = "Off campus · Fes×LIVE venues";

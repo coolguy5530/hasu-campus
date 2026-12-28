@@ -218,7 +218,8 @@ namespace HasuCampus
             clock = Definition(StoryFont.LoadUiFace(StoryFont.UiLight));
             gradient = Gradient(GradFrom, GradTo, horizontal: true);
             shade = Gradient(new Color(0, 0, 0, 0.55f), new Color(0, 0, 0, 0), horizontal: false);
-            foreach (var m in new[] { 1031, 1032, 1033, 1041, 1042, 1043, 1051, 1052 }) icons[m] = Icon(m);
+            // (all eleven: The Buds' eight walk and talk, and Places' dorm map shows every member's room by her face)
+            foreach (var m in MemberColors.Keys) icons[m] = Icon(m);
 
             root = Document.rootVisualElement;
             root.pickingMode = PickingMode.Ignore;
@@ -468,7 +469,13 @@ namespace HasuCampus
             if (map == null && boot.Map != null) SetMap(boot.Map);
             if (Talking) BindTalkCamera();
             // (the places and the wardrobe, CampusMenu, take the keys while open)
-            if (boot.Menu != null && boot.Menu.Open) { ShowPrompt(null); UpdateCrowdButton(false); ShowClockChip(null); ShowAmbient(null); UpdateMap(); return; }
+            if (boot.Menu != null && boot.Menu.Open)
+            {
+                ShowPrompt(null); UpdateCrowdButton(false); ShowClockChip(null); ShowAmbient(null); UpdateMap();
+                // (Places' map covers the screen: the minimap would show through it)
+                if (boot.Menu.Atlas.Open) mapLayer.style.display = DisplayStyle.None;
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.C)) ToggleMenu();
             else if (Input.GetKeyDown(KeyCode.Escape))
             {
