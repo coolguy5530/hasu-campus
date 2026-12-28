@@ -94,8 +94,12 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 **Controls**: WASD or the arrow keys (keys run, Shift walks), drag with a mouse button to turn the view, the wheel zooms.
 Near a member, **E** (or the Talk button) talks to her; Space, Enter or a click for her next line, Esc or Bye to close.
 **M** (or a click on the minimap) opens the whole map; **C** (or Characters) picks who you walk as; **B** (or the
-Crowd pill on the campus) toggles The Buds' crowd on the gate road. **P**: the places (the season / date at the top,
-the campus, M4's places in the season's version, the off-campus Fes×LIVE venues' card, the rooms and the halls). **T**: the season / date (which versions of
+Crowd pill on the campus) toggles The Buds' crowd on the gate road. **P**: Places, a map of the campus from above with a
+node at each door (the halls' in the season's version); click one to go there. The school hall, the dorm hall and the
+club room open their own floor plans (drawn from their collision meshes), with a node at each door, the members' rooms
+by their faces. Beside the map: the place under the pointer, and every place on the map in a list, with the off-campus
+Fes×LIVE venues under it; W/S and A/D move, Enter goes, Esc backs out to the campus and closes, T or its button the
+season / date. It opens on the building she's in, her arrow where she is. **T**: the season / date (which versions of
 the music halls and the story's sets load; the campus stays December). **K** (or a click on the clock chip below the minimap): the time of day (the 48-minute
 auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume). In her own room, E by her wardrobe (or F
 anywhere in it, for now): her outfits. In a list, the arrow keys and Enter, or a click; Esc closes it.
@@ -257,9 +261,9 @@ aren't loaded, so there are no walking copies to hide.
 stage scene for its venue: 103期11月度 (2023-11-29) at Kanazawa Castle Park (21), 103期1月度 (2024-01-31) at the
 prefectural library (23), 104期OPENING！ (2024-04-29) on Mt. Utatsu (04), TWINKLE STAR FESTIVAL!! (2024-07-31) at
 Kanazawa Station's east plaza (02), the Love Live! play-off (2025-01-26, eleven members) and its exhibition (the same
-day) in the dome (30), and A Day in Summer Light (2025-08-29) on Tokumitsu beach (36). Places (**P**) has a
-**Fes×LIVE venues** card after the music halls; it lists the six, and each loads its stage scene (no spot on the campus
-leads there). She arrives behind the audience facing the stage; walk forward to the audience in front of it (where the
+day) in the dome (30), and A Day in Summer Light (2025-08-29) on Tokumitsu beach (36). Places (**P**) lists
+the six beside the campus's map, under **Off campus · Fes×LIVE venues**, and each loads its stage scene (no spot on the
+campus leads there). She arrives behind the audience facing the stage; walk forward to the audience in front of it (where the
 scene's own audience figures stand, or the crowd's block before the stage at the dome and the beach) and press **E** or
 **Start performance** (the dome lists its two concerts first). The views, **V**, **G**, **N**, **R** and **Esc** are as
 in the halls. None of the seven has song lighting in the data, so each venue keeps its own materials and the bar's chip
@@ -267,7 +271,7 @@ says so; the dome's LED screens, which the browser rebuilds from the broadcast f
 that too), and its post-show dressing, which the browser shows only in the exhibition's AFTER talk, is hidden. The dome
 and the beach have crowd layouts: their crowds show while a song plays, in their own colours (the concerts have no crowd
 tracks of their own) with the operator's reactions; the other four have none, so their own audience figures stand as
-the scene has them. A white **Back to the campus** disc stands behind where she arrives, and Places' Campus card works
+the scene has them. A white **Back to the campus** disc stands behind where she arrives, and Places' **Campus** works
 too: both take her back to where she left the campus. Run `tools/make_manifest.py`, `make_collision.py` and
 `make_ui_assets.py` again for the venues, and `tools/make_live_audio.py` for their songs.
 

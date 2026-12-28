@@ -218,7 +218,8 @@ namespace HasuCampus
             clock = Definition(StoryFont.LoadUiFace(StoryFont.UiLight));
             gradient = Gradient(GradFrom, GradTo, horizontal: true);
             shade = Gradient(new Color(0, 0, 0, 0.55f), new Color(0, 0, 0, 0), horizontal: false);
-            foreach (var m in new[] { 1031, 1032, 1033, 1041, 1042, 1043, 1051, 1052 }) icons[m] = Icon(m);
+            // (all eleven: The Buds' eight walk and talk, and Places' dorm map shows every member's room by her face)
+            foreach (var m in MemberColors.Keys) icons[m] = Icon(m);
 
             root = Document.rootVisualElement;
             root.pickingMode = PickingMode.Ignore;
@@ -468,7 +469,11 @@ namespace HasuCampus
             if (map == null && boot.Map != null) SetMap(boot.Map);
             if (Talking) BindTalkCamera();
             // (the places and the wardrobe, CampusMenu, take the keys while open)
-            if (boot.Menu != null && boot.Menu.Open) { ShowPrompt(null); UpdateCrowdButton(false); ShowClockChip(null); ShowAmbient(null); UpdateMap(); return; }
+            if (boot.Menu != null && boot.Menu.Open)
+            {
+                ShowPrompt(null); UpdateCrowdButton(false); ShowClockChip(null); ShowAmbient(null); UpdateMap();
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.C)) ToggleMenu();
             else if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -869,8 +874,10 @@ namespace HasuCampus
         {
             var me = boot.Player;
             if (map == null || me == null) return;
-            mapLayer.style.display = OnCampus ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!OnCampus) return;
+            // (not under Places' map, which covers the screen: it would show through)
+            bool visible = OnCampus && !(boot.Menu != null && boot.Menu.Atlas.Open);
+            mapLayer.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!visible) return;
             var panel = root.layout;
             float size = fullMap ? Mathf.Min(panel.width, panel.height) * 0.86f : MapSize;
             if (float.IsNaN(size) || size <= 0) size = MapSize;
@@ -1054,7 +1061,7 @@ namespace HasuCampus
         /// A button's key first: the minigames' key cap (HudKit.KeyCap, the game's glossy button with the key on it) before
         /// its words, as their prompts have it (the text guide's glyph first, across the campus: the user, 2026-12-25).
         /// </summary>
-        static void KeyFirst(VisualElement button, string key, float height)
+        internal static void KeyFirst(VisualElement button, string key, float height)
         {
             var cap = HudKit.KeyCap(key, height);
             cap.style.marginRight = height * 0.3f;
@@ -1078,7 +1085,7 @@ namespace HasuCampus
         }
 
         /// <summary>Her face icon in a circle with a ring of her colour on white.</summary>
-        VisualElement Face(int cid, float size, float ring)
+        internal VisualElement Face(int cid, float size, float ring)
         {
             var f = new VisualElement { pickingMode = PickingMode.Ignore };
             f.style.width = f.style.height = size;
@@ -1119,7 +1126,7 @@ namespace HasuCampus
         /// Her arrow, Minimap.tsx's path (M0 8 L6 -6 L0 -3 L-6 -6 Z in a 20-unit box, pointing down): the arrow's pink with a
         /// white edge 1.6 wide, drawn into the element's box.
         /// </summary>
-        static void DrawArrow(MeshGenerationContext ctx)
+        internal static void DrawArrow(MeshGenerationContext ctx)
         {
             var r = ctx.visualElement.contentRect;
             Vector2 At(float x, float y) => new Vector2((x + 10) / 20 * r.width, (y + 10) / 20 * r.height);

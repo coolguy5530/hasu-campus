@@ -16,7 +16,7 @@ namespace HasuCampus
         const string Hall = "ppadv148_schoolhouse_hallway2f", Corridor = "ppadv190_corridor_dorm";
         const string DoorPicture = "story_bg_image_053";
         // 105-ep7-part4 uses 148 at scale 1. 105-ep8-part10 uses 190 and 196 at scale 1.2.
-        const float DormScale = 1.2f;
+        public const float DormScale = 1.2f;
 
         public sealed class Door
         {
@@ -54,7 +54,7 @@ namespace HasuCampus
 
         // Only Izumi's door is named by the story. In 196, door22 is the leaf swung open.
         // Use the eleven nearest doors from the stair landing, alternating sides.
-        static readonly (string room, string leaf)[] DormDoors =
+        public static readonly (string room, string leaf)[] DormDoors =
         {
             ("06", "door16"), ("09", "door18"), ("10", "door15"), ("11", "door19"),
             ("12", "door14"), ("15", "door20"), ("27", "door13"), ("28", "door21"),
@@ -138,6 +138,9 @@ namespace HasuCampus
         public static bool AtDormStairs(Vector3 p) =>
             p.x / DormScale > 0.42f && Mathf.Abs(p.z / DormScale - 26.01f) < 1.53f;
 
+        /// <summary>The council room's door in the school's hallway: the middle door in its south wall (wood_south).</summary>
+        public static readonly Vector3 CouncilDoor = new Vector3(10.915f, 0, 1.60f);
+
         void SchoolDoors(Texture2D picture)
         {
             Landing(new Vector3(-2.08f, 1, -2), new Vector3(0.1f, 3, 8));
@@ -146,7 +149,7 @@ namespace HasuCampus
             stairSigns.Add(new Vector3(23.82f, 0, -0.25f));
             if (!picture) return;
             // Middle door in wood_south. The noticeboard is on its right.
-            var frame = new Vector3(10.915f, 0, 1.60f);
+            var frame = CouncilDoor;
             doors.Add(new Door(CouncilRoom.Id, frame, Vector3.back * 1.05f, -90));
             var sign = GameObject.CreatePrimitive(PrimitiveType.Quad);
             sign.name = "生徒会室";

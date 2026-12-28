@@ -14,7 +14,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M1 | v1: the campus at night, walking and running, the members you meet, their story lines, minimap | in beta (2026-12-22, `agents/campus-walk`) | PR hasu-web-reader#418 |
 | M2 | Play as anyone: a character menu; talks become real exchanges between you and her | in progress (pair talks done 2026-12-22; Unity character menu done 2026-12-23; the browser's menu left) | #9 |
 | M3 | Rooms and wardrobe: each member's room to walk into; her wardrobe opens the costume changer | done in Unity (2026-12-23): rooms, the way in and out, a wardrobe in all 11; the browser's rooms not started | #10 |
-| M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | Unity walk (2026-12-25, `m4-places-seasons`): doors from #54's halls, the campus and the club room; the halls and story sets by season / date; the browser's not started | #4 |
+| M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | Unity walk (2026-12-25, `m4-places-seasons`): doors from #54's halls, the campus and the club room; the halls and story sets by season / date; Places (P) as a map of the campus with the halls' floor plans (2026-12-28, #143); the browser's not started | #4 |
 | M4 | Student council room (生徒会室) at warm dusk | Unity walk (2026-12-24) | #33 |
 | M3/M4 | Walk through the school entrances and along the corridors to all twelve rooms | Unity walk (2026-12-24) | #52 |
 | M3/M4 | Sachi seated in the council room; a member's room starts just inside its front door | Unity walk (2026-12-25) | #58 |
@@ -774,7 +774,7 @@ Each Fes×LIVE archive names its stage, which dates them: 18 and 19 for 103期10
 of day: the gate (spring 164, normal 165, snow night 166, 105期12月's event 167), the courtyard (day 139, evening 153,
 night 154, snow 157), the dorm's lounge (171, night 180).
 
-- **Season / date** (`CampusSeason`; T, or the top of Places): April, June, October, Halloween, December (the default),
+- **Season / date** (`CampusSeason`; T, or the button on Places' map): April, June, October, Halloween, December (the default),
   February, March. It picks each hall's version from its concerts (a month without one gets the undecorated hall) and
   the sets' versions by their names. Which month shows which set is ours. Changing it inside a hall or a set loads that
   place's new version.
@@ -789,6 +789,17 @@ night 154, snow 157), the dorm's lounge (171, night 180).
   - in the club room: the lesson room (07), the studio (24), the story's club room (`ppadv101`) and lesson room
     (`ppadv131`);
   - in each M4 place, a white disc back where it came from.
+
+**Places as a map (2026-12-28, #143; the user: "like MMO games").** P opens a map instead of the list of cards
+(`CampusAtlas`): the campus from straight above (`CampusMap.RenderArea`, the minimap's view of x −75 to 185, z −55 to
+110 at 6 px/m, drawn once at boot) with a node at each disc and the school steps' two entrances, coloured as their discs
+are; a click goes there. The school hall, the dorm hall and the club room open a map of their own: the hall's floor plan
+(`CampusFloorPlan`, from its collision mesh: the floor's faces filled, what stands on it as lines) with a node at each of
+its doors, the members' rooms by their faces (the dorm's door leaves measured from our export of `ppadv190`). Nodes too
+close to read are pushed apart with a line back to their spot. Beside it, the place under the pointer (its card) and
+every place on the map in a list; the off-campus venues are in that list only (no door leads there), and a building
+without its data has its places there too. The 2nd hall's With×MEETS version (31) has no door of its own, so it's in the
+list only. `CampusAtlasTest` checks every place is on a map and goes somewhere from each.
 - **Story sets** (`CampusPlaces`): each in a scene of its own, its root at the origin, with her where the story's
   characters stand while it's shown (the character viewer's `storySets.ts`), on the floor below, facing as its camera
   looks. The sets bring no light, so each gets a neutral one. Each has a collider from our export of it.

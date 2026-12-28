@@ -111,6 +111,16 @@ namespace HasuCampus
         };
 
         /// <summary>
+        /// The doors in a place's table, for the places map (CampusAtlas): where each leads, its kind, and where it stands
+        /// (on the campus where its disc went, once it's been put down; a door leaf's name instead where it has one).
+        /// </summary>
+        public static IEnumerable<(string to, DoorKind kind, Vector3 at, string leaf)> In(string logicalPlace) =>
+            Table.TryGetValue(logicalPlace, out var specs)
+                ? specs.Select(s => (s.to, s.kind,
+                    logicalPlace == CampusBootstrap.Campus && CampusResolved.TryGetValue(s.to, out var kept) ? kept : s.at, s.leaf))
+                : Enumerable.Empty<(string, DoorKind, Vector3, string)>();
+
+        /// <summary>
         /// Where a place's way out stands: its own spot (an off-campus venue's, behind where she arrives), by the With×MEETS
         /// rooms' own door, else 1.8 m behind where she starts.
         /// </summary>

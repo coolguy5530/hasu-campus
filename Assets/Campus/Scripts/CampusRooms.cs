@@ -70,7 +70,7 @@ namespace HasuCampus
         public sealed class StoryRoom : Room
         {
             /// <summary>
-            /// Its Places card, the prompt by its door and, for a hall, the prompt for going back into it (null for the
+            /// Its name in Places, the prompt by its door and, for a hall, the prompt for going back into it (null for the
             /// council room, which no door opens onto).
             /// </summary>
             public string card, prompt, back;
