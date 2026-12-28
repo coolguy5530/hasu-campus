@@ -16,6 +16,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M3 | Rooms and wardrobe: each member's room to walk into; her wardrobe opens the costume changer | done in Unity (2026-12-23): rooms, the way in and out, a wardrobe in all 11; the browser's rooms not started | #10 |
 | M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | Unity walk (2026-12-25, `m4-places-seasons`): doors from #54's halls, the campus and the club room; the halls and story sets by season / date; Places (P) as a map of the campus with the halls' floor plans (2026-12-28, #143); the browser's not started | #4 |
 | M4 | Student council room (生徒会室) at warm dusk | Unity walk (2026-12-24) | #33 |
+| M4 | One campus: the story's courtyard and gate laid on stage 38 by season, no separate story gate and courtyard | Unity walk, in PR (2026-12-28, `campus/story-campus`); the browser's not started | #144 |
 | M3/M4 | Walk through the school entrances and along the corridors to all twelve rooms | Unity walk (2026-12-24) | #52 |
 | M3/M4 | Sachi seated in the council room; a member's room starts just inside its front door | Unity walk (2026-12-25) | #58 |
 | M3/M4 | Story costumes' hair and skirts (UTJ SpringBone) | Unity walk (2026-12-25) | #75 |
@@ -784,7 +785,8 @@ night 154, snow 157), the dorm's lounge (171, night 180).
   chains): the school steps lead to the 2F hallway and the dorm corridor. M4 adds floor discs, each a door like #54's
   (E, the prompt, the HUD's door names):
   - on the campus, on the lit campus's edge towards each building: the two music halls and the club room (With×MEETS
-    03; stage 38 has no club building), and the story's gate and courtyard;
+    03; stage 38 has no club building), and the story's gate and courtyard (until 2026-12-28: they're the campus itself
+    now, One campus below);
   - in the 2F hallway: the hall (`ppadv141`) by the east stairs, the rooftop at night (`ppadv169`) by the west stairs,
     the classroom (`ppadv161`) before the south wall;
   - in the dorm corridor: the bath (`ppadv111`) at door09 and the lounge at the end of the side passage;
@@ -807,6 +809,19 @@ list only. `CampusAtlasTest` checks every place is on a map and goes somewhere f
   looks. The sets bring no light, so each gets a neutral one. Each has a collider from our export of it.
 - Left out: the other versions of the classroom (162, 163), the story's club room (124, 134, 144, 155, …) and lesson
   room (138), whose names don't say when they're from; dating them from the episodes that show them is #56.
+
+**One campus (#144, Unity, `campus/story-campus`; the user's choices, 2026-12-28).** The story's courtyard sets
+(ppadv139/153/154) turn out to be stage 38's lit main ground in front of the school, drawn in far more detail, and its gate
+sets (164/165/166) the gate road; the story's December gate (167) is stage 38's own geometry at its own origin. So instead
+of separate "Courtyard (story)" and "School gate (story)" places behind discs, `CampusStoryGround` lays the season's
+versions on the campus where they [fit stage 38](data-not-from-the-dump.md) (by ICP on our exports; the gate within
+0.4 m RMS), hides stage 38's pieces under them and each set's pieces that are the other's, and swaps them when the season
+changes (the campus reloads where she stands; the NavMesh, discs and minimap follow). The months are matched by time of
+day: by day in April, June and March, at evening in October, at night at Halloween, December and February (with stage
+38's own gate at Halloween and in December). A day or evening courtyard brings its sky (scaled to take in the whole walk)
+and puts stage 38's night sky, snow, fog and far scenery away; the halls, gym, track and roads beyond stay stage 38's
+night-baked models. The campus's shows (Hikari, The Buds) play on stage 38 as it was; Hana Sakeba hides the campus itself.
+Stage 38's collider comes cut the same way (`make_collision.py`'s `CUTS`). The interiors stay behind their doors.
 
 ## M8: story quests (#11)
 

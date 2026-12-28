@@ -6,7 +6,9 @@ on the GPU only, and the scenes have no colliders), so each collision mesh comes
 public/assets/live/stage/3d_stage_NN.glb (export_live_stage.py): stage 38, the campus, and the members' With×MEETS rooms
 (make_manifest.py ROOMS), the music halls' versions and the With×MEETS club rooms (EXTRA_STAGES). The two halls
 (school, dorm) use the story's prop exports in 3d/ppadv, and so do the story's sets (STORY_SETS,
-public/assets/3d/ppadv/<id>/<id>.glb, without the objects their prefab has inactive). Each is cut down as the browser's
+public/assets/3d/ppadv/<id>/<id>.glb, without the objects their prefab has inactive). The campus with the story's
+courtyard and gate laid on it (CampusStoryGround.cs) has its own cuts (CUTS): collision_38_base, collision_38_gate and
+collision_<set>_campus for each set in STORY_GROUND. Each is cut down as the browser's
 floor is (src/campus/ground.ts):
 every mesh but the moving lights, beams, effects, the sky's effect set, the crowd, the far base plane under everything
 (Ground_outfield_base), additive materials and those Unity draws see-through (_Surface 1 or _ZWrite 0). Inactive
@@ -41,7 +43,7 @@ HALLS = {"school": "ppadv148_schoolhouse_hallway2f", "dorm": "ppadv190_corridor_
 # and the With×MEETS club rooms, the story sets (CampusPlaces.cs)
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
-from make_manifest import EXTRA_STAGES, ROOMS, STORY_SETS, VENUE_STAGES  # noqa: E402
+from make_manifest import EXTRA_STAGES, ROOMS, STORY_GROUND, STORY_SETS, VENUE_STAGES  # noqa: E402
 
 PLACES = ["38", *ROOMS, *HALLS, *EXTRA_STAGES, *VENUE_STAGES, *STORY_SETS]
 SKIP = re.compile(r"fixture|movingspot|beam|effect|skyeffect|flare|laser|outfield_base|audience|mob_", re.I)
@@ -54,18 +56,70 @@ HIDDEN = {"30": ("Sc_bg030_AkibaDome_AfterMC",)}
 VENUE_SKIP = re.compile(r"powa_floor", re.I)
 # but the beach's sand where its crowd stands is a floor, not the crowd ("beach_Audience (batched)")
 KEEP = re.compile(r"/beach_Audience")
+# The story's courtyard and gate sets laid on the campus (CampusStoryGround.cs, whose lists these mirror): stage 38's
+# pieces under them, by (group under Sc_bg038_Gakuen_all_00, name; None for the whole group), and the December dressing
+# on the gate road (roots). collision_38_base is stage 38 without either, collision_38_gate its gate pieces (at Halloween
+# and in December, when the gate is stage 38's own), and collision_<set>_campus each set without its pieces the walk hides
+# (paths under its scene root, CampusStoryGround's Frame.hide)
+UNDER_COURTYARD = {("ground", "Ground_main"), ("ground", "Ground_main_kaidan"), ("ground", "Ground_main_nakaniwa"),
+                   ("ground", "Ground_main_Snow"), ("kousya", None), ("snow_kousya", None), ("prop", "bush"),
+                   ("prop", "polelight_plane"), ("prop", "tesuri"), ("prop", "tree_cross"), ("prop", "ueki_plane"),
+                   ("tyuukei", "06_watarirouka"), ("enkei", "tree_flat")}
+UNDER_GATE = {("seimon", None), ("snow_seimon", None), ("prop", "seimon_bush"), ("ground", "Ground_outfield_seimon")}
+GATE_DRESSING = {"Densyoku_2512", "VFX_pale_light_Gakuen"}
+COURTYARD_SETS = [s for s in STORY_GROUND if "courtyard" in s]
+GATE_SETS = [s for s in STORY_GROUND if "schoolgate" in s]
+CAMPUS_HIDE = {**{s: ("trees/tree_big",) for s in COURTYARD_SETS}, **{s: ("shcool", "watari", "trees/tree", "trees/tree_far") for s in GATE_SETS}}
+STAGE_ROOT = "Sc_bg038_Gakuen_all_00"
+
+
+def piece_of(path: str, renderer: str):
+    """A stage 38 node's (group, name) under Sc_bg038_Gakuen_all_00/Sc_bg038_Gakuen_all_00 (a static-batched node names
+    its renderer's path), or None."""
+    for s in (renderer, path):
+        parts = [x for x in s.split("/") if x]
+        for i in range(len(parts) - 2):
+            if parts[i] == parts[i + 1] == STAGE_ROOT:
+                return parts[i + 2], parts[i + 3] if i + 3 < len(parts) else parts[i + 2]
+    return None
+
+
+def under(pieces, path: str, renderer: str) -> bool:
+    pc = piece_of(path, renderer)
+    return pc is not None and any(g == pc[0] and (n is None or n == pc[1]) for g, n in pieces)
+
+
+def gate_dressing(path: str) -> bool:
+    parts = [x for x in path.split("/") if x]
+    return len(parts) > 1 and parts[1] in GATE_DRESSING
+
+
+# what a laid set's collider leaves out besides its hidden pieces: its sky dome (an invisible bowl round the walk) and its
+# trees' leaves and the snow on them (the avenue's cherries hang to 0.95 m over the road): under trees/, only the trunks
+# (their "Wood" material) and the low hedges (groves) stay
+GROUND_SKIP = re.compile(r"/sky(/|$)|/Snow/(Snow|L02)(/|$)")
+TRUNK = re.compile(r"Wood", re.I)
+# the campus's cut versions: output id → (source place, which meshes it keeps: (path, renderer) → bool)
+CUTS = {
+    "38_base": ("38", lambda p, r: not under(UNDER_COURTYARD | UNDER_GATE, p, r) and not gate_dressing(p)),
+    "38_gate": ("38", lambda p, r: under(UNDER_GATE, p, r) or gate_dressing(p)),
+    **{f"{s}_campus": (s, lambda p, r, s=s: not GROUND_SKIP.search(p) and not any(
+        "/".join([x for x in p.split("/") if x][2:] + [""]).startswith(h + "/") for h in CAMPUS_HIDE[s]))
+       for s in CAMPUS_HIDE},
+}
 CT = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}
 NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
 
-def write(stage: str):
+def write(name: str):
+    stage, keep = CUTS.get(name, (name, None))
     is_story = stage.startswith("ppadv")
     prop = HALLS.get(stage, stage if is_story else None)
     src = PPADV / prop / f"{prop}.glb" if prop else STAGES / f"3d_stage_{stage}.glb"
     if not src.exists():
-        print(f"WARNING: {stage}: {src} not found in local store, skipping", file=sys.stderr)
+        print(f"WARNING: {name}: {src} not found in local store, skipping", file=sys.stderr)
         return
-    out = LOCAL / f"collision_{stage}.bin"
+    out = LOCAL / f"collision_{name}.bin"
     b = src.read_bytes()
     if b[:2] == b"\x1f\x8b":
         b = gzip.decompress(b)
@@ -110,6 +164,10 @@ def write(stage: str):
         f = (ex.get("unity") or {}).get("floats") or {}
         return not ex.get("additive") and f.get("_Surface", 0) != 1 and f.get("_ZWrite", 1) != 0
 
+    def leafy(path, mat_index):
+        mat = j["materials"][mat_index].get("name", "") if mat_index is not None else ""
+        return "/trees/" in path and "/groves" not in path and not TRUNK.search(mat)
+
     verts, idx, used, left = [], [], 0, 0
     base = 0
 
@@ -124,9 +182,10 @@ def write(stage: str):
         p = f"{path}/{nd.get('name', '')}"
         if any(f"/{h}/" in p + "/" or f"/{h}/" in "/" + str(extras.get("renderer", "")) for h in HIDDEN.get(stage, ())):
             return
-        if "mesh" in nd and not nd.get("skin") and (KEEP.search(p) or not SKIP.search(p)) and not (stage in VENUE_STAGES and VENUE_SKIP.search(p)):
+        if "mesh" in nd and not nd.get("skin") and (KEEP.search(p) or not SKIP.search(p)) and not (stage in VENUE_STAGES and VENUE_SKIP.search(p)) \
+                and (keep is None or keep(p, str(extras.get("renderer", "")))):
             for pr in j["meshes"][nd["mesh"]]["primitives"]:
-                if pr.get("mode", 4) != 4 or not solid(pr.get("material")):
+                if pr.get("mode", 4) != 4 or not solid(pr.get("material")) or (name.endswith("_campus") and leafy(p, pr.get("material"))):
                     left += 1
                     continue
                 pos = acc(pr["attributes"]["POSITION"]).astype(np.float64)
@@ -142,7 +201,7 @@ def write(stage: str):
     for root in j["scenes"][j.get("scene", 0)]["nodes"]:
         walk(root, np.eye(4), "", is_root=True)
     if not verts:
-        print(f"WARNING: {stage}: no solid primitives found, skipping", file=sys.stderr)
+        print(f"WARNING: {name}: no solid primitives found, skipping", file=sys.stderr)
         return
     v = np.concatenate(verts)
     ix = np.concatenate(idx)
@@ -155,8 +214,8 @@ def write(stage: str):
 
 
 def main():
-    for stage in sys.argv[1:] or [*PLACES, *HALLS]:
-        write(stage)
+    for name in sys.argv[1:] or [*PLACES, *HALLS, *CUTS]:
+        write(name)
 
 
 if __name__ == "__main__":

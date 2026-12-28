@@ -80,7 +80,7 @@ public class CampusAtlasTest : CampusPlayModeTest
         CollectionAssert.IsSubsetOf(new[] { "School hall", "Dorm hall", "Club room", "1st music hall", "2nd music hall" }, atlas.Labels.ToList());
         Assert.IsNotNull(atlas.Sheets.First(s => s.id == CampusBootstrap.Campus).me, "her arrow on the campus's map");
         CampusPictures.Shot(cam, "unity_places_map_campus", 1280, 720, ui);
-        yield return LookRound(atlas, "1st music hall", "Courtyard (story)", "Club room", "2nd music hall", "School gate (story)", "School hall", "Dorm hall");
+        yield return LookRound(atlas, "1st music hall", "Club room", "2nd music hall", "School hall", "Dorm hall");
         Assert.IsTrue(atlas.Pick("Dorm hall"), "the dorm on the campus's map");
         Assert.AreEqual(CampusHallway.Dorm, atlas.SheetId, "the dorm corridor's map");
         yield return Frames(20);
