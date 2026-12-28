@@ -63,6 +63,32 @@ arm misses by. Where they disagree, copying is no better than the average.
 uv run --no-project --with numpy python -I tools/motion_prior/unison.py Local/hanasakeba-dance.bin
 ```
 
+`tools/movie/fit.py --prior` adds three terms (`hookup.py`), and the fit then writes the track as usual:
+- **Natural:** the prior's energy over 2 s windows of every member, once per arm, weight `FIT_NATURAL` (25).
+- **Unison:** hidden arms pulled toward the unison cue, weight `FIT_UNISON` (1).
+- **Limits:** the concerts' muscle limits in place of the fit's hand-set ones.
+
+`fitcheck.py` scores a fit on its held-back frames before Unity draws it.
+
+For Hana Sakeba (2026-12-27), Unity's bones against the film:
+
+| | before | with the prior |
+|---|---|---|
+| Held back | 1.61% | 1.54% |
+| Against the smoothed film | 1.01% | 0.97% |
+| All joints | 12.36 px | 11.79 px |
+
+The motion against the concerts:
+
+| | before | with the prior |
+|---|---|---|
+| Arms at the resting pose | 69% | 39% |
+| Spine out of range | 11% | 0.3% |
+| Spine speed | 3.9× | 1.6× |
+| Head speed | 3.0× | 1.8× |
+
+Weights 10–60 were tried. Heavier ones move more like the concerts but lose the film's joints.
+
 What the concerts can't say:
 - **The microphone.** The members hold a microphone in the concerts and the film's MVs have none. The left arm is the
   slower, more bent one, so an arm prior should learn from the free arm.
