@@ -65,6 +65,9 @@ namespace HasuCampus
         Vector3 pivot;
         Volume volume;
         DepthOfField dof;
+        LayerMask savedVolumeMask;
+        /// <summary>The talk's volume's layer: the camera reads volumes from it alone while the depth of field is up (HikariView has 28–31).</summary>
+        public const int VolumeLayer = 27;
         Camera windowCam;
 
         /// <summary>Whether the story's camera has the view (blending in, playing, or blending out).</summary>
@@ -576,7 +579,7 @@ namespace HasuCampus
         {
             if (w > 0 && volume == null)
             {
-                var go = new GameObject("Talk depth of field");
+                var go = new GameObject("Talk depth of field") { layer = VolumeLayer };
                 go.transform.SetParent(transform, false);
                 volume = go.AddComponent<Volume>();
                 volume.isGlobal = true;
@@ -598,8 +601,15 @@ namespace HasuCampus
             volume.weight = w;
             volume.enabled = w > 0;
             var data = cam.GetUniversalAdditionalCameraData();
-            if (data != null && data.renderPostProcessing != w > 0) data.renderPostProcessing = w > 0;
-            if (data != null) WindowCamera(cam, data, w > 0);
+            if (data == null) return;
+            if (data.renderPostProcessing != w > 0)
+            {
+                // (the places' scenes carry the game's own volumes, never drawn on the walk: only the talk's applies)
+                if (w > 0) (savedVolumeMask, data.volumeLayerMask) = (data.volumeLayerMask, 1 << VolumeLayer);
+                else data.volumeLayerMask = savedVolumeMask;
+                data.renderPostProcessing = w > 0;
+            }
+            WindowCamera(cam, data, w > 0);
         }
 
         /// <summary>
