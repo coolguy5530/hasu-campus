@@ -22,6 +22,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M3/M4 | Seated cloth: a seat under seated skirts | Unity walk, UTJ (2026-12-26); MagicaCloth not yet | #88 |
 | M5 | Lines with their motions and expressions | done in Unity (2026-12-27, PR #124): talks with you play each line's story motion and expression on her and you (`TalkStaging`, `StoryEmotion`); voice and lip flap are M5b; the browser's needs the new `data/campus/` copied over from a hasu-web-reader session | #3 |
 | M5b | Lines' voices and the story's A/B lip flap | done in Unity (2026-12-28, PR #130): each talk line plays its story voice, and the speaker's mouth flaps while it's audible (`CampusVoice`, `StoryEmotion`'s PlayABLip); the voices are Ogg copies in `Local/voice/` (`tools/make_talk_voices.py`) | #126 |
+| M5c | The story's blush and tears on the talks' faces | done in Unity (2026-12-28, PR #PRNUM): each line's tears play on the character's own tears prefab (`StoryTears`: the game's TearsHandler on its Animator), and its blush is set as the game sets it (`FaceFlush`), which the game's shaders don't draw | #128 |
 | M6 | A living campus: members walking on a day's schedule | Unity walk (2026-12-25, #50): NavMesh walking on a 4-slot, 48-minute school day, pair meetings with the story's exchanges at that place, LOD; the browser's version not yet (it needs the new `data/campus/` copied over from a hasu-web-reader session) | #5 |
 | M7 | Performances on the campus; The Buds' crowd | in progress: The Buds' crowd (#7, Unity `CampusCrowd`: off while roaming, `B`/HUD opt-in, walk-through, off by default on phones; user's decisions 2026-12-25); performances (#6 / #34): The Buds after Snowmelt's show calls its performance hook and plays its penlights and triggers (M17a, in review) | #6, #7 |
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
@@ -1039,7 +1040,7 @@ browser's M5 (a hasu-web-reader session).
 - When the talk ends, the story face goes to NORMAL_TUUJO over its transition before the live face takes over, so
   the hand-back doesn't jump (part of the face's composed row).
 - `CampusBootstrap.stageTalks` turns it off, for the PR's before clip (`CAMPUS_TALK_BEFORE=1`).
-- Follow-ups filed: M5b voice and lip flap #126, the members' own chats #127, blush and tears #128, the browser's M5 #129.
+- Follow-ups filed: M5b voice and lip flap #126, the members' own chats #127, blush and tears #128 (M5c), the browser's M5 #129.
 
 ## M5b: lines' voices and the story's A/B lip flap (#126)
 
@@ -1082,6 +1083,55 @@ What changed:
 - **One composed piece** (approved 2026-12-28, a row in `docs/data-not-from-the-dump.md`): 26 voiced lines in the talks
   are off-screen voices in the story, so the game gives the speaker no expression and no flap. On the walk she gets the
   story face for the talk and flaps with the lip data of the emotion it's at (NORMAL_TUUJO's).
+
+## M5c: the story's blush and tears on the talks' faces (#128)
+
+Done 2026-12-28 (PR #PRNUM, after M5b's #130). How the game does it, from hasu-web-reader's `docs/story-reader.md`
+("Tears", and blush under Expressions), `storyTears.ts`, `faceFlush.ts` and `storyEmotion.ts`:
+- **Blush.** `[顔紅潮操作 c lv fade]` (`SchoolTears.FlushingController`) fades `_SecondaryColor.a` on the face material
+  (secondary texture `face_cheek_cry`) linearly to the level over 0.1–10 s, from what's on screen.
+- **Tears.** `[涙生成 c 3d_tears_<id>]` hangs the character's tears prefab on her costume: its own Spine_03 / Neck / Head
+  follow her body through a `FaceBonesCopier`, and its Animator (`tears_controller_<chr>`) has a Hold layer and 15 Flow
+  layers. `[涙再生 c store flow]` sets TearsHandler's levels (store 1 or 2: the first or second hold; flow 3–5: random
+  Flow_* triggers from `TearsSettings`' lists, 4 and 5 looping); `[全涙停止]` and `[流涙停止]` stop them. Every frame of
+  an expression change, `EmotionHandler` tells the tears the expression and its ratio, and each blink the eyelid's weight.
+
+Is the blush drawn? Not by the game, nor here. The costumes' face material is `MELPOT/Toon/UberToonShader` with
+`_ENABLESECONDARYTEX_ON` and `face_cheek_cry`, but its iOS bundle (whose Metal programs the Mac editor draws) ships 39
+variants, none with that keyword. None samples `_SecondaryTex`, and `_SecondaryColor` appears only in their
+per-material constants (checked on the decompressed Metal sources, 2026-12-28). So `[顔紅潮操作]` fades a value nothing
+reads, as on an iPhone. The user's pick (2026-12-28): port it as the game has it, with no composed blush.
+
+What changed:
+- **Data.** `line_cues` gains `bl` (`[level, fade]`, where she's blushing) and `tr` (`[store, flow, her latest
+  expressions]`, where she's crying). `ev` gains `[t, "bl", level, fade]` and `[t, "tr", store, flow]`. A shown
+  character without them has none. In the talks: 22 cues cry (Kaho, Ginko, Kosuzu and Ceras), 15 blush, and no line
+  has either mid-line. `make_manifest.py` adds the tears prefabs the cues need (`3d_tears_<cid>`, about 70 bundles each).
+- **Unity.**
+  - `TearsHandler` ports TearsHandler, TearsController and TearsAnimator (levels, the random flow, SetExpression,
+    SetBlink) over the Animator's parameters.
+  - `StoryTears` puts the prefab on her as `OnTearLoaded` does, its bones copied by the walk's `FaceBones`. The
+    prefab's own Animator, meshes and World-space particles run natively.
+  - The prefab's `TearsSettings` and `TearsController` are the game's Assembly-CSharp scripts. So their stubs are too
+    (`Assets/Campus/GameScriptsAssemblyCSharp/`, no asmdef), read through Core's `ITearsSettings`.
+  - `StoryEmotion` gains the tears hook (`ITears`: TransitionEmotions' ratio, TransitionBlink's eyelid).
+  - `FaceFlush` ports FlushingController, writing through a property block so the bundle's material is left alone.
+  - `TalkStaging`:
+    - loads the tears of whoever in the talk cries as the talk starts;
+    - restarts them at the first line's levels (the reader's jump: the Animator run 2 s, without particles);
+    - sets each later line's levels in order, and sets each line's blush (at once on the first line, faded on later ones);
+    - plays the commands during a line.
+  - `TalkStaging.cry` turns it off for the PR's before clip.
+- **Checks.**
+  - EditMode `StoryTearsTest`: the handler on Kaho's own controller parameters and TearsSettings (from the reader's
+    export), the story face's hook, parsing, and every crying member's tears in the manifest.
+  - PlayMode `CampusTalkTearsTest.KahoCries`: Sayaka's talk 10 as Kaho. The prefab binds, she cries on lines 1–2 (the
+    flows fire, the tears show, its Spine_03 sits on her UpperChest), she's dry from line 3, and the prefab goes after
+    Bye. Clips `talk-tears-sayaka` and `-faces`, the voices mixed in.
+  - PlayMode `KahoBlushes`: Rurino's talk 14. The face's `_SecondaryColor.a` is 0.3 from the first line, the face draws
+    the same at 0 and 1, and it's reset after Bye.
+- **One composed piece** (approved 2026-12-28, in the talk face's row of `docs/data-not-from-the-dump.md`): at the
+  talk's end her tears stop (`StopCry`) and run out, and her blush goes back.
 
 ## M12: a Unity version (#14)
 

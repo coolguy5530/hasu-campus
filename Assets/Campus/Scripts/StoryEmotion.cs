@@ -25,7 +25,8 @@ namespace HasuCampus
     ///    LipInterval sets the AB mouth shape (Face_.Mouth_A) to a random entry of LipWeights ([0, 40, 70]), never the
     ///    same index twice in a row, over the expression's mouth; SecondsToEndLipSync (0.2 s) after the last pulse the
     ///    vowel keys snap back. [キャラ口パク開始 &lt;char&gt; &lt;sec&gt;] runs the same flap for sec seconds without a voice.
-    /// The tears are a follow-up.
+    ///  - tears (#128): a TearsHandler (ITears, EmotionHandler.SetTearsHandler) is told each frame's expression ratio
+    ///    (TransitionEmotions → TearsHandler.SetExpression) and the closing eyelid's weight (TransitionBlink → SetBlink).
     /// Method names follow the game's (RVAs in brackets, from storyEmotion.ts) so the port can be checked against it.
     /// </summary>
     public class StoryEmotion
@@ -36,6 +37,13 @@ namespace HasuCampus
             bool HasShape(string shape);
             float ShapeWeight(string shape);
             void SetShape(string shape, float weight);
+        }
+
+        /// <summary>What it tells the character's tears (TearsHandler): StoryTears.</summary>
+        public interface ITears
+        {
+            void SetExpression(string name, float value);
+            void SetBlink(float value);
         }
 
         struct Key
@@ -94,6 +102,8 @@ namespace HasuCampus
         float sinceLastLip, sinceForceABLip, forceABLipDuration, overrideABLipInterval, elapsedABLip = 0.125f;
         int lastABLipIndex;
 
+        /// <summary>The character's tears, where she has them on (null: none).</summary>
+        public ITears Tears { get; set; }
         /// <summary>The EmotionData it's driven by (emotion_kaho).</summary>
         public string Controller { get; }
         /// <summary>The emotion it shows or is changing to (the data's first before any Play: SetData).</summary>
@@ -233,6 +243,8 @@ namespace HasuCampus
                 float from = baseEmotion.TryGetValue(k.name, out var f) ? f : 0;
                 shapes.SetShape(k.name, from + (k.value - from) * r);
             }
+            // TearsHandler.ConvertExpressionWait [0x3F0D3E4]: the ratio clamped to 0..1
+            Tears?.SetExpression(target.name, r);
             if (ratio >= 1)
             {
                 // TerminateEmotionsTransition [0x49799D0]
@@ -268,13 +280,17 @@ namespace HasuCampus
             if (blinkState != BlinkState.Stay)
             {
                 float r = Mathf.Clamp01(ratio);
+                float last = 0;
                 foreach (var k in blink.keys)
                 {
                     float from = baseBlink.TryGetValue(k.name, out var f) ? f : 0;
                     // open: from == to, so the first open frame snaps back to the weight before the blink
                     float to = blinkState == BlinkState.Close ? k.value : from;
-                    shapes.SetShape(k.name, from + (to - from) * r);
+                    last = from + (to - from) * r;
+                    shapes.SetShape(k.name, last);
                 }
+                // TearsHandler.ConvertBlinkWait [0x3F0D3C0]: the last key's weight / 100, clamped to 0..1
+                Tears?.SetBlink(Mathf.Clamp01(last / 100));
             }
             if (ratio >= 1)
             {

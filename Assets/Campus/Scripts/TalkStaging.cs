@@ -37,6 +37,15 @@ namespace HasuCampus
     /// line's [キャラ口パク開始] flaps a mouth without a voice, and stops where the line is left before its end
     /// (CloseABLip). The talk's voices load as it starts; a line whose voice is still loading starts it when it's in. The
     /// members' own chats on the living campus are a follow-up.
+    ///
+    /// Blush and tears (#128): each line's blush (FaceFlush, the game's FlushingController: _SecondaryColor.a on the face,
+    /// which the game's shaders don't draw, so nothing shows, as in the game) and tears (the character's 3d_tears_&lt;cid&gt;
+    /// prefab, StoryTears: TearsHandler's levels on its own Animator, told her expressions and blinks by her story face).
+    /// The talk's first line applies them at once (its tears restarted at the line's levels, as the reader's jump does);
+    /// a later line, read in order, as the game's commands would (a blush fades in, the tears' levels change). Her tears
+    /// load as the talk starts and come on where they're in. When the talk ends her tears stop (StopCry: the holds fade
+    /// over the controller's 0.5 s and the flows run out) and her blush goes back to the material's own (composed, with the
+    /// rest of the talk's end: a row in docs/data-not-from-the-dump.md); the prefab goes once nothing of it shows.
     /// </summary>
     public class TalkStaging : MonoBehaviour
     {
@@ -58,6 +67,10 @@ namespace HasuCampus
         public CampusBootstrap boot;
         /// <summary>M5b: lines play their voices and the speaker's mouth flaps; off, they're silent (as before M5b).</summary>
         public bool speak = true;
+        /// <summary>#128: lines show the story's blush and tears; off, the faces stay as before #128.</summary>
+        public bool cry = true;
+        /// <summary>How long a talk's tears may run out after it before they go anyway (s).</summary>
+        public const float TearsLinger = 10;
 
         /// <summary>The story motions loaded, and how many talks (this one, and those whose fade-out hasn't ended) hold each.</summary>
         readonly Dictionary<string, Clips> clips = new Dictionary<string, Clips>();
@@ -84,6 +97,15 @@ namespace HasuCampus
         CampusMember voiceSpeaker;
         float voiceClock;
         bool voicePlaying;
+        /// <summary>#128: the tears on (this talk's, or one's running out after it), those this talk wants, the levels of
+        /// the line on now for each (applied as hers come in), and the blush on each face with the level its line gave.</summary>
+        readonly Dictionary<CampusMember, StoryTears> tears = new Dictionary<CampusMember, StoryTears>();
+        readonly HashSet<CampusMember> wantTears = new HashSet<CampusMember>();
+        readonly Dictionary<CampusMember, (int store, int flow, string[] emotions)> tearsLatest = new Dictionary<CampusMember, (int, int, string[])>();
+        readonly Dictionary<CampusMember, FaceFlush> flushes = new Dictionary<CampusMember, FaceFlush>();
+        readonly Dictionary<CampusMember, float> blushOf = new Dictionary<CampusMember, float>();
+        /// <summary>Whether the next line shown is the talk's first (a jump: blush and tears at once).</summary>
+        bool firstLine;
 
         /// <summary>Whether a talk is being played.</summary>
         public bool Active => talk != null;
@@ -96,6 +118,12 @@ namespace HasuCampus
         public float VoiceTime => voicePlaying ? voiceLine.voiceStart + voiceClock : 0;
         /// <summary>Whether the voice on now is audible (CampusVoice's gate), this frame.</summary>
         public bool Audible { get; private set; }
+        /// <summary>#128: her tears (null: none on her now) and her face's blush (null: never set), for checks.</summary>
+        public StoryTears TearsOf(CampusMember member) => member != null && tears.TryGetValue(member, out var t) ? t : null;
+        public FaceFlush FlushOf(CampusMember member) => member != null && flushes.TryGetValue(member, out var f) ? f : null;
+        /// <summary>Whether a tears prefab is loading.</summary>
+        public bool TearsLoading { get; private set; }
+        int tearsLoads;
 
         /// <summary>
         /// A talk starts, before its first line is shown: its motions start loading and the faces of those in it go to the
@@ -128,6 +156,21 @@ namespace HasuCampus
             int begun = ++begins;
             foreach (var id in t.lines.Select(l => l.voice).Where(v => v != null && speak).Distinct())
                 StartCoroutine(CampusVoice.Load(id, clip => { if (begins == begun && talk != null) voices[id] = clip; else if (clip != null) Destroy(clip); }));
+            // (the tears of whoever in it cries: one still running out after the last talk is taken up again)
+            firstLine = true;
+            if (cry)
+                foreach (var cid in cues.Where(c => c.Value.tearsStore > 0 || c.Value.events.Any(e => e.isTears)).Select(c => c.Key).Distinct())
+                {
+                    var member = cast[cid];
+                    if (member == null || member.Seated) continue;
+                    wantTears.Add(member);
+                    if (tears.TryGetValue(member, out var on) && on != null)
+                    {
+                        if (member.StoryFace != null) member.StoryFace.Tears = on.Handler;
+                    }
+                    else if (BundleStore.Has($"3d_tears_{cid}")) StartCoroutine(LoadTears(member, cid, begun));
+                    else Debug.LogWarning($"[campus] 3d_tears_{cid} isn't in the manifest (run tools/make_manifest.py again?): {member.name} cries without tears");
+                }
             boot.Hud.LineShown += OnLine;
         }
 
@@ -149,6 +192,7 @@ namespace HasuCampus
                 return;
             }
             member.StartStoryFace(story);
+            if (tears.TryGetValue(member, out var t) && t != null && wantTears.Contains(member)) story.Tears = t.Handler;
             emotionOf.Remove(member);
         }
 
@@ -167,8 +211,17 @@ namespace HasuCampus
             {
                 if (m == null) continue;
                 if (motionOf.ContainsKey(m) && m.Acting) m.EndAct();
+                if (m.StoryFace != null) m.StoryFace.Tears = null;
                 m.EndStoryFace();
             }
+            // (her tears stop and run out, her blush goes back: composed, a row)
+            var crying = tears.ToList();
+            foreach (var kv in crying) if (kv.Value != null) kv.Value.Handler.StopCry();
+            foreach (var f in flushes.Values) f?.Reset();
+            flushes.Clear();
+            blushOf.Clear();
+            wantTears.Clear();
+            tearsLatest.Clear();
             StartCoroutine(Release(held.ToList()));
             talk = null;
             held.Clear();
@@ -177,6 +230,8 @@ namespace HasuCampus
             emotionOf.Clear();
             waiting.Clear();
             timed.Clear();
+            // (once the talk's gone: a release runs to its first wait at once, and gives way to a talk that wants them)
+            foreach (var kv in crying) StartCoroutine(ReleaseTears(kv.Key, kv.Value));
         }
 
         void OnLine(int index)
@@ -212,14 +267,116 @@ namespace HasuCampus
                 }
                 if (member.StoryFace != null || cue.controller != null) Face(kv.Key, cue);
                 if (cue.emotion != null) Express(member, cue.emotion, cue.emotionSec ?? -1);
+                if (cry) Cry(member, cue, firstLine);
                 foreach (var ev in cue.events) timed.Add((ev.at, kv.Key, ev));
             }
+            firstLine = false;
             timed.Sort((x, y) => x.at.CompareTo(y.at));
+        }
+
+        /// <summary>
+        /// #128: a line's blush and tears on her: on the talk's first line at once (the reader's jump: the tears restarted
+        /// at its levels), on a later one as its opening commands would play (a blush fades, the tears' levels change).
+        /// </summary>
+        void Cry(CampusMember member, CampusTalks.Cue cue, bool jump)
+        {
+            float was = blushOf.TryGetValue(member, out var b) ? b : 0;
+            if (cue.blush != was)
+            {
+                if (Flush(member) is FaceFlush flush)
+                {
+                    if (jump) flush.Set(cue.blush);
+                    else flush.Play(cue.blush, cue.blushFade);
+                }
+                blushOf[member] = cue.blush;
+            }
+            tearsLatest[member] = (cue.tearsStore, cue.tearsFlow, cue.tearsEmotions);
+            if (!tears.TryGetValue(member, out var t) || t == null || !wantTears.Contains(member)) return;
+            if (!jump) t.Handler.SetLevels(cue.tearsStore, cue.tearsFlow);
+            else if (t.Handler.Store != cue.tearsStore || t.Handler.Flow != cue.tearsFlow) t.Restart(cue.tearsStore, cue.tearsFlow, cue.tearsEmotions);
+        }
+
+        /// <summary>Her face's blush (made once a talk first gives her one), or null where her costume has no face material for it.</summary>
+        FaceFlush Flush(CampusMember member)
+        {
+            if (flushes.TryGetValue(member, out var f)) return f;
+            f = new FaceFlush(member.gameObject);
+            if (!f.Found)
+            {
+                Debug.LogWarning($"[campus] {member.name}: no face material with _EnableSecondaryTex; no blush");
+                f = null;
+            }
+            flushes[member] = f;
+            return f;
+        }
+
+        /// <summary>A [顔紅潮操作] during a line: FaceFlushPlay(level, fade) when it fades, else (level, 0).</summary>
+        void Blush(CampusMember member, float level, float fade)
+        {
+            blushOf[member] = level;
+            Flush(member)?.Play(level, fade > 0 ? fade : 0);
+        }
+
+        /// <summary>A [涙再生] / [全涙停止] / [流涙停止] during a line: TearsHandler's levels, as the command sets them.</summary>
+        void TearsCommand(CampusMember member, int store, int flow)
+        {
+            var emotions = tearsLatest.TryGetValue(member, out var l) ? l.emotions : new string[0];
+            tearsLatest[member] = (store, flow, emotions);
+            if (tears.TryGetValue(member, out var t) && t != null && wantTears.Contains(member)) t.Handler.Command(store, flow);
+        }
+
+        /// <summary>Her tears prefab, put on her once it's in (the line on now's levels restarted on it), unless the talk's gone.</summary>
+        IEnumerator LoadTears(CampusMember member, int cid, int begun)
+        {
+            var name = $"3d_tears_{cid}";
+            tearsLoads++;
+            TearsLoading = true;
+            AssetBundle b = null;
+            yield return BundleStore.LoadGroup(name, x => b = x);
+            TearsLoading = --tearsLoads > 0;
+            var prefab = b == null ? null : b.LoadAsset<GameObject>(name) ?? b.GetAllAssetNames().Select(n => b.LoadAsset<GameObject>(n)).FirstOrDefault(g => g != null);
+            if (prefab == null || member == null || begins != begun || talk == null || tears.ContainsKey(member))
+            {
+                if (prefab == null) Debug.LogWarning($"[campus] {name} didn't load (run tools/make_manifest.py again?)");
+                if (b != null) BundleStore.Release(name);
+                yield break;
+            }
+            var t = StoryTears.Attach(prefab, name, member);
+            if (t == null)
+            {
+                BundleStore.Release(name);
+                yield break;
+            }
+            tears[member] = t;
+            if (member.StoryFace != null) member.StoryFace.Tears = t.Handler;
+            if (tearsLatest.TryGetValue(member, out var l) && l.store > 0) t.Restart(l.store, l.flow, l.emotions);
+        }
+
+        /// <summary>
+        /// A talk's tears let go once nothing of them shows (the holds faded, the flows and drops run out; TearsLinger at
+        /// most), unless a talk since wants them again; their bundles a frame after.
+        /// </summary>
+        IEnumerator ReleaseTears(CampusMember member, StoryTears t)
+        {
+            // (its name read now: she may be freed meanwhile, and the prefab with her)
+            var name = ReferenceEquals(t, null) ? null : t.Prefab;
+            for (float waited = 0; waited < TearsLinger && t != null && (t.MeshesShown > 0 || t.ParticlesAlive > 0); waited += Time.deltaTime)
+            {
+                if (Active && wantTears.Contains(member)) yield break;
+                yield return null;
+            }
+            if (Active && wantTears.Contains(member)) yield break;
+            if (!tears.TryGetValue(member, out var now) || now != t) yield break;
+            tears.Remove(member);
+            if (t != null) Destroy(t.gameObject);
+            yield return null;
+            if (name != null) BundleStore.Release(name);
         }
 
         void Update()
         {
             if (!Active) return;
+            foreach (var f in flushes.Values) f?.Update(Time.deltaTime);
             UpdateVoice(Time.deltaTime);
             lineClock += Time.deltaTime;
             while (timed.Count > 0 && timed[0].at <= lineClock)
@@ -234,6 +391,8 @@ namespace HasuCampus
                         breathing = ev.breathing ?? DefaultBreathing,
                     });
                 else if (ev.isLip) member.StoryFace?.PlayABLip(ev.sec, ev.interval);
+                else if (ev.isBlush) { if (cry) Blush(member, ev.level, ev.sec); }
+                else if (ev.isTears) { if (cry) TearsCommand(member, ev.store, ev.flow); }
                 else Express(member, ev.name, ev.sec);
             }
         }
