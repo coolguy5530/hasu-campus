@@ -23,7 +23,8 @@ The Hasunosora Archive's campus walk: its plans, its data and the Unity version 
   them stay in git-ignored folders (`Local/`, `campus_manifest.json`, `out/`). Never commit MagicaCloth 2 (paid).
 - **Never upload images or videos to Pixelcloud.** PR pictures and videos go to hasu-web-reader's docs bucket
   (`gs://hasu-archive-docs/docs/media/`, as its `scripts/upload_docs_media.sh` does).
-- **One heavy thing at a time on the Mac:** run Unity only through `node tools/run_unity.mjs` (the shared heavy lock).
+- **Heavy things go through the Mac's heavy lock:** run Unity only through `node tools/run_unity.mjs` (the shared heavy
+  lock; up to 4 Unity at once, one per worktree, the user 2026-12-29).
 
 Here:
 - **The film dances live on the `film-dance` branch, not main** (the user, 2026-12-28: they look wrong). That's the
