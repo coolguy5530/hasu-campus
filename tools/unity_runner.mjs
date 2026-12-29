@@ -129,7 +129,8 @@ export async function submit(project, args) {
       rmSync(gone, { recursive: true, force: true });
       return exit.code ?? 1;
     }
-    // lost only when the runner is gone, or stalled for minutes: the Mac waking from sleep leaves the heartbeat old a moment
+    // lost only when the runner is gone, or stalled for minutes. A wake from a sleep of over GONE_MS trips it too (every
+    // waiting run gave up at once, 2026-12-29), so run_unity.mjs keeps the Mac awake while it waits
     const s = runnerState();
     if (!s || !alive(s.pid) || s.age > GONE_MS) {
       console.error(`run_unity: the Unity runner stopped before the run ended (${dir})`);

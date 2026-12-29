@@ -17,8 +17,16 @@ import { runnerUp, sandboxed, submit } from "./unity_runner.mjs";
 // The Mac kept awake while this run waits its turn and runs (caffeinate -i, until this process exits; it works from a
 // session's sandbox too). The Mac sleeps after a minute idle: Unity holds that off while it runs, but nothing did while
 // runs only waited in line. On waking, each waiting run found the runner's heartbeat minutes old and gave up, and the
-// runner then stopped every run, the running one too (2026-12-29: twice, four runs each).
-if (process.platform === "darwin") spawn("/usr/bin/caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore" }).on("error", () => {}).unref();
+// runner then stopped every run, the running one too (2026-12-29: twice, four runs each). Its own process group, so a
+// signal to this one's (Ctrl-C, the runner's stop) leaves it until this exits, after stopping Unity; not in the copy the
+// runner starts, whose waiting client holds it already.
+if (process.platform === "darwin" && !process.env.HASU_UNITY_RUNNER_JOB) {
+  const awake = spawn("/usr/bin/caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore", detached: true });
+  const warn = (why) => console.error(`run_unity: caffeinate ${why}: the Mac may sleep while this run waits, and a run waiting then is lost`);
+  awake.on("error", (e) => warn(`didn't start (${e.message})`));
+  awake.on("exit", (code, signal) => { if (code !== 0 || signal) warn(`ended early (${signal ?? `exit ${code}`})`); });
+  awake.unref();
+}
 
 // From inside a Claude session's sandbox the run goes to the Unity runner when one is up (tools/unity_runner.mjs, started
 // from Terminal.app), where Metal can compile the shaders it draws; it comes back here through this same script, with
