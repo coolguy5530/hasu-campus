@@ -468,8 +468,17 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 Assert.IsNotNull(show.SongLighting, $"{live}: the song's own timeline on the venue");
                 Assert.IsNull(song.Note);
                 yield return Frames(2);
-                string firstView = live == Bloom ? LiveShow.OnAirView : LiveShow.SongCameraView;
+                string firstView = show.Broadcast != null ? LiveShow.OnAirView : LiveShow.SongCameraView;
                 Assert.AreEqual(firstView, boot.Performances.ViewName, $"{live}: the game's cameras first");
+                if (live != Bloom && show.Broadcast != null)
+                {
+                    // (竜胆祭's switcher, since its camera.json came in on 2026-12-28: V to the song cameras, which the
+                    // checks below are against, as before)
+                    boot.KeyDown = k => k == KeyCode.V;
+                    yield return null;
+                    boot.KeyDown = _ => false;
+                    Assert.AreEqual(LiveShow.SongCameraView, boot.Performances.ViewName, $"{live}: V from On air to the song cameras");
+                }
 
                 // The five fixed times against the browser's: hips, head, elbows and wrists, and the limbs' turn; a picture each
                 float worst = 0, worstTurn = 0;
