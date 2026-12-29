@@ -16,7 +16,7 @@ namespace HasuCampus
     /// and the month (CampusSeason) dresses it: December and February keep the game's snow; the other months take the
     /// snow away and green the trees and lawns, March and April adding stage 33's blossom along the gate road where
     /// 蓮を散歩 had its cherry trees, and stage 04's petals falling from it. Shows on the campus play on the game's own
-    /// night (the Buds' timelines, Hikari's film): a show's start puts it back and its end brings the day again.
+    /// night (the Buds' timelines, Hikari's film): each song's start puts it back and the show's end brings the day again.
     ///
     /// The lightbake shader (RS_LightBake_Add, hasu-web-reader's stageLighting.ts) is unlit: base × _BaseColor ×
     /// _BaseColor_intensity × the baked map, whose night lamps are its light. By day each renderer gets a property block
@@ -131,6 +131,8 @@ namespace HasuCampus
         /// <summary>The day's sky (the yard's dome), the cherry trees and their petals, once loaded.</summary>
         public GameObject Sky => dome;
         public GameObject Trees => blossom;
+        /// <summary>How many of 蓮を散歩's cherry trees were planted (none on a laid story set).</summary>
+        public int Planted => blossom ? blossom.transform.childCount : 0;
         public GameObject Falling => petals;
         /// <summary>Stage 38's renderers the day relights, its snow and its night sky (the moon's and the stars' dome).</summary>
         public IReadOnlyList<Renderer> Relit => lit;
@@ -152,7 +154,7 @@ namespace HasuCampus
             day.boot = boot;
             day.scene = scene;
             day.Find();
-            boot.Performances.Beginning += day.ShowBegins;
+            boot.Performances.Starting += day.ShowStarting;
             boot.Performances.Left += day.ShowLeft;
             return day;
         }
@@ -223,10 +225,11 @@ namespace HasuCampus
             if (want != Look || changed) Apply(want);
         }
 
-        void ShowBegins()
+        /// <summary>Before each song of a show is built (PerformanceSession.Starting): the game's own campus.</summary>
+        void ShowStarting(IPerformanceShow show)
         {
             showing = true;
-            Apply((Mood.Night, Dressing.Winter));
+            if (Look != (Mood.Night, Dressing.Winter)) Apply((Mood.Night, Dressing.Winter));
         }
 
         void ShowLeft()
@@ -258,7 +261,9 @@ namespace HasuCampus
             }
             if (day || dressing != Dressing.Winter)
                 foreach (var r in lit) Relight(r, mood, dressing);
-            if (dome) dome.SetActive(day);
+            // (the yard's dome only where no story set brings its own day or evening sky)
+            bool ownSky = boot.Ground != null && boot.Ground.DaySky && boot.Ground.Shown;
+            if (dome) dome.SetActive(day && !ownSky);
             if (day && domeMaterial) Tint(domeMaterial, LightOf(mood));
             if (blossom) blossom.SetActive(dressing == Dressing.Spring);
             if (petals) petals.SetActive(dressing == Dressing.Spring);
@@ -476,14 +481,17 @@ namespace HasuCampus
             if (!bushL || !bushR || !flowers) { Debug.LogWarning("[campus] daylight: no stage 33 blossom (run uv run tools/make_manifest.py)"); return; }
             blossom = new GameObject("Cherry trees (stage 33's blossom)");
             blossom.transform.SetParent(transform, false);
-            int planted = 0;
+            int planted = 0, inSets = 0;
             var rng = new System.Random(38);
+            Physics.SyncTransforms();
             foreach (var at in CherryTrees)
             {
                 // (the lowest upward-facing surface of the collision meshes there: the ground, not a roof or someone's capsule)
                 var hits = Physics.RaycastAll(new Vector3(at.x, 30, at.y), Vector3.down, 60, ~0, QueryTriggerInteraction.Ignore)
                     .Where(h => h.collider is MeshCollider && h.normal.y > 0.7f).ToArray();
                 if (hits.Length == 0) continue;
+                // (none on a story set laid there, CampusStoryGround: the spring gate has its own cherries, the user, 2026-12-29)
+                if (hits.Any(h => h.collider.GetComponentsInParent<Transform>().Any(t => t.name.StartsWith("Collision ppadv")))) { inSets++; continue; }
                 var root = new GameObject("Cherry tree").transform;
                 root.SetParent(blossom.transform, false);
                 root.position = hits.OrderBy(h => h.point.y).First().point;
@@ -504,7 +512,7 @@ namespace HasuCampus
                 planted++;
             }
             blossom.SetActive(false);
-            Debug.Log($"[campus] daylight: {planted} cherry trees of {CherryTrees.Length}");
+            Debug.Log($"[campus] daylight: {planted} cherry trees of {CherryTrees.Length} ({inSets} on the story's sets, left to theirs)");
         }
 
         /// <summary>
@@ -696,7 +704,7 @@ namespace HasuCampus
         {
             if (boot && boot.Performances)
             {
-                boot.Performances.Beginning -= ShowBegins;
+                boot.Performances.Starting -= ShowStarting;
                 boot.Performances.Left -= ShowLeft;
             }
             // (the scene's own renderers go with it; the light and ambient are the walk's next place's)

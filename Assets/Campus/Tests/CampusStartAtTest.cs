@@ -25,6 +25,7 @@ public class CampusStartAtTest : CampusPlayModeTest
         var cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
         CampusBootstrap.StartAt = TeaParty.PlaceId;
         var boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
+        yield return null; // (its Start makes the HUD the clip draws over, with CAMPUS_HUD_SHOTS=1)
         // (only the places she ends up in: none of the campus loading)
         var clip = ClipRecorder.Begin("start-at", cam, HudShots(boot), () => boot.state != CampusBootstrap.State.Ready || boot.Busy);
         for (int i = 0; i < 27000 && boot.state == CampusBootstrap.State.Loading; i++) yield return null;

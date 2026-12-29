@@ -58,6 +58,15 @@ public class CampusBoxesTest : CampusPlayModeTest
         yield return Until(() => r.graded != graded, 600, "set down");
     }
 
+    /// <summary>What a piece of furniture or a member takes up (not a shadow, flat on the floor).</summary>
+    static Bounds TakesUp(Transform piece)
+    {
+        var rs = piece.GetComponentsInChildren<Renderer>().Where(r => r.bounds.size.y > 0.01f).ToList();
+        var b = rs[0].bounds;
+        foreach (var r in rs.Skip(1)) b.Encapsulate(r.bounds);
+        return b;
+    }
+
     void Picture(string name) => Drawn(Camera.main, "unity_boxes_" + name, HudShots(boot));
 
     [UnityTest, Timeout(1800000)]
@@ -103,6 +112,21 @@ public class CampusBoxesTest : CampusPlayModeTest
         game.KeyDown = k => down.Contains(k);
         var hips = boot.Player.Animator.GetBoneTransform(HumanBodyBones.Hips).position;
         Assert.Less(Vector2.Distance(new Vector2(hips.x, hips.z), new Vector2(boot.Player.transform.position.x, boot.Player.transform.position.z)), 0.3f, "her body over her");
+        // she, the stacks and where a full one is carried to stand clear of her desk, chair and bed, and of Sayaka and Rurino
+        // by the door (she stood in the desk before)
+        var half = new Vector2(game.BoxSize(BoxParty.Double).x, game.BoxSize(BoxParty.Double).z) / 2; // (the larger kind)
+        var me = boot.Player.transform.position;
+        var others = new[] { "kahodesk", "kahochair", "bed" }
+            .Select(n => (name: n, bounds: TakesUp(game.GetComponentsInChildren<Transform>().First(t => t.name == n))))
+            .Concat(game.GetComponentsInChildren<CampusMember>().Select(m => (name: m.name, bounds: TakesUp(m.transform))));
+        foreach (var (name, b) in others)
+        {
+            float clear = Vector2.Distance(new Vector2(me.x, me.z), new Vector2(Mathf.Clamp(me.x, b.min.x, b.max.x), Mathf.Clamp(me.z, b.min.z, b.max.z)));
+            Assert.Greater(clear, 0.25f, $"she stands clear of {name}");
+            foreach (var at in BoxParty.StackFeet.Concat(BoxParty.CarriedTo))
+                Assert.IsFalse(at.x + half.x > b.min.x && at.x - half.x < b.max.x && at.z + half.y > b.min.z && at.z - half.y < b.max.z,
+                    $"a stack at {at} stands clear of {name}");
+        }
         yield return null;
         Picture("start");
 

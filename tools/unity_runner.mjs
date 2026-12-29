@@ -22,12 +22,14 @@ import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const DIR = join(homedir(), ".cache", "hasu-campus", "unity-runner");
+// (HASU_UNITY_RUNNER_DIR: another folder, for testing a runner beside the real one)
+export const DIR = resolve(process.env.HASU_UNITY_RUNNER_DIR || join(homedir(), ".cache", "hasu-campus", "unity-runner"));
 export const JOBS = join(DIR, "jobs");
 export const STATE = join(DIR, "runner.json");
 export const PROTOCOL = 1;
 export const PASSED_ON = /^(CAMPUS|HASU|WEBGL|HANASAKEBA|HIKARI|UNITY|HEAVY)_/;
-// a heartbeat older than STALE_MS: not up for a new run; one older than GONE_MS, or the runner's pid gone: a run's lost
+// a heartbeat older than STALE_MS: not up for a new run; one older than GONE_MS, or the runner's pid gone: a run's lost.
+// The heartbeat's age counts from the Mac's last wake when that's later (runnerState).
 const STALE_MS = 20000, GONE_MS = 120000, KEEP_MS = 24 * 3600 * 1000;
 const LABEL = "com.hasu-campus.unity-runner";
 const plist = join(homedir(), "Library", "LaunchAgents", `${LABEL}.plist`);
@@ -44,10 +46,20 @@ const alive = (pid) => {
   }
 };
 
-/** runner.json and its heartbeat's age (ms), whichever runner wrote it, else null. */
+/** When the Mac last woke (kern.waketime, "{ sec = …, usec = … } …"), in ms; 0 when it can't be read. */
+const wokeAt = () => Number(/sec = (\d+)/.exec(spawnSync("sysctl", ["-n", "kern.waketime"], { encoding: "utf8" }).stdout ?? "")?.[1] ?? 0) * 1000;
+
+/**
+ * runner.json and its heartbeat's age (ms), whichever runner wrote it, else null. The age counts from the Mac's last wake
+ * when that's later: asleep, the heartbeat stops with everything else, and on waking a client may look before the
+ * runner's next tick (2026-12-29, 21:08 and 21:24Z: each waiting run gave up, so the runner stopped four sessions' runs).
+ * run_unity.mjs keeps the Mac from sleeping idle meanwhile (caffeinate -i); this covers the sleeps it can't hold off.
+ */
 function runnerState() {
   try {
-    return { ...JSON.parse(readFileSync(STATE, "utf8")), age: Date.now() - statSync(STATE).mtimeMs };
+    const s = JSON.parse(readFileSync(STATE, "utf8")), mtime = statSync(STATE).mtimeMs;
+    const age = Date.now() - mtime;
+    return { ...s, age: age > STALE_MS ? Date.now() - Math.max(mtime, wokeAt()) : age };
   } catch {
     return null;
   }
@@ -101,7 +113,7 @@ export async function submit(project, args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => PASSED_ON.test(k)));
   writeFileSync(join(tmp, "job.json"), JSON.stringify({ project, args, cwd: process.cwd(), env, client: process.pid, at: new Date().toISOString() }, null, 2));
   renameSync(tmp, dir); // the runner sees it whole
-  const where = runnerUp()?.sandboxed ? "sandboxed too (--allow-sandbox)" : "outside the sandbox";
+  const where = runnerState()?.sandboxed ? "sandboxed too (--allow-sandbox)" : "outside the sandbox";
   console.error(`run_unity: handed to the Unity runner, ${where} (${dir})`);
   for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"])
     process.on(sig, () => { try { writeFileSync(join(dir, "cancel"), sig); } catch {} process.exit(130); });
@@ -129,9 +141,10 @@ export async function submit(project, args) {
       rmSync(gone, { recursive: true, force: true });
       return exit.code ?? 1;
     }
-    // lost only when the runner is gone, or stalled for minutes: the Mac waking from sleep leaves the heartbeat old a moment
+    // lost when the runner is gone or stalled for minutes (counted from the Mac's last wake: runnerState), or the run's
+    // folder went (a runner clearing finished runs older than a day, the Mac asleep that long)
     const s = runnerState();
-    if (!s || !alive(s.pid) || s.age > GONE_MS) {
+    if (!s || !alive(s.pid) || s.age > GONE_MS || !existsSync(dir)) {
       console.error(`run_unity: the Unity runner stopped before the run ended (${dir})`);
       return 1;
     }
@@ -257,6 +270,11 @@ function serve() {
 function install() {
   if (sandboxed()) {
     console.error("unity_runner: install it from Terminal.app: a launchd agent installed from a Claude session would be sandboxed");
+    process.exit(2);
+  }
+  // the agent serves the usual folder (it gets only PATH and HOME)
+  if (process.env.HASU_UNITY_RUNNER_DIR) {
+    console.error("unity_runner: unset HASU_UNITY_RUNNER_DIR to install: the agent serves ~/.cache/hasu-campus/unity-runner");
     process.exit(2);
   }
   // the agent runs this file: a worktree's copy would go when the worktree does

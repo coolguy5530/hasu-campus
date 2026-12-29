@@ -54,8 +54,8 @@ namespace HasuCampus
         public float PrepareTimeout = 120;
         /// <summary>After Leave has given the walk back (the song's end, Leave, Esc, a failure): the 1st hall's version goes back too.</summary>
         public event Action Left;
-        /// <summary>Before a show is begun (its track opened, its set built): the campus gives back the game's night for it.</summary>
-        public event Action Beginning;
+        /// <summary>A song about to be built and drawn (each song of a show): the campus's story ground steps aside for it.</summary>
+        public event Action<IPerformanceShow> Starting;
 
         IPerformanceTrack track;
         Camera cam;
@@ -138,7 +138,6 @@ namespace HasuCampus
             FailedShow = null;
             try
             {
-                Beginning?.Invoke();
                 cam = Host.Camera;
                 if (!cam) throw new InvalidOperationException("The walk has no camera");
                 at = cam.transform.position;
@@ -175,6 +174,7 @@ namespace HasuCampus
             turn = tilt = zoom = 0;
             dragging = false;
             preparingSince = -1;
+            Starting?.Invoke(Show);
             Show.Begin(cam, Song);
             View();
         }

@@ -140,7 +140,7 @@ namespace HasuCampus
                 if (b != null && b.isStreamedSceneAssetBundle) yield return PreloadFor(g);
                 // the place's own collision mesh, fetched on its first visit (CampusColliders reads it next)
                 var place = g.name.StartsWith("3d_stage_") ? g.name.Substring("3d_stage_".Length) : g.name;
-                yield return WebFiles.Ensure($"project/Local/collision_{place}.bin");
+                yield return CampusColliders.Fetch(place);
             }
             done(b);
         }

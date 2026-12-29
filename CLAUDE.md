@@ -23,7 +23,8 @@ The Hasunosora Archive's campus walk: its plans, its data and the Unity version 
   them stay in git-ignored folders (`Local/`, `campus_manifest.json`, `out/`). Never commit MagicaCloth 2 (paid).
 - **Never upload images or videos to Pixelcloud.** PR pictures and videos go to hasu-web-reader's docs bucket
   (`gs://hasu-archive-docs/docs/media/`, as its `scripts/upload_docs_media.sh` does).
-- **One heavy thing at a time on the Mac:** run Unity only through `node tools/run_unity.mjs` (the shared heavy lock).
+- **Heavy things go through the Mac's heavy lock:** run Unity only through `node tools/run_unity.mjs` (the shared heavy
+  lock; up to 4 Unity at once, one per worktree, the user 2026-12-29).
 
 Here:
 - **The film dances live on the `film-dance` branch, not main** (the user, 2026-12-28: they look wrong). That's the
@@ -70,9 +71,9 @@ Here:
   - Show the user the plan (what would go up, the check's numbers) and run `--upload` only after their OK, each time.
   - Then give the user `out/web-sync-handoff.md`: a hasu-web-reader session points `campus-full` at the new folder,
     regenerates the version, deploys the beta and later removes the old folders. Don't do that from here.
-- **One whole suite per PR** (the user, 2026-12-28). Unity runs one at a time across the Mac, and the whole PlayMode
-  suite takes 5–13 minutes: in Dec 23–28, 89 whole-suite runs held that one place in line for 19 hours, and one PR ran
-  it four times. While working, run only the fixtures the change touches (`-testFilter "CampusRoomsTest;CampusWalkTest"`,
+- **One whole suite per PR** (the user, 2026-12-28). Unity runs few at a time across the Mac (up to 4), and the whole
+  PlayMode suite takes 5–13 minutes: in Dec 23–28, when it was one at a time, 89 whole-suite runs held that place for 19
+  hours, and one PR ran it four times. While working, run only the fixtures the change touches (`-testFilter "CampusRoomsTest;CampusWalkTest"`,
   quoted for the `;`), and take the PR's pictures and clips from those runs. Run the whole suite once, on the code you'll
   merge, after the review's fixes; run it again only if code changes after that.
 - **Give a Unity run time to wait its turn** (2026-12-28). The Bash tool stops a background command after 30 minutes,

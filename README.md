@@ -39,13 +39,18 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 3. From this repo's root, with hasu-web-reader's dump (`data-inspect/ios-full`) and bundle index (`.inspect-tmp/ios_index.jsonl`):
    - `uv run tools/make_manifest.py` lists the bundles in `campus_manifest.json` for stage 38, eleven rooms,
      the members' exported costumes, motions, both outdoor sets, the council room, both halls, and M4's places: the
-     music halls' dated versions, the With×MEETS club room, lesson room and studio, and fifteen story sets; the six
+     music halls' dated versions, the With×MEETS club room, lesson room and studio, eight story sets behind doors and the
+     story's courtyard and gate sets laid on the campus (six versions); the six
      off-campus Fes×LIVE venues (M17e); and the recorded concerts' costumes, props and timelines (about 650 groups, 7 MB).
      Rerun all three setup commands after pulling a change that adds places.
    - `uv run --with numpy --with brotli python -I tools/make_collision.py`: each place's collision
      mesh from our exports of stage 38, the rooms, both halls, M4's places and the off-campus venues →
      `Local/collision_<id>.bin` (the game's own meshes are unreadable to scripts; missing GLBs in the local store are
-     skipped with a warning)
+     skipped with a warning), and the campus's cuts for the story ground (`collision_38_base`, `collision_38_gate`, `collision_38_under` and
+     each courtyard and gate set's `collision_<id>_campus`, and the gate sets' ground cut off the courtyard's,
+     `ground_<id>.bin`; without them the campus is stage 38 alone), and beside each what its collider leaves out that's
+     drawn, which only the talks' story cameras see, `occluders_<id>.bin` (the light strings, glows and laid sets' leaves:
+     rerun it if a talk's camera looks through them)
    - `uv run --with pillow --with fonttools --with brotli python -I tools/make_ui_assets.py`: the
      story's face icons as PNGs → `Local/charaicon/`, the costume and place thumbnails for the wardrobe's and the
      places' cards as JPEGs → `Local/costume-thumb/`, `Local/room-thumb/` (the store's are WebP, which Unity can't decode), and the
@@ -100,10 +105,13 @@ club room open their own floor plans (drawn from their collision meshes), with a
 by their faces. Beside the map: the place under the pointer, and every place on the map in a list, with the off-campus
 Fes×LIVE venues under it; W/S and A/D move, Enter goes, Esc backs out to the campus and closes, T or its button the
 season / date. It opens on the building she's in, her arrow where she is. **T**: the season / date (which versions of
-the music halls and the story's sets load; on the campus December and February keep the snow, the other months green it,
-March and April with cherry blossom). **K** (or a click on the clock chip below the minimap): the time of day (the 48-minute
+the music halls and the story's sets load, and the story's courtyard and gate on the campus; December and February keep
+stage 38's snow, the other months green it, March and April with cherry blossom). At the
+foot of its list, **Bloom Garden Party** turns that event's dressing on or off: on (as it starts), the 2nd music hall is
+八重咲ステージ2603 (39) in every month and the field stage stands on the sports field; off, the 2nd hall follows the
+month (March's is the undecorated hall) and there's no field stage, nor Hana Sakeba on it. **K** (or a click on the clock chip below the minimap): the time of day (the 64-minute
 auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume): the campus is lit as morning, day, dusk or
-the game's own night. In her own room, E by her wardrobe (or F
+the game's own night, and the story's courtyard and gate take that hour's versions (the campus reloads where she stands). In her own room, E by her wardrobe (or F
 anywhere in it, for now): her outfits. In a list, the arrow keys and Enter, or a click; Esc closes it.
 
 **Walking indoors**. From the main gate, follow the road and go around the right side of the concert stage.
@@ -114,13 +122,19 @@ Climb the steps behind it and face the school. Use **E** or click the prompt at 
 - **Going back** — Step up to the room door and press **E**. Follow the hall to the stairs and press **E** again to get outside.
   **P** still offers direct travel, including both halls.
 - **M4's doors** — Coloured discs on the floor: on the campus, the two music halls and the club room (on the lit
-  campus's edge towards each building) and the story's gate and courtyard; in the school hall, the hall, the classroom and
+  campus's edge towards each building); in the school hall, the hall, the classroom and
   the rooftop; in the dorm hall, the lounge and the bath; in the club room, the lesson room, the studio and the story's
   club and lesson rooms. A white disc goes back.
 
 Stage 38 has no dorm building. The [connections between the game's sets](docs/data-not-from-the-dump.md) are ours.
 
-**Bloom Garden Party** is on the running track opposite the gym, on the left of the full map. Walk up to a runway
+**One campus** (2026-12-28). The campus is stage 38 with the story's own courtyard (中庭: the plaza in front of the school,
+ppadv139/153/154) and gate (ppadv164/165/166) laid on it in the season's versions (`CampusStoryGround`), where they
+[fit stage 38's geometry](docs/data-not-from-the-dump.md); at Halloween and in December the gate is stage 38's own. A day
+or evening courtyard brings its sky; the campus's shows play on stage 38 as it was.
+
+**Bloom Garden Party** is on the running track opposite the gym, on the left of the full map (while its switch, under the
+season / date's months, is on). Walk up to a runway
 or onto the red deck. Press **E** to close the curtain, again to reveal the gold staircase, and
 once more to restore the floral opening. The short steps beside each round end lead onto the deck. Come back in
 front of the curtain to change sets. This stage is [an approved addition from the film](docs/data-not-from-the-dump.md).
@@ -258,11 +272,11 @@ the version of the hall its index names: on 26, the undecorated hall, 103期3月
 the hall, walk down to the floor right before the stage, the crowd's front block, and press **E** or **Start
 performance**: the list has all eight, and one held in another version reloads the hall in it (you stay where you stood,
 the season / date stays, and the season's version comes back after), as in the 1st hall. This also reaches stage 26's
-four, which fall in months the season picker resolves to 39 and 37. While a song plays, the hall's own crowd
+four, which fall in months the season picker resolves to 37 (October) or, with Bloom Garden Party on, 39 (March). While a song plays, the hall's own crowd
 (`3d_stage_NN_audience.json`, the game's seven rigs and 1,819 seats) shows and plays the show's penlights, body colour
 and moves. 竜胆祭 and Bloom Garden Party have their songs' own timelines in the game's bundles, so they play with their
 own lighting, moving lights, the hall's laser fans, follow spots, effects and lyric screens, and their song cameras;
-Bloom Garden Party's first view is the broadcast's own switcher (**On air**, its `camera.json`: the song cameras, and
+their first view is the broadcast's own switcher (**On air**, its `camera.json`: the song cameras, and
 the fixed cameras it cut to at each song's start and end), then the song cameras. The other six have no song lighting in
 the data: the hall keeps its own materials and the bar's chip says so (the browser borrows partial stand-ins from other
 hall stages for 3月度, ALC 第2部 and 撫子祭; they aren't used here). Run `tools/make_manifest.py` again for their
@@ -623,9 +637,10 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   between places on a 4-slot school day (M6, `CampusNavMesh`, `CampusSchedule`, `CampusLiving`; composed, approved,
   `docs/data-not-from-the-dump.md`). A NavMesh is built at run time from stage 38's collision mesh and the outdoor
   stages' colliders (`NavMeshBuilder.UpdateNavMeshDataAsync`, Unity's built-in AI module: no package), while the
-  loading screen is up; it's taken down while she's in a room. The day runs 48 minutes: Morning, Lunch, After school and
-  Night, 12 minutes each, as the longest trip between two slots' spots is 196 m on the NavMesh (338 s at the walk's
-  0.58 m/s) and each slot gives at least as long again there. **K** or the clock chip under the minimap pins a slot or
+  loading screen is up; it's taken down while she's in a room. The day runs 64 minutes: Morning, Lunch, After school and
+  Night, 16 minutes each, as the longest trip between two slots' spots is 274 m on the NavMesh (472 s at the walk's
+  0.58 m/s; 196 m before the story's courtyard was laid on the campus, whose ground ends in a step at the 2nd music
+  hall's car park) and each slot gives at least as long again there. **K** or the clock chip under the minimap pins a slot or
   pauses it. Members near you walk to their next spot on the same story walk as you (`mot_00_40420@l`) with a
   CharacterController, at the walk's own speed on their body; those not built move along their paths at 0.58 m/s, so
   the minimap and building them near you follow them. One blocked twice near her spot (or four times anywhere) stops
@@ -885,8 +900,13 @@ TextMeshPro shader Metal couldn't compile (a cold cache: `tools/warm_metal.mjs`,
 Without it the message window isn't drawn, and its check takes the window's laid-out height.
 `CampusRoomsTest.cs` plays Izumi into every room and back (a wide view, a view from straight above and her in each),
 then in her own room to her clothes, the wardrobe's list, another outfit, walking and running in it. Run Unity
-through `tools/run_unity.mjs`: it waits for the Mac's heavy lock (`scripts/heavy_lock.mjs`: one heavy job at a time,
-Unity or headless Chrome, across every session and agent), then runs this project in batch mode:
+through `tools/run_unity.mjs`: it waits for the Mac's heavy lock (`scripts/heavy_lock.mjs`: Unity and headless Chrome
+across every session and agent, as many as the CPU, GPU and memory have room for), then runs this project in batch mode.
+Up to 4 Unity run at once (`HEAVY_UNITY_MAX`), one per project (a second run of the same worktree waits for the first);
+a run left inside a session's sandbox, with no Unity runner up (below), runs alone, as its compiler server mustn't take
+another's compile (CS2012), and `run_unity.mjs` fails any run whose log shows CS2012 (it tested the old code). It keeps
+the Mac awake from the start until it exits (`caffeinate -i`), since the Mac sleeps after a minute idle and a sleep while
+runs waited in line once stopped every run the runner had (2026-12-29). To run it:
 
     node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusWalkTest \
       -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
@@ -1017,12 +1037,17 @@ clip.
 `CampusPlacesTest` (M4) goes through every new door: the school's entrance, then from its hall into the hall, the
 classroom and the rooftop and back; the dorm hall's lounge and bath; a run across the courtyard to the 1st music hall's
 disc, the season changed inside both halls (December's 22 becoming October's 18; October's 37 becoming March's 39); the
-club room to the lesson room and the story's club room; the story's gate and courtyard. It records the `m4-places` clip
+club room to the lesson room and the story's club room. It records the `m4-places` clip
 and checks stage 38 keeps its snow and every scene and bundle goes when she leaves. `EveryPlaceLoads` loads every M4
 place in every version the seasons pick and checks she's on its floor with a way out: `out/unity_m4_place_<id>.png`,
 the campus discs from above (`unity_m4_door_<to>.png`), the halls' new doors (`unity_m4_hall_door_<to>.png`) and all of
 the campus's on a map (`unity_m4_doors_map.png`). The halls' shaders are new to the Metal cache: warm it (`tools/warm_metal.mjs`)
 before trusting their pictures from a Claude session (magenta there is the cache, not the place).
+`CampusStoryGroundTest` checks the story's courtyard and gate on the campus in December (the night courtyard, stage 38's
+gate), April, October and February: each version laid, stage 38's pieces under it hidden, its colliders, a NavMesh path
+from the gate to the courtyard, the discs on their floor, her staying where she stood as the season changes, and a show
+stepping it aside; `out/unity_ground_<month>_<view>.png`, and a run from the gate road into the courtyard in April with it
+(the `story-ground` clip) and without it (`story-ground-before`, stage 38 alone).
 `CampusTeaTest` (M10a) goes into the club room, to its "Make tea" disc, plays a round (a perfect cup and its guest
 drinking, a spilled one, four more), checks the result and the best score (the user's own kept), and goes back to the
 club room by the disc: the `tea` clip and `out/unity_tea_*.png`. The tea's rules have EditMode tests of their numbers
@@ -1036,8 +1061,8 @@ lake, paddles, capsizes and climbs back on, crosses to the far shore and goes ba
 judgements, the first tip, the result's rows: `MinigameHud.HintText`, `FlashText`, `TipText`, `ResultText`); the HUD
 itself is in their pictures and clips with `CAMPUS_HUD_SHOTS=1`, as the walk's. Omit
 `-testFilter CampusWalkTest` above to run all the play-mode tests together; name several with `;`
-(`-testFilter "CampusRoomsTest;CampusWalkTest"`). The whole suite takes 5–13 minutes and holds the Mac's one Unity place
-in line, so while working run the fixtures a change touches, and the whole suite once before the merge (CLAUDE.md).
+(`-testFilter "CampusRoomsTest;CampusWalkTest"`). The whole suite takes 5–13 minutes and holds one of the Mac's Unity
+places, so while working run the fixtures a change touches, and the whole suite once before the merge (CLAUDE.md).
 
 `CampusCouncilTest` walks from spawn around the stage to the glass doors, through the school hall to the
 council room and back. It checks all eleven dorm door prompts, a visit to Kaho's room, the stair exits, direct
@@ -1076,7 +1101,7 @@ their `-before` (CampusChatStagingTest), `wardrobe` and `dorm-door` (CampusRooms
 `hanasakeba` (CampusHanaSakebaTest),
 `performance-framework` (CampusPerformanceSessionTest),
 `crowd-off` and `crowd` (CampusCrowdTest), `buds-otome` and `buds-songs` (CampusBudsTest), `hall1-<live>` and `hall1-gap` (CampusHallConcertTest), `hall2-montage`,
-`hall2-rindou` and `hall2-bloom` (CampusHall2ConcertTest), `venues-montage` and `venues-walk` (CampusVenuesTest), `m6-living` (CampusLivingTest), `m4-places` (CampusPlacesTest),
+`hall2-rindou` and `hall2-bloom` (CampusHall2ConcertTest), `venues-montage` and `venues-walk` (CampusVenuesTest), `m6-living` (CampusLivingTest), `m4-places` (CampusPlacesTest), `story-ground` and `story-ground-before` (CampusStoryGroundTest),
 `tea` (CampusTeaTest), `boxes` (CampusBoxesTest), `fishing` (CampusFishingTest) and `rafting` (CampusRaftingTest).
 A new visible change records its own. Upload the MP4 to the docs bucket and link it in the PR, like the pictures.
 

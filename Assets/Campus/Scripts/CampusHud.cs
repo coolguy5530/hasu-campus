@@ -466,7 +466,7 @@ namespace HasuCampus
             loading.style.display = boot.Busy || failed || error != null ? DisplayStyle.Flex : DisplayStyle.None;
             loadingLabel.text = failed ? "Couldn't load the campus." : error ?? "Loading…";
             if (boot.state != CampusBootstrap.State.Ready) { ShowPrompt(null); UpdateCrowdButton(false); ShowClockChip(null); ShowAmbient(null); return; }
-            if (map == null && boot.Map != null) SetMap(boot.Map);
+            if (boot.Map != null && map != boot.Map) SetMap(boot.Map); // (drawn again for another season's story ground)
             if (Talking) BindTalkCamera();
             // (the places and the wardrobe, CampusMenu, take the keys while open)
             if (boot.Menu != null && boot.Menu.Open)

@@ -1,3 +1,4 @@
+using System.Collections;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -13,6 +14,9 @@ namespace HasuCampus
     /// The rooms are closed boxes whose walls are drawn from inside only: the stream's camera stands outside the front
     /// wall and sees through it. So a room also gets the camera's own collider (`forCamera`): only the faces' backs, on
     /// the CameraLayer, which a cast from her to the camera meets where a face looks at the camera, i.e. where it'd draw.
+    ///
+    /// What the collision mesh leaves out that's drawn (the light strings, the leaves) comes with it for the story's
+    /// cameras alone (CampusOccluders).
     /// </summary>
     public static class CampusColliders
     {
@@ -31,16 +35,7 @@ namespace HasuCampus
             }
             var (verts, read) = Read(file);
             int ni = read.Length;
-            // both sides of every triangle: PhysX collides with a triangle's front only, and the campus has single planes
-            // drawn from both sides (the gate road's hedge: crossed cards, which the browser's rays meet from either side)
-            var tris = new int[ni * 2];
-            for (int i = 0; i < ni; i += 3)
-            {
-                int a = read[i], b = read[i + 1], c = read[i + 2];
-                // mirrored, so each triangle's winding turned round; then its back
-                tris[i] = a; tris[i + 1] = c; tris[i + 2] = b;
-                tris[ni + i] = a; tris[ni + i + 1] = b; tris[ni + i + 2] = c;
-            }
+            var tris = BothSides(read);
             var mesh = new Mesh { name = $"collision {stage}", indexFormat = IndexFormat.UInt32 };
             mesh.vertices = verts;
             mesh.triangles = tris;
@@ -60,8 +55,27 @@ namespace HasuCampus
                 door.center = CampusBootstrap.RoomDoor + new Vector3(0.05f, 1.3f, 0);
                 door.size = new Vector3(0.1f, 2.6f, 1.1f);
             }
+            CampusOccluders.Add(go, stage);
             report = $"collision {stage}: {verts.Length} vertices, {ni / 3} triangles";
             return go;
+        }
+
+        /// <summary>
+        /// A file's triangles for a collider: both sides of every one (PhysX collides with a triangle's front only, and the
+        /// campus has single planes drawn from both sides: the gate road's hedge, crossed cards, which the browser's rays meet
+        /// from either side). The fronts first, each winding turned round for the mirror, then the backs.
+        /// </summary>
+        public static int[] BothSides(int[] read)
+        {
+            int ni = read.Length;
+            var tris = new int[ni * 2];
+            for (int i = 0; i < ni; i += 3)
+            {
+                int a = read[i], b = read[i + 1], c = read[i + 2];
+                tris[i] = a; tris[i + 1] = c; tris[i + 2] = b;
+                tris[ni + i] = a; tris[ni + i + 1] = b; tris[ni + i + 2] = c;
+            }
+            return tris;
         }
 
         /// <summary>
@@ -84,7 +98,15 @@ namespace HasuCampus
         {
             var go = new GameObject($"Collision {stage}");
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            CampusOccluders.Add(go, stage);
             return go;
+        }
+
+        /// <summary>A place's collision files into the web player's file system on its first visit (no-ops elsewhere).</summary>
+        public static IEnumerator Fetch(string stage)
+        {
+            yield return WebFiles.Ensure($"project/Local/collision_{stage}.bin");
+            yield return WebFiles.Ensure($"project/Local/occluders_{stage}.bin");
         }
     }
 }

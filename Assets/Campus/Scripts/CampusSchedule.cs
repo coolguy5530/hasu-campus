@@ -27,9 +27,13 @@ namespace HasuCampus
         /// walk's 0.58 m/s (CampusLiving.VirtualWalkSpeed); a slot is at least twice that, so she has as long again
         /// there as the walk took, rounded up to whole minutes. CampusLivingTest measures the trips and checks it.
         /// </summary>
-        public const float SlotSeconds = 720f;
-        /// <summary>The longest trip between two slots' spots on the NavMesh (m), measured by CampusLivingTest (2026-12-25).</summary>
-        public const float LongestTripMetres = 196f;
+        public const float SlotSeconds = 960f;
+        /// <summary>
+        /// The longest trip between two slots' spots on the NavMesh (m), measured by CampusLivingTest: 274 since the story's
+        /// courtyard was laid on the campus (2026-12-28, CampusStoryGround: its ground ends in a step at the 2nd music
+        /// hall's car park, so the way there goes out of the gate; the user kept the step), 196 before.
+        /// </summary>
+        public const float LongestTripMetres = 274f;
         /// <summary>A full school day in real seconds: four slots.</summary>
         public const float DaySeconds = 4 * SlotSeconds;
         /// <summary>The day's length in whole minutes, for the picker.</summary>
