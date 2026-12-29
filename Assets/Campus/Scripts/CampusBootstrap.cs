@@ -100,8 +100,13 @@ namespace HasuCampus
             string talkLabel;
             /// <summary>The prompt button's words for talking to her.</summary>
             public string TalkLabel => talkLabel ??= $"Talk to {data.name}";
-            /// <summary>Her costume didn't load or set up: she isn't tried again.</summary>
+            /// <summary>
+            /// Her costume didn't load or set up: she isn't tried again (in the web player, a load only after WebTries).
+            /// </summary>
             public bool failed;
+            /// <summary>The web player's failed loads of her costume, and when she may be tried again (Time.time).</summary>
+            public int tries;
+            public float retryAt;
 
             // M6 living campus state
             public CampusSchedule.DaySlot assignedSlot;
@@ -228,6 +233,18 @@ namespace HasuCampus
         /// </summary>
         static float NearM => Application.isMobilePlatform ? 32 : 48;
         static float FarM => Application.isMobilePlatform ? 48 : 70;
+        /// <summary>
+        /// Members built at once: one where her bundles are files; three in the web player, where each of a costume's
+        /// 74-214 bundles is a round trip to the CDN, so one at a time took 5-30 s each and those nearby stood missing
+        /// for a minute or more, shown on the minimap all the while (M12w, 2026-12-28).
+        /// </summary>
+        static int BuildingAtOnce => HasuPaths.Web ? 3 : 1;
+        /// <summary>
+        /// In the web player a member whose costume didn't load is tried again this many seconds later, this many times in
+        /// all: a bundle's fetch now and then fails with "Unknown Error" on both of BundleStore's tries.
+        /// </summary>
+        const float RetryS = 20;
+        const int WebTries = 3;
         /// <summary>She can talk to someone this close (m): campusStage.ts TALK_DISTANCE.</summary>
         public const float TalkDistance = 2.4f;
         /// <summary>
@@ -1008,7 +1025,7 @@ namespace HasuCampus
             }
         }
 
-        /// <summary>Build the members near you (one at a time) and free those far away, twice a second.</summary>
+        /// <summary>Build the members near you (nearest first, BuildingAtOnce at a time) and free those far away, twice a second.</summary>
         IEnumerator KeepMembers()
         {
             var wait = new WaitForSeconds(0.5f);
@@ -1019,32 +1036,48 @@ namespace HasuCampus
                     var p = Player.transform.position;
                     foreach (var s in Slots)
                         if (s.member != null && s != Talking && Vector3.Distance(s.spot, p) > FarM) Free(s);
-                    var next = Slots.Where(s => s.member == null && !s.building && !s.failed && Vector3.Distance(s.spot, p) < NearM)
-                        .OrderBy(s => Vector3.Distance(s.spot, p)).FirstOrDefault();
-                    if (next != null) yield return Build(next);
+                    var room = BuildingAtOnce - buildsUnderWay;
+                    if (room > 0)
+                        foreach (var next in Slots.Where(s => s.member == null && !s.building && !s.failed && Time.time >= s.retryAt
+                                     && Vector3.Distance(s.spot, p) < NearM)
+                                     .OrderBy(s => Vector3.Distance(s.spot, p)).Take(room).ToList())
+                            StartCoroutine(Build(next));
                 }
                 yield return wait;
             }
         }
 
+        /// <summary>Builds under way, counted here rather than from Slots: a change of who you walk as drops a slot whose build goes on.</summary>
+        int buildsUnderWay;
+        /// <summary>Standing motions being loaded by a build, which another build of the same one waits for.</summary>
+        readonly HashSet<string> idlesLoading = new HashSet<string>();
+
         /// <summary>Her, in her uniform and her standing motion, at her spot.</summary>
         IEnumerator Build(Slot s)
         {
             s.building = true;
+            buildsUnderWay++;
             var idle = s.data.idle;
+            while (idlesLoading.Contains(idle)) yield return null;
             if (!idles.ContainsKey(idle))
             {
+                idlesLoading.Add(idle);
                 AssetBundle motion = null;
                 yield return BundleStore.LoadGroup(idle, b => motion = b);
-                idles[idle] = CampusMember.Clip(motion, idle.Replace("mot_", "m_") + "@l");
+                // (a web fetch that failed, its bundle missing, is let go and tried again by the next member who stands so;
+                // she stands as usual meanwhile. A bundle without the clip is kept as it is)
+                if (motion == null && HasuPaths.Web) BundleStore.Release(idle);
+                else idles[idle] = CampusMember.Clip(motion, idle.Replace("mot_", "m_") + "@l");
+                idlesLoading.Remove(idle);
             }
-            var clip = idles[idle] ?? idles[Standing];
+            var clip = (idles.TryGetValue(idle, out var own) ? own : null) ?? idles[Standing];
             var costume = CostumeOf(s.data.cid);
             GameObject go = null;
             yield return Spawn(costume, g => go = g);
             // (a change of who you walk as under way: whether she's still someone to meet is known after it)
             while (switching) yield return null;
             s.building = false;
+            buildsUnderWay--;
             if (go != null && (moving || Place != Campus))
             {
                 // (she went into a room meanwhile: the members went with the campus)
@@ -1054,9 +1087,16 @@ namespace HasuCampus
             }
             if (go == null)
             {
+                BundleStore.Release(costume);
+                // (only a costume the manifest has: one it lacks won't come by trying again)
+                if (HasuPaths.Web && BundleStore.Has(costume) && ++s.tries < WebTries)
+                {
+                    s.retryAt = Time.time + RetryS;
+                    Debug.LogWarning($"[campus] {s.data.name}: {costume} didn't load; tried again in {RetryS:F0} s");
+                    yield break;
+                }
                 Debug.LogWarning($"[campus] {s.data.name}: {costume} didn't load; not tried again");
                 s.failed = true;
-                BundleStore.Release(costume);
                 yield break;
             }
             if (!Slots.Contains(s))
