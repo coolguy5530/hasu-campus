@@ -33,7 +33,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | done in Unity (2026-12-28, PR #155): talks with you blend into each line's story camera (its cuts, pans and depth of field), placed on the campus by one transform per talk, and back (`TalkCamera`); the browser's needs the new `data/campus/` copied over from a hasu-web-reader session | #15 |
 | M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23); a local Mac app: **done**, #115 (2026-12-27: `tools/build_mac.mjs`, the bundles re-marked for macOS, the private pieces left out; hosting it later, #114) | #14 |
 | M12w | The Unity walk in a browser, as a WebGL build (instead of rebuilding its features in the site's three.js campus) | **on the beta** (2026-12-28): hasu-web-reader's `campus-full.html` plays the walk from `gs://hasu-archive-assets/campus-web/` through the signer's prefix signatures (hasu-web-reader #693, #695), and replaces the three.js campus walk on desktop (the user, 2026-12-28); built from the game's Android bundles (`WebGLBuild.Walk`, `tools/package_web.py`; README, "The web build"), stage 38 and the members drawn as the editor's (#119, #123), the eyes without their highlight; about 40 MB on the wire before the walk, kept in the browser after; **the Fes×LIVE concerts on the web** (2026-12-28, #139): all twenty, their recordings and audio streamed from the archive's bucket (`live/`) through URLs the page signs (`window.hasuAssetUrl`, a hasu-web-reader change to `campus-full`), checked in headless Chrome against the real bucket at stage 38, both halls and the dome; Hikari and Hana Sakeba not on the web (private music); phones not yet. Kept in step with main by `tools/web_sync.mjs`: it builds what changed, checks it in headless Chrome with numbers, and uploads only the changed files after the user's OK; the version goes to hasu-web-reader as a handoff (#138); each upload goes in a new folder, `campus-web/<build id>/`, the unchanged files copied inside the bucket, never into the folder the beta plays (an in-place upload had the CDN mix two builds until the redeploy), and the handoff has hasu-web-reader point `campus-full` at it, redeploy, then remove the old folders (2026-12-28); then `campus-web/current.json` points the beta at a build, written by `--upload` after the folder's CDN check, so a release needs nothing from hasu-web-reader once its page reads it (one switch, asked by the handoff); `--point <build id>` rolls back (#165, the user, 2026-12-29); a place's bundles download together, up to 32 at once (#145: the walk ready in 46–65 s against 88–132 s with 100 ms of latency), and the page's bar follows the start step by step; the members near her built three at a time, and one whose costume didn't load tried again (#149: with #145, the first in 8.5 s and five in 17.5 s after the walk is ready, against 26 s and more than 90 s, at 120 ms of latency). It loads in a background tab too, and logs each step of its start with its time (`[campus] start: …`, #146) | #119, #123, #137, #138, #139, #145, #146 |
-| M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23) | #19 |
+| M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23); a switch under the season / date's months turns it and the 2nd hall's 39 on or off together (2026-12-29) | #19 |
 | M15 | Hikari no Naka de Hana Saite at the outdoor amphitheater | Unity walk (2026-12-24) | #28 |
 | M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), movie camera, 3D gallery and eight-member dance with planted feet and fitted framing (2026-12-25), named shot by shot in all 40 dancer shots (2026-12-25), audited frame by frame, close-ups sized from the eyes and overlaid on the film to under 0.5% of member-frames off, the set rearranged to the film's, with the lower canopy of shots 7-9 on the show's clock and arranged shot by shot (2026-12-26), the film's clear sky, dark hills, wall, step and blossom colour during the show (2026-12-27). **The dancers are on the `film-dance` branch, not main (the user, 2026-12-28): main's show plays with the stage empty.** | #35, #53 |
 | M17 | Start recorded Fes×LIVE performances at their own walkable stages | M17.0 done (2026-12-25, #72): the shared performance framework, Hikari its first show; M17a done (2026-12-25, #76): The Buds after Snowmelt's six songs on stage 38 from the recording; M17d done (2026-12-27, #85): the 1st music hall's four concerts; M17b done (2026-12-27, #98): The Buds' songs' own timelines from the game's bundles (lighting, moving lights, follow spots, song cameras, projection); M17c done (2026-12-27, #122): the 2nd music hall's eight concerts, 竜胆祭 and Bloom Garden Party with their own lighting; M17e done (2026-12-27, #134): the seven concerts at the six off-campus venues, through Places' "Fes×LIVE venues" card; on the web build too (#139, M12w); scoped (2026-12-25): seven steps, Otome Anthology first, off-campus venues reachable | #34, #63–#69 |
@@ -444,7 +444,7 @@ exporter (centred on 0, like the others).
 M17c (PR #122): `HallConcerts` is now a hall (`First`, `Second`), and the 2nd music hall registers its eight in each of its
 versions (26, 33, 35, 37, 39), each concert on the stage its index names: 3月度, ALC 第1部 and 第2部 and 蓮華祭 on 26,
 105期OPENING！ on 33, 撫子祭 on 35, 竜胆祭 on 37, Bloom Garden Party on 39. The D7 reload works per hall, so stage 26's four
-(March and October, which the season picker resolves to 39 and 37) start from any version. Start performance is on the
+(March and October, which the season picker resolves to 39, with Bloom Garden Party on, and 37) start from any version. Start performance is on the
 crowd's front block (`3d_stage_NN_audience.json`'s area 0, as at The Buds' stage). `CampusCrowd` takes the stage, and
 each 2nd-hall version builds its crowd (the scene's seven rigs, 1,819 seats in four areas), shown while a song plays and
 playing the concert's own `audience.json` tracks. 竜胆祭's 14 and Bloom Garden Party's 21 timelines play through M17b's
@@ -781,7 +781,9 @@ night 154, snow 157), the dorm's lounge (171, night 180).
 - **Season / date** (`CampusSeason`; T, or the button on Places' map): April, June, October, Halloween, December (the default),
   February, March. It picks each hall's version from its concerts (a month without one gets the undecorated hall) and
   the sets' versions by their names. Which month shows which set is ours. Changing it inside a hall or a set loads that
-  place's new version.
+  place's new version. Under the months, the Bloom Garden Party switch (the user, 2026-12-29), on at the start: the
+  2nd hall's 39 in every month and M14's field stage, or (off) neither, the 2nd hall by month, March's the
+  undecorated 26.
 - **Doors** (`CampusDoors`). #54's routes come first (the user, 2026-12-25: they replace this PR's first school and dorm
   chains): the school steps lead to the 2F hallway and the dorm corridor. M4 adds floor discs, each a door like #54's
   (E, the prompt, the HUD's door names):
@@ -1343,8 +1345,14 @@ The plan, in one PR:
   round the point between your heads instead (`TalkCamera.Arc`).
 - `CampusParityTest` keeps the walk's talk view (`storyCameras` off): the browser has no M13 yet.
 - Follow-ups: the browser's M13 (a hasu-web-reader session, #163); the members' own chats and quest scenes through the
-  story's cameras, and objects between the camera and a face that the collision mesh doesn't have (the trees' light
-  strings cross Ginko's face in one shot), #164.
+  story's cameras, #164.
+- What the collision mesh leaves out but the walk draws (#164, 2026-12-29): `make_collision.py` writes it beside each
+  collider, `Local/occluders_<id>.bin` (the additive and see-through meshes, the laid sets' leaves and the snow on them),
+  and `CampusOccluders` puts it in a physics scene of its own that only `TalkCamera` asks, so nothing that walks or
+  bakes the NavMesh meets it. December's light strings at the gate are ribbons 7.6 cm wide wound round the trees, which
+  a ray to a head's middle slips past while they cross the face, so the check is a cone from the camera over a 12 cm
+  ball round each head. Ginko's first talk now turns from 286° to 1° and both lines see the two of you clear. The
+  gate's pale-light particles drift through shots still: particles have no mesh to steer round.
 
 **Its own repo** (the user, 2026-12-22): this repo, [coolguy5530/hasu-campus](https://github.com/coolguy5530/hasu-campus),
 public, moved out of this repo's `unity/CampusWalk` with its history (`git filter-repo`), so Unity's churn stays out of

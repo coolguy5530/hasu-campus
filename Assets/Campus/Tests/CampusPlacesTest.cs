@@ -179,16 +179,18 @@ public class CampusPlacesTest : CampusPlayModeTest
 
         // 1. The season / date: stage 38 stays December night (its snow too); the halls' versions follow their concerts.
         Assert.AreEqual(CampusSeason.Season.WinterDec, boot.Season);
-        Assert.AreEqual("22", CampusSeason.Resolve("ongakudou", CampusSeason.Season.WinterDec)); // 103期12月度 (2023-12-28)
-        Assert.AreEqual("25", CampusSeason.Resolve("ongakudou", CampusSeason.Season.WinterFeb)); // 103期2月度 (2024-02-29)
-        Assert.AreEqual("26", CampusSeason.Resolve("dainiongakudou", CampusSeason.Season.WinterDec));
-        Assert.AreEqual("01", CampusSeason.Resolve("ongakudou", CampusSeason.Season.Spring));
-        Assert.AreEqual("33", CampusSeason.Resolve("dainiongakudou", CampusSeason.Season.Spring));
-        Assert.AreEqual("18", CampusSeason.Resolve("ongakudou", CampusSeason.Season.Autumn));
-        Assert.AreEqual("37", CampusSeason.Resolve("dainiongakudou", CampusSeason.Season.Autumn));
-        Assert.AreEqual("39", CampusSeason.Resolve("dainiongakudou", CampusSeason.Season.SpringMar));
-        Assert.AreEqual("38", CampusSeason.Resolve("38", CampusSeason.Season.Spring));
-        Assert.AreEqual(CampusHallway.Dorm, CampusSeason.Resolve(CampusHallway.Dorm, CampusSeason.Season.Spring), "#54's dorm corridor has one version");
+        Assert.AreEqual("22", CampusSeason.Resolve("ongakudou", CampusSeason.Season.WinterDec, false)); // 103期12月度 (2023-12-28)
+        Assert.AreEqual("25", CampusSeason.Resolve("ongakudou", CampusSeason.Season.WinterFeb, false)); // 103期2月度 (2024-02-29)
+        Assert.AreEqual("26", CampusSeason.Resolve("dainiongakudou", CampusSeason.Season.WinterDec, false));
+        Assert.AreEqual("01", CampusSeason.Resolve("ongakudou", CampusSeason.Season.Spring, false));
+        Assert.AreEqual("33", CampusSeason.Resolve("dainiongakudou", CampusSeason.Season.Spring, false));
+        Assert.AreEqual("18", CampusSeason.Resolve("ongakudou", CampusSeason.Season.Autumn, false));
+        Assert.AreEqual("37", CampusSeason.Resolve("dainiongakudou", CampusSeason.Season.Autumn, false));
+        Assert.AreEqual("26", CampusSeason.Resolve("dainiongakudou", CampusSeason.Season.SpringMar, false), "March without Bloom Garden Party");
+        Assert.AreEqual("39", CampusSeason.Resolve("dainiongakudou", CampusSeason.Season.WinterDec, true), "Bloom Garden Party's hall in every month");
+        Assert.AreEqual("22", CampusSeason.Resolve("ongakudou", CampusSeason.Season.WinterDec, true), "the 1st hall has no Bloom Garden Party");
+        Assert.AreEqual("38", CampusSeason.Resolve("38", CampusSeason.Season.Spring, false));
+        Assert.AreEqual(CampusHallway.Dorm, CampusSeason.Resolve(CampusHallway.Dorm, CampusSeason.Season.Spring, false), "#54's dorm corridor has one version");
         foreach (var s in new[] { CampusSeason.Season.Spring, CampusSeason.Season.Autumn, CampusSeason.Season.WinterDec })
         {
             boot.SetSeason(s);
@@ -202,7 +204,7 @@ public class CampusPlacesTest : CampusPlayModeTest
         yield return null;
         boot.KeyDown = Input.GetKeyDown;
         Assert.IsTrue(boot.Menu.Open, "T didn't open the season / date");
-        Assert.AreEqual(CampusSeason.All.Length, boot.Menu.Count);
+        Assert.AreEqual(CampusSeason.All.Length + 1, boot.Menu.Count, "the months and the Bloom Garden Party switch");
         if (ui) yield return CampusPictures.ShotOverFrames(cam, "unity_m4_season_menu", 1280, 720, 3, ui);
         boot.Menu.Hide();
         boot.ShowPlaces();
@@ -238,7 +240,7 @@ public class CampusPlacesTest : CampusPlayModeTest
         yield return Wait(boot);
         Assert.AreEqual(CampusHallway.Dorm, boot.Place);
         yield return ThroughDoor(boot, "dorm_lounge", "To the lounge");
-        Assert.AreEqual(CampusSeason.Resolve("dorm_lounge", boot.Season), boot.Place);
+        Assert.AreEqual(CampusSeason.Resolve("dorm_lounge", boot.Season, false), boot.Place);
         yield return Frames(15);
         CampusPictures.Shot(cam, "unity_m4_dorm_lounge", 1280, 720, ui);
         yield return Back(boot, CampusHallway.Dorm, "Back to the dorm hall");
@@ -279,14 +281,22 @@ public class CampusPlacesTest : CampusPlayModeTest
         yield return Frames(15);
         yield return Back(boot, CampusBootstrap.Campus, "Back to the campus");
 
+        // (with Bloom Garden Party off, as it's on at the start: the 2nd hall by month)
+        boot.SetBloomGardenParty(false);
+        yield return null;
+        yield return Wait(boot);
         yield return ThroughDoor(boot, CampusDoors.DainiDoor, "Into the 2nd music hall");
         Assert.AreEqual("37", boot.Place, "October in the 2nd hall should be 2510 (37)");
         yield return Frames(20);
         CampusPictures.Shot(cam, "unity_m4_dainiongakudou", 1280, 720, ui);
-        boot.SetSeason(CampusSeason.Season.SpringMar);
+        boot.SetSeason(CampusSeason.Season.Spring);
         yield return null;
         yield return Wait(boot);
-        Assert.AreEqual("39", boot.Place, "March in the 2nd hall should be 2603 (39)");
+        Assert.AreEqual("33", boot.Place, "April in the 2nd hall should be 2504 (33)");
+        boot.SetBloomGardenParty(true);
+        yield return null;
+        yield return Wait(boot);
+        Assert.AreEqual("39", boot.Place, "the 2nd hall with Bloom Garden Party should be 2603 (39)");
         yield return Frames(15);
         yield return Back(boot, CampusBootstrap.Campus, "Back to the campus");
 
@@ -371,14 +381,17 @@ public class CampusPlacesTest : CampusPlayModeTest
         // (the places whose data is here: the lake's need Local/lake.bin)
         foreach (var entry in CampusPlaces.Menu.Where(e => CampusPlaces.CanVisit(e.logicalId)))
             foreach (var info in CampusSeason.All)
+            foreach (var bgp in new[] { true, false })
             {
-                var asset = CampusSeason.Resolve(entry.logicalId, info.season);
+                var asset = CampusSeason.Resolve(entry.logicalId, info.season, bgp);
                 if (!seen.Add(asset)) continue;
                 boot.SetSeason(info.season); // (which loads the new version of where she is now, first)
                 yield return Wait(boot);
+                boot.SetBloomGardenParty(bgp);
+                yield return Wait(boot);
                 yield return boot.GoTo(entry.logicalId);
                 yield return Wait(boot);
-                if (boot.Place != asset) { problems.Add($"{entry.logicalId} in {info.label} didn't load"); continue; }
+                if (boot.Place != asset) { problems.Add($"{entry.logicalId} in {info.label}, Bloom Garden Party {(bgp ? "on" : "off")}, didn't load ({asset})"); continue; }
                 yield return Frames(20);
                 var feet = boot.Player.transform.position;
                 bool floor = Physics.Raycast(feet + Vector3.up * 0.5f, Vector3.down, 1f, ~0, QueryTriggerInteraction.Ignore);
@@ -397,6 +410,8 @@ public class CampusPlacesTest : CampusPlayModeTest
                 Shot(cam, $"unity_m4_place_{asset}", 1280, 720);
             }
         boot.SetSeason(CampusSeason.Default);
+        yield return Wait(boot);
+        boot.SetBloomGardenParty(CampusSeason.BloomGardenPartyDefault);
         yield return Wait(boot);
         yield return boot.GoTo(CampusBootstrap.Campus);
         yield return Wait(boot);

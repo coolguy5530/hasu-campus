@@ -660,14 +660,14 @@ namespace HasuCampus
             string Ja(string logical)
             {
                 var entry = CampusPlaces.Menu.FirstOrDefault(e => e.logicalId == logical);
-                var def = CampusPlaces.Of(CampusSeason.Resolve(logical, boot.Season));
+                var def = CampusPlaces.Of(CampusSeason.Resolve(logical, boot.Season, boot.BloomGardenParty));
                 return entry == null ? CampusRooms.Of(logical)?.ja ?? def?.ja : entry.isSeasonal && def != null ? def.ja : entry.ja;
             }
             Node Place(string id, string label, CampusDoors.DoorKind kind, Vector3? at, string sub = null) => new Node
             {
                 id = id, label = label, sub = sub ?? Ja(id), kind = kind, at = at,
                 here = id == boot.Place || id == boot.LogicalPlace,
-                picture = CampusMenu.Pictures.Place(CampusSeason.Resolve(id, boot.Season)),
+                picture = CampusMenu.Pictures.Place(CampusSeason.Resolve(id, boot.Season, boot.BloomGardenParty)),
             };
             void Me(Sheet s, string place, float scale = 1)
             {
