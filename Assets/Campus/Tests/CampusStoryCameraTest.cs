@@ -16,8 +16,11 @@ using UnityEngine.TestTools;
 /// over 1 s; then the camera is that shot through the talk's transform (Ginko's story feet onto where she stands, turned
 /// so Kaho stays on the side she came from, or the nearest turn that clears every line), Kaho has stepped to her story
 /// place and both face their story yaws, the depth of field is up; Next cuts to line 2's shot; Bye blends back to the
-/// follow camera behind Kaho, FOV 45°, the depth of field gone. Clip out/clips/talk-camera-ginko/ (with
-/// CAMPUS_CAMERA_BEFORE=1, the same talk in the walk's own talk view: talk-camera-ginko-before).
+/// follow camera behind Kaho, FOV 45°, the depth of field gone. Nothing drawn stands between the camera and a face on
+/// either line: in December the gate is stage 38's own, whose light strings crossed Ginko's on line 2 when the turn saw
+/// only the colliders (#164; CampusOccluders). Clip out/clips/talk-camera-ginko/ (with CAMPUS_CAMERA_BEFORE=1, the same
+/// talk in the walk's own talk view: talk-camera-ginko-before; with CAMPUS_OCCLUDERS_OFF=1, the turn blind to the
+/// occluders as before #164: talk-camera-ginko-occluders-off).
 ///
 /// TalksPlayTheirCommands: Kosuzu's talk 0 (105-ep1-part91, line 5), whose first line cuts 5 s in (camera to (−0.35,
 /// 0.29, −4.1), turned to 355°) as Kaho turns to 210°; then Ceras's talk 0 (the same part, line 123), whose first line opens
@@ -38,6 +41,31 @@ public class CampusStoryCameraTest : CampusPlayModeTest
     }
 
     static bool Before => System.Environment.GetEnvironmentVariable("CAMPUS_CAMERA_BEFORE") == "1";
+
+    static bool OccludersOff => System.Environment.GetEnvironmentVariable("CAMPUS_OCCLUDERS_OFF") == "1";
+
+    /// <summary>
+    /// Whether anything the colliders leave out that's drawn (CampusOccluders) stands between the camera and these heads
+    /// (asked with the occluders seen, also where the test switched them off).
+    /// </summary>
+    static bool Occluded(Camera cam, string what, params CampusMember[] ms)
+    {
+        bool seen = CampusOccluders.Seen;
+        CampusOccluders.Seen = true;
+        try
+        {
+            bool any = false;
+            foreach (var m in ms)
+            {
+                var head = m.Animator.GetBoneTransform(HumanBodyBones.Head).position;
+                if (!(CampusOccluders.Before(head, cam.transform.position, TalkCamera.FaceRadius) is float d)) continue;
+                Log($"{what}: something drawn {d:F2} m in front of {m.name}'s face, the camera {Vector3.Distance(cam.transform.position, head):F2} m from it");
+                any = true;
+            }
+            return any;
+        }
+        finally { CampusOccluders.Seen = seen; }
+    }
 
     /// <summary>The campus up, walking as Kaho, in front of `her` (1.8 m off her facing); the bootstrap.</summary>
     IEnumerator Up(int her, bool living, System.Action<CampusBootstrap> done)
@@ -126,8 +154,11 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         Assert.AreEqual(10, s1.fov);
         float followFov = cam.fieldOfView;
         int volumesBefore = cam.GetUniversalAdditionalCameraData().volumeLayerMask.value;
+        Log($"{CampusOccluders.Count} places' occluders up{(OccludersOff ? " (not seen: CAMPUS_OCCLUDERS_OFF)" : "")}");
+        Assert.Greater(CampusOccluders.Count, 0, "no occluders at the gate: run tools/make_collision.py");
+        CampusOccluders.Seen = !OccludersOff;
 
-        var clip = ClipRecorder.Begin(Before ? "talk-camera-ginko-before" : "talk-camera-ginko", cam, ui);
+        var clip = ClipRecorder.Begin(Before ? "talk-camera-ginko-before" : OccludersOff ? "talk-camera-ginko-occluders-off" : "talk-camera-ginko", cam, ui);
         yield return Frames(15);
         var ginkoAt = ginko.transform.position;
         boot.StartTalk();
@@ -175,7 +206,9 @@ public class CampusStoryCameraTest : CampusPlayModeTest
             Assert.AreEqual(1 << TalkCamera.VolumeLayer, cam.GetUniversalAdditionalCameraData().volumeLayerMask.value, "the places' own volumes apply during the talk");
             Assert.IsTrue(tc.StoryCamera.DofOn);
             Assert.AreEqual(s1.dof.Value, tc.StoryCamera.Dof);
-            Shot(cam, "unity_talk_camera_line1");
+            bool line1 = Occluded(cam, "line 1", kaho, ginko);
+            if (!OccludersOff) Assert.IsFalse(line1, "line 1: something drawn stands between the camera and a face");
+            Shot(cam, OccludersOff ? "unity_talk_camera_line1_occluders_off" : "unity_talk_camera_line1");
         }
         else yield return Frames(45);
 
@@ -187,7 +220,9 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         {
             OnTheShot(boot, storyGinko.at, ginkoAt, "line 2");
             Assert.Less(Vector3.Distance(s2.position, tc.StoryCamera.Position), 1e-4f, "Next didn't cut to line 2's shot");
-            Shot(cam, "unity_talk_camera_line2");
+            bool line2 = Occluded(cam, "line 2", ginko);
+            if (!OccludersOff) Assert.IsFalse(line2, "line 2: something drawn stands between the camera and Ginko's face");
+            Shot(cam, OccludersOff ? "unity_talk_camera_line2_occluders_off" : "unity_talk_camera_line2");
         }
         yield return Frames(43);
         while (hud.LineIndex < talk.lines.Count - 1) { hud.Next(); yield return Frames(45); }
@@ -234,6 +269,7 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         yield return Frames(15);
         clip.End();
         CampusBootstrap.VirtualStick = null;
+        CampusOccluders.Seen = true;
     }
 
     [UnityTest, Timeout(1800000)]
@@ -314,6 +350,7 @@ public class CampusStoryCameraTest : CampusPlayModeTest
 
     protected override IEnumerator TearDownMore()
     {
+        CampusOccluders.Seen = true;
         for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
         {
             var scene = SceneManager.GetSceneAt(i);

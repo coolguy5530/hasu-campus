@@ -159,7 +159,7 @@ namespace HasuCampus
             // the colliders first (a set without one isn't laid): each set's as laid, at its frame; stage 38's own gate
             // pieces where no gate set is laid
             var colliders = Colliders(courtyardId, gateId);
-            if (HasuPaths.Web) foreach (var id in colliders.Append("38_under")) yield return WebFiles.Ensure($"project/Local/collision_{id}.bin");
+            if (HasuPaths.Web) foreach (var id in colliders.Append("38_under")) yield return CampusColliders.Fetch(id);
             ground.Collision = new GameObject("Story ground collision");
             ground.Collision.transform.SetParent(collisionParent, false);
             var reports = new List<string>();

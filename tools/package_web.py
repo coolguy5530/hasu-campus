@@ -36,8 +36,9 @@ ANDROID, WEBGL = 13, 20  # UnityEngine BuildTarget
 GLES3 = 9  # ShaderCompilerPlatform
 # the collision meshes the walk reads before its first place: the campus's (stage 38, whole and cut under the story
 # ground: CampusStoryGround, which fetches the sets' own as it lays them) and the school and dorm halls' (CampusHallway
-# checks for those at the start)
-BOOT_COLLISION = {"collision_38.bin", "collision_38_base.bin", "campus_collision.bin", "collision_school.bin", "collision_dorm.bin"}
+# checks for those at the start), each with the occluders the story's cameras see beside it (CampusOccluders)
+BOOT_COLLISION = {"collision_38.bin", "collision_38_base.bin", "campus_collision.bin", "collision_school.bin", "collision_dorm.bin",
+                  "occluders_38.bin", "occluders_school.bin", "occluders_dorm.bin"}
 
 
 def remark(src: str, dst: str) -> str:
@@ -160,7 +161,8 @@ def main() -> None:
     def lazy(rel: str) -> bool:
         name = rel.rsplit("/", 1)[-1]
         # (and the gate sets' cut ground, fetched as CampusStoryGround lays them)
-        return (rel.startswith("project/Local/collision_") and name not in BOOT_COLLISION) or rel.startswith("project/Local/ground_")
+        return (rel.startswith(("project/Local/collision_", "project/Local/occluders_")) and name not in BOOT_COLLISION) \
+            or rel.startswith("project/Local/ground_")
     listing = {"files": [{"path": f.relative_to(sa).as_posix(), "size": f.stat().st_size,
                           "hash": hashlib.sha1(f.read_bytes()).hexdigest()[:16],
                           "lazy": lazy(f.relative_to(sa).as_posix())} for f in small]}

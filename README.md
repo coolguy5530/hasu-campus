@@ -48,7 +48,9 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
      `Local/collision_<id>.bin` (the game's own meshes are unreadable to scripts; missing GLBs in the local store are
      skipped with a warning), and the campus's cuts for the story ground (`collision_38_base`, `collision_38_gate`, `collision_38_under` and
      each courtyard and gate set's `collision_<id>_campus`, and the gate sets' ground cut off the courtyard's,
-     `ground_<id>.bin`; without them the campus is stage 38 alone)
+     `ground_<id>.bin`; without them the campus is stage 38 alone), and beside each what its collider leaves out that's
+     drawn, which only the talks' story cameras see, `occluders_<id>.bin` (the light strings, glows and laid sets' leaves:
+     rerun it if a talk's camera looks through them)
    - `uv run --with pillow --with fonttools --with brotli python -I tools/make_ui_assets.py`: the
      story's face icons as PNGs → `Local/charaicon/`, the costume and place thumbnails for the wardrobe's and the
      places' cards as JPEGs → `Local/costume-thumb/`, `Local/room-thumb/` (the store's are WebP, which Unity can't decode), and the
