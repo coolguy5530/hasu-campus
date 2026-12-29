@@ -90,16 +90,23 @@ public class CampusStoryGroundTest : CampusPlayModeTest
         Assert.AreEqual(2, g.Collision.GetComponentsInChildren<MeshCollider>().Length, "the story ground's colliders");
         var path = new List<Vector3>();
         Assert.IsTrue(boot.NavMesh.TryFindPath(CampusSchedule.GateEast, CampusSchedule.CourtyardCenter, path), "no NavMesh path from the gate to the courtyard");
+        float metres = 0f;
+        for (int i = 1; i < path.Count; i++) metres += Vector3.Distance(path[i - 1], path[i]);
+        Assert.Less(metres, 80f, "the way from the gate road to the courtyard goes round (out of the gate?)");
         foreach (var d in boot.ActiveDoors)
             Assert.IsTrue(Physics.Raycast(d.door.at + Vector3.up, Vector3.down, out var hit, 2f, ~0, QueryTriggerInteraction.Ignore) && Mathf.Abs(hit.distance - 1f) < 0.3f,
                 $"the disc to {d.door.destination} at {d.door.at:F2} isn't on the floor");
-        Log($"{courtyard} / {gate ?? "stage 38's gate"}: {g.HiddenCount} hidden, path {path.Count} corners, NavMesh {boot.NavMesh.BuildSeconds:F1} s");
+        Log($"{courtyard} / {gate ?? "stage 38's gate"}: {g.HiddenCount} hidden, path {path.Count} corners {metres:F0} m, NavMesh {boot.NavMesh.BuildSeconds:F1} s");
+        Log($"  by {string.Join(" ", path.Select(c => $"({c.x:F1},{c.y:F1},{c.z:F1})"))}");
     }
 
-    /// <summary>Running from the gate road (its east lane, beside the planters) into the courtyard along the NavMesh, recorded.</summary>
+    /// <summary>
+    /// Running from the gate road (its east lane, between the middle planting and the hedge: stage 38's and the gate set's
+    /// lanes both run there) into the courtyard along the NavMesh, recorded.
+    /// </summary>
     static IEnumerator WalkClip(CampusBootstrap boot, string clipName)
     {
-        var start = new Vector3(5f, -1.2f, 44f);
+        var start = new Vector3(2.8f, -1.2f, 44f);
         boot.Player.PlaceAt(start, 180);
         boot.Follow.yaw = 180;
         boot.Follow.pitch = 8;

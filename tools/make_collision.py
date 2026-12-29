@@ -165,6 +165,10 @@ COURTYARD_GROUND = ("ground/grass", "ground/road", "shcool/ground")
 # where the sets stand on stage 38 (CampusStoryGround's frames in glTF space: x mirrored, so the turn reversed)
 FRAMES = {"courtyard": ((-35.532, -4.497, 35.865), -77.351), "gate": ((0.057, -1.268, 6.174), 0.0)}
 CELL, SEAM, ON_IT = 0.5, 1.0, 0.15
+# the row of low bollards across the avenue's south end in the gate sets (objexts: 0.35 to 0.45 m tall, 1.2 m apart), left
+# out of their colliders: a person passes between them, the NavMesh's 0.3 m agent on 0.25 m voxels doesn't, and the
+# members' way from the avenue to the school would go out of the gate and round (stage 38 has two posts there)
+BOLLARDS = ("objexts", 10.0, 11.0, 6.0)  # piece, world z from, to, |x| under
 
 
 def frame(kind: str):
@@ -362,6 +366,10 @@ def write(name: str):
                 pos = acc(pr["attributes"]["POSITION"]).astype(np.float64)
                 w = (np.c_[pos, np.ones(len(pos))] @ m.T)[:, :3]
                 ind = acc(pr["indices"]).reshape(-1).astype(np.uint32) if "indices" in pr else np.arange(len(pos), dtype=np.uint32)
+                if ground and "/".join([x for x in p.split("/") if x][2:]) == BOLLARDS[0]:
+                    c = ((np.c_[w, np.ones(len(w))] @ frame("gate").T)[:, :3])[ind.reshape(-1, 3)].mean(axis=1)
+                    row = (c[:, 2] >= BOLLARDS[1]) & (c[:, 2] <= BOLLARDS[2]) & (np.abs(c[:, 0]) < BOLLARDS[3])
+                    ind = ind.reshape(-1, 3)[~row].reshape(-1)
                 verts.append(w.astype(np.float32))
                 idx.append(ind + base)
                 base += len(pos)
