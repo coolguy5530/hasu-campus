@@ -194,12 +194,13 @@ public class CampusBoxesTest : CampusPlayModeTest
 
         // a perfect box
         bool firstDouble = game.Round.doubled;
-        yield return Box(0, front: "front");
+        yield return Box(0);
         Assert.AreEqual(BoxRules.Grade.Perfect, game.Round.lastGrade);
         Assert.AreEqual(1, game.Stack(firstDouble ? 1 : 0).Count, "on its stack");
         // one on the wrong stack
         int wrong = game.Round.doubled ? 0 : 1;
-        yield return Box(0, wrong);
+        // (the second box is a single, low enough to show her face over it)
+        yield return Box(0, wrong, front: "front");
         Assert.AreEqual(BoxRules.Grade.WrongStack, game.Round.lastGrade);
         Assert.AreEqual("MISS / Wrong stack", game.Hud.FlashText);
         Assert.AreEqual(BoxRules.Lives - 1, game.Round.lives);
