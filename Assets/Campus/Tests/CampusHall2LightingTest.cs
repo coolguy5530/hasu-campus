@@ -26,6 +26,8 @@ public class CampusHall2LightingTest : CampusPlayModeTest
         CampusBootstrap.VirtualStick = Vector2.zero;
         for (float t0 = Time.realtimeSinceStartup; boot.state == CampusBootstrap.State.Loading && Time.realtimeSinceStartup - t0 < 900;) yield return null;
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state);
+        // (Bloom Garden Party, on at the start, puts the 2nd hall on 39 in every month; the others by month)
+        if (version != CampusSeason.BloomGardenPartyStage) yield return SetBloomGardenParty(boot, false);
         boot.SetSeason(season);
         yield return boot.GoTo(HallConcerts.Second.Place);
         Assert.AreEqual(version, boot.Place);

@@ -47,6 +47,16 @@ public abstract class CampusPlayModeTest
         down.Remove(k);
     }
 
+    /// <summary>Bloom Garden Party turned on or off (CampusSeason), and the place she's in reloaded for it.</summary>
+    protected static IEnumerator SetBloomGardenParty(CampusBootstrap boot, bool on)
+    {
+        boot.SetBloomGardenParty(on);
+        yield return null;
+        for (int i = 0; i < 27000 && (boot.state == CampusBootstrap.State.Loading || boot.Busy); i++) yield return null;
+        NUnit.Framework.Assert.AreEqual(CampusBootstrap.State.Ready, boot.state, "the walk after Bloom Garden Party " + (on ? "on" : "off"));
+        NUnit.Framework.Assert.AreEqual(on, boot.BloomGardenParty);
+    }
+
     /// <summary>Frames until `done`, at most `frames`; asserts it came (`what`).</summary>
     protected static IEnumerator Until(System.Func<bool> done, int frames, string what)
     {

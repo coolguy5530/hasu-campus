@@ -74,6 +74,8 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
         CampusBootstrap.VirtualStick = Vector2.zero;
         for (float t0 = Time.realtimeSinceStartup; boot.state == CampusBootstrap.State.Loading && Time.realtimeSinceStartup - t0 < 900;) yield return null;
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state);
+        // (the hall by month: Bloom Garden Party, on at the start, would keep it on 39)
+        yield return SetBloomGardenParty(boot, false);
         done(boot);
     }
 
@@ -370,8 +372,9 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
             CampusPictures.Shot(cam, "unity_hall2_walk_after", 1280, 720, ui);
             foreach (var line in summary) Debug.Log("CAMPUS hall2 " + line);
 
-            // The season picker still works in the hall: March's 39, June's 35, then December's 26, each with all eight.
-            foreach (var (season, version) in new[] { (CampusSeason.Season.SpringMar, "39"), (CampusSeason.Season.EarlySummer, "35"), (CampusSeason.Season.WinterDec, "26") })
+            // The season picker still works in the hall: April's 33, June's 35, then December's 26, each with all eight;
+            // then Bloom Garden Party's 39, and off again.
+            foreach (var (season, version) in new[] { (CampusSeason.Season.Spring, "33"), (CampusSeason.Season.EarlySummer, "35"), (CampusSeason.Season.WinterDec, "26") })
             {
                 boot.SetSeason(season);
                 for (int i = 0; i < 9000 && (boot.Busy || boot.Place != version); i++) yield return null;
@@ -381,6 +384,12 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 Assert.AreEqual(Hall.Lives.Length, HallVenue(boot)?.Shows.Count ?? 0, $"{season}: all eight listed");
                 Assert.AreEqual("3d_stage_" + version, boot.Crowd?.Stage, $"{season}: its crowd");
             }
+            yield return SetBloomGardenParty(boot, true);
+            Assert.AreEqual(CampusSeason.BloomGardenPartyStage, boot.Place, "Bloom Garden Party's hall");
+            Assert.AreEqual(Hall.Lives.Length, HallVenue(boot)?.Shows.Count ?? 0, "Bloom Garden Party's hall: all eight listed");
+            Assert.AreEqual("3d_stage_39", boot.Crowd?.Stage, "Bloom Garden Party's hall: its crowd");
+            yield return SetBloomGardenParty(boot, false);
+            Assert.AreEqual("26", boot.Place, "December's hall back");
         }
         finally
         {

@@ -159,6 +159,9 @@ namespace HasuCampus
         public CampusMenu Menu { get; private set; }
         /// <summary>The season / date (M4, CampusSeason: the music halls' and story sets' versions); December, as stage 38.</summary>
         public CampusSeason.Season Season { get; private set; } = CampusSeason.Default;
+
+        /// <summary>Bloom Garden Party (CampusSeason): its 2nd hall in every month and the field stage, or neither; on at the start.</summary>
+        public bool BloomGardenParty { get; private set; } = CampusSeason.BloomGardenPartyDefault;
         /// <summary>The story's courtyard and gate laid on the campus in the season's versions, or null (stage 38 whole).</summary>
         public CampusStoryGround Ground { get; private set; }
         /// <summary>Where she is as a place ("38", "school", "ongakudou", "dorm_lounge", a room's id): Place's version-free name.</summary>
@@ -297,6 +300,8 @@ namespace HasuCampus
         GameObject campusCollider, roomCollider;
         /// <summary>Which campus collider is up ("38" or "38_base"), and which story ground the NavMesh and the minimap were made on.</summary>
         string campusColliderId, navFor;
+        // (whether the NavMesh was built with the field stage: Bloom Garden Party turned on or off changes it)
+        bool navWithStage;
         Vector3 returnAt;
         float returnYaw;
         JObject catalog;
@@ -375,6 +380,7 @@ namespace HasuCampus
                 WebProgress.Step("Laying out the members' paths", 88, 98);
                 yield return NavMesh.Build(campusCollider, NavExtras());
                 navFor = Ground?.Key;
+                navWithStage = Stage != null;
                 // Night gathers outside the school's dorm door (the way to the dorm, CampusHallway.Entrance)
                 var dormDoor = CampusHallway.Entrance.FirstOrDefault(d => d.destination == CampusHallway.Dorm);
                 Schedule = new CampusSchedule(dormDoor != null ? dormDoor.outside : new Vector3(1.75f, -0.624f, -9.75f), FindCafeteriaFront());
@@ -487,8 +493,11 @@ namespace HasuCampus
                     StartUp.Step("the campus's collision mesh in");
                     WatchSky(scene);
                     WebProgress.Step("Dressing the stages", 67, 72);
-                    yield return FieldStage.Load(savedSet, s => Stage = s);
-                    StartUp.Step("the field stage loaded");
+                    if (BloomGardenParty)
+                    {
+                        yield return FieldStage.Load(savedSet, s => Stage = s);
+                        StartUp.Step("the field stage loaded");
+                    }
                     if (Stage != null)
                     {
                         // Hana Sakeba Yume Kakeru, started from the field in front of the runways (M18)
@@ -663,7 +672,7 @@ namespace HasuCampus
             if (Busy || state != State.Ready) return "the walk is busy";
             if (string.IsNullOrEmpty(id)) return "no place given";
             if (CampusRooms.Of(id) is CampusRooms.StoryRoom target && !available.Contains(target)) return "its data isn't here";
-            var assetId = version ?? CampusSeason.Resolve(id, Season);
+            var assetId = version ?? CampusSeason.Resolve(id, Season, BloomGardenParty);
             if (CampusPlaces.Of(assetId) == null) return "no such place";
             if (!reload && (id == Place || id == LogicalPlace) && assetId == Place) return "she's there";
             return null;
@@ -672,7 +681,7 @@ namespace HasuCampus
         IEnumerator Go(string id, bool throughDoor, bool reload, string version = null, WalkPose? at = null)
         {
             if (CantGo(id, reload, version) != null) yield break;
-            var assetId = version ?? CampusSeason.Resolve(id, Season);
+            var assetId = version ?? CampusSeason.Resolve(id, Season, BloomGardenParty);
             moving = true;
             state = State.Loading;
             Menu.Hide();
@@ -703,8 +712,9 @@ namespace HasuCampus
             Follow.castMask = currentPlaceDef.forCamera ? 1 << CampusColliders.CameraLayer : ~(1 << CampusColliders.CameraLayer);
             if (Place == Campus)
             {
-                // another season's story ground: its floor for the NavMesh and the discs, and its minimap
-                if (Ground?.Key != navFor)
+                // another season's story ground (its floor for the NavMesh and the discs, and its minimap), or the field
+                // stage come or gone with Bloom Garden Party
+                if (Ground?.Key != navFor || (Stage != null) != navWithStage)
                 {
                     if (NavMesh != null)
                     {
@@ -712,6 +722,7 @@ namespace HasuCampus
                         yield return NavMesh.Build(campusCollider, NavExtras());
                     }
                     navFor = Ground?.Key;
+                    navWithStage = Stage != null;
                     foreach (var m in new[] { Map, AtlasMap }) if (m?.texture != null) Destroy(m.texture);
                     Map = DrawMap();
                     AtlasMap = DrawAtlas();
@@ -767,10 +778,25 @@ namespace HasuCampus
         {
             if (Busy || state != State.Ready) return;
             Season = season;
-            string resolved = CampusSeason.Resolve(LogicalPlace, Season);
+            string resolved = CampusSeason.Resolve(LogicalPlace, Season, BloomGardenParty);
             Debug.Log($"[campus] season set to {CampusSeason.Label(season)} ({LogicalPlace} → {resolved})");
             if (resolved != Place && CampusPlaces.Of(resolved) != null) StartCoroutine(Go(LogicalPlace, false, true));
             else if (Place == Campus && Ground?.Key != GroundWanted()) StartCoroutine(Go(Campus, false, true));
+            else if (Menu != null && Menu.Open) ShowSeasons();
+        }
+
+        /// <summary>
+        /// Turn Bloom Garden Party on or off (its entry in the season / date list): in the 2nd hall she's taken to the version
+        /// it now has; on the campus it reloads where she stands, with the field stage or without it. Not while she's moving.
+        /// </summary>
+        public void SetBloomGardenParty(bool on)
+        {
+            if (Busy || state != State.Ready || on == BloomGardenParty) return;
+            BloomGardenParty = on;
+            string resolved = CampusSeason.Resolve(LogicalPlace, Season, on);
+            Debug.Log($"[campus] Bloom Garden Party {(on ? "on" : "off")} ({LogicalPlace} → {resolved})");
+            if (resolved != Place && CampusPlaces.Of(resolved) != null) StartCoroutine(Go(LogicalPlace, false, true));
+            else if (Place == Campus) StartCoroutine(Go(Campus, false, true));
             else if (Menu != null && Menu.Open) ShowSeasons();
         }
 
@@ -826,20 +852,27 @@ namespace HasuCampus
             if (!InConcertVersion || Busy || state != State.Ready) yield break;
             InConcertVersion = false;
             if (HallConcerts.Of(Place) == null) yield break; // (she's somewhere else by now)
-            var back = CampusSeason.Resolve(LogicalPlace, Season);
+            var back = CampusSeason.Resolve(LogicalPlace, Season, BloomGardenParty);
             if (back != Place && CampusPlaces.Of(back) != null)
                 yield return Go(LogicalPlace, false, true, back, ((IPerformanceHost)this).Pose);
         }
 
-        /// <summary>The season / date picker (T, or the top entry in Places).</summary>
+        /// <summary>The season / date picker (T, or the top entry in Places), and the Bloom Garden Party switch under it.</summary>
         public void ShowSeasons()
         {
             var items = new List<CampusMenu.Item>();
             foreach (var info in CampusSeason.All)
             {
                 var s = info.season;
-                items.Add(new CampusMenu.Item { label = info.label, sub = $"{info.ja}  ·  {info.note}", on = s == Season, pick = () => SetSeason(s) });
+                items.Add(new CampusMenu.Item { label = info.label, sub = $"{info.ja}  ·  {CampusSeason.Note(s, BloomGardenParty)}", on = s == Season, pick = () => SetSeason(s) });
             }
+            items.Add(new CampusMenu.Item
+            {
+                label = "Bloom Garden Party",
+                sub = BloomGardenParty ? "On  ·  八重咲ステージ2603 in every month · the field stage" : "Off  ·  the 2nd hall by month · no field stage",
+                on = BloomGardenParty,
+                pick = () => SetBloomGardenParty(!BloomGardenParty),
+            });
             // (the months in Poppins Regular, as the game's activity record sets its years and months)
             Menu.Show("Season / Date", items, Hud.DateFontDef);
         }

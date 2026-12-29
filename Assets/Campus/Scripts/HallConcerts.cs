@@ -124,7 +124,7 @@ namespace HasuCampus
 
         /// <summary>Whether a place id is a version of this hall.</summary>
         public bool IsVersion(string assetId) =>
-            assetId != null && CampusSeason.All.Any(s => CampusSeason.Resolve(Place, s.season) == assetId);
+            assetId != null && CampusSeason.IsVersionOf(Place, assetId);
 
         /// <summary>The floor Start performance is on (x, z) and its height, in a version just loaded; false without it.</summary>
         public bool Reach(Scene scene, string assetId, out Rect area, out float y)
