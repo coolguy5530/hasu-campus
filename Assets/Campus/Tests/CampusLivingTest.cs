@@ -102,6 +102,8 @@ public class CampusLivingTest : CampusPlayModeTest
                 for (int k = 1; k < corners.Count; k++) metres += Vector3.Distance(corners[k - 1], corners[k]);
                 if (metres > longest) { longest = metres; longestTrip = $"{boot.Talks.Of(cid).name} from {fromName} to {slot}"; }
                 if (metres > 60f) Log($"trip {boot.Talks.Of(cid).name} {fromName} -> {slot}: {metres:F0} m, {metres / CampusLiving.VirtualWalkSpeed:F0} s");
+                // (the long ones' way, corner by corner: where the campus makes them go round)
+                if (metres > 200f) Log($"  by {string.Join(" ", corners.Select(c => $"({c.x:F0},{c.z:F0})"))}");
                 from = to;
                 fromName = slot.ToString();
             }

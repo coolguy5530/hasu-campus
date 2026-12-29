@@ -16,6 +16,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M3 | Rooms and wardrobe: each member's room to walk into; her wardrobe opens the costume changer | done in Unity (2026-12-23): rooms, the way in and out, a wardrobe in all 11; the browser's rooms not started | #10 |
 | M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | Unity walk (2026-12-25, `m4-places-seasons`): doors from #54's halls, the campus and the club room; the halls and story sets by season / date; Places (P) as a map of the campus with the halls' floor plans (2026-12-28, #143); the browser's not started | #4 |
 | M4 | Student council room (生徒会室) at warm dusk | Unity walk (2026-12-24) | #33 |
+| M4 | One campus: the story's courtyard and gate laid on stage 38 by season, no separate story gate and courtyard | Unity walk, in PR (2026-12-28, `campus/story-campus`); the browser's not started | #144 |
 | M3/M4 | Walk through the school entrances and along the corridors to all twelve rooms | Unity walk (2026-12-24) | #52 |
 | M3/M4 | Sachi seated in the council room; a member's room starts just inside its front door | Unity walk (2026-12-25) | #58 |
 | M3/M4 | Story costumes' hair and skirts (UTJ SpringBone) | Unity walk (2026-12-25) | #75 |
@@ -24,7 +25,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M5b | Lines' voices and the story's A/B lip flap | done in Unity (2026-12-28, PR #130): each talk line plays its story voice, and the speaker's mouth flaps while it's audible (`CampusVoice`, `StoryEmotion`'s PlayABLip); the voices are Ogg copies in `Local/voice/` (`tools/make_talk_voices.py`) | #126 |
 | M5c | The story's blush and tears on the talks' faces | done in Unity (2026-12-28, PR #156): each line's tears play on the character's own tears prefab (`StoryTears`: the game's TearsHandler on its Animator), and its blush is set as the game sets it (`FaceFlush`), which the game's shaders don't draw | #128 |
 | M5d | The members' own chats play their lines' motions, expressions and voices | done in Unity (2026-12-29, PR #152): a chat within the near LOD of you plays each line's story motion and expression on both (`TalkStaging.BeginChat`; seated, walking and lying motions left out, in talks with you too), the one you overhear is voiced from the speaker, and its lines move on as the reader's auto mode does (`CampusLiving.LineSeconds`) | #127 |
-| M6 | A living campus: members walking on a day's schedule | Unity walk (2026-12-25, #50): NavMesh walking on a 4-slot, 48-minute school day, pair meetings with the story's exchanges at that place, LOD; the browser's version not yet (it needs the new `data/campus/` copied over from a hasu-web-reader session) | #5 |
+| M6 | A living campus: members walking on a day's schedule | Unity walk (2026-12-25, #50): NavMesh walking on a 4-slot, 64-minute school day (48 until #144), pair meetings with the story's exchanges at that place, LOD; the browser's version not yet (it needs the new `data/campus/` copied over from a hasu-web-reader session) | #5 |
 | M7 | Performances on the campus; The Buds' crowd | in progress: The Buds' crowd (#7, Unity `CampusCrowd`: off while roaming, `B`/HUD opt-in, walk-through, off by default on phones; user's decisions 2026-12-25); performances (#6 / #34): The Buds after Snowmelt's show calls its performance hook and plays its penlights and triggers (M17a, in review) | #6, #7 |
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
 | M10 | Minigames from the story: brewing tea, fishing, carrying boxes, rafting, where the story has them | done in Unity (2026-12-25): tea (#61), boxes (#74), fishing (#80), rafting (#40), on one minigame interface (#36); rules borrowed, rows approved; their HUDs redone in UI Toolkit in the game's rhythm-game look, with the text guide's words and key caps first across the campus (#70) | #12 (#36–#40) |
@@ -593,8 +594,9 @@ has the details.
 - **NavMesh (`CampusNavMesh`)**: built at load from stage 38's collision mesh and the outdoor stages' colliders with
   Unity's built-in `NavMeshBuilder.UpdateNavMeshDataAsync` (agent radius 0.30 m, height 1.50 m, climb 0.30 m, slope
   45°, 0.25 m voxels, 64-voxel tiles; 0.62 s on the Mac), taken down in rooms and freed with the walk.
-- **The day (`CampusSchedule`)**: 48 minutes, four slots of 12: the longest trip between two slots' spots is 196 m on
-  the NavMesh (Hime, from Lunch at the cafeteria to After school at the 2nd music hall: 338 s at 0.58 m/s), so a slot
+- **The day (`CampusSchedule`)**: 64 minutes, four slots of 16: the longest trip between two slots' spots is 274 m on
+  the NavMesh (Kosuzu, from Lunch at the cafeteria to After school at the 2nd music hall: 472 s at 0.58 m/s, out of the
+  gate and round since the story's courtyard was laid on the campus, #144; 196 m and 12-minute slots before), so a slot
   is at least twice that, rounded up to whole minutes (`CampusLivingTest` measures every trip). Morning at the main
   gate and school front, Lunch outside the cafeteria (`05_syokudo`) and in the courtyard, After school at the school
   front, the 2nd music hall and the gym (the 105th term's units), Night outside the dorm door on the school's steps, the gate
@@ -784,7 +786,8 @@ night 154, snow 157), the dorm's lounge (171, night 180).
   chains): the school steps lead to the 2F hallway and the dorm corridor. M4 adds floor discs, each a door like #54's
   (E, the prompt, the HUD's door names):
   - on the campus, on the lit campus's edge towards each building: the two music halls and the club room (With×MEETS
-    03; stage 38 has no club building), and the story's gate and courtyard;
+    03; stage 38 has no club building), and the story's gate and courtyard (until 2026-12-28: they're the campus itself
+    now, One campus below);
   - in the 2F hallway: the hall (`ppadv141`) by the east stairs, the rooftop at night (`ppadv169`) by the west stairs,
     the classroom (`ppadv161`) before the south wall;
   - in the dorm corridor: the bath (`ppadv111`) at door09 and the lounge at the end of the side passage;
@@ -807,6 +810,23 @@ list only. `CampusAtlasTest` checks every place is on a map and goes somewhere f
   looks. The sets bring no light, so each gets a neutral one. Each has a collider from our export of it.
 - Left out: the other versions of the classroom (162, 163), the story's club room (124, 134, 144, 155, …) and lesson
   room (138), whose names don't say when they're from; dating them from the episodes that show them is #56.
+
+**One campus (#144, Unity, `campus/story-campus`; the user's choices, 2026-12-28).** The story's courtyard sets
+(ppadv139/153/154) turn out to be stage 38's lit main ground in front of the school, drawn in far more detail, and its gate
+sets (164/165/166) the gate road; the story's December gate (167) is stage 38's own geometry at its own origin. So instead
+of separate "Courtyard (story)" and "School gate (story)" places behind discs, `CampusStoryGround` lays the season's
+versions on the campus where they [fit stage 38](data-not-from-the-dump.md) (by ICP on our exports; the gate within
+0.4 m RMS), hides stage 38's pieces under them and each set's pieces that are the other's (the gate sets' ground drawn from cut
+copies of our exports, as it lies over the courtyard's banks and steps), and swaps them when the season
+changes (the campus reloads where she stands; the NavMesh, discs and minimap follow). The months are matched by time of
+day: by day in April, June and March, at evening in October, at night at Halloween, December and February (with stage
+38's own gate at Halloween and in December). A day or evening courtyard brings its sky (scaled to take in the whole walk)
+and puts stage 38's night sky, snow, fog and far scenery away; the halls, gym, track and roads beyond stay stage 38's
+night-baked models. The campus's shows (Hikari, The Buds) play on stage 38 as it was; Hana Sakeba hides the campus itself.
+Stage 38's collider comes cut the same way (`make_collision.py`'s `CUTS`). Where the courtyard set's ground ends it can
+meet stage 38's outfield in a step (up to 0.9 m at the 2nd music hall's car park); the user kept the steps rather than
+blend stage 38's ground in along the edge, so the members' way to the 2nd music hall goes out of the gate and the school
+day's slots grow to 16 minutes (the longest trip 274 m). The interiors stay behind their doors.
 
 ## M8: story quests (#11)
 

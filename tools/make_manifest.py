@@ -111,14 +111,17 @@ EXTRA_STAGES = ["01", "18", "19", "22", "25", "26", "31", "33", "35", "37", "39"
 # Kanazawa Castle Park (21), the prefectural library (23), Mt. Utatsu (04), Kanazawa Station east plaza (02), Tokumitsu
 # beach (36)
 VENUE_STAGES = ["30", "21", "23", "04", "02", "36"]
-# M4: story 3D sets (prefab bundles) behind campus & hub doors (CampusPlaces.cs, CampusDoors.cs)
+# M4: story 3D sets (prefab bundles) behind the hubs' doors (CampusPlaces.cs, CampusDoors.cs)
 STORY_SETS = [
     "ppadv141_hall", "ppadv161_classroom", "ppadv169_rooftop_night",
     "ppadv101_clubroom", "ppadv131_lessonroom",
     "ppadv171_lounge", "ppadv180_lounge_night", "ppadv111_bath",
+]
+# and the story's courtyard and gate sets laid on the campus by season (CampusStoryGround.cs; their colliders are
+# make_collision.py's CUTS)
+STORY_GROUND = [
+    "ppadv139_courtyard", "ppadv153_courtyard_evening", "ppadv154_courtyard_night",
     "ppadv164_schoolgate_spring", "ppadv165_schoolgate_normal", "ppadv166_schoolgate_snow_night",
-    "ppadv167_schoolgate_event_10512",
-    "ppadv139_courtyard", "ppadv153_courtyard_evening", "ppadv154_courtyard_night", "ppadv157_courtyard_snow",
 ]
 # standing (通常立ち), the walk (Kaho's 歩く loop) and the run (走る loop), and the run-out (前に走り出る) CampusFaceTest
 # holds for its comparison with the browser
@@ -254,7 +257,7 @@ def main():
     wears = set(cids) | set(ROOMS.values())
     wardrobe = [c["id"] for c in catalog["costumes"] if c["exported"] and c["characterId"] in wears]
     wanted = [(f"3d_stage_{n}", SCENE.format(n)) for n in ["38", *ROOMS, *EXTRA_STAGES, *VENUE_STAGES]]
-    wanted += [(s, s) for s in STORY_SETS]
+    wanted += [(s, s) for s in STORY_SETS + STORY_GROUND]
     wanted += [(c, c) for c in dict.fromkeys([costume(c) for c in cids + TEA_GUESTS] + wardrobe)]
     cued_motions, cued_tears = cue_assets(campus_data())
     wanted += [(m, m) for m in dict.fromkeys(MOTIONS + TEA_MOTIONS + BOX_MOTIONS + FISH_MOTIONS + RAFT_MOTIONS + [n["idle"] for n in npcs["npcs"]]

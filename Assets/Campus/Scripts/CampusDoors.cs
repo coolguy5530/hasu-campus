@@ -11,7 +11,8 @@ namespace HasuCampus
     /// CampusHallway.Door so E, the prompt and the HUD's door names treat them as #54's doors. #54's routes come first:
     /// the school steps' glass doors lead to its 2F hallway and the dorm corridor; these add
     ///   - on the campus: the 1st and 2nd music halls (their version by CampusSeason), the club room (With×MEETS 03),
-    ///     the story's gate and courtyard (by season), fishing and rafting at the lake (M10c, M10d);
+    ///     fishing and rafting at the lake (M10c, M10d); the story's gate and courtyard are the campus itself now
+    ///     (CampusStoryGround), not places behind discs;
     ///   - in the school's 2F hallway: the hall (ppadv141), the classroom (ppadv161), the rooftop (ppadv169);
     ///   - in the dorm corridor: the lounge (ppadv171 / 180, by season), the bath (ppadv111) and the boxes (M10b, BoxParty);
     ///   - in the club room: the lesson room (07), the studio (24), the story's club room (ppadv101) and lesson room (ppadv131),
@@ -57,8 +58,7 @@ namespace HasuCampus
         // (Ground_main*) she can walk to from the gate, nearest the building, 1.5 m clear and flat all round, 5 m from the
         // members' anchors and meeting spots (CampusSchedule, make_campus_npcs.py; their talk range is 2.4) and 4 m from
         // the other discs: picked on a 0.5 m grid from Local/collision_38.bin (2026-12-25).
-        public const string OngakudouDoor = "ongakudou", DainiDoor = "dainiongakudou", ClubDoor = "03",
-            GateDoor = "story_gate", CourtyardDoor = "story_courtyard";
+        public const string OngakudouDoor = "ongakudou", DainiDoor = "dainiongakudou", ClubDoor = "03";
 
         static readonly Dictionary<string, Spec[]> Table = new Dictionary<string, Spec[]>
         {
@@ -70,9 +70,6 @@ namespace HasuCampus
                 new Spec { to = DainiDoor, prompt = "Into the 2nd music hall", kind = DoorKind.MusicHall, at = new Vector3(-45.75f, -1.27f, -17.75f) },
                 // the club building's grounds, x 147 to 190, z 100 to 132 (Ground_outfield_bukatutou: stage 38 has no club building)
                 new Spec { to = ClubDoor, prompt = "Into the club room", kind = DoorKind.Club, at = new Vector3(38.75f, -6.87f, 90.25f) },
-                // on the road in by the gate (正門前), and in the courtyard (中庭) clear of where members meet
-                new Spec { to = GateDoor, prompt = "To the school gate (story)", kind = DoorKind.Outdoor, at = new Vector3(-3.5f, -1.2f, 50f) },
-                new Spec { to = CourtyardDoor, prompt = "To the courtyard (story)", kind = DoorKind.Outdoor, at = new Vector3(39.25f, -4.49f, 31.25f) },
                 // M10c: fishing (FishParty), past the outfield track's far end, towards the lake beyond it (composed: the
                 // main ground's floor nearest the lake is under the gym's roof)
                 new Spec { to = FishParty.PlaceId, prompt = "Go fishing", kind = DoorKind.Outdoor, at = new Vector3(164f, -16.6f, -34f) },
@@ -204,6 +201,9 @@ namespace HasuCampus
         }
 
         static readonly Dictionary<string, Vector3> CampusResolved = new Dictionary<string, Vector3>();
+
+        /// <summary>The campus's disc spots found again on its next build: its floor changed (another season's story ground).</summary>
+        public static void ForgetCampus() => CampusResolved.Clear();
 
         /// <summary>A flat disc on the floor, 0.9 m across, in a colour of its own.</summary>
         public static GameObject MakeMarker(string name, Vector3 at, Color color)

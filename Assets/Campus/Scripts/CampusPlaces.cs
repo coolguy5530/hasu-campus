@@ -9,7 +9,8 @@ using UnityEngine.SceneManagement;
 namespace HasuCampus
 {
     /// <summary>
-    /// Every place the walk can load (M4, docs/campus-roadmap.md): stage 38 (the campus), the eleven members' rooms
+    /// Every place the walk can load (M4, docs/campus-roadmap.md): stage 38 (the campus, with the story's courtyard and
+    /// gate sets laid on it: CampusStoryGround), the eleven members' rooms
     /// (CampusRooms.All), the story rooms (CampusRooms.Story: the school's and the dorm's hallways, #54, and the council room), the music halls' dated versions and the
     /// With×MEETS club room, lesson room and studio (whole scenes, 3d_stage_NN; names as the masterdata's livelocations
     /// has them), and the story's 3D sets behind the campus's and the hubs' doors (ppadv prefabs; names as the character
@@ -115,14 +116,7 @@ namespace HasuCampus
             Story("ppadv171_lounge", "Lounge", new Vector3(-3.90f, 0.20f, 4.50f), 180, true, dorm);
             Story("ppadv180_lounge_night", "Lounge, night", new Vector3(-2.20f, 0f, 1.15f), 180, true, dorm);
             Story("ppadv111_bath", "Bath", new Vector3(1.98f, -0.90f, -5.00f), 180, true, dorm);
-            Story("ppadv164_schoolgate_spring", "School gate, spring", new Vector3(-2.49f, 0f, 2.46f), 180, false, Campus);
-            Story("ppadv165_schoolgate_normal", "School gate", new Vector3(9.75f, 0f, 65.77f), 9.85f, false, Campus);
-            Story("ppadv166_schoolgate_snow_night", "School gate, snow night", new Vector3(1.30f, 0.25f, -1.10f), 180, false, Campus);
-            Story("ppadv167_schoolgate_event_10512", "School gate, event", new Vector3(2.60f, -1.25f, 33.10f), 180, false, Campus);
-            Story("ppadv139_courtyard", "Courtyard", new Vector3(5.94f, 0f, 0.08f), 180, false, Campus);
-            Story("ppadv153_courtyard_evening", "Courtyard, evening", new Vector3(-6.84f, -0.78f, 3.79f), 180, false, Campus);
-            Story("ppadv154_courtyard_night", "Courtyard, night", new Vector3(6.37f, 0f, 0f), 180, false, Campus);
-            Story("ppadv157_courtyard_snow", "Courtyard, snow", new Vector3(0.37f, 0f, 1.49f), 180, false, Campus);
+            // (the story's gate and courtyard sets aren't places of their own: they're laid on the campus, CampusStoryGround)
 
             // M10's minigames (CampusMinigame): tea in the club room (TeaParty builds it from 104-ep13-part11), reached from the club room (03)
             Add(new PlaceDef { id = TeaParty.PlaceId, ja = "部室・お茶", en = "Tea in the club room", kind = PlaceKind.Minigame, parent = "03" });
@@ -151,8 +145,6 @@ namespace HasuCampus
             AddMenu(RaftParty.PlaceId, "Rafting across Lake Hasu", "蓮ノ湖・いかだ");
             AddMenu("dorm_lounge", "Dorm lounge", "寮");
             AddMenu("dorm_bath", "Bath", "ppadv111_bath");
-            AddMenu("story_gate", "School gate (story)", "正門");
-            AddMenu("story_courtyard", "Courtyard (story)", "中庭");
         }
 
         const string Campus = CampusBootstrap.Campus;

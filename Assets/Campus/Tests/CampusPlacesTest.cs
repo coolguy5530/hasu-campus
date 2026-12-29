@@ -9,8 +9,8 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 /// <summary>
-/// M4 (docs/campus-roadmap.md): the season / date picker (stage 38 stays December night while the halls and the story
-/// sets take the season's version), the doors into the M4 places from #54's school hallway and dorm corridor, from the
+/// M4 (docs/campus-roadmap.md): the season / date picker (stage 38 stays December night while the halls, the story
+/// sets and the story ground laid on the campus take the season's version), the doors into the M4 places from #54's school hallway and dorm corridor, from the
 /// campus and from the club room, the way back from each, the season changed inside a hall, and every scene and bundle
 /// gone when she's back on the campus.
 ///   node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusPlacesTest \
@@ -124,11 +124,16 @@ public class CampusPlacesTest : CampusPlayModeTest
             Assert.Less(Vector3.Distance(boot.Player.transform.position, door.outside), 0.3f, $"not back by the door to {left}");
     }
 
-    static int CountActiveSnow(Scene scene) =>
-        scene.GetRootGameObjects()
+    /// <summary>
+    /// Stage 38's own snow that shows, and what of it the story ground laid on it hides by season (CampusStoryGround.Hides):
+    /// together, stage 38's snow as the scene has it.
+    /// </summary>
+    static int CountStageSnow(CampusBootstrap boot) =>
+        boot.PlaceScene.GetRootGameObjects()
+            .Where(g => g.name != "Story ground")
             .SelectMany(g => g.GetComponentsInChildren<Renderer>(true))
-            .Count(r => r.gameObject.activeInHierarchy && r.enabled &&
-                r.name.IndexOf("snow", System.StringComparison.OrdinalIgnoreCase) >= 0);
+            .Count(r => r.name.IndexOf("snow", System.StringComparison.OrdinalIgnoreCase) >= 0
+                && (r.gameObject.activeInHierarchy && r.enabled || boot.Ground != null && boot.Ground.Hides(r)));
 
     static int CountStoryScenes()
     {
@@ -166,11 +171,11 @@ public class CampusPlacesTest : CampusPlayModeTest
         var boot = Boot();
         yield return Wait(boot);
         int baselineBundles = BundleStore.LoadedCount;
-        int snowBefore = CountActiveSnow(boot.PlaceScene);
+        int snowBefore = CountStageSnow(boot);
         Log($"ready on stage 38: {baselineBundles} bundles, doors {string.Join(", ", boot.Doors.Select(d => $"{d.destination} {d.at:F2}"))}, {snowBefore} snow renderers");
         Assert.AreEqual(CampusBootstrap.Campus, boot.Place);
         int lake = CampusPlaces.CanVisit(FishParty.PlaceId) ? 2 : 0; // (the lake's discs only with Local/lake.bin)
-        Assert.AreEqual(5 + lake, boot.ActiveDoors.Count, "the campus's M4 discs (and the lake's, M10c and M10d)");
+        Assert.AreEqual(3 + lake, boot.ActiveDoors.Count, "the campus's M4 discs (and the lake's, M10c and M10d)");
 
         // 1. The season / date: stage 38 stays December night (its snow too); the halls' versions follow their concerts.
         Assert.AreEqual(CampusSeason.Season.WinterDec, boot.Season);
@@ -188,8 +193,9 @@ public class CampusPlacesTest : CampusPlayModeTest
         {
             boot.SetSeason(s);
             yield return null;
-            Assert.AreEqual(CampusBootstrap.Campus, boot.Place, "stage 38 reloaded on a season change");
-            Assert.AreEqual(snowBefore, CountActiveSnow(boot.PlaceScene), "stage 38's snow changed");
+            yield return Wait(boot); // (the campus reloads for the season's story ground)
+            Assert.AreEqual(CampusBootstrap.Campus, boot.Place, "not on stage 38 after a season change");
+            Assert.AreEqual(snowBefore, CountStageSnow(boot), "stage 38's own snow changed");
         }
         if (CampusPictures.HudShots) boot.Hud.Panel.targetTexture = ui = new RenderTexture(1280, 720, 24);
         boot.KeyDown = k => k == KeyCode.T;
@@ -241,14 +247,15 @@ public class CampusPlacesTest : CampusPlayModeTest
         yield return Frames(15);
         yield return Back(boot, CampusHallway.Dorm, "Back to the dorm hall");
 
-        // 4. The music halls. To the 1st hall's disc on foot, running across the courtyard from the story courtyard's disc
-        // (19 m of open ground), then the season changed inside each hall.
+        // 4. The music halls. To the 1st hall's disc on foot, running across the courtyard from where the story courtyard's
+        // disc stood (19 m of open ground), then the season changed inside each hall.
         yield return boot.GoTo(CampusBootstrap.Campus);
         yield return Wait(boot);
-        var court = boot.Doors.First(d => d.destination == CampusDoors.CourtyardDoor);
+        var court = new Vector3(39.25f, -4.49f, 31.25f);
+        if (Physics.Raycast(court + Vector3.up * 3, Vector3.down, out var courtFloor, 6f, ~0, QueryTriggerInteraction.Ignore)) court = courtFloor.point;
         var hall = boot.Doors.First(d => d.destination == CampusDoors.OngakudouDoor);
-        float towards = Quaternion.LookRotation(hall.at - court.at).eulerAngles.y;
-        boot.Player.PlaceAt(court.at, towards);
+        float towards = Quaternion.LookRotation(hall.at - court).eulerAngles.y;
+        boot.Player.PlaceAt(court, towards);
         boot.Follow.yaw = towards;
         yield return Frames(10);
         bool ran = false;
@@ -296,23 +303,13 @@ public class CampusPlacesTest : CampusPlayModeTest
         yield return Back(boot, "03", "Back to the club room");
         yield return Back(boot, CampusBootstrap.Campus, "Back to the campus");
 
-        // 6. The story's gate and courtyard, in spring.
-        boot.SetSeason(CampusSeason.Season.Spring);
-        yield return ThroughDoor(boot, CampusDoors.GateDoor, "To the school gate (story)");
-        Assert.AreEqual("ppadv164_schoolgate_spring", boot.Place);
-        yield return Frames(20);
-        CampusPictures.Shot(cam, "unity_m4_gate_spring", 1280, 720, ui);
-        yield return Back(boot, CampusBootstrap.Campus, "Back to the campus");
-        yield return ThroughDoor(boot, CampusDoors.CourtyardDoor, "To the courtyard (story)");
-        Assert.AreEqual("ppadv139_courtyard", boot.Place);
-        yield return Frames(15);
-        yield return Back(boot, CampusBootstrap.Campus, "Back to the campus");
+        // (the story's gate and courtyard are the campus itself now: CampusStoryGroundTest)
         yield return Frames(15);
 
         string clipDir = clip.End();
         Assert.Greater(Directory.GetFiles(clipDir, "*.jpg").Length, 0, "m4-places clip has no frames");
 
-        // 7. Back on stage 38 with nothing left over.
+        // 6. Back on stage 38 with nothing left over.
         Assert.AreEqual(0, CountStoryScenes(), "a story set's scene left loaded");
         Assert.IsTrue(boot.PlaceScene.IsValid() && boot.PlaceScene.isLoaded);
         Log($"back on stage 38: {BundleStore.LoadedCount} bundles loaded (baseline {baselineBundles})");
