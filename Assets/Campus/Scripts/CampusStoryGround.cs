@@ -105,7 +105,8 @@ namespace HasuCampus
             bool Here(string id) => HasuPaths.Web || System.IO.File.Exists(CampusColliders.FilePath(id));
             return System.IO.File.Exists(CampusColliders.FilePath("38_base"))
                 && BundleStore.Has(courtyard) && Here(courtyard + "_campus")
-                && (gate == null ? Here("38_gate") : BundleStore.Has(gate) && Here(gate + "_campus"));
+                && (gate == null ? Here("38_gate")
+                    : BundleStore.Has(gate) && Here(gate + "_campus") && (HasuPaths.Web || System.IO.File.Exists(GroundPath(gate))));
         }
 
         /// <summary>The colliders a laying reads besides stage 38's cut one: each set's as laid, or stage 38's own gate.</summary>
@@ -136,7 +137,18 @@ namespace HasuCampus
             ground.Root = new GameObject("Story ground");
             SceneManager.SetActiveScene(was);
             Put(courtyard, CourtyardFrame, ground.Root.transform);
-            if (gate != null) Put(gate, GateFrame, ground.Root.transform);
+            if (gate != null)
+            {
+                Put(gate, GateFrame, ground.Root.transform);
+                if (HasuPaths.Web) yield return WebFiles.Ensure($"project/Local/ground_{gateId}.bin");
+                if (!ground.CutGround(gate, out var why))
+                {
+                    Debug.LogWarning($"[campus] the story ground ({courtyardId}, {gateId}) didn't load: {why}; stage 38 alone");
+                    ground.Destroy();
+                    done(null);
+                    yield break;
+                }
+            }
 
             // the colliders first (a set without one isn't laid): each set's as laid, at its frame; stage 38's own gate
             // pieces where no gate set is laid
@@ -217,6 +229,8 @@ namespace HasuCampus
         /// <summary>The sets and their colliders gone (the scene's renderers come back with the scene: it's reloaded).</summary>
         public void Destroy()
         {
+            foreach (var m in cutMeshes) if (m != null) UnityEngine.Object.Destroy(m);
+            cutMeshes.Clear();
             if (Root != null) UnityEngine.Object.Destroy(Root);
             if (Collision != null)
             {
@@ -224,6 +238,74 @@ namespace HasuCampus
                 UnityEngine.Object.Destroy(Collision);
             }
             Root = Collision = null;
+        }
+
+        readonly List<Mesh> cutMeshes = new List<Mesh>();
+
+        static string GroundPath(string gate) => HasuPaths.Local($"ground_{gate}.bin");
+
+        /// <summary>
+        /// A gate set's ground pieces (its lawns, roads, paving and the snow on them) drawn from their cut copies instead
+        /// (make_collision.py's cut_ground: without their triangles over the courtyard set's ground, where they lie up to
+        /// 0.8 m above its banks and steps), with the pieces' own materials: the game's shader takes its lightmap as a
+        /// material texture through the second UV set, so the copies draw as the pieces do. False if they can't be read.
+        /// </summary>
+        bool CutGround(GameObject gate, out string why)
+        {
+            why = null;
+            var file = GroundPath(gate.name);
+            if (!System.IO.File.Exists(file)) { why = $"no {file}: run tools/make_collision.py"; return false; }
+            var top = Top(gate);
+            using var r = new System.IO.BinaryReader(System.IO.File.OpenRead(file));
+            int pieces = (int)r.ReadUInt32();
+            for (int p = 0; p < pieces; p++)
+            {
+                var path = System.Text.Encoding.UTF8.GetString(r.ReadBytes(r.ReadUInt16()));
+                int subs = (int)r.ReadUInt32();
+                var verts = new List<Vector3>();
+                var normals = new List<Vector3>();
+                var uv0 = new List<Vector2>();
+                var uv1 = new List<Vector2>();
+                var tris = new List<int[]>();
+                for (int s = 0; s < subs; s++)
+                {
+                    int nv = (int)r.ReadUInt32(), ni = (int)r.ReadUInt32(), first = verts.Count;
+                    for (int i = 0; i < nv; i++)
+                    {
+                        // (glTF space: x mirrored here, and each triangle turned round)
+                        verts.Add(new Vector3(-r.ReadSingle(), r.ReadSingle(), r.ReadSingle()));
+                        normals.Add(new Vector3(-r.ReadSingle(), r.ReadSingle(), r.ReadSingle()));
+                        uv0.Add(new Vector2(r.ReadSingle(), r.ReadSingle()));
+                        uv1.Add(new Vector2(r.ReadSingle(), r.ReadSingle()));
+                    }
+                    var t = new int[ni];
+                    for (int i = 0; i < ni; i += 3)
+                    {
+                        t[i] = first + (int)r.ReadUInt32();
+                        t[i + 2] = first + (int)r.ReadUInt32();
+                        t[i + 1] = first + (int)r.ReadUInt32();
+                    }
+                    tris.Add(t);
+                }
+                var piece = top.Find(path);
+                var original = piece != null ? piece.GetComponent<Renderer>() : null;
+                if (original == null) { Debug.LogWarning($"[campus] {gate.name}: no {path} to cut"); continue; }
+                var mesh = new Mesh { name = $"{path} (cut)", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                mesh.SetVertices(verts);
+                mesh.SetNormals(normals);
+                mesh.SetUVs(0, uv0);
+                mesh.SetUVs(1, uv1);
+                mesh.subMeshCount = tris.Count;
+                for (int s = 0; s < tris.Count; s++) mesh.SetTriangles(tris[s], s);
+                mesh.RecalculateBounds();
+                cutMeshes.Add(mesh);
+                var copy = new GameObject($"{piece.name} (cut)") { layer = piece.gameObject.layer };
+                copy.transform.SetParent(gate.transform, false);
+                copy.AddComponent<MeshFilter>().sharedMesh = mesh;
+                copy.AddComponent<MeshRenderer>().sharedMaterials = original.sharedMaterials;
+                original.enabled = false;
+            }
+            return true;
         }
 
         static IEnumerator Instance(string id, Scene owner, Action<GameObject> done)

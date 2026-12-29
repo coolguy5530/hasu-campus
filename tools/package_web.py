@@ -159,7 +159,8 @@ def main() -> None:
     # (WebFiles, BundleStore), not before the walk starts. The campus's and the two halls' are needed at the start.
     def lazy(rel: str) -> bool:
         name = rel.rsplit("/", 1)[-1]
-        return rel.startswith("project/Local/collision_") and name not in BOOT_COLLISION
+        # (and the gate sets' cut ground, fetched as CampusStoryGround lays them)
+        return (rel.startswith("project/Local/collision_") and name not in BOOT_COLLISION) or rel.startswith("project/Local/ground_")
     listing = {"files": [{"path": f.relative_to(sa).as_posix(), "size": f.stat().st_size,
                           "hash": hashlib.sha1(f.read_bytes()).hexdigest()[:16],
                           "lazy": lazy(f.relative_to(sa).as_posix())} for f in small]}

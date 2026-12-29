@@ -47,7 +47,8 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
      mesh from our exports of stage 38, the rooms, both halls, M4's places and the off-campus venues →
      `Local/collision_<id>.bin` (the game's own meshes are unreadable to scripts; missing GLBs in the local store are
      skipped with a warning), and the campus's cuts for the story ground (`collision_38_base`, `collision_38_gate` and
-     each courtyard and gate set's `collision_<id>_campus`; without them the campus is stage 38 alone)
+     each courtyard and gate set's `collision_<id>_campus`, and the gate sets' ground cut off the courtyard's,
+     `ground_<id>.bin`; without them the campus is stage 38 alone)
    - `uv run --with pillow --with fonttools --with brotli python -I tools/make_ui_assets.py`: the
      story's face icons as PNGs → `Local/charaicon/`, the costume and place thumbnails for the wardrobe's and the
      places' cards as JPEGs → `Local/costume-thumb/`, `Local/room-thumb/` (the store's are WebP, which Unity can't decode), and the
@@ -103,7 +104,7 @@ by their faces. Beside the map: the place under the pointer, and every place on 
 Fes×LIVE venues under it; W/S and A/D move, Enter goes, Esc backs out to the campus and closes, T or its button the
 season / date. It opens on the building she's in, her arrow where she is. **T**: the season / date (which versions of
 the music halls and the story's sets load, and the story's courtyard and gate on the campus: by day in April, June and
-March, at evening in October, at night at Halloween, December and February; stage 38 itself stays December). **K** (or a click on the clock chip below the minimap): the time of day (the 48-minute
+March, at evening in October, at night at Halloween, December and February; stage 38 itself stays December). **K** (or a click on the clock chip below the minimap): the time of day (the 64-minute
 auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume). In her own room, E by her wardrobe (or F
 anywhere in it, for now): her outfits. In a list, the arrow keys and Enter, or a click; Esc closes it.
 
@@ -629,9 +630,10 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   between places on a 4-slot school day (M6, `CampusNavMesh`, `CampusSchedule`, `CampusLiving`; composed, approved,
   `docs/data-not-from-the-dump.md`). A NavMesh is built at run time from stage 38's collision mesh and the outdoor
   stages' colliders (`NavMeshBuilder.UpdateNavMeshDataAsync`, Unity's built-in AI module: no package), while the
-  loading screen is up; it's taken down while she's in a room. The day runs 48 minutes: Morning, Lunch, After school and
-  Night, 12 minutes each, as the longest trip between two slots' spots is 196 m on the NavMesh (338 s at the walk's
-  0.58 m/s) and each slot gives at least as long again there. **K** or the clock chip under the minimap pins a slot or
+  loading screen is up; it's taken down while she's in a room. The day runs 64 minutes: Morning, Lunch, After school and
+  Night, 16 minutes each, as the longest trip between two slots' spots is 274 m on the NavMesh (472 s at the walk's
+  0.58 m/s; 196 m before the story's courtyard was laid on the campus, whose ground ends in a step at the 2nd music
+  hall's car park) and each slot gives at least as long again there. **K** or the clock chip under the minimap pins a slot or
   pauses it. Members near you walk to their next spot on the same story walk as you (`mot_00_40420@l`) with a
   CharacterController, at the walk's own speed on their body; those not built move along their paths at 0.58 m/s, so
   the minimap and building them near you follow them. One blocked twice near her spot (or four times anywhere) stops
