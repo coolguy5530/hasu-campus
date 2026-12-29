@@ -91,15 +91,14 @@ namespace HasuCampus
             PlayerSettings.stripEngineCode = false;
             PlayerSettings.SetManagedStrippingLevel(BuildTargetGroup.WebGL, ManagedStrippingLevel.Minimal);
             // WEBGL_COMPRESSION=brotli: the player compressed, as it goes up (tools/web_sync.mjs builds so). Without it, a build
-            // only played here isn't: Brotli took 105 s of the player's 215 s in Bee (2026-12-28), and the page's loader then
-            // undid it in JavaScript on every load. Time the start (StartUp) on a Brotli build, as the bucket serves.
-            bool brotli = System.Environment.GetEnvironmentVariable("WEBGL_COMPRESSION") == "brotli";
+            // only played here isn't: Brotli was 78 s of the player's 79 s in Bee in a build without code changes (2026-12-28),
+            // and the page's loader then undid it in JavaScript on every load. Time the start (StartUp) on a Brotli build.
+            string compression = System.Environment.GetEnvironmentVariable("WEBGL_COMPRESSION") ?? "";
+            bool brotli = compression.Equals("brotli", System.StringComparison.OrdinalIgnoreCase);
+            if (!brotli && compression != "") Debug.LogWarning($"[webgl] WEBGL_COMPRESSION={compression}: only brotli compresses; built without");
             PlayerSettings.WebGL.compressionFormat = brotli ? WebGLCompressionFormat.Brotli : WebGLCompressionFormat.Disabled;
-            PlayerSettings.WebGL.decompressionFallback = brotli; // any static server will do
-            // the other kind's files, from a build before (CampusWeb.wasm beside CampusWeb.wasm.unityweb), would go up too
-            string files = Path.Combine(output, "Build");
-            foreach (var f in Directory.Exists(files) ? Directory.GetFiles(files) : new string[0])
-                if (!f.EndsWith(".loader.js") && f.EndsWith(".unityweb") != brotli) File.Delete(f);
+            // Brotli files served without Content-Encoding (any static server): the loader decompresses them itself
+            PlayerSettings.WebGL.decompressionFallback = brotli;
             PlayerSettings.WebGL.memorySize = 512;
             PlayerSettings.WebGL.maximumMemorySize = 4096;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
@@ -118,8 +117,23 @@ namespace HasuCampus
                 scenes = scenes, locationPathName = output, target = BuildTarget.WebGL, options = BuildOptions.None,
             });
             var s = result.summary;
-            Debug.Log($"[webgl] {s.result}: {s.totalErrors} errors, {s.totalSize / 1e6:F1} MB, {(System.DateTime.Now - t0).TotalMinutes:F1} min → {Path.GetFullPath(output)}");
-            return s.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
+            bool ok = s.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
+            if (ok)
+            {
+                // only this build's files stay (CampusWeb.wasm beside CampusWeb.wasm.unityweb, or a .gz, would go up too)
+                string files = Path.Combine(output, "Build");
+                foreach (var f in Directory.GetFiles(files))
+                    if (!(f.EndsWith(".loader.js") || (brotli ? f.EndsWith(".unityweb")
+                            : f.EndsWith(".data") || f.EndsWith(".wasm") || f.EndsWith(".framework.js"))))
+                        File.Delete(f);
+                // what was built, beside the folder (not in it, so it doesn't go up): tools/web_sync.mjs checks it
+                File.WriteAllText(output + ".json", $"{{\"compression\": \"{(brotli ? "brotli" : "none")}\", \"dev\": {(dev ? "true" : "false")}, " +
+                    $"\"gpuSkinning\": {(PlayerSettings.gpuSkinning ? "true" : "false")}}}\n");
+            }
+            else if (File.Exists(output + ".json")) File.Delete(output + ".json"); // what's there may be half of this build
+            Debug.Log($"[webgl] {s.result}: {s.totalErrors} errors, {s.totalSize / 1e6:F1} MB, {(System.DateTime.Now - t0).TotalMinutes:F1} min, " +
+                $"{(brotli ? "Brotli" : "uncompressed")} → {Path.GetFullPath(output)}");
+            return ok;
         }
     }
 }

@@ -2,8 +2,9 @@
 // Keeps the site's copy of the web build (gs://hasu-archive-assets/campus-web/, which hasu-web-reader's beta plays as
 // campus-full.html) in step with this checkout (#138; README, "Keeping the site's copy in step"). Two steps, as the
 // upload waits for the user's OK:
-//   node tools/web_sync.mjs [--rebuild]   rebuild the player only if its sources changed since the last build (or
-//       always, --rebuild), package the game data, check it in headless Chrome (web_walk_shots.mjs), and compare it with
+//   node tools/web_sync.mjs [--rebuild]   rebuild the player only if its sources changed since the last build or the
+//       one in Build/CampusWeb isn't one to go up (Brotli, as WebGLBuild's Build/CampusWeb.json says; a build made here
+//       directly isn't compressed), or always (--rebuild); package the game data, check it in headless Chrome (web_walk_shots.mjs), and compare it with
 //       the folder the beta plays: what would go up is printed and kept in out/web-sync-plan.json
 //   node tools/web_sync.mjs --upload   put that plan's build, if it's still the one checked, into a folder of its own,
 //       campus-web/<build id>/, never the one the beta plays: the files it shares with the beta's folder are copied
@@ -81,6 +82,10 @@ const capture = (cmd, args, opts = {}) => {
 };
 const sha1 = (data) => createHash("sha1").update(data).digest("hex");
 const readJson = (path, fallback) => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : fallback);
+// what WebGLBuild says it built (Build/CampusWeb.json, beside the folder), against what goes up: Brotli, this run's switches
+const builtAs = () => readJson(`${build}.json`, null);
+const goesUp = (b = builtAs()) => !!b && b.compression === "brotli" && b.dev === (process.env.WEBGL_DEV === "1") &&
+  b.gpuSkinning === (process.env.WEBGL_GPUSKIN !== "0");
 const mb = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${(bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0)} MB`);
 
 /** The player's sources: what WebGLBuild.Walk compiles and bakes (committed, changed or new), and its switches. */
@@ -280,8 +285,7 @@ function buildAndCheck() {
     run("uv", ["run", "--with", "lz4", "tools/make_manifest.py", "--platform", "android"]);
 
   const src = sources();
-  // (no CampusWeb.wasm.unityweb: none built, or one built here without WEBGL_COMPRESSION, uncompressed, which isn't to go up)
-  if (flags.has("--rebuild") || state.sources !== src || !existsSync(join(build, "Build", "CampusWeb.wasm.unityweb"))) {
+  if (flags.has("--rebuild") || state.sources !== src || !goesUp()) {
     // (beside Unity.app: <install>/PlaybackEngines/WebGLSupport)
     if (!existsSync(resolve(dirname(webEditor), "../../../PlaybackEngines/WebGLSupport"))) {
       console.error(`web_sync: no WebGL module beside ${webEditor} (README, "The WebGL editor"; WEBGL_EDITOR names another)`);
@@ -295,6 +299,10 @@ function buildAndCheck() {
       { env: { ...process.env, UNITY_EDITOR: webEditor, WEBGL_COMPRESSION: "brotli" } });
     if (!readFileSync(log, "utf8").includes("[webgl] Succeeded")) {
       console.error(`web_sync: the build didn't succeed (${log})`);
+      process.exit(1);
+    }
+    if (!goesUp()) {
+      console.error(`web_sync: the build isn't one to go up (Build/CampusWeb.json: ${JSON.stringify(builtAs())}; ${log})`);
       process.exit(1);
     }
     // The build puts back the player settings it shares with the Mac app but leaves its WebGL-only ones in
@@ -508,6 +516,7 @@ if (!flags.has("--upload")) {
     (pointed ? `, the folder ${ROOT}/${POINTER} names` : ` under v=${beta ?? "(couldn't read it)"}`) + `; campus-web/ is at ${v}`);
   if (dryRun) {
     console.log("  (--dry-run: Build/CampusWeb as it is, nothing built, checked or written)");
+    if (!goesUp()) console.log(`  (it isn't a build to go up: ${JSON.stringify(builtAs())}; the plain run would build it again)`);
     process.exit(0);
   }
   if (!check.pass) {
@@ -541,6 +550,7 @@ if (plan && (plan.commit.endsWith("+changes") || !onMain || commit() !== plan.co
 }
 const files = localFiles();
 if (plan && buildId(files) !== plan.buildId) refuse("Build/CampusWeb changed since its check: run node tools/web_sync.mjs again");
+else if (plan && !goesUp()) refuse(`Build/CampusWeb isn't a build to go up (${JSON.stringify(builtAs())}): run node tools/web_sync.mjs again`);
 // (the pointer's generation now: it's written at the end only if nothing moved it meanwhile)
 const before = listBucket(), { live, pointed, pointer, generation } = betaState();
 // never into the folder the beta plays, nor while it's unknown which that is
