@@ -27,7 +27,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
 | M10 | Minigames from the story: brewing tea, fishing, carrying boxes, rafting, where the story has them | done in Unity (2026-12-25): tea (#61), boxes (#74), fishing (#80), rafting (#40), on one minigame interface (#36); rules borrowed, rows approved; their HUDs redone in UI Toolkit in the game's rhythm-game look, with the text guide's words and key caps first across the campus (#70) | #12 (#36–#40) |
 | M11 | The rhythm game on a stage, the live behind the notes (flagship) | idea **(ask)**; charts to decode first | #13 |
-| M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | scoped (2026-12-28, "M13" below): talks with you blend into each line's story camera (its cuts, pans and depth of field), placed on the campus by one transform per talk, and back | #15 |
+| M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | done in Unity (2026-12-28, PR #155): talks with you blend into each line's story camera (its cuts, pans and depth of field), placed on the campus by one transform per talk, and back (`TalkCamera`); the browser's needs the new `data/campus/` copied over from a hasu-web-reader session | #15 |
 | M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23); a local Mac app: **done**, #115 (2026-12-27: `tools/build_mac.mjs`, the bundles re-marked for macOS, the private pieces left out; hosting it later, #114) | #14 |
 | M12w | The Unity walk in a browser, as a WebGL build (instead of rebuilding its features in the site's three.js campus) | **on the beta** (2026-12-28): hasu-web-reader's `campus-full.html` plays the walk from `gs://hasu-archive-assets/campus-web/` through the signer's prefix signatures (hasu-web-reader #693, #695), and replaces the three.js campus walk on desktop (the user, 2026-12-28); built from the game's Android bundles (`WebGLBuild.Walk`, `tools/package_web.py`; README, "The web build"), stage 38 and the members drawn as the editor's (#119, #123), the eyes without their highlight; about 40 MB on the wire before the walk, kept in the browser after; **the Fes×LIVE concerts on the web** (2026-12-28, #139): all twenty, their recordings and audio streamed from the archive's bucket (`live/`) through URLs the page signs (`window.hasuAssetUrl`, a hasu-web-reader change to `campus-full`), checked in headless Chrome against the real bucket at stage 38, both halls and the dome; Hikari and Hana Sakeba not on the web (private music); phones not yet. Kept in step with main by `tools/web_sync.mjs`: it builds what changed, checks it in headless Chrome with numbers, and uploads only the changed files after the user's OK; the version goes to hasu-web-reader as a handoff (#138); each upload goes in a new folder, `campus-web/<build id>/`, the unchanged files copied inside the bucket, never into the folder the beta plays (an in-place upload had the CDN mix two builds until the redeploy), and the handoff has hasu-web-reader point `campus-full` at it, redeploy, then remove the old folders (2026-12-28); a place's bundles download together, up to 32 at once (#145: the walk ready in 46–65 s against 88–132 s with 100 ms of latency), and the page's bar follows the start step by step; the members near her built three at a time, and one whose costume didn't load tried again (#149: with #145, the first in 8.5 s and five in 17.5 s after the walk is ready, against 26 s and more than 90 s, at 120 ms of latency). It loads in a background tab too, and logs each step of its start with its time (`[campus] start: …`, #146) | #119, #123, #137, #138, #139, #145, #146 |
 | M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23) | #19 |
@@ -1218,6 +1218,23 @@ The plan, in one PR:
    - EditMode: the transform rule against hand-made cases, the shot's parsing, the easings.
    - PlayMode: a talk's camera matches each line's shot through its transform, and is back behind you after it.
    - A before-and-after clip for the PR.
+
+**Done 2026-12-28** (PR #155), as planned, with these specifics:
+- The shot is the 7th element of a talk line, `{c, p, d, ev}`: the camera, the poses of the walk characters shown, the
+  depth of field and the line's camera, zoom, depth-of-field and turn commands. The stage is read from each one's first
+  pose in the talk rather than written per talk. The per-player files grew from about 140 kB to 180 kB (37 kB gzipped).
+- The turns are played by `TalkCamera` (it owns where the two of you stand and face), not `TalkStaging`.
+- The depth of field needed URP's PostProcessData on the renderer (`ProbeRenderer.asset`), and the camera draws
+  post-processing only while a talk's depth of field is up. The message window would have been blurred with the scene
+  behind it (a Screen Space - Camera canvas, drawn before post-processing), so while the depth of field is up it draws
+  from an overlay camera stacked on the main one (URP 14 applies a camera's post-processing before the next in its
+  stack draws), as the game's window is a canvas of its own over the story's 3D view.
+- A straight blend from the follow camera behind you to a story shot in front went through Kaho's head; the blends swing
+  round the point between your heads instead (`TalkCamera.Arc`).
+- `CampusParityTest` keeps the walk's talk view (`storyCameras` off): the browser has no M13 yet.
+- Follow-ups: the browser's M13 (a hasu-web-reader session), the members' own chats and quest scenes through the story's
+  cameras, and objects between the camera and a face that the collision mesh doesn't have (the trees' light strings
+  cross Ginko's face in one shot).
 
 **Its own repo** (the user, 2026-12-22): this repo, [coolguy5530/hasu-campus](https://github.com/coolguy5530/hasu-campus),
 public, moved out of this repo's `unity/CampusWalk` with its history (`git filter-repo`), so Unity's churn stays out of

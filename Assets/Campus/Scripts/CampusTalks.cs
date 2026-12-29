@@ -31,9 +31,44 @@ namespace HasuCampus
             /// </summary>
             public string voice;
             public float voiceStart, voiceEnd = -1;
+            /// <summary>The story's camera on it (M13; null: none in the file, e.g. a meeting's line).</summary>
+            public Shot shot;
         }
 
         static readonly Dictionary<int, Cue> NoCues = new Dictionary<int, Cue>();
+
+        /// <summary>
+        /// A line's story camera (make_campus_npcs.py line_shot), in the story's own space (StoryModelSpace's, Unity's): the
+        /// camera as the line's message appears, where each of the talk's walk characters shown then stands and faces, the
+        /// depth of field, and the commands during the line.
+        /// </summary>
+        public class Shot
+        {
+            public Vector3 position, rotation;
+            public float fov = 10;
+            /// <summary>Where each one shown stands (her feet) and faces (yaw, degrees), by character id.</summary>
+            public Dictionary<int, (Vector3 at, float yaw)> poses = new Dictionary<int, (Vector3, float)>();
+            /// <summary>The depth of field: focus distance (m), focal length (mm), aperture (f-stop); null where it's off.</summary>
+            public Vector3? dof;
+            public List<ShotEvent> events = new List<ShotEvent>();
+        }
+
+        /// <summary>
+        /// A camera or turn command during a line, `at` s after its start: 'm' a camera move (to), 'r' a camera turn (to:
+        /// Euler degrees), 'z' a zoom (value: the FOV), each over sec with the game's easing (linear, else OutQuad) and,
+        /// where the game seeks into it, from where it started (null: where the camera is) and how far in (elapsed s);
+        /// 'd' a depth-of-field change (dof, null: off, over sec); 't' character cid turning to yaw (value).
+        /// </summary>
+        public class ShotEvent
+        {
+            public float at;
+            public char kind;
+            public Vector3 to;
+            public Vector3? from, dof;
+            public float value, sec, elapsed;
+            public bool linear;
+            public int cid;
+        }
 
         /// <summary>
         /// One character's story motion and expression on a line (make_campus_npcs.py line_cues): as the line's message
@@ -175,8 +210,8 @@ namespace HasuCampus
             }).Where(t => t.lines.Count > 0).ToList();
 
         /// <summary>
-        /// A line: [ja, en, motion] (npcs.ts CampusLine), with who says it (a character id) 4th, its cues 5th and its
-        /// voice 6th where a file has them, or an object (ja, en, motion, speaker or cid, cues, voice).
+        /// A line: [ja, en, motion] (npcs.ts CampusLine), with who says it (a character id) 4th, its cues 5th, its voice
+        /// 6th and its shot 7th where a file has them, or an object (ja, en, motion, speaker or cid, cues, voice, shot).
         /// </summary>
         public static Line ParseLine(JToken l)
         {
@@ -194,7 +229,59 @@ namespace HasuCampus
                     speaker = Speaker(o["speaker"] ?? o["cid"]), cues = Cues(o["cues"]),
                 };
             if (line != null) Voice(line, l is JArray v ? (v.Count > 5 ? v[5] : null) : l["voice"]);
+            if (line != null) line.shot = ParseShot(l is JArray w ? (w.Count > 6 ? w[6] : null) : l["shot"]);
             return line;
+        }
+
+        static Vector3 V3(JToken v, int i = 0) => new Vector3((float)v[i], (float)v[i + 1], (float)v[i + 2]);
+
+        static Vector3? Dof(JToken v) => v is JArray a && a.Count >= 3 ? V3(a) : (Vector3?)null;
+
+        /// <summary>A line's shot ({c, p, d, ev}: make_campus_npcs.py line_shot), or null.</summary>
+        public static Shot ParseShot(JToken v)
+        {
+            if (!(v is JObject o) || !(o["c"] is JArray c) || c.Count < 7) return null;
+            var shot = new Shot { position = V3(c), rotation = V3(c, 3), fov = (float)c[6], dof = Dof(o["d"]) };
+            if (o["p"] is JObject poses)
+                foreach (var p in poses.Properties())
+                    if (int.TryParse(p.Name, out var cid) && p.Value is JArray a && a.Count >= 4)
+                        shot.poses[cid] = (V3(a), (float)a[3]);
+            foreach (var e in o["ev"] as JArray ?? new JArray())
+            {
+                if (!(e is JArray x) || x.Count < 3) continue;
+                var ev = new ShotEvent { at = (float)x[0], kind = ((string)x[1])[0] };
+                switch (ev.kind)
+                {
+                    case 'm':
+                    case 'r':
+                        if (x.Count < 5) continue;
+                        ev.to = V3(x[2]);
+                        ev.sec = (float)x[3];
+                        ev.linear = (int)x[4] == 1;
+                        if (x.Count > 5 && x[5].Type != JTokenType.Null) ev.from = V3(x[5]);
+                        if (x.Count > 6) ev.elapsed = (float)x[6];
+                        break;
+                    case 'z':
+                        if (x.Count < 5) continue;
+                        ev.value = (float)x[2];
+                        ev.sec = (float)x[3];
+                        ev.linear = (int)x[4] == 1;
+                        break;
+                    case 'd':
+                        ev.dof = Dof(x[2]);
+                        ev.sec = x.Count > 3 ? (float)x[3] : 0;
+                        break;
+                    case 't':
+                        if (x.Count < 4) continue;
+                        ev.cid = (int)x[2];
+                        ev.value = (float)x[3];
+                        break;
+                    default:
+                        continue;
+                }
+                shot.events.Add(ev);
+            }
+            return shot;
         }
 
         /// <summary>A line's voice: its clip id, or [id, start s, end s or null] (make_campus_npcs.py line_voice).</summary>

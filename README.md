@@ -811,6 +811,12 @@ lets her walk on: her hips stay over where she stands as she stops, goes into th
 (clip `talk-walk-off`);
 `StoryEmotionTest` (EditMode) checks the story face and its lip flap against the characters' EmotionData, the voice
 gate, the lines' cues and voices, every cued motion in the manifest and every voice in `Local/voice/`.
+`CampusStoryCameraTest.cs` (M13) talks to Ginko as Kaho through the story's own cameras: the blend in from the follow
+camera, each line's shot through the talk's transform with Kaho at her story place and both at their story yaws, the
+depth of field, Next's cut and the blend back (clip `talk-camera-ginko`; with `CAMPUS_CAMERA_BEFORE=1` the walk's own
+talk view, `-before`), and Kosuzu's and Ceras's talks' timed cut and turn and a camera move the game seeks into, where
+the line's clock puts them (`talk-camera-commands`); `TalkCameraTest` (EditMode) checks the transform, the turns' order, the eases, the shots as read
+and the story camera through a line's commands.
 `CampusParityTest.cs` checks the minimap, a talk with Ginko (the prompt, her turning, the window, the camera back),
 the character menu and walking as Sayaka, and members freed far away. With `CAMPUS_HUD_SHOTS=1` its pictures include
 the HUD (its panel drawn into a texture, and the message window's TextMeshPro canvas drawn by the camera): run that

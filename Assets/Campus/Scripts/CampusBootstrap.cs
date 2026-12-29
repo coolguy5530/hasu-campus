@@ -54,6 +54,8 @@ namespace HasuCampus
         public bool enableLivingCampus = true;
         /// <summary>M5: talks play each line's story motion and expression (TalkStaging); off, the lines are text alone (as before M5).</summary>
         public bool stageTalks = true;
+        /// <summary>M13: talks with you are seen through the story's own cameras (TalkCamera); off, the walk's talk view (as before M13).</summary>
+        public bool storyCameras = true;
 
         public enum State { Loading, Ready, Failed }
         public State state = State.Loading;
@@ -64,6 +66,8 @@ namespace HasuCampus
         public CampusHud Hud { get; private set; }
         /// <summary>A talk's story motions and expressions on those in it (M5).</summary>
         public TalkStaging Staging { get; private set; }
+        /// <summary>M13: the story's cameras on a talk with you.</summary>
+        public TalkCamera TalkCam { get; private set; }
         public FieldStage Stage { get; private set; }
         public HikariStage Hikari { get; private set; }
         /// <summary>The minigame of the place she's in (M10: CampusMinigame), and each by its kind.</summary>
@@ -290,6 +294,8 @@ namespace HasuCampus
             Hud.boot = this;
             Staging = gameObject.AddComponent<TalkStaging>();
             Staging.boot = this;
+            TalkCam = gameObject.AddComponent<TalkCamera>();
+            TalkCam.boot = this;
             Performances = gameObject.AddComponent<PerformanceSession>();
             Performances.Host = this;
             Performances.Left += HallVersionBack;
@@ -1259,7 +1265,7 @@ namespace HasuCampus
 
         // ------------------------------------------------------------------ talking
 
-        /// <summary>Talk to the member near you: she turns to you, the camera looks at her over your shoulder.</summary>
+        /// <summary>Talk to the member near you: the story's cameras play it (M13), else she turns to you and the camera looks at her over your shoulder.</summary>
         public void StartTalk()
         {
             var s = Near;
@@ -1269,18 +1275,23 @@ namespace HasuCampus
             Talking = s;
             Living?.OnPlayerStartTalk(s);
             beforeTalk ??= (Follow.pitch, Follow.distance, Follow.yaw);
-            Follow.pitch = TalkView.pitch;
-            Follow.distance = TalkView.distance;
-            if (s == resident)
+            // M13: the story's cameras where the talk has them (not at the council table: she sits, and the room is tight);
+            // else the walk's talk view
+            if (!(storyCameras && s != resident && TalkCam.Begin(s, talk)))
             {
-                // She stays seated. Look across the table instead of turning the chair.
-                Follow.speaker = s.member.Animator.GetBoneTransform(HumanBodyBones.Head);
-                Follow.yaw = s.member.transform.eulerAngles.y + 180;
-            }
-            else
-            {
-                var d = s.member.transform.position - Player.transform.position;
-                Follow.yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg + TalkView.turn;
+                Follow.pitch = TalkView.pitch;
+                Follow.distance = TalkView.distance;
+                if (s == resident)
+                {
+                    // She stays seated. Look across the table instead of turning the chair.
+                    Follow.speaker = s.member.Animator.GetBoneTransform(HumanBodyBones.Head);
+                    Follow.yaw = s.member.transform.eulerAngles.y + 180;
+                }
+                else
+                {
+                    var d = s.member.transform.position - Player.transform.position;
+                    Follow.yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg + TalkView.turn;
+                }
             }
             // (before its first line is shown: the line hands its cues over as it shows)
             if (stageTalks) Staging.Begin(s, talk);
@@ -1302,6 +1313,7 @@ namespace HasuCampus
             Follow.speaker = null;
             Talking = null;
             beforeTalk = null;
+            TalkCam.End();
             Staging.End();
             Hud.HideTalk();
             Living?.OnPlayerEndTalk(was);
@@ -1539,7 +1551,8 @@ namespace HasuCampus
                     if (s.member == null) continue;
                     s.member.wantSpeed = 0;
                     var d = Player.transform.position - s.member.transform.position;
-                    s.member.wantYaw = s == Talking ? Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg : s.data.yaw;
+                    // (while the story's cameras hold the talk, its turns are theirs: TalkCamera)
+                    if (s != Talking || !TalkCam.Holds) s.member.wantYaw = s == Talking ? Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg : s.data.yaw;
                 }
             }
             Steer(Talking == null && !Hud.MenuOpen);
