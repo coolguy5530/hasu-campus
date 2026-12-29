@@ -5,8 +5,8 @@ The tests record clips with ClipRecorder (Assets/Campus/Tests/ClipRecorder.cs) a
 at 30 frames a second of game time. Each folder becomes out/clips/<name>.mp4 (H.264, yuv420p, faststart, so a browser
 plays it from the docs bucket). out/ is git-ignored: the clips show the game's own assets.
 
-A folder's sound.txt (ClipRecorder.Sound: a line per sound, "frame<TAB>file<TAB>from s<TAB>to s") gives the clip its
-sound: each part of a file starts at its frame's time, mixed (AAC). Without it the clip is silent.
+A folder's sound.txt (ClipRecorder.Sound: a line per sound, "frame<TAB>file<TAB>from s<TAB>to s[<TAB>gain]") gives the clip
+its sound: each part of a file starts at its frame's time, at its gain (1 without one), mixed (AAC). Without it the clip is silent.
 
 Usage: python3 tools/make_clip.py [name ...]   (no names: every clip in out/clips/)
 """
@@ -31,10 +31,11 @@ def make(folder: Path) -> Path | None:
     inputs, audio = [], []
     sounds = folder / "sound.txt"
     for row in (sounds.read_text(encoding="utf-8").splitlines() if sounds.exists() else []):
-        frame, path, start, end = row.split("\t")
+        frame, path, start, end, *gain = row.split("\t")
         inputs += ["-ss", start, "-to", end, "-i", path]
         ms = round(int(frame) * 1000 / 30)
-        audio.append(f"[{len(audio) + 1}:a]adelay={ms}:all=1[a{len(audio)}]")
+        volume = f",volume={gain[0]}" if gain else ""
+        audio.append(f"[{len(audio) + 1}:a]adelay={ms}:all=1{volume}[a{len(audio)}]")
     mix = []
     if audio:
         labels = "".join(f"[a{i}]" for i in range(len(audio)))

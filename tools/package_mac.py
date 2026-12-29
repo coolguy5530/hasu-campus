@@ -56,9 +56,10 @@ LOCAL_SKIP = ["unity-refs", "handoffs"]
 # of the recording's folder, what LiveRecording, LiveChunks and LiveAudience read (not the browser's audio.m4a, DMX,
 # karaoke, renderers or screens)
 LIVE_PARTS = ["index.json", "expressions.json", "items.json", "audience.json", "audience", "motion", "sub", "lip"]
-# the asset store's pieces read at run time (AssetStore.Root): the crowd, faces, props, emotions, live costumes' avatars
+# the asset store's pieces read at run time (AssetStore.Root): the crowd, faces, props, emotions, live costumes' avatars,
+# and the motions' list (TalkStaging.Standing: the seated ones aren't played on the walk)
 STORE_DIRS = ["live/crowd", "live/face", "3d/emotions"]
-STORE_FILES = ["live/item/items.json"]
+STORE_FILES = ["live/item/items.json", "3d/metadata/motions.json"]
 
 _clonefile = getattr(ctypes.CDLL(None, use_errno=True), "clonefile", None)
 

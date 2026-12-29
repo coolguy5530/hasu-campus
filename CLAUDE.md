@@ -46,10 +46,12 @@ Here:
   short MP4 in its PR: the play-mode test writes frames at a fixed `Time.captureFramerate` in a batch run through
   `node tools/run_unity.mjs`, and ffmpeg joins them (into the git-ignored `out/`). Show before and after when the change
   alters something that's already there. Upload it to the public docs bucket like the pictures, and link it from the
-  PR. A session can only draw shaders Metal has already compiled (the launcher's sandbox; README, "Checking it"). When
+  PR. Inside the launcher's sandbox Metal can't compile shaders, so `run_unity.mjs` hands each run to the Unity runner
+  (`tools/unity_runner.mjs`, the user, 2026-12-28; README, "Checking it"), which the user starts from Terminal.app. When
   `run_unity.mjs` says shaders couldn't compile (or `node tools/metal_cache.mjs <log>` counts any), stop: don't report
-  that run's failures or pictures as the change's, and ask the user to run `node tools/warm_metal.mjs <your worktree>`
-  from Terminal.app. Don't claim a visual change works without the video or pictures.
+  that run's failures or pictures as the change's, and ask the user to start the runner (`node tools/unity_runner.mjs
+  --install` from Terminal.app, once; it says when none is up). Don't claim a visual change works without the video or
+  pictures.
 - **Mind the picture budget** (the user, 2026-12-26). Every image an agent reads stays in its conversation and is resent
   each turn. A session dies at about 31 MB per request (session 04213c22 did, after 56 sheets of 0.3–1.7 MB). So:
   - write sheets you'll look at at no more than 1024 px on the long side, JPEG quality 70, and crop to what matters;
@@ -73,6 +75,10 @@ Here:
   it four times. While working, run only the fixtures the change touches (`-testFilter "CampusRoomsTest;CampusWalkTest"`,
   quoted for the `;`), and take the PR's pictures and clips from those runs. Run the whole suite once, on the code you'll
   merge, after the review's fixes; run it again only if code changes after that.
+- **Give a Unity run time to wait its turn** (2026-12-28). The Bash tool stops a background command after 30 minutes,
+  and the heavy lock stops waiting after 30 (`HEAVY_LOCK_WAIT_MIN`), while 10 or more runs can be in line: a whole suite
+  was killed partway through so. Run Unity in the background with the longest timeout (7200000 ms) and
+  `HEAVY_LOCK_WAIT_MIN=100`.
 - When a change is done: a PR here, one `/code-review`, the play-mode tests pass, then squash-merge; keep the branch.
   A change that is only docs is committed and pushed straight to main, with no branch or PR.
 - Unity 2022.3.62f2 only (the version that loads the game's bundles); the user's game-dev skills are written for Unity 6.

@@ -56,6 +56,11 @@ namespace HasuCampus
         public bool stageTalks = true;
         /// <summary>M13: talks with you are seen through the story's own cameras (TalkCamera); off, the walk's talk view (as before M13).</summary>
         public bool storyCameras = true;
+        /// <summary>
+        /// #127: the members' own chats play their lines' motions, expressions and voices, and move on as the reader's auto
+        /// mode does (TalkStaging.BeginChat); off, they stand, silent, a line every 3.2 s (as before #127).
+        /// </summary>
+        public bool stageChats = true;
 
         public enum State { Loading, Ready, Failed }
         public State state = State.Loading;
@@ -136,6 +141,8 @@ namespace HasuCampus
             public bool chatAtPlace;
             public int chatLineIndex;
             public float chatTimer;
+            /// <summary>How long the chat's line stays up (s: CampusLiving.LineSeconds).</summary>
+            public float chatLineSeconds;
             public float chatCooldownUntil;
             public float stuckTimer;
             public Vector3 stuckCheckPos;

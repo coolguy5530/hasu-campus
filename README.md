@@ -409,6 +409,13 @@ every keyword (153 MB of the player and most of an hour's build), and only the l
 `HasuPaths` reads it the same way. `web_walk_shots.mjs` serves the build, opens it in headless Chrome, waits for the
 walk, walks forward and writes `out/web-walk.mp4` and the page's console.
 
+Built as above, the player isn't compressed (`CampusWeb.wasm`, `.data`, `.framework.js`): Brotli was 78 s of the
+player's 79 s in Bee in a build without code changes (2026-12-28), and the page's loader undid it in JavaScript on each
+local load. `WEBGL_COMPRESSION=brotli` builds it compressed (`….unityweb`), as the bucket serves it. Each build writes
+what it is beside the folder (`Build/CampusWeb.json`: compression, `WEBGL_DEV`, GPU skinning), and `web_sync.mjs`
+builds again unless that's a Brotli build with its own switches (it always builds with Brotli). Time the start
+(`StartUp`, below) on a Brotli build.
+
 **The bundles** are the game's **Android** builds. The iOS ones carry only Metal shaders; the Android ones also carry
 GLES3, which WebGL 2 draws with. `make_manifest.py --platform android` finds them: a bundle's file names (CAB-…) are the
 same on both platforms, so each iOS file is swapped for the Android one with the same names (read from its header). The
@@ -502,7 +509,8 @@ run on the Mac then reimports everything. The editor is the WebGL one above (`WE
 
     node tools/web_sync.mjs              # build if needed, package, check in Chrome, compare with the beta's folder
     node tools/web_sync.mjs --upload     # only once the user has seen the plan and said yes: into a new folder
-    node tools/web_sync.mjs --status     # the folder the beta plays, the bucket's folders, the versions
+    node tools/web_sync.mjs --status     # the folder the beta plays, the bucket's folders, the pointer, the versions
+    node tools/web_sync.mjs --point <build id>   # check a folder that's up through the CDN, point the beta at it (roll back)
     node tools/web_sync.mjs [--upload] --dry-run   # the build as it is: what the plan or the upload would do, nothing written
 
 The first form:
@@ -511,8 +519,9 @@ The first form:
 - puts `ProjectSettings` back as committed after a build, which writes its WebGL-only settings there;
 - packages the data every time (`make_manifest.py --platform android` first when the iOS manifest is newer);
 - runs `web_walk_shots.mjs`;
-- compares the build with the folder the beta plays (`FOLDER` in hasu-web-reader's `src/campus/full/main.ts` on its
-  `beta` branch) and writes what would go up to `out/web-sync-plan.json`.
+- compares the build with the folder the beta plays and writes what would go up to `out/web-sync-plan.json`. That's the
+  folder the pointer names (below) once hasu-web-reader's `src/campus/full/main.ts` on its `beta` branch reads it, its
+  `FOLDER` until then.
 
 It takes `Local/` and the manifest as the checkout has them, as `build_mac.mjs` does.
 
@@ -559,16 +568,38 @@ A build the beta's folder already holds (all its files, the same content) doesn'
 the unchanged files again after a move either: the player keeps the bundles by name and the small files by hash,
 whatever the URL ("The browser keeps a copy" above).
 
-It then plays the new folder through the CDN (`WALK_CDN=<version> WALK_FOLDER=<build id>`, as `campus-full.html` loads
-it), and writes `out/web-sync-handoff.md` for a hasu-web-reader session:
-1. point `src/campus/full/main.ts` at the new folder (`const FOLDER = "campus-web/<build id>/";`, kept that one string,
-   since `web_sync` reads it from `beta`). The signer's `campus-web/` prefix signature already covers every folder under
-   it: a Cloud CDN URL prefix covers any URL that starts with it (hasu-web-reader's `signCdnPrefix`, and
-   `ALLOWED_PREFIXES` for the per-file fallback);
-2. regenerate the versions (`update_asset_versions.py`; `"campus-web"` in `src/assetVersionsBeta.ts` covers every folder);
-3. commit both to `beta` and deploy the beta;
-4. once the beta plays the new folder, remove the one it played before (the handoff gives the `gcloud storage rm` line;
-   it only names any other folders, which may be newer uploads from another checkout).
+It then plays the new folder through the CDN, versioned by its build id (`WALK_CDN=<build id> WALK_FOLDER=<build id>`):
+a new folder has nothing cached under any version. If that passes, it **points the beta at it**:
+`campus-web/current.json`, `{"folder": "campus-web/<build id>/", "build": …, "commit": …, "at": …}`, uploaded
+`Cache-Control: no-store`.
+
+The pointer is written only if it hasn't changed since the run read it (`--if-generation-match`), so a newer upload or a
+rollback from elsewhere isn't undone. A failed check leaves the pointer where it was.
+
+`--point <build id>` does the same for a folder that's up already. First it checks the folder holds that whole build: its
+files, read from the bucket, must make that build id, which a folder an upload stopped in doesn't. Then it checks the
+folder through the CDN and points at it. Rolling back is pointing at an older folder.
+
+**The pointer** (the user, 2026-12-28): with it a release needs nothing from hasu-web-reader. Before it, each upload
+needed a hasu-web-reader session to name the new folder in `src/campus/full/main.ts`, regenerate the versions and
+deploy. The page reads the pointer through the signer, uncached (`fetch(… { cache: "no-store" })`). It can't go through
+the CDN, which caches every file for a week whatever its `Cache-Control` (`FORCE_CACHE_ALL`, hasu-web-reader's
+docs/asset-server.md). Without a version, the signer sends the request to the bucket itself. The page versions the
+folder's files by `build`: a folder is never written again, so its id is a version, and the whole-folder version in
+`assetVersionsBeta.ts` no longer matters to the walk. `web_sync` knows the page follows the pointer when `main.ts` on
+`beta` declares `const POINTER = "campus-web/current.json"` (a declaration, as it read `const FOLDER`, so a comment
+naming the file doesn't count). Then it reads the pointer for the folder the beta plays, and still never uploads into
+that one.
+
+Until the page reads it, `--upload` still writes the pointer (nothing reads it yet). Once the pointer names a checked
+folder, `out/web-sync-handoff.md` asks a hasu-web-reader session for the switch, once:
+1. read the folder from the pointer in `src/campus/full/main.ts`, instead of `const FOLDER`;
+2. version the folder's files by `build`, so `"campus-web"` can leave `WHOLE_FOLDERS`;
+3. keep the `const POINTER` declaration;
+4. deploy the beta.
+
+After the switch, the handoff names no deploy. The folder the pointer named before stays as the rollback, and tabs that
+loaded before still read from it. Older folders are only listed, as maybe removable.
 
 Nothing here deletes from the bucket: the old folders stay until that session removes them. Until then each costs its
 size in storage (about 3 GB for a copy of everything).
@@ -602,9 +633,16 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
 - Meetings: each slot pairs the members up at a campus place where the story has exchanges between the two of them.
   Two built members within 2.6 m stop, face each other and go through one of their exchanges from where they are (the
   background or 3D set its lines are at in the story: `data/campus/npcs-<cid>.json`'s `at` and `meet`, from
-  `tools/make_campus_npcs.py`), else one of theirs from elsewhere at school (the log says which); a line every 3.2 s,
-  then 45 s before either chats again, overheard in a chip at the bottom when you're within 10 m. Talking to either ends
-  it, and the other walks on. The day waits while a show plays (members stop where they are; a show's performers
+  `tools/make_campus_npcs.py`), else one of theirs from elsewhere at school (the log says which), then 45 s before
+  either chats again, overheard in a chip at the bottom when you're within 10 m. Talking to either ends it, and the other
+  walks on. A chat within 18 m of you (12 m on phones, the near LOD) plays as a talk does (#127, `TalkStaging.BeginChat`):
+  each line's story motion, expression and commands on both, from where the line is if it comes into range partway, and
+  back to standing and their live faces at its end or as it leaves the range; further off they stand. A motion the game
+  describes as seated, walking or lying (着座, 歩, 走) isn't played, in talks with you too: she stays as she is. The one in the
+  chip is heard, from the speaker, quieter the further you are (silent at 10 m), and her mouth flaps. Its lines move on
+  as the reader's auto mode does: once the voice is over, 0.8 s more (none where the next line goes on in the same
+  recording), and not before the line's last command (`CampusLiving.LineSeconds`; 3.2 s where a voice's file is
+  missing). Composed, rows in `docs/data-not-from-the-dump.md`. The day waits while a show plays (members stop where they are; a show's performers
   can be hidden until it's over; Hikari hides none).
 - Far members cost less: past 18 m (12 m on phones) their MagicaCloth is off and their helper bones and face shapes
   update every 2nd frame, every 4th past 35 m (each threshold with 1.5 m either way before it switches back; the face
@@ -629,6 +667,13 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   among 0, 40 and 70 every 0.125 s, closing 0.2 s after); a line's `[キャラ口パク開始]` flaps a mouth without a voice.
   A speaker the story keeps off screen on a line (no expression, so no flap in the game) flaps with NORMAL_TUUJO's lip
   data (composed, a row in `docs/data-not-from-the-dump.md`).
+- Each line's tears and blush (M5c, #128): one who cries in the story cries on the walk. Her tears prefab
+  (`3d_tears_<cid>`, `StoryTears`) is put on her as the talk starts, and the game's TearsHandler (`TearsHandler`) drives
+  its own Animator: the holds on her lower lids, the random streaks and drops, told her expressions and blinks by her
+  story face. Its `TearsSettings` and `TearsController` are the game's Assembly-CSharp scripts, so their field stubs are
+  in `Assets/Campus/GameScriptsAssemblyCSharp/` (no asmdef). Her blush is set as the game sets it (`FaceFlush`:
+  `_SecondaryColor.a` on the face), and nothing shows, as in the game: the costumes' shader ships no variant that
+  draws it. After the talk her tears stop and run out (composed, the talk face's row).
 - The fonts are the game's own, from the APK's built-in data (`resources.assets`, where each TextMeshPro font's
   source `Font` ships whole; `tools/make_game_fonts.py` → `Local/fonts/`, opened at run time as dynamic SDF fonts; never
   in the project). The message line and name: Klee One SemiBold, whole (the game's `KleeOne-SemiBold SDF`; without it
@@ -811,6 +856,11 @@ in), and `OffScreenVoicesFlap` a talk with Sayaka whose lines are off-screen voi
 `talk-voice-sayaka`, `talk-voice-sayaka-faces`), and `WalkingMemberStaysOverHerFeet` talks to Ginko as she walks and
 lets her walk on: her hips stay over where she stands as she stops, goes into the talk's motions and walks off after Bye
 (clip `talk-walk-off`);
+`CampusChatStagingTest.cs` (#127) has Rurino and Hime chat in the morning at the school front: each frame both in the
+motion and expression the story has them in by then (the walk-in they start in left out), each voice heard at the
+speaker as loud as you are near, only she flapping, each line up past its voice, then both back to standing; their next
+chat, begun 30 m off, staged only as you come near (clips `chat-rurino-hime` and `chat-rurino-hime-faces`; with
+`CAMPUS_CHAT_BEFORE=1`, as before #127: `-before`);
 `StoryEmotionTest` (EditMode) checks the story face and its lip flap against the characters' EmotionData, the voice
 gate, the lines' cues and voices, every cued motion in the manifest and every voice in `Local/voice/`.
 `CampusStoryCameraTest.cs` (M13) talks to Ginko as Kaho through the story's own cameras: the blend in from the follow
@@ -819,6 +869,12 @@ depth of field, Next's cut and the blend back (clip `talk-camera-ginko`; with `C
 talk view, `-before`), and Kosuzu's and Ceras's talks' timed cut and turn and a camera move the game seeks into, where
 the line's clock puts them (`talk-camera-commands`); `TalkCameraTest` (EditMode) checks the transform, the turns' order, the eases, the shots as read
 and the story camera through a line's commands.
+`CampusTalkTearsTest.cs` (M5c) plays Sayaka's talk 10 as Kaho. Kaho cries on its first two lines: her tears prefab
+binds, its flows fire and its tears show on her face. She's dry from the third, and the prefab goes after Bye (clips
+`talk-tears-sayaka` and `talk-tears-sayaka-faces`, close on Kaho). Its `KahoBlushes` plays Rurino's talk 14: the face's
+`_SecondaryColor.a` follows the line, and the face draws the same at 0 and at 1. `StoryTearsTest` (EditMode) checks
+`TearsHandler` on Kaho's own tears controller, the story face's hook, the `bl` and `tr` cues, and every crying member's
+tears in the manifest.
 `CampusParityTest.cs` checks the minimap, a talk with Ginko (the prompt, her turning, the window, the camera back),
 the character menu and walking as Sayaka, and members freed far away. With `CAMPUS_HUD_SHOTS=1` its pictures include
 the HUD (its panel drawn into a texture, and the message window's TextMeshPro canvas drawn by the camera): run that
@@ -842,8 +898,25 @@ The session runs inside the Meta launcher's Seatbelt sandbox (`META_3PAI_SANDBOX
 sandbox switch doesn't lift it), every Unity it starts inherits it, and a sandboxed process can't issue the sandbox
 extension Metal's compiler service needs for Unity's cache folder (the log says `sandbox_extension_issue_file failed …
 com.apple.metalfe … Operation not permitted`, then `monolithic_metal.pcm … Operation not permitted` for each shader it
-couldn't compile). There's no setting that moves the cache out of the way, so after a merge to main, a rebase or a new
-bundle group the user warms it from Terminal.app:
+couldn't compile). There's no setting that moves the cache out of the way, so Unity runs from a session go outside the
+sandbox:
+
+**The Unity runner** (`tools/unity_runner.mjs`) runs them there. The user starts it once from Terminal.app, from the
+main checkout, as a launchd agent of theirs (at login, restarted if it stops; `--uninstall` removes it, `--status` shows
+it and its runs):
+
+    node tools/unity_runner.mjs --install      # or, until Ctrl-C: node tools/unity_runner.mjs
+
+Inside a sandbox, `run_unity.mjs` then hands each run to it: a folder in `~/.cache/hasu-campus/unity-runner/jobs/` with
+the arguments, the folder it was started in and the variables the run reads (the session's, those starting `CAMPUS_`,
+`HASU_`, `WEBGL_`, `HANASAKEBA_`, `HIKARI_`, `UNITY_` or `HEAVY_`: a new one needs such a prefix). The runner runs it
+through that worktree's own `run_unity.mjs` (the heavy lock as usual), and `run_unity.mjs` prints its output and errors
+as they come and exits with its code. Stopping `run_unity.mjs` stops the run, and no run is started twice. The runner
+runs the worktree's code unsandboxed, as Terminal.app would, so it's no sandbox for that code: it takes only this
+checkout, its `.claude/worktrees/` and the `.worktrees/` beside it, and won't start inside a sandbox. With no runner up,
+the run stays in the sandbox, as before, and says so; `HASU_UNITY_RUNNER=0` keeps it there all the same.
+
+Without the runner, after a merge to main, a rebase or a new bundle group the user warms the cache from Terminal.app:
 
     node tools/warm_metal.mjs [worktree…]
 
@@ -851,7 +924,8 @@ It runs the whole PlayMode suite with `CAMPUS_HUD_SHOTS=1` in each worktree give
 `run_unity.mjs`, into `out/warm-metal.log` and `out/warm-metal.xml`, and prints the tests run and the shader compiles
 that failed (0 from Terminal.app; it won't start inside a sandbox). `run_unity.mjs` counts those lines in every run's
 log (its `-logFile`, else Unity's `Editor.log`) and says so when there are any, and `node tools/metal_cache.mjs out/unity.log` counts them in a log
-already written: then the run's pictures aren't to be trusted, and a session stops and asks for the warm-up.
+already written: then the run's pictures aren't to be trusted, and a session stops and asks for the runner (or the
+warm-up).
 
 `CampusFieldStageTest` approaches on foot, sends E through the walk’s interaction handler, checks the curtain,
 screen and barrier, climbs to the landing and visits a room. Its views are `out/unity_stage_*.png`.
@@ -991,11 +1065,13 @@ session's Unity had started, in that session's sandbox, and fail to write this p
 between `Begin` and `End` as JPEGs in `out/clips/<name>/`, at the tests' 30 frames a second of game time, with the HUD
 over them when `CAMPUS_HUD_SHOTS=1`. It leaves out frames the camera drew elsewhere, and any while its `pause` holds (a
 place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg, with
-the sounds a test said were heard (`ClipRecorder.Sound`: a file's part from a frame on, listed in the folder's
-`sound.txt`) mixed in. The tests
+the sounds a test said were heard (`ClipRecorder.Sound`: a file's part from a frame on, at a gain, listed in the
+folder's `sound.txt`) mixed in. The tests
 record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motion-ginko`, `talk-voice-ginko`,
 `talk-voice-ginko-faces`, `talk-voice-sayaka` and `talk-voice-sayaka-faces` and, with `CAMPUS_TALK_BEFORE=1`, their
-`-before`, and `talk-walk-off` (CampusTalkMotionTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
+`-before`, and `talk-walk-off` (CampusTalkMotionTest), `talk-tears-sayaka` and `talk-tears-sayaka-faces` (and their
+`-before`, CampusTalkTearsTest), `chat-rurino-hime` and `chat-rurino-hime-faces` and, with `CAMPUS_CHAT_BEFORE=1`,
+their `-before` (CampusChatStagingTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
 `council` and `dorm` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest),
 `hanasakeba` (CampusHanaSakebaTest),
 `performance-framework` (CampusPerformanceSessionTest),

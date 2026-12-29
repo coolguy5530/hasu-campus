@@ -391,7 +391,7 @@ public class CampusTalkMotionTest : CampusPlayModeTest
             var shape = mine.StoryFace.LipShape;
             Assert.AreEqual("Face_.Mouth_A", shape);
             var weights = mine.StoryFace.LipWeights;
-            bool cued = talk.lines.Take(i + 1).Any(l => l.cues.TryGetValue(line.speaker, out var c) && (c.emotion != null || c.events.Any(e => !e.isMotion && !e.isLip)));
+            bool cued = talk.lines.Take(i + 1).Any(l => l.cues.TryGetValue(line.speaker, out var c) && (c.emotion != null || c.events.Any(e => !e.isMotion && !e.isLip && !e.isBlush && !e.isTears)));
             int audible = 0, flapping = 0, otherFlaps = 0, pulses = 0, n = 0, lastAudible = 0;
             float was = mine.Face.ShapeWeight(shape);
             var seen = new System.Collections.Generic.HashSet<float>();

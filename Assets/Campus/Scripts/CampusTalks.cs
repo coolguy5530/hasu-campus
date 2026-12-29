@@ -92,14 +92,27 @@ namespace HasuCampus
             public float? emotionSec;
             /// <summary>Her EmotionData where it isn't her usual one (null: the usual).</summary>
             public string controller;
+            /// <summary>
+            /// Whether the line shows her (line_cues gives a shown one her motion and expression; a hidden one's cue has
+            /// only her commands, ev): only then do no bl and tr mean none.
+            /// </summary>
+            public bool shown;
+            /// <summary>#128: her blush (_SecondaryColor.a, 0: none) and the fade (s) it was set over.</summary>
+            public float blush, blushFade;
+            /// <summary>#128: her tears' levels (TearsHandler's store and flow, 0 0: not crying) and her latest expressions.</summary>
+            public int tearsStore, tearsFlow;
+            public string[] tearsEmotions = new string[0];
             public List<Event> events = new List<Event>();
         }
 
-        /// <summary>A command during a line: a motion, an expression or a lip flap, `at` s after the line's start.</summary>
+        /// <summary>A command during a line: a motion, an expression, a lip flap, a blush or tears, `at` s after the line's start.</summary>
         public class Event
         {
             public float at;
-            public bool isMotion, isLip;
+            public bool isMotion, isLip, isBlush, isTears;
+            /// <summary>A blush's level (its fade is sec); tears' levels.</summary>
+            public float level;
+            public int store, flow;
             /// <summary>The motion's or the expression's name (a lip flap: null).</summary>
             public string name;
             public int playType = 2;
@@ -296,7 +309,7 @@ namespace HasuCampus
             else if (v != null && v.Type == JTokenType.String) line.voice = (string)v;
         }
 
-        /// <summary>A line's cues ({cid: {m, p, s, t, b, n, e, et, ec, ev}}: make_campus_npcs.py line_cues).</summary>
+        /// <summary>A line's cues ({cid: {m, p, s, t, b, n, e, et, ec, bl, tr, ev}}: make_campus_npcs.py line_cues).</summary>
         static Dictionary<int, Cue> Cues(JToken v)
         {
             if (!(v is JObject o) || !o.HasValues) return NoCues;
@@ -309,17 +322,41 @@ namespace HasuCampus
                     motion = (string)c["m"], playType = (int?)c["p"] ?? 2, starts = ((int?)c["s"] ?? 0) == 1,
                     breathing = (float?)c["b"], normalizedTime = (float?)c["n"], elapsed = (float?)c["t"],
                     emotion = (string)c["e"], emotionSec = (float?)c["et"], controller = (string)c["ec"],
+                    shown = c["m"] != null || c["e"] != null || c["bl"] != null || c["tr"] != null,
                 };
+                if (c["bl"] is JArray bl && bl.Count > 0)
+                {
+                    cue.blush = (float)bl[0];
+                    cue.blushFade = bl.Count > 1 ? (float)bl[1] : 0;
+                }
+                if (c["tr"] is JArray tr && tr.Count > 1)
+                {
+                    cue.tearsStore = (int)tr[0];
+                    cue.tearsFlow = (int)tr[1];
+                    if (tr.Count > 2 && tr[2] is JArray emotions) cue.tearsEmotions = emotions.Select(x => (string)x).ToArray();
+                }
                 foreach (var e in c["ev"] as JArray ?? new JArray())
                 {
                     if (!(e is JArray x) || x.Count < 3) continue;
-                    var ev = new Event { at = (float)x[0], isMotion = (string)x[1] == "m", isLip = (string)x[1] == "l" };
+                    var kind = (string)x[1];
+                    var ev = new Event { at = (float)x[0], isMotion = kind == "m", isLip = kind == "l", isBlush = kind == "bl", isTears = kind == "tr" };
                     if (ev.isLip)
                     {
                         ev.sec = (float)x[2];
                         ev.interval = x.Count > 3 ? (float)x[3] : 0.125f;
                     }
-                    else ev.name = (string)x[2];
+                    else if (ev.isBlush)
+                    {
+                        ev.level = (float)x[2];
+                        ev.sec = x.Count > 3 ? (float)x[3] : 0;
+                    }
+                    else if (ev.isTears)
+                    {
+                        ev.store = (int)x[2];
+                        ev.flow = x.Count > 3 ? (int)x[3] : 0;
+                    }
+                    else if (kind == "m" || kind == "e") ev.name = (string)x[2];
+                    else continue;
                     if (ev.isMotion)
                     {
                         if (x.Count > 3) ev.playType = (int)x[3];
@@ -327,7 +364,7 @@ namespace HasuCampus
                         if (x.Count > 5) ev.normalizedTime = (float)x[5];
                         if (x.Count > 6 && x[6].Type != JTokenType.Null) ev.breathing = (float)x[6];
                     }
-                    else if (!ev.isLip && x.Count > 3) ev.sec = (float)x[3];
+                    else if (kind == "e" && x.Count > 3) ev.sec = (float)x[3];
                     cue.events.Add(ev);
                 }
                 cues[cid] = cue;

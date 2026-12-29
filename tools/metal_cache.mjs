@@ -29,8 +29,9 @@ export function metalErrors(log) {
 
 export const advice = (n, worktree) =>
   `${n} shader compile${n === 1 ? "" : "s"} failed: Metal's cache is cold for this run (a Claude session's sandbox ` +
-  `can't write it). Stop and ask the user to run "node tools/warm_metal.mjs ${worktree}" from Terminal.app; ` +
-  `magenta, black or failing pictures from this run aren't the change's.`;
+  `can't write it). Stop and ask the user to start the Unity runner from Terminal.app ("node tools/unity_runner.mjs ` +
+  `--install", once), then run it again; or to run "node tools/warm_metal.mjs ${worktree}" there. Magenta, black or ` +
+  `failing pictures from this run aren't the change's.`;
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const log = process.argv[2];
