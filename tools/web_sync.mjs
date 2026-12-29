@@ -193,33 +193,60 @@ const betaVersion = () => betaFile("src/assetVersionsBeta.ts")?.match(/"campus-w
 
 const playable = (f) => (f === ROOT || (f?.startsWith(`${ROOT}/`) && BUILD_DIR.test(f.slice(ROOT.length + 1))) ? f : null);
 
-/** The pointer as the bucket has it ({folder, build, commit, at}), or null. */
+/** The pointer as the bucket has it ({folder, build, commit, at}, or null) and its generation ("0": there's none). */
 function readPointer() {
-  const r = spawnSync("gcloud", ["storage", "cat", `${BUCKET}/${ROOT}/${POINTER}`]);
-  if (r.status !== 0) return null;
-  try { return JSON.parse(String(r.stdout)); } catch { return null; }
+  const d = spawnSync("gcloud", ["storage", "objects", "describe", `${BUCKET}/${ROOT}/${POINTER}`, "--format=value(generation)"]);
+  const generation = d.status === 0 ? String(d.stdout).trim() || "0" : "0";
+  if (generation === "0") return { pointer: null, generation };
+  const r = spawnSync("gcloud", ["storage", "cat", `${BUCKET}/${ROOT}/${POINTER}#${generation}`]);
+  try { return { pointer: r.status === 0 ? JSON.parse(String(r.stdout)) : null, generation }; } catch { return { pointer: null, generation }; }
 }
 
-/** Whether the beta's page reads the pointer (it names campus-web/current.json), as betaFolder last found. */
-let pointed = false;
+const pointerFolder = (pointer) => playable(pointer?.folder?.replace(/\/+$/, ""));
 
 /**
- * The folder the beta plays, "campus-web/" or "campus-web/<build id>", without its slash: the pointer's when the page on
- * hasu-web-reader's beta branch (src/campus/full/main.ts) reads it, else that page's FOLDER; null if it can't be read or
- * names something else.
+ * Where the beta stands: whether its page (src/campus/full/main.ts on hasu-web-reader's beta branch) reads the pointer
+ * (it declares `const POINTER = "campus-web/current.json"`, as it declared FOLDER before), the pointer and its
+ * generation, and the folder the beta plays, "campus-web" or "campus-web/<build id>" without its slash: the pointer's when
+ * the page reads it, else the page's FOLDER; null if it can't be read or names something else.
  */
-function betaFolder() {
-  const page = betaFile("src/campus/full/main.ts");
-  pointed = !!page?.includes(`${ROOT}/${POINTER}`);
-  if (pointed) return playable(readPointer()?.folder?.replace(/\/+$/, ""));
-  return playable(page?.match(/\bconst FOLDER\s*(?::\s*string\s*)?=\s*["'`]([^"'`]+)["'`]/)?.[1]?.replace(/\/+$/, ""));
+function betaState() {
+  const page = betaFile("src/campus/full/main.ts") ?? "";
+  const literal = (name, value) => new RegExp(`\\bconst ${name}\\s*(?::\\s*string\\s*)?=\\s*["'\`]${value}["'\`]`);
+  const pointed = literal("POINTER", `${ROOT}/${POINTER}`.replace(/\./g, "\\.")).test(page);
+  const { pointer, generation } = readPointer();
+  const live = pointed ? pointerFolder(pointer) : playable(page.match(literal("FOLDER", "([^\"'`]+)"))?.[1]?.replace(/\/+$/, ""));
+  return { live, pointed, pointer, generation };
 }
 
-/** Point the beta at a build's folder: campus-web/current.json, never cached (Cache-Control: no-store). */
-function writePointer(folder, fields = {}) {
+/**
+ * Point the beta at a build's folder: campus-web/current.json (Cache-Control: no-store), only if the pointer is still at
+ * the generation read before (gcloud's --if-generation-match; "0": there was none). -> false when it moved meanwhile (a
+ * newer upload or a rollback from elsewhere), which this doesn't undo.
+ */
+function writePointer(folder, generation, fields = {}) {
   const file = join(out, "web-sync-pointer.json");
   writeFileSync(file, `${JSON.stringify({ folder: `${folder}/`, build: folder.slice(ROOT.length + 1), ...fields, at: new Date().toISOString() }, null, 2)}\n`);
-  run("gcloud", ["storage", "cp", file, `${BUCKET}/${ROOT}/${POINTER}`, "--cache-control=no-store", "--content-type=application/json"]);
+  const r = spawnSync("gcloud", ["storage", "cp", file, `${BUCKET}/${ROOT}/${POINTER}`, "--cache-control=no-store",
+    "--content-type=application/json", `--if-generation-match=${generation}`], { stdio: ["ignore", "inherit", "pipe"] });
+  if (r.status === 0) return true;
+  console.error(`web_sync: the pointer wasn't written (it changed since this run read it, or gcloud failed): ${String(r.stderr).trim().slice(-300)}`);
+  return false;
+}
+
+/**
+ * The build id of what a folder in the bucket holds, worked out as buildId works it out from Build/CampusWeb: its name only
+ * when it holds that whole build and nothing else (null without a files.json). A folder an upload stopped in has the seed
+ * folder's files.json and some of the seed's files, so it isn't.
+ */
+function folderBuildId(all, folder) {
+  const listing = bucketListing(folder);
+  if (!listing) return null;
+  const hashes = new Map(JSON.parse(listing).files.map((e) => [`StreamingAssets/${e.path}`, e.hash]));
+  const files = [...folderObjects(all, folder)].map(([rel, o]) => ({
+    rel, fp: rel === "StreamingAssets/files.json" ? hashes.get(rel) ?? `sha1:${sha1(listing)}` : o.gz ? hashes.get(rel) ?? "" : o.md5,
+  }));
+  return buildId(files.sort((a, b) => (a.rel < b.rel ? -1 : 1)));
 }
 
 /** Whether an upload into a folder stopped before its files.json (true: the old tool's, in place at campus-web's top). */
@@ -356,80 +383,94 @@ function removal(all, folder) {
 }
 
 /**
- * The handoff for hasu-web-reader (out/web-sync-handoff.md, unless --dry-run). Until its page reads the pointer: switch it
- * to the pointer, once (it then plays the folder the pointer names). After that: only the folders it no longer plays,
- * which can go.
+ * The handoff for hasu-web-reader (out/web-sync-handoff.md, unless --dry-run). Until its page reads the pointer, and once
+ * the pointer names a folder: switch the page to it, once. After that: only the older folders, which may go.
  */
-function handoff({ all, target, live, v, beta, uploaded, cdnCheck, pointedNow }) {
-  // only the folder the beta played is surely done with once it plays the new one; others may be newer uploads
-  const others = folders(all).filter((f) => f !== target && f !== live);
-  const cleanup = (n) => (live && live !== target ? `${n}. Once the deployed beta plays \`${target}/\`, the folder it played can go (hasu-campus doesn't delete from the bucket):
-
-       ${removal(all, live)}
-
-${others.length ? `   Also in the bucket: ${others.map((f) => `\`${f}/\``).join(", ")}. Remove one only if it's older than \`${target}/\` and the
-   pointer doesn't name it (\`gcloud storage rm -r ${BUCKET}/<folder>/\`).
-` : ""}` : "");
+function handoff({ all, target, live, pointed, pointer, uploaded, cdnCheck, pointedNow }) {
+  const named = pointedNow ? target : pointerFolder(pointer);
   const head = `# The campus walk's web build: ${target}/
 From hasu-campus ${commit()}, ${new Date().toISOString().slice(0, 16)}Z (tools/web_sync.mjs).
-${uploaded ? `${uploaded}\n` : ""}${cdnCheck ? `Checked through the CDN from \`${target}/\` under v=${v}: ${cdnCheck}\n` : ""}`;
-  const text = pointed ? `${head}
-The beta's page reads \`${ROOT}/${POINTER}\`, ${pointedNow ? `which now names \`${target}/\`: the beta plays it, nothing to deploy` : `which names \`${live ?? "(couldn't read it)"}/\``}.
-${cleanup(1) ? `\nFor a hasu-web-reader session, when convenient (docs/asset-server.md, "The campus walk's web build"):\n\n${cleanup(1)}` : ""}`
-    : `${head}
-The beta plays \`${live ?? "(couldn't read its folder)"}/\` (FOLDER in \`src/campus/full/main.ts\` on beta) under v=${beta ?? "(couldn't read)"}; that
-folder wasn't touched. \`${ROOT}/${POINTER}\` names \`${target}/\`${pointedNow ? "" : " once its check passes"}: switch the page to it, once, and later
-builds need nothing from hasu-web-reader.
+${uploaded ? `${uploaded}\n` : ""}${cdnCheck ? `Checked through the CDN from \`${target}/\` under v=${target.slice(ROOT.length + 1)}: ${cdnCheck}\n` : ""}`;
+  let text;
+  if (pointed) {
+    // the folder the pointer named before stays: it's the rollback, and tabs that loaded before still read from it
+    const others = folders(all).filter((f) => f !== named && f !== live);
+    text = `${head}
+The beta's page reads \`${ROOT}/${POINTER}\`. ${pointedNow ? `It now names \`${target}/\`: the beta plays it from its next load, nothing to deploy.${live && live !== target
+      ? ` \`${live}/\`, which it named before, stays as the rollback (\`node tools/web_sync.mjs --point ${live.slice(ROOT.length + 1)}\`).` : ""}`
+      : `It still names \`${live ?? "(couldn't read it)"}/\`: the beta plays that.`}
+${pointedNow && others.length ? `
+Older folders in the bucket: ${others.map((f) => `\`${f}/\``).join(", ")}. One can go (\`gcloud storage rm -r ${BUCKET}/<folder>/\`) once it's
+older than \`${named}/\`, the pointer doesn't name it and it isn't the rollback you want to keep.
+` : ""}`;
+  } else if (!named) {
+    text = `${head}
+The beta plays \`${live ?? "(couldn't read its folder)"}/\` (FOLDER in \`src/campus/full/main.ts\` on beta). \`${ROOT}/${POINTER}\` names no folder
+that passed its check yet, so there's nothing to ask hasu-web-reader: don't switch the page to the pointer until it does.
+`;
+  } else {
+    const id = named.slice(ROOT.length + 1);
+    text = `${head}
+The beta plays \`${live ?? "(couldn't read its folder)"}/\` (FOLDER in \`src/campus/full/main.ts\` on beta); that folder wasn't touched.
+\`${ROOT}/${POINTER}\` names \`${named}/\`, checked through the CDN: switch the page to it, once, and later builds need nothing
+from hasu-web-reader.
 
 For a hasu-web-reader session (docs/asset-server.md, "The campus walk's web build"):
 
-1. In \`src/campus/full/main.ts\`, read the folder from the pointer instead of \`const FOLDER\`: before the player loads,
+1. In \`src/campus/full/main.ts\`, read the folder from the pointer instead of \`const FOLDER\`, before the player loads:
 
-       fetch(\`\${SIGNER}/${ROOT}/${POINTER}\`, { credentials: "omit", cache: "no-store" })
+       const POINTER = "${ROOT}/${POINTER}";
+       fetch(\`\${SIGNER}/\${POINTER}\`, { credentials: "omit", cache: "no-store" })
 
-   -> \`{ "folder": "${target}/", "build": "${target.slice(ROOT.length + 1)}", "commit": …, "at": … }\`. Check \`folder\` is
-   \`${ROOT}/\` and 12 hex digits and a slash; if the pointer can't be read, say so as when the signer can't be reached
-   (no fallback folder: one would need keeping in step again). Through the signer, not the CDN: the CDN's
-   \`FORCE_CACHE_ALL\` keeps everything a week whatever its Cache-Control, and the object is \`no-store\` for the
-   browser. (\`${ROOT}/\` is on \`ALLOWED_PREFIXES\`; without a version the signer sends the request to the bucket itself.)
-2. Version the folder's files by \`build\` (\`v=<build>\`) instead of campus-web's whole-folder version: a build's folder is
-   never written again, so its id versions every file in it, and the walk no longer needs \`assetVersionsBeta.ts\`
-   regenerated per release. Then \`"campus-web"\` can leave \`WHOLE_FOLDERS\` (each pointer write changes the folder's
-   fingerprint, as each new build folder does).
-3. Keep the literal \`${ROOT}/${POINTER}\` in main.ts: hasu-campus's \`tools/web_sync.mjs\` reads main.ts on \`beta\` and
-   takes it as the sign that the page follows the pointer (then it reads the pointer for the folder the beta plays and
-   never uploads into that one).
-4. Commit to \`beta\` and deploy the beta. From then on \`web_sync.mjs --upload\` repoints the beta after its CDN check, and
-   \`--point <build id>\` points it at an older folder to roll back.
-${cleanup(5)}`;
+   -> \`{ "folder": "${named}/", "build": "${id}", "commit": …, "at": … }\`. Check \`folder\` is \`${ROOT}/\`, 12 hex digits
+   and a slash, and \`build\` those digits; if the pointer can't be read, say so as when the signer can't be reached (no
+   fallback folder: one would need keeping in step again). Through the signer, not the CDN: the CDN's \`FORCE_CACHE_ALL\`
+   keeps everything a week whatever its Cache-Control. \`${ROOT}/\` is on \`ALLOWED_PREFIXES\`; without a version the
+   signer sends the request to the bucket itself, so the object's \`no-store\` holds (check the bucket's CORS answers the beta).
+2. Version the folder's files by \`build\` (\`v=<build>&<the ${ROOT}/ prefix signature>\`) instead of
+   \`BETA_ASSET_VERSIONS["${ROOT}"]\`: a build's folder is never written again, so its id versions every file in it. Then
+   \`"${ROOT}"\` can leave \`WHOLE_FOLDERS\` (each pointer write changes the folder's fingerprint, as each new build folder
+   does), and nothing needs regenerating per release.
+3. Keep \`const POINTER = "${ROOT}/${POINTER}";\` that one declaration: hasu-campus's \`tools/web_sync.mjs\` reads main.ts on
+   \`beta\` and takes it as the sign that the page follows the pointer (then it reads the pointer for the folder the beta
+   plays, and never uploads into that one).
+4. Update main.ts's header comment and docs/asset-server.md's "The campus walk's web build" (the pointer, the signer
+   path, no deploy per release), commit to \`beta\` and deploy the beta. From then on \`web_sync.mjs --upload\` repoints the
+   beta after its CDN check, and \`--point <build id>\` points it at an older folder to roll back.
+${live && live !== named ? `5. Once the deployed beta plays \`${named}/\`, the folder it played can go (hasu-campus doesn't delete from the bucket):
+
+       ${removal(all, live)}
+` : ""}`;
+  }
   if (!dryRun) writeFileSync(handoffPath, text);
   return text;
 }
 
 if (flags.has("--status")) {
-  const all = listBucket(), v = version(all), beta = betaVersion(), live = betaFolder();
+  const all = listBucket(), v = version(all), { live, pointed, pointer } = betaState(), beta = pointed ? null : betaVersion();
   const last = readJson(statePath, {}).uploaded;
-  console.log(`web_sync: the beta plays ${live ? `${live}/` : "(couldn't read its folder: gh api)"} under v=${beta ?? "(couldn't read it)"}; ` +
-    `campus-web/ is at ${v}`);
+  console.log(`web_sync: the beta plays ${live ? `${live}/` : "(couldn't read its folder: gh api, gcloud)"}` +
+    (pointed ? `, the folder ${ROOT}/${POINTER} names` : ` (its page's FOLDER) under v=${beta ?? "(couldn't read it)"}`) + `; campus-web/ is at ${v}`);
   console.log(`  in the bucket: ${folders(all).map((f) => `${f}/${f === live ? " (the beta's)" : ""}`).join(", ") || "nothing"}`);
-  const ptr = readPointer();
-  console.log(`  ${ROOT}/${POINTER}: ${ptr ? `${ptr.folder} (${ptr.commit ?? "no commit"}, ${ptr.at})` : "none"}; ` +
-    `the beta's page ${pointed ? "reads it" : "doesn't read it yet (its FOLDER)"}`);
+  console.log(`  ${ROOT}/${POINTER}: ${pointer ? `${pointer.folder} (${pointer.commit ?? "no commit"}, ${pointer.at})` : "none"}; ` +
+    `the beta's page ${pointed ? "reads it" : "doesn't read it yet"}`);
   // (no handoff from here: another checkout may have uploaded a newer build since; its own run wrote that one)
   if (live && last?.folder && last.folder !== live && folders(all).includes(last.folder)) {
     console.log(`  the last upload from this checkout, ${last.folder}/ (${last.commit}), isn't the beta's (its handoff: ${handoffPath})`);
   } else if (!pointed && beta && v !== beta) console.log("  campus-web/ changed since the beta's version: a folder or the pointer came or went (regenerate the versions with the next deploy)");
-  process.exit(beta && live ? 0 : 1);
+  process.exit(live && (pointed || beta) ? 0 : 1);
 }
 
-// --point: a folder that's up, checked through the CDN, then named by the pointer (rolling back is pointing at an older one)
+// --point: a whole build's folder, checked through the CDN, then named by the pointer (rolling back is pointing at an
+// older one)
 if (pointAt !== null) {
-  const all = listBucket(), target = `${ROOT}/${pointAt}`, objects = folderObjects(all, target);
-  if (!objects.has("StreamingAssets/files.json") || !objects.has("Build/CampusWeb.loader.js")) {
-    console.error(`web_sync: ${target}/ isn't a whole build in the bucket (no files.json or loader): ${folders(all).join(", ")}`);
+  const all = listBucket(), target = `${ROOT}/${pointAt}`, holds = folderBuildId(all, target);
+  if (holds !== pointAt) {
+    console.error(`web_sync: ${target}/ doesn't hold its whole build (${holds ? `its files make build ${holds}` : "no files.json"}: ` +
+      `an upload that stopped, or not a build folder): ${folders(all).join(", ")}`);
     process.exit(1);
   }
-  const was = readPointer()?.folder ?? "nothing";
+  const { pointed, pointer, generation } = betaState(), was = pointer?.folder ?? "nothing";
   if (dryRun) {
     console.log(`web_sync: would check ${target}/ through the CDN and point ${ROOT}/${POINTER} at it (it names ${was})`);
     process.exit(0);
@@ -440,8 +481,7 @@ if (pointAt !== null) {
     process.exit(1);
   }
   const prior = readJson(statePath, {}).uploaded;
-  writePointer(target, prior?.folder === target ? { commit: prior.commit } : {});
-  betaFolder();
+  if (!writePointer(target, generation, prior?.folder === target ? { commit: prior.commit } : {})) process.exit(1);
   console.log(`web_sync: ${ROOT}/${POINTER} names ${target}/ (it named ${was}); ` +
     (pointed ? "the beta plays it from its next load" : "the beta's page doesn't read it yet (its FOLDER)"));
   process.exit(0);
@@ -453,7 +493,7 @@ if (!flags.has("--upload")) {
     console.error("web_sync: no Build/CampusWeb/StreamingAssets/files.json (--dry-run takes the build as it is: build and package first)");
     process.exit(2);
   }
-  const files = localFiles(), all = listBucket(), live = betaFolder(), beta = betaVersion(), v = version(all);
+  const files = localFiles(), all = listBucket(), { live, pointed } = betaState(), beta = pointed ? null : betaVersion(), v = version(all);
   const p = placement(files, all, live);
   if (!dryRun) {
     writeFileSync(planPath, JSON.stringify({
@@ -462,7 +502,8 @@ if (!flags.has("--upload")) {
     }, null, 2));
   }
   console.log(`\n${describe(files, p, live)}`);
-  console.log(`  the beta plays ${live ? `${live}/` : "(couldn't read its folder: gh api)"} under v=${beta ?? "(couldn't read it)"}; campus-web/ is at ${v}`);
+  console.log(`  the beta plays ${live ? `${live}/` : "(couldn't read its folder: gh api, gcloud)"}` +
+    (pointed ? `, the folder ${ROOT}/${POINTER} names` : ` under v=${beta ?? "(couldn't read it)"}`) + `; campus-web/ is at ${v}`);
   if (dryRun) {
     console.log("  (--dry-run: Build/CampusWeb as it is, nothing built, checked or written)");
     process.exit(0);
@@ -498,9 +539,10 @@ if (plan && (plan.commit.endsWith("+changes") || !onMain || commit() !== plan.co
 }
 const files = localFiles();
 if (plan && buildId(files) !== plan.buildId) refuse("Build/CampusWeb changed since its check: run node tools/web_sync.mjs again");
-const before = listBucket(), live = betaFolder(), beta = betaVersion();
+// (the pointer's generation now: it's written at the end only if nothing moved it meanwhile)
+const before = listBucket(), { live, pointed, pointer, generation } = betaState();
 // never into the folder the beta plays, nor while it's unknown which that is
-if (!live) refuse("can't tell which folder the beta plays (FOLDER in hasu-web-reader's src/campus/full/main.ts on beta, gh api)");
+if (!live) refuse(`can't tell which folder the beta plays (${pointed ? `${ROOT}/${POINTER}` : "FOLDER in hasu-web-reader's src/campus/full/main.ts on beta"}: gh api, gcloud)`);
 const p = placement(files, before, live);
 console.log(describe(files, p, live));
 if (p.inBeta) process.exit(0);
@@ -552,7 +594,7 @@ const seeded = dryRun ? null : folderObjects(listBucket(), p.target);
 const changed = seeded ? compare(files, seeded, p.target).changed : p.left?.changed ?? p.fromSeed.changed;
 if (dryRun) {
   console.log(`web_sync: would upload ${kinds(changed)} into ${p.target}/, files.json last, then play it through the CDN`);
-  console.log(`\n(--dry-run: the handoff it would write)\n\n${handoff({ all: before, target: p.target, live, v: "<campus-web's version after the upload>", beta })}`);
+  console.log(`\n(--dry-run: the handoff it would write)\n\n${handoff({ all: before, target: p.target, live, pointed, pointer })}`);
   process.exit(0);
 }
 const stageRoot = join(out, "web-sync-stage");
@@ -596,12 +638,11 @@ const uploaded = p.complete ? `\`${into}\` was up already, all of it.`
     `${p.seed ? `copied inside the bucket from \`${p.seed}/\`` : "there"}${p.left ? " or there from an earlier run" : ""}; campus-web/ went from ${version(before)} to ${v}.`;
 console.log(`web_sync: ${uploaded}`);
 
-// the new folder through the CDN, under the version the beta will get (the build id once its page reads the pointer),
-// then the pointer, if that passed
-const cdnVersion = pointed ? p.id : v;
-const cdnCheck = walkCheck(cdnVersion, p.target);
+// the new folder through the CDN, under its build id (the version the page gives a folder's files once it reads the
+// pointer; a new folder has nothing cached under any), then the pointer, if that passed and nothing moved it meanwhile
+const cdnCheck = walkCheck(p.id, p.target);
 const said = cdnCheck.pass ? `passed, ready in ${cdnCheck.readySeconds} s (out/web-walk-cdn.mp4)` : `FAILED: ${cdnCheck.failures.join("; ")}`;
-if (cdnCheck.pass) writePointer(p.target, { commit: plan.commit });
-else console.error(`web_sync: the pointer stays on ${readPointer()?.folder ?? "nothing"}`);
-console.log(`\n${handoff({ all: after, target: p.target, live, v: cdnVersion, beta, uploaded, cdnCheck: said, pointedNow: cdnCheck.pass })}`);
-process.exit(cdnCheck.pass ? 0 : 1);
+const pointedNow = cdnCheck.pass && writePointer(p.target, generation, { commit: plan.commit });
+if (!pointedNow) console.error(`web_sync: the pointer stays on ${readPointer().pointer?.folder ?? "nothing"}`);
+console.log(`\n${handoff({ all: after, target: p.target, live, pointed, pointer, uploaded, cdnCheck: said, pointedNow })}`);
+process.exit(pointedNow ? 0 : 1);

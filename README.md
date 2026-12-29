@@ -559,11 +559,17 @@ A build the beta's folder already holds (all its files, the same content) doesn'
 the unchanged files again after a move either: the player keeps the bundles by name and the small files by hash,
 whatever the URL ("The browser keeps a copy" above).
 
-It then plays the new folder through the CDN (`WALK_CDN=<version> WALK_FOLDER=<build id>`, as `campus-full.html` loads
-it) and, if that passes, **points the beta at it**: `campus-web/current.json`, `{"folder": "campus-web/<build id>/",
-"build": …, "commit": …, "at": …}`, uploaded `Cache-Control: no-store`. A failed check leaves the pointer where it was.
-`--point <build id>` does the same for a folder that's up already: it checks that folder through the CDN, then points
-at it. Rolling back is pointing at an older folder.
+It then plays the new folder through the CDN, versioned by its build id (`WALK_CDN=<build id> WALK_FOLDER=<build id>`):
+a new folder has nothing cached under any version. If that passes, it **points the beta at it**:
+`campus-web/current.json`, `{"folder": "campus-web/<build id>/", "build": …, "commit": …, "at": …}`, uploaded
+`Cache-Control: no-store`.
+
+The pointer is written only if it hasn't changed since the run read it (`--if-generation-match`), so a newer upload or a
+rollback from elsewhere isn't undone. A failed check leaves the pointer where it was.
+
+`--point <build id>` does the same for a folder that's up already. First it checks the folder holds that whole build: its
+files, read from the bucket, must make that build id, which a folder an upload stopped in doesn't. Then it checks the
+folder through the CDN and points at it. Rolling back is pointing at an older folder.
 
 **The pointer** (the user, 2026-12-28): with it a release needs nothing from hasu-web-reader. Before it, each upload
 needed a hasu-web-reader session to name the new folder in `src/campus/full/main.ts`, regenerate the versions and
@@ -572,18 +578,19 @@ the CDN, which caches every file for a week whatever its `Cache-Control` (`FORCE
 docs/asset-server.md). Without a version, the signer sends the request to the bucket itself. The page versions the
 folder's files by `build`: a folder is never written again, so its id is a version, and the whole-folder version in
 `assetVersionsBeta.ts` no longer matters to the walk. `web_sync` knows the page follows the pointer when `main.ts` on
-`beta` names `campus-web/current.json`. Then it reads the pointer for the folder the beta plays, and still never
-uploads into that one.
+`beta` declares `const POINTER = "campus-web/current.json"` (a declaration, as it read `const FOLDER`, so a comment
+naming the file doesn't count). Then it reads the pointer for the folder the beta plays, and still never uploads into
+that one.
 
-Until the page reads it, `--upload` still writes the pointer (nothing reads it yet), and `out/web-sync-handoff.md`
-asks a hasu-web-reader session for the switch, once:
-1. read the folder from `campus-web/current.json` in `src/campus/full/main.ts`, instead of `const FOLDER`;
-2. version the folder's files by `build`;
-3. keep the literal `campus-web/current.json` in `main.ts`;
+Until the page reads it, `--upload` still writes the pointer (nothing reads it yet). Once the pointer names a checked
+folder, `out/web-sync-handoff.md` asks a hasu-web-reader session for the switch, once:
+1. read the folder from the pointer in `src/campus/full/main.ts`, instead of `const FOLDER`;
+2. version the folder's files by `build`, so `"campus-web"` can leave `WHOLE_FOLDERS`;
+3. keep the `const POINTER` declaration;
 4. deploy the beta.
 
-After the switch, the handoff only names the folders the beta no longer plays, which can go (the `gcloud storage rm`
-line; it only names any other folders, which may be newer uploads from another checkout).
+After the switch, the handoff names no deploy. The folder the pointer named before stays as the rollback, and tabs that
+loaded before still read from it. Older folders are only listed, as maybe removable.
 
 Nothing here deletes from the bucket: the old folders stay until that session removes them. Until then each costs its
 size in storage (about 3 GB for a copy of everything).
