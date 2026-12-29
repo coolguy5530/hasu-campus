@@ -257,7 +257,7 @@ public class CampusTalkTearsTest : CampusPlayModeTest
         boot.EndTalk();
         Assert.AreEqual(0, flush.Alpha, 1e-6f, "her blush isn't back to the material's own");
         face.GetPropertyBlock(block);
-        Assert.IsTrue(block.isEmpty, "the face renderer kept its property block");
+        Assert.AreEqual(0, block.GetColor(FaceFlush.SecondaryColor).a, 1e-6f, "the face renderer kept the blush");
         PlayerPrefs.DeleteKey($"campus.talk.{Kaho}.{Rurino}");
         CampusBootstrap.VirtualStick = null;
     }

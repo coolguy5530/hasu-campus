@@ -92,6 +92,11 @@ namespace HasuCampus
             public float? emotionSec;
             /// <summary>Her EmotionData where it isn't her usual one (null: the usual).</summary>
             public string controller;
+            /// <summary>
+            /// Whether the line shows her (line_cues gives a shown one her motion and expression; a hidden one's cue has
+            /// only her commands, ev): only then do no bl and tr mean none.
+            /// </summary>
+            public bool shown;
             /// <summary>#128: her blush (_SecondaryColor.a, 0: none) and the fade (s) it was set over.</summary>
             public float blush, blushFade;
             /// <summary>#128: her tears' levels (TearsHandler's store and flow, 0 0: not crying) and her latest expressions.</summary>
@@ -317,6 +322,7 @@ namespace HasuCampus
                     motion = (string)c["m"], playType = (int?)c["p"] ?? 2, starts = ((int?)c["s"] ?? 0) == 1,
                     breathing = (float?)c["b"], normalizedTime = (float?)c["n"], elapsed = (float?)c["t"],
                     emotion = (string)c["e"], emotionSec = (float?)c["et"], controller = (string)c["ec"],
+                    shown = c["m"] != null || c["e"] != null || c["bl"] != null || c["tr"] != null,
                 };
                 if (c["bl"] is JArray bl && bl.Count > 0)
                 {

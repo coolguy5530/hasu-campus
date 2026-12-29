@@ -55,9 +55,8 @@ namespace HasuCampus
         /// <summary>EmotionHandler.SetFlushPlay(level, fade) → FlushingController.StartFlushing: from the alpha on screen.</summary>
         public void Play(float level, float fadeSec)
         {
-            bool on = level != 0 || fadeSec != 0;
-            maxAlpha = on ? level : 0;
-            fadeTime = on && fadeSec >= 0.1f ? Mathf.Min(fadeSec, 10) : 0.1f;
+            maxAlpha = level;
+            fadeTime = fadeSec >= 0.1f ? Mathf.Min(fadeSec, 10) : 0.1f;
             startAlpha = Alpha;
             flushing = true; // (lerpValue isn't reset: the game's own behaviour)
         }
@@ -70,14 +69,12 @@ namespace HasuCampus
             Write(level);
         }
 
-        /// <summary>The talk's over: the material's own alpha back, at once, and the property block off.</summary>
+        /// <summary>The talk's over: the material's own alpha back, at once (whatever else the renderers' blocks hold kept).</summary>
         public void Reset()
         {
             flushing = false;
             lerpValue = 0;
-            Alpha = rest;
-            foreach (var r in renderers)
-                if (r != null) r.SetPropertyBlock(null);
+            Write(rest);
         }
 
         /// <summary>Each frame while it fades.</summary>

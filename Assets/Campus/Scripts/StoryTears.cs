@@ -142,10 +142,13 @@ namespace HasuCampus
             else SetCryLv(store, flow);
         }
 
-        /// <summary>A line's levels, read in order: applied only where they differ from the ones in force.</summary>
+        /// <summary>A line's levels, read in order: applied only where they differ from the ones in force (as SetCryLv keeps them).</summary>
         public void SetLevels(int store, int flow)
         {
-            if (store != Store || flow != Flow) Command(store, flow);
+            store = Convert(store);
+            flow = Convert(flow);
+            if (flow == 1 || flow == 2) flow = 0;
+            if (store == 0 ? Store != 0 : store != Store || flow != Flow) Command(store, flow);
         }
 
         /// <summary>TearsAnimator.SetExpression [0x451CE68], through TearsHandler.ConvertExpressionWait (the ratio, 0–1).</summary>
@@ -227,7 +230,8 @@ namespace HasuCampus
             go.name = name;
             foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = member.gameObject.layer;
             var settings = go.GetComponentInChildren<ITearsSettings>(true);
-            var animator = settings?.TearsAnimator ?? go.GetComponentInChildren<Animator>(true);
+            var animator = settings != null ? settings.TearsAnimator : null;
+            if (animator == null) animator = go.GetComponentInChildren<Animator>(true);
             if (animator == null || animator.runtimeAnimatorController == null)
             {
                 Debug.LogWarning($"[campus] {name}: no Animator with a controller; no tears on {member.name}");
@@ -264,8 +268,14 @@ namespace HasuCampus
                 Handler.Update(step);
                 animator.Update(step);
             }
-            // (what the steps switched on starts its particles on its own clock: those of the run are let go)
-            foreach (var p in particles) if (p != null) p.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            // (what the steps switched on starts its particles on its own clock: those of the run are let go; a looping
+            // one keeps emitting, a burst's is over)
+            foreach (var p in particles)
+            {
+                if (p == null) continue;
+                if (p.main.loop) p.Clear(false);
+                else p.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
             bones?.Copy();
         }
 

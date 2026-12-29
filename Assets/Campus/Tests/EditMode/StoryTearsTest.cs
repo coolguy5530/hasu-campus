@@ -97,6 +97,11 @@ public class StoryTearsTest
         Assert.AreEqual(resets, anim.resets, "the same levels reset the flow");
         tears.Command(1, 3);
         Assert.Greater(anim.resets, resets, "a command didn't start the flow over");
+        // a flow of 1 or 2 is kept as 0: the same levels again
+        tears.SetCryLv(1, 2);
+        resets = anim.resets;
+        tears.SetLevels(1, 2);
+        Assert.AreEqual(resets, anim.resets, "flow 2 read again reset the flow");
     }
 
     [Test]
@@ -217,8 +222,12 @@ public class StoryTearsTest
         Assert.AreEqual(0.5f, k.events[1].level, 1e-6f);
         Assert.AreEqual(0, k.events[1].sec);
         Assert.IsFalse(k.events.Any(e => e.isMotion || e.isLip));
+        Assert.IsTrue(k.shown);
         var s = a.cues[1032];
+        Assert.IsTrue(s.shown);
         Assert.AreEqual(0, s.blush);
+        var hidden = CampusTalks.ParseLine(JArray.Parse("[\"ja\",\"en\",\"m\",1031,{\"1031\":{\"ev\":[[1.0,\"e\",\"NORMAL_EGAO\",-1]]}}]"));
+        Assert.IsFalse(hidden.cues[1031].shown, "a cue with only her commands (hidden at the line's start) read as shown");
         Assert.AreEqual(0, s.tearsStore);
         Assert.IsEmpty(s.tearsEmotions);
     }

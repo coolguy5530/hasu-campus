@@ -215,7 +215,8 @@ namespace HasuCampus
                 m.EndStoryFace();
             }
             // (her tears stop and run out, her blush goes back: composed, a row)
-            var crying = tears.ToList();
+            // (this talk's: those still running out after an earlier one have their release waiting already)
+            var crying = tears.Where(kv => wantTears.Contains(kv.Key)).ToList();
             foreach (var kv in crying) if (kv.Value != null) kv.Value.Handler.StopCry();
             foreach (var f in flushes.Values) f?.Reset();
             flushes.Clear();
@@ -267,7 +268,8 @@ namespace HasuCampus
                 }
                 if (member.StoryFace != null || cue.controller != null) Face(kv.Key, cue);
                 if (cue.emotion != null) Express(member, cue.emotion, cue.emotionSec ?? -1);
-                if (cry) Cry(member, cue, firstLine);
+                // (only for one the line shows: a hidden one's cue has only her commands, and her blush and tears stay)
+                if (cry && cue.shown) Cry(member, cue, firstLine);
                 foreach (var ev in cue.events) timed.Add((ev.at, kv.Key, ev));
             }
             firstLine = false;
@@ -310,11 +312,11 @@ namespace HasuCampus
             return f;
         }
 
-        /// <summary>A [顔紅潮操作] during a line: FaceFlushPlay(level, fade) when it fades, else (level, 0).</summary>
+        /// <summary>A [顔紅潮操作] during a line: FaceFlushPlay(level, fade).</summary>
         void Blush(CampusMember member, float level, float fade)
         {
             blushOf[member] = level;
-            Flush(member)?.Play(level, fade > 0 ? fade : 0);
+            Flush(member)?.Play(level, fade);
         }
 
         /// <summary>A [涙再生] / [全涙停止] / [流涙停止] during a line: TearsHandler's levels, as the command sets them.</summary>
@@ -338,7 +340,8 @@ namespace HasuCampus
             if (prefab == null || member == null || begins != begun || talk == null || tears.ContainsKey(member))
             {
                 if (prefab == null) Debug.LogWarning($"[campus] {name} didn't load (run tools/make_manifest.py again?)");
-                if (b != null) BundleStore.Release(name);
+                // (what of the group did load: LoadGroup counts every bundle it reached, the main one failed or not)
+                BundleStore.Release(name);
                 yield break;
             }
             var t = StoryTears.Attach(prefab, name, member);
@@ -350,6 +353,8 @@ namespace HasuCampus
             tears[member] = t;
             if (member.StoryFace != null) member.StoryFace.Tears = t.Handler;
             if (tearsLatest.TryGetValue(member, out var l) && l.store > 0) t.Restart(l.store, l.flow, l.emotions);
+            // (else the expression her face is at, which its transitions told no tears yet)
+            else if (member.StoryFace?.Target is string face) t.Handler.SetExpression(face, 1);
         }
 
         /// <summary>
