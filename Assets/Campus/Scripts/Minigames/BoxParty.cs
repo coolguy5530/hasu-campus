@@ -49,7 +49,7 @@ namespace HasuCampus
         /// </summary>
         public static readonly Vector3 StandAt = new Vector3(-1f, -1.25f, -0.55f);
         const float StandYaw = 0;
-        public static readonly Vector3[] StackAt = { new Vector3(-1.35f, -1.25f, 0.1f), new Vector3(-0.65f, -1.25f, 0.1f) };
+        static readonly Vector3[] StackAt = { new Vector3(-1.35f, -1.25f, 0.1f), new Vector3(-0.65f, -1.25f, 0.1f) };
         static readonly Vector3 NextAt = new Vector3(-1.27f, -1.25f, -1.15f);
         /// <summary>The walk's camera behind her, high enough to see the stacks' tops and near enough to stay in the room.</summary>
         const float CameraPitch = 28, CameraDistance = 1.7f;
@@ -60,6 +60,9 @@ namespace HasuCampus
         /// bed's foot, the doubles' to the room's middle, clear of the bed), and how long it takes (s).
         /// </summary>
         static readonly Vector3[] CarryBy = { new Vector3(0, 0, 0.6f), new Vector3(0.5f, 0, 0) };
+        /// <summary>Each stack's foot, and where a full one ends up as it's carried in (the tests check both stand clear).</summary>
+        public static IReadOnlyList<Vector3> StackFeet => StackAt;
+        public static IReadOnlyList<Vector3> CarriedTo => StackAt.Select((at, i) => at + CarryBy[i]).ToList();
         const float CarryTime = 1.2f;
         const string BestKey = "campus.boxes.best";
         /// <summary>Its one-time tip's id (MinigameHud.Tip).</summary>
@@ -87,7 +90,7 @@ namespace HasuCampus
         readonly Dictionary<string, (Vector3 size, float bottom)> sizes = new Dictionary<string, (Vector3, float)>();
         readonly List<CampusMember> helpers = new List<CampusMember>();
         readonly List<GameObject> falling = new List<GameObject>();
-        readonly List<(Transform group, Vector3 by, float t)> carrying = new List<(Transform, Vector3, float)>();
+        readonly List<(Transform group, int stack, float t)> carrying = new List<(Transform, int, float)>();
         int carriedWas;
         GameObject nextBox, inHand, marker;
         string carriedKind;
@@ -201,6 +204,9 @@ namespace HasuCampus
             Debug.Log($"[campus] {kind}: {result.Item1:F2} m, bottom {result.Item2:F2} m below its pivot");
             return result;
         }
+
+        /// <summary>A box kind's size at the scene's scale (across, up, deep), as measured when the place was built.</summary>
+        public Vector3 BoxSize(string kind) => sizes[kind].size;
 
         /// <summary>Where a box of a kind goes to stand with its bottom at `foot`.</summary>
         Vector3 Standing(string kind, Vector3 foot) => foot + Vector3.up * sizes[kind].bottom;
@@ -395,19 +401,19 @@ namespace HasuCampus
             group.position = StackAt[s];
             foreach (var b in stacks[s]) if (b != null) b.transform.SetParent(group, true);
             stacks[s].Clear();
-            carrying.Add((group, CarryBy[s], 0));
+            carrying.Add((group, s, 0));
         }
 
         void UpdateCarrying()
         {
             for (int i = carrying.Count - 1; i >= 0; i--)
             {
-                var (g, by, t) = carrying[i];
+                var (g, s, t) = carrying[i];
                 t += Time.deltaTime;
                 if (g == null) { carrying.RemoveAt(i); continue; }
-                g.position += by / CarryTime * Time.deltaTime;
+                g.position += CarryBy[s] / CarryTime * Time.deltaTime;
                 if (t >= CarryTime) { Destroy(g.gameObject); carrying.RemoveAt(i); }
-                else carrying[i] = (g, by, t);
+                else carrying[i] = (g, s, t);
             }
         }
 
