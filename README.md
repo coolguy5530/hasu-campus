@@ -106,7 +106,10 @@ by their faces. Beside the map: the place under the pointer, and every place on 
 Fes×LIVE venues under it; W/S and A/D move, Enter goes, Esc backs out to the campus and closes, T or its button the
 season / date. It opens on the building she's in, her arrow where she is. **T**: the season / date (which versions of
 the music halls and the story's sets load, and the story's courtyard and gate on the campus: by day in April, June and
-March, at evening in October, at night at Halloween, December and February; stage 38 itself stays December). **K** (or a click on the clock chip below the minimap): the time of day (the 64-minute
+March, at evening in October, at night at Halloween, December and February; stage 38 itself stays December). At the
+foot of its list, **Bloom Garden Party** turns that event's dressing on or off: on (as it starts), the 2nd music hall is
+八重咲ステージ2603 (39) in every month and the field stage stands on the sports field; off, the 2nd hall follows the
+month (March's is the undecorated hall) and there's no field stage, nor Hana Sakeba on it. **K** (or a click on the clock chip below the minimap): the time of day (the 64-minute
 auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume). In her own room, E by her wardrobe (or F
 anywhere in it, for now): her outfits. In a list, the arrow keys and Enter, or a click; Esc closes it.
 
@@ -129,7 +132,8 @@ ppadv139/153/154) and gate (ppadv164/165/166) laid on it in the season's version
 [fit stage 38's geometry](docs/data-not-from-the-dump.md); at Halloween and in December the gate is stage 38's own. A day
 or evening courtyard brings its sky; the campus's shows play on stage 38 as it was.
 
-**Bloom Garden Party** is on the running track opposite the gym, on the left of the full map. Walk up to a runway
+**Bloom Garden Party** is on the running track opposite the gym, on the left of the full map (while its switch, under the
+season / date's months, is on). Walk up to a runway
 or onto the red deck. Press **E** to close the curtain, again to reveal the gold staircase, and
 once more to restore the floral opening. The short steps beside each round end lead onto the deck. Come back in
 front of the curtain to change sets. This stage is [an approved addition from the film](docs/data-not-from-the-dump.md).
@@ -267,11 +271,11 @@ the version of the hall its index names: on 26, the undecorated hall, 103期3月
 the hall, walk down to the floor right before the stage, the crowd's front block, and press **E** or **Start
 performance**: the list has all eight, and one held in another version reloads the hall in it (you stay where you stood,
 the season / date stays, and the season's version comes back after), as in the 1st hall. This also reaches stage 26's
-four, which fall in months the season picker resolves to 39 and 37. While a song plays, the hall's own crowd
+four, which fall in months the season picker resolves to 37 (October) or, with Bloom Garden Party on, 39 (March). While a song plays, the hall's own crowd
 (`3d_stage_NN_audience.json`, the game's seven rigs and 1,819 seats) shows and plays the show's penlights, body colour
 and moves. 竜胆祭 and Bloom Garden Party have their songs' own timelines in the game's bundles, so they play with their
 own lighting, moving lights, the hall's laser fans, follow spots, effects and lyric screens, and their song cameras;
-Bloom Garden Party's first view is the broadcast's own switcher (**On air**, its `camera.json`: the song cameras, and
+their first view is the broadcast's own switcher (**On air**, its `camera.json`: the song cameras, and
 the fixed cameras it cut to at each song's start and end), then the song cameras. The other six have no song lighting in
 the data: the hall keeps its own materials and the bar's chip says so (the browser borrows partial stand-ins from other
 hall stages for 3月度, ALC 第2部 and 撫子祭; they aren't used here). Run `tools/make_manifest.py` again for their

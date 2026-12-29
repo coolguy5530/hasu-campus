@@ -47,15 +47,18 @@ public class CampusFieldStageTest : CampusPlayModeTest
         var cam = Camera.main;
         cam.transform.position = stage.transform.TransformPoint(from);
         cam.transform.LookAt(stage.transform.TransformPoint(to));
+        // Collision can work even when Metal draws no scenery. Look for the red deck and wings.
         Shot(cam, "unity_stage_" + name, 1600, 900, image =>
-        {
-            // Collision can work even when Metal draws no scenery. Look for the red deck
-            // and wings, excluding the magenta error shader.
-            int red = 0;
-            foreach (var p in image.GetPixels32())
-                if (p.r > 110 && p.g < 75 && p.b < 110) red++;
-            Assert.Greater(red, image.width * image.height / 40, name + " has no visible stage");
-        });
+            Assert.Greater(RedCount(image), image.width * image.height / 40, name + " has no visible stage"));
+    }
+
+    /// <summary>The pixels of the stage's red deck and wings (not the magenta error shader).</summary>
+    static int RedCount(Texture2D image)
+    {
+        int red = 0;
+        foreach (var p in image.GetPixels32())
+            if (p.r > 110 && p.g < 75 && p.b < 110) red++;
+        return red;
     }
 
     void Front(string name) => Picture(name, new Vector3(0, 6.5f, 33), new Vector3(0, 3.5f, 2));
@@ -149,5 +152,109 @@ public class CampusFieldStageTest : CampusPlayModeTest
         Assert.IsNotNull(stage);
         Assert.AreEqual(FieldStage.Set.Open, stage.Current);
         Assert.IsFalse(Blocked());
+    }
+
+    /// <summary>
+    /// The Bloom Garden Party switch at the foot of the season / date list (CampusSeason; the user, 2026-12-29): on at the
+    /// start, the field stage on the campus with Hana Sakeba, and the 2nd hall 2603 (39) in March; off, the campus
+    /// reloads without them and March's hall is the undecorated 26. Pictures out/unity_bgp_*.png, clip
+    /// out/clips/bgp-switch/.
+    /// </summary>
+    [UnityTest, Timeout(1800000)]
+    public IEnumerator BloomGardenPartySwitch()
+    {
+        LogAssert.ignoreFailingMessages = true;
+        Time.captureFramerate = 30;
+        var cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
+        boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
+        boot.spawnMembers = false;
+        yield return Settled(boot);
+        Assert.IsTrue(boot.BloomGardenParty, "on at the start");
+        stage = boot.Stage;
+        Assert.IsNotNull(stage, "Rebuild campus_manifest.json for the curtain and gerberas");
+        Assert.IsNotNull(boot.HanaSakeba, "Hana Sakeba on the field stage");
+        var ui = HudShots(boot);
+        boot.Follow.enabled = false;
+        // (the field from above its far corner, as WalkAndChangeSet's "field" picture, kept in world space)
+        Vector3 from = stage.transform.TransformPoint(new Vector3(-21, 19, 28)), to = stage.transform.TransformPoint(new Vector3(0, 2, 4));
+        void Aim() { cam.transform.position = from; cam.transform.LookAt(to); }
+        Aim();
+        var clip = ClipRecorder.Begin("bgp-switch", cam, ui, () => boot.Busy);
+        for (int i = 0; i < 45; i++) yield return null;
+        int redOn = Red(cam, "unity_bgp_field_on", ui);
+
+        // off, from the list as she'd pick it, standing on the deck in front of the curtain: the campus reloads without the
+        // field stage, and she's on the field under where she stood
+        var deck = stage.transform.TransformPoint(new Vector3(0, 0, 3));
+        boot.Player.PlaceAt(deck, boot.Follow.yaw);
+        for (int i = 0; i < 10; i++) yield return null;
+        Assert.AreEqual(deck.y, boot.Player.transform.position.y, 0.1f, "on the deck");
+        yield return Switch(false);
+        Assert.IsNull(boot.Stage, "the field stage stayed");
+        Assert.IsNull(boot.HanaSakeba, "Hana Sakeba without the field stage");
+        for (int i = 0; i < 10; i++) yield return null;
+        Assert.AreEqual(deck.y - FieldStage.DeckHeight, boot.Player.transform.position.y, 0.15f, "down on the field");
+        Aim();
+        for (int i = 0; i < 45; i++) yield return null;
+        int redOff = Red(cam, "unity_bgp_field_off", ui);
+        Debug.Log($"CAMPUS bgp: the field's red pixels {redOn} with the stage, {redOff} without");
+        Assert.Less(redOff, redOn / 4, "the field stage still shows");
+
+        // on again, she standing where the deck comes back: the stage back as it was, and she on its deck
+        yield return Switch(true);
+        stage = boot.Stage;
+        Assert.IsNotNull(stage);
+        Assert.IsNotNull(boot.HanaSakeba);
+        for (int i = 0; i < 10; i++) yield return null;
+        Assert.AreEqual(deck.y, boot.Player.transform.position.y, 0.15f, "up on the deck, not inside it");
+        Aim();
+        for (int i = 0; i < 30; i++) yield return null;
+
+        // the 2nd hall in March, from where she comes in (the same in each version), turned to the back of the stage:
+        // 2603 (39) with it on, the undecorated 26 with it off
+        boot.Follow.enabled = true;
+        boot.SetSeason(CampusSeason.Season.SpringMar);
+        yield return Settled(boot);
+        yield return boot.GoTo(CampusDoors.DainiDoor);
+        yield return Settled(boot);
+        Assert.AreEqual(CampusSeason.BloomGardenPartyStage, boot.Place);
+        void Turn() { boot.Follow.yaw = boot.Player.transform.eulerAngles.y + 180; boot.Follow.pitch = -8; }
+        Turn();
+        for (int i = 0; i < 45; i++) yield return null;
+        Drawn(cam, "unity_bgp_hall_on", ui);
+        yield return Switch(false);
+        Assert.AreEqual("26", boot.Place, "March without Bloom Garden Party is the undecorated hall");
+        Turn();
+        for (int i = 0; i < 45; i++) yield return null;
+        Drawn(cam, "unity_bgp_hall_off", ui);
+        boot.SetSeason(CampusSeason.Season.Autumn);
+        yield return Settled(boot);
+        Assert.AreEqual("37", boot.Place, "October without Bloom Garden Party is 2510");
+        yield return Switch(true);
+        Assert.AreEqual(CampusSeason.BloomGardenPartyStage, boot.Place, "Bloom Garden Party's hall in every month");
+        clip.End();
+    }
+
+    /// <summary>Bloom Garden Party turned on or off from its entry in the season / date list (T).</summary>
+    IEnumerator Switch(bool on)
+    {
+        boot.KeyDown = key => key == KeyCode.T;
+        yield return null;
+        boot.KeyDown = key => false;
+        Assert.IsTrue(boot.Menu.Open, "T didn't open the season / date");
+        Assert.AreEqual(CampusSeason.All.Length + 1, boot.Menu.Count, "the months and the switch");
+        for (int i = 0; i < 20; i++) yield return null;
+        boot.Menu.Pick(CampusSeason.All.Length);
+        yield return Settled(boot);
+        boot.Menu.Hide();
+        Assert.AreEqual(on, boot.BloomGardenParty);
+    }
+
+    /// <summary>A picture, and how many of its pixels are the field stage's red deck and wings.</summary>
+    static int Red(Camera cam, string name, RenderTexture ui)
+    {
+        int red = 0;
+        CampusPictures.Shot(cam, name, 1280, 720, ui, image => red = RedCount(image));
+        return red;
     }
 }

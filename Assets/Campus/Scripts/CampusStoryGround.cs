@@ -89,8 +89,8 @@ namespace HasuCampus
         /// <summary>The versions a season lays: the courtyard's, the gate's (null: stage 38's own).</summary>
         public static (string courtyard, string gate) VersionsOf(CampusSeason.Season season)
         {
-            var gate = CampusSeason.Resolve(Gate, season);
-            return (CampusSeason.Resolve(Courtyard, season), gate == CampusSeason.Campus38 ? null : gate);
+            var gate = CampusSeason.Resolve(Gate, season, bloomGardenParty: false);
+            return (CampusSeason.Resolve(Courtyard, season, bloomGardenParty: false), gate == CampusSeason.Campus38 ? null : gate);
         }
 
         /// <summary>Which versions a season lays, as Key has them.</summary>

@@ -25,11 +25,12 @@ namespace HasuCampus
     ///
     /// The 2nd music hall, 八重咲ステージ (M17c, #66): eight recordings, on the stage each index.json names:
     /// - 26, the undecorated hall: 103期3月度 (fes-20240328), AUTUMN LINKED CARNIVAL 第1部 and 第2部 (fes-20241028, -2), 蓮華祭
-    ///   (fes-20250330), months the season picker resolves to 39 and 37 (and 26 only in December and February);
+    ///   (fes-20250330), in March and October (with Bloom Garden Party on, 39 in every month; off, 26 in December,
+    ///   February and March, 37 in October);
     /// - 33: 105期OPENING！ (fes-20250430); 35: 撫子祭 (fes-20250629);
     /// - 37: 竜胆祭 (fes-20251031) and 39: Bloom Garden Party (fes-20260330), the two whose songs' timelines survive in the
-    ///   game's bundles, so they play with their own lighting, moving lights and song cameras (M17b), and Bloom Garden
-    ///   Party with its broadcast's switcher too (camera.json: On air).
+    ///   game's bundles, so they play with their own lighting, moving lights and song cameras (M17b), and with their
+    ///   broadcasts' switchers too (camera.json: On air).
     /// The other six have neither song lighting nor crowd tracks of their own in the data: the hall keeps its own materials
     /// and its crowd its own penlight colours, and the chip says so (D4, D5; the browser's partial stand-ins for 3月度, ALC
     /// 第2部 and 撫子祭, borrowed from other hall stages, and its penlights derived from the rosters aren't used: the user,
@@ -124,7 +125,7 @@ namespace HasuCampus
 
         /// <summary>Whether a place id is a version of this hall.</summary>
         public bool IsVersion(string assetId) =>
-            assetId != null && CampusSeason.All.Any(s => CampusSeason.Resolve(Place, s.season) == assetId);
+            assetId != null && CampusSeason.IsVersionOf(Place, assetId);
 
         /// <summary>The floor Start performance is on (x, z) and its height, in a version just loaded; false without it.</summary>
         public bool Reach(Scene scene, string assetId, out Rect area, out float y)

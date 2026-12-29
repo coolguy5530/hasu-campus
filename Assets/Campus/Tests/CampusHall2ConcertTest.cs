@@ -71,6 +71,8 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
     {
         var boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
         boot.spawnMembers = false;
+        // (the hall by month: Bloom Garden Party, on at the start, would keep it on 39)
+        boot.bloomGardenPartyAtStart = false;
         CampusBootstrap.VirtualStick = Vector2.zero;
         for (float t0 = Time.realtimeSinceStartup; boot.state == CampusBootstrap.State.Loading && Time.realtimeSinceStartup - t0 < 900;) yield return null;
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state);
@@ -178,7 +180,8 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 foreach (var s in shows.Skip(6))
                     Assert.IsTrue(s.Songs.All(x => x.Note == null), $"{s.LiveId}: every song's own lighting set up");
             else Debug.LogWarning("CAMPUS hall2: no Local/dmx_forms.json, so 竜胆祭 and Bloom Garden Party play without their lighting");
-            Assert.IsNull(shows[6].Broadcast, "竜胆祭 has no switcher in the data");
+            // (竜胆祭's camera.json came into the live store on 2026-12-28, hasu-web-reader's On air export)
+            Assert.IsNotNull(shows[6].Broadcast, "竜胆祭's switcher (camera.json)");
             Assert.IsNotNull(shows[7].Broadcast, "Bloom Garden Party's switcher (camera.json)");
             var dreams = shows[6].Songs.Where(x => x.Segment.timeline == "3d_timeline_0050048371").ToList();
             Assert.AreEqual(2, dreams.Count, "竜胆祭 sings Dream Believers twice");
@@ -283,7 +286,7 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 {
                     Assert.IsNull(boot.Hud.ConcertNote, $"{live}: its own lighting: no chip");
                     Assert.IsNotNull(show.SongLighting, $"{live}: the song's timeline on the venue");
-                    Assert.AreEqual(live == Bloom ? LiveShow.OnAirView : LiveShow.SongCameraView, boot.Hud.ConcertView, $"{live}: the game's cameras first");
+                    Assert.AreEqual(show.Broadcast != null ? LiveShow.OnAirView : LiveShow.SongCameraView, boot.Hud.ConcertView, $"{live}: the game's cameras first");
                 }
                 else
                 {
@@ -370,8 +373,9 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
             CampusPictures.Shot(cam, "unity_hall2_walk_after", 1280, 720, ui);
             foreach (var line in summary) Debug.Log("CAMPUS hall2 " + line);
 
-            // The season picker still works in the hall: March's 39, June's 35, then December's 26, each with all eight.
-            foreach (var (season, version) in new[] { (CampusSeason.Season.SpringMar, "39"), (CampusSeason.Season.EarlySummer, "35"), (CampusSeason.Season.WinterDec, "26") })
+            // The season picker still works in the hall: April's 33, June's 35, then December's 26, each with all eight;
+            // then Bloom Garden Party's 39, and off again.
+            foreach (var (season, version) in new[] { (CampusSeason.Season.Spring, "33"), (CampusSeason.Season.EarlySummer, "35"), (CampusSeason.Season.WinterDec, "26") })
             {
                 boot.SetSeason(season);
                 for (int i = 0; i < 9000 && (boot.Busy || boot.Place != version); i++) yield return null;
@@ -381,6 +385,12 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 Assert.AreEqual(Hall.Lives.Length, HallVenue(boot)?.Shows.Count ?? 0, $"{season}: all eight listed");
                 Assert.AreEqual("3d_stage_" + version, boot.Crowd?.Stage, $"{season}: its crowd");
             }
+            yield return SetBloomGardenParty(boot, true);
+            Assert.AreEqual(CampusSeason.BloomGardenPartyStage, boot.Place, "Bloom Garden Party's hall");
+            Assert.AreEqual(Hall.Lives.Length, HallVenue(boot)?.Shows.Count ?? 0, "Bloom Garden Party's hall: all eight listed");
+            Assert.AreEqual("3d_stage_39", boot.Crowd?.Stage, "Bloom Garden Party's hall: its crowd");
+            yield return SetBloomGardenParty(boot, false);
+            Assert.AreEqual("26", boot.Place, "December's hall back");
         }
         finally
         {
@@ -431,6 +441,7 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
         try
         {
             boot.SetSeason(CampusSeason.Season.Autumn);
+            yield return Settled(boot, "the campus in October's story ground"); // (#159: the campus reloads for it)
             yield return IntoTheHall(boot, "37");
             var stand = Floor();
             boot.Player.PlaceAt(stand, 180);
@@ -458,8 +469,17 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 Assert.IsNotNull(show.SongLighting, $"{live}: the song's own timeline on the venue");
                 Assert.IsNull(song.Note);
                 yield return Frames(2);
-                string firstView = live == Bloom ? LiveShow.OnAirView : LiveShow.SongCameraView;
+                string firstView = show.Broadcast != null ? LiveShow.OnAirView : LiveShow.SongCameraView;
                 Assert.AreEqual(firstView, boot.Performances.ViewName, $"{live}: the game's cameras first");
+                if (live != Bloom && show.Broadcast != null)
+                {
+                    // (竜胆祭's switcher, since its camera.json came in on 2026-12-28: V to the song cameras, which the
+                    // checks below are against, as before)
+                    boot.KeyDown = k => k == KeyCode.V;
+                    yield return null;
+                    boot.KeyDown = _ => false;
+                    Assert.AreEqual(LiveShow.SongCameraView, boot.Performances.ViewName, $"{live}: V from On air to the song cameras");
+                }
 
                 // The five fixed times against the browser's: hips, head, elbows and wrists, and the limbs' turn; a picture each
                 float worst = 0, worstTurn = 0;
