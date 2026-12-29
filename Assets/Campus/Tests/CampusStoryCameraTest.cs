@@ -137,14 +137,27 @@ public class CampusStoryCameraTest : CampusPlayModeTest
             Assert.IsFalse(boot.Follow.enabled, "the follow camera still drives the view");
             Log($"turn {tc.Turn:F1}° (turned: {tc.Turned}), {tc.ClearLines} of {tc.Lines} lines clear, Kaho to {tc.YouAt}");
             Assert.AreEqual(tc.Lines, tc.ClearLines, "a line's shot doesn't see them at the chosen turn");
-            // half way through the blend in: between the follow camera's FOV and the story's
-            yield return Frames(15);
+            // half way through the blend in: between the follow camera's FOV and the story's; the path never through a head
+            float nearest = float.MaxValue;
+            for (int f = 0; f < 15; f++)
+            {
+                yield return null;
+                foreach (var m in new[] { kaho, ginko })
+                    nearest = Mathf.Min(nearest, Vector3.Distance(cam.transform.position, m.Animator.GetBoneTransform(HumanBodyBones.Head).position));
+            }
             Log($"0.5 s in: FOV {cam.fieldOfView:F1}, dof {tc.DofWeight:F2}");
             Assert.Less(cam.fieldOfView, followFov - 1);
             Assert.Greater(cam.fieldOfView, s1.fov + 1);
             Assert.Greater(tc.DofWeight, 0.1f);
             Assert.Less(tc.DofWeight, 0.9f);
-            yield return Frames(30);
+            for (int f = 0; f < 30; f++)
+            {
+                yield return null;
+                foreach (var m in new[] { kaho, ginko })
+                    nearest = Mathf.Min(nearest, Vector3.Distance(cam.transform.position, m.Animator.GetBoneTransform(HumanBodyBones.Head).position));
+            }
+            Log($"the blend in came within {nearest:F2} m of a head");
+            Assert.Greater(nearest, 0.6f, "the blend in passed through one of them");
 
             // line 1: the story's two-shot through the transform; Kaho at her story place; both at their story yaws
             OnTheShot(boot, storyGinko.at, ginkoAt, "line 1");
@@ -183,11 +196,24 @@ public class CampusStoryCameraTest : CampusPlayModeTest
             Assert.IsFalse(tc.Holds);
             Assert.IsTrue(tc.Active, "no blend back");
             Assert.IsTrue(boot.Follow.enabled);
-            yield return Frames(15);
+            float nearestOut = float.MaxValue;
+            for (int f = 0; f < 15; f++)
+            {
+                yield return null;
+                foreach (var m in new[] { kaho, ginko })
+                    nearestOut = Mathf.Min(nearestOut, Vector3.Distance(cam.transform.position, m.Animator.GetBoneTransform(HumanBodyBones.Head).position));
+            }
             Log($"0.5 s after Bye: FOV {cam.fieldOfView:F1}, dof {tc.DofWeight:F2}");
             Assert.Greater(cam.fieldOfView, s2.fov + 1);
             Assert.Less(cam.fieldOfView, followFov - 1);
-            yield return Frames(30);
+            for (int f = 0; f < 30; f++)
+            {
+                yield return null;
+                foreach (var m in new[] { kaho, ginko })
+                    nearestOut = Mathf.Min(nearestOut, Vector3.Distance(cam.transform.position, m.Animator.GetBoneTransform(HumanBodyBones.Head).position));
+            }
+            Log($"the blend back came within {nearestOut:F2} m of a head");
+            Assert.Greater(nearestOut, 0.6f, "the blend back passed through one of them");
             Assert.IsFalse(tc.Active, "the blend back didn't end");
             Assert.AreEqual(followFov, cam.fieldOfView, 1e-3f);
             Assert.AreEqual(0, tc.DofWeight);

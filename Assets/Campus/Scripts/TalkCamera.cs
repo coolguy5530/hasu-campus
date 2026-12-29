@@ -26,7 +26,8 @@ namespace HasuCampus
     /// plays (CampusBootstrap.TalkView). Positions stay where the talk's first line (each one's first showing) puts them;
     /// turns between and during lines ([キャラ向き変更]) play in place. A camera still blocked (other walkers, colliders the
     /// turn missed) is pulled in front of what's in the way along its line to her head, its FOV widened to keep her size.
-    /// The blends: 1 s, smoothstep, of position, rotation and tan(FOV/2), the depth of field fading with them.
+    /// The blends: 1 s, smoothstep, swinging round the two of you (Arc: a straight line from behind you to a shot in front
+    /// would pass through you), the rotation slerped and the FOV even in tan(FOV/2), the depth of field fading with them.
     /// </summary>
     [DefaultExecutionOrder(100)] // after FollowCamera's LateUpdate: the blend back starts from where it puts the camera
     public class TalkCamera : MonoBehaviour
@@ -60,6 +61,8 @@ namespace HasuCampus
         float fromFov, followFov;
         bool moveYou;
 
+        /// <summary>What the blends swing round: between your heads.</summary>
+        Vector3 pivot;
         Volume volume;
         DepthOfField dof;
         Camera windowCam;
@@ -123,6 +126,20 @@ namespace HasuCampus
         public static float Smooth(float k) => k * k * (3 - 2 * k);
 
         /// <summary>A FOV between two, even in tan(FOV/2) (the picture's size), k of the way.</summary>
+        /// <summary>
+        /// A point k of the way from a to b round a pivot (the blends' path: the two of you between the follow camera
+        /// behind you and a story camera in front, a straight line would pass through you): the bearing turned the short
+        /// way, the flat distance and the height eased.
+        /// </summary>
+        public static Vector3 Arc(Vector3 a, Vector3 b, Vector3 pivot, float k)
+        {
+            Vector3 fa = Flat(a - pivot), fb = Flat(b - pivot);
+            float ya = YawOf(fa), yb = YawOf(fb);
+            float yaw = ya + Mathf.DeltaAngle(ya, yb) * k;
+            float r = Mathf.Lerp(fa.magnitude, fb.magnitude, k);
+            return pivot + Quaternion.Euler(0, yaw, 0) * Vector3.forward * r + Vector3.up * Mathf.Lerp(a.y - pivot.y, b.y - pivot.y, k);
+        }
+
         public static float FovBetween(float a, float b, float k) =>
             2 * Mathf.Atan(Mathf.Lerp(Mathf.Tan(a * 0.5f * Mathf.Deg2Rad), Mathf.Tan(b * 0.5f * Mathf.Deg2Rad), k)) * Mathf.Rad2Deg;
 
@@ -207,6 +224,7 @@ namespace HasuCampus
             fromPos = cam.transform.position;
             fromRot = cam.transform.rotation;
             fromFov = cam.fieldOfView;
+            pivot = Pivot();
             if (moveYou && phase == Phase.In) Put(you, youTo, you.transform.eulerAngles.y);
             boot.Follow.yaw = you.transform.eulerAngles.y;
             boot.Follow.enabled = true;
@@ -347,6 +365,8 @@ namespace HasuCampus
 
         static void Put(CampusMember m, Vector3 at, float yaw) => m.PlaceAt(at, yaw);
 
+        Vector3 Pivot() => (her != null && you != null ? (her.transform.position + you.transform.position) / 2 : campusAnchor) + Vector3.up * Head;
+
         /// <summary>
         /// The story camera through a line, as the game plays its commands (story space): a shot's camera and depth of field
         /// as its message appears, then its moves, turns and zooms tweened with the game's eases (a move the game seeks into
@@ -478,7 +498,7 @@ namespace HasuCampus
                 // from where the story left it to where the follow camera puts it now (it ran first this frame)
                 blend += dt / BlendSec;
                 float k = Smooth(Mathf.Clamp01(blend));
-                cam.transform.SetPositionAndRotation(Vector3.Lerp(fromPos, cam.transform.position, k), Quaternion.Slerp(fromRot, cam.transform.rotation, k));
+                cam.transform.SetPositionAndRotation(Arc(fromPos, cam.transform.position, pivot, k), Quaternion.Slerp(fromRot, cam.transform.rotation, k));
                 cam.fieldOfView = FovBetween(fromFov, followFov, k);
                 Dof(cam, 1 - k);
                 if (blend >= 1)
@@ -503,7 +523,8 @@ namespace HasuCampus
                 if (moveYou) Put(you, Vector3.Lerp(youFrom, youTo, k), you.transform.eulerAngles.y);
                 if (stage.TryGetValue(youCid, out var ys)) you.wantYaw = ys.yaw + Turn;
                 else you.wantYaw = YawOf(Flat(her.transform.position - you.transform.position));
-                pos = Vector3.Lerp(fromPos, pos, k);
+                pivot = Pivot();
+                pos = Arc(fromPos, pos, pivot, k);
                 rot = Quaternion.Slerp(fromRot, rot, k);
                 fov = FovBetween(fromFov, fov, k);
                 w = k;

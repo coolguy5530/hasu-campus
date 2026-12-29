@@ -70,6 +70,22 @@ public class TalkCameraTest
     }
 
     [Test]
+    public void TheBlendsSwingRoundYouNotThroughYou()
+    {
+        var pivot = new Vector3(5, 1.4f, 5);
+        var behind = pivot + new Vector3(0, 0.6f, -3.4f);
+        var front = pivot + new Vector3(0.3f, -0.2f, 2.2f);
+        Near(behind, TalkCamera.Arc(behind, front, pivot, 0));
+        Near(front, TalkCamera.Arc(behind, front, pivot, 1));
+        for (float k = 0; k <= 1; k += 0.05f)
+        {
+            var p = TalkCamera.Arc(behind, front, pivot, k);
+            var flat = new Vector3(p.x - pivot.x, 0, p.z - pivot.z).magnitude;
+            Assert.GreaterOrEqual(flat, 2.2f - 1e-3f, $"at {k:F2} the path comes within {flat:F2} m of you");
+        }
+    }
+
+    [Test]
     public void InFrameIsThePicture()
     {
         var rot = Quaternion.identity;
