@@ -94,11 +94,14 @@ try {
     await chrome.send("Network.emulateNetworkConditions", { offline: false, latency: Number(process.env.WALK_LATENCY), downloadThroughput: -1, uploadThroughput: -1 });
   }
   await chrome.send("Emulation.setFocusEmulationEnabled", { enabled: true });
-  // (and the page's animation frames, counted, for its frame rate)
-  await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__log = []; window.__frames = 0;
+  // (and the page's animation frames, counted, for its frame rate, and how often it turned hidden)
+  await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__log = []; window.__frames = 0; window.__hidden = 0;
     for (const k of ["log", "warn", "error"]) { const was = console[k]; console[k] = (...a) => { window.__log.push(k + ": " + a.join(" ")); was(...a); }; }
-    const tick = () => { window.__frames++; requestAnimationFrame(tick); }; requestAnimationFrame(tick);` });
-  const page = () => chrome.evaluate("({ frames: window.__frames, at: performance.now(), visibility: document.visibilityState, focused: document.hasFocus() })", 15000);
+    const tick = () => { window.__frames++; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") window.__hidden++; });` });
+  // (hasFocus() is always true under the emulation: whether the canvas holds the keyboard's focus is what tells)
+  const page = () => chrome.evaluate(`({ frames: window.__frames, at: performance.now(), hidden: window.__hidden,
+    visibility: document.visibilityState, canvasFocused: document.activeElement === document.getElementById("unity-canvas") })`, 15000).catch(() => null);
   const t0 = Date.now();
   await chrome.send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/index.html${process.env.WALK_QUERY ? "?" + process.env.WALK_QUERY : ""}` });
   let log = [], shown = 0;
@@ -155,18 +158,21 @@ try {
     mkdirSync(frames, { recursive: true });
     const key = { key: "w", code: "KeyW", windowsVirtualKeyCode: 87, nativeVirtualKeyCode: 87 };
     await chrome.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
-    const start = Date.now(), before = await page();
+    const before = await page(), start = Date.now();
     let n = 0;
     while (Date.now() - start < seconds * 1000) {
       await shot(join(frames, `${String(n++).padStart(4, "0")}.png`));
       if (n % 10 === 0) await chrome.send("Input.dispatchKeyEvent", { type: "keyDown", ...key, autoRepeat: true });
     }
     await chrome.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
-    // the page's frame rate over the walk, and whether it stayed visible and focused
+    // the page's frame rate over the walk, whether it ever turned hidden, and whether the canvas held the keyboard's focus
     const after = await page();
-    check.walk = { fps: +((after.frames - before.frames) / ((after.at - before.at) / 1000)).toFixed(1), visibility: after.visibility, focused: after.focused };
-    if (check.walk.fps < MIN_FPS || after.visibility !== "visible")
-      check.failures.push(`the page ran throttled (${check.walk.fps} frames a second, ${after.visibility})`);
+    if (!before || !after) check.failures.push("the page's frame rate couldn't be read");
+    else {
+      check.walk = { fps: +((after.frames - before.frames) / ((after.at - before.at) / 1000)).toFixed(1), timesHidden: after.hidden, canvasFocused: after.canvasFocused };
+      if (check.walk.fps < MIN_FPS || after.hidden > 0)
+        check.failures.push(`the page ran throttled (${check.walk.fps} frames a second, hidden ${after.hidden} time(s))`);
+    }
     await judge("end", await shot(join(out, `web-walk${tag}-end.png`)));
     const fps = n / seconds;
     const r = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-framerate", fps.toFixed(2), "-i", join(frames, "%04d.png"),
@@ -188,7 +194,7 @@ try {
 check.pass = check.failures.length === 0;
 writeFileSync(join(out, `web-walk${tag}-check.json`), JSON.stringify(check, null, 2));
 console.log(`web check (${check.source}): ${check.pass ? "passed" : "FAILED: " + check.failures.join("; ")}`);
-if (check.walk) console.log(`  walk: ${check.walk.fps} frames a second, ${check.walk.visibility}${check.walk.focused ? ", focused" : ""}`);
+if (check.walk) console.log(`  walk: ${check.walk.fps} frames a second, hidden ${check.walk.timesHidden} time(s), canvas ${check.walk.canvasFocused ? "" : "not "}focused`);
 for (const [name, m] of Object.entries(check.shots))
   console.log(`  ${name}: magenta ${(m.magenta * 100).toFixed(3)}%, ground varies by ${m.groundSd}, sky ${m.skyMean}`);
 if (check.errors.length) console.log(`  ${check.errors.length} console error(s): out/web-walk${tag}-console.txt`);

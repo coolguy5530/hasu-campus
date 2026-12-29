@@ -140,9 +140,14 @@ try {
       else if ((m = /livecheck (\w+) played/.exec(l))) {
         await shot(join(out, `${m[1]}.jpg`));
         const now = await page().catch(() => null);
-        if (playingFrom && now)
-          report.fps[m[1]] = `${((now.frames - playingFrom.frames) / ((now.at - playingFrom.at) / 1000)).toFixed(1)} (${now.visibility})`;
+        if (playingFrom && now) {
+          const fps = +((now.frames - playingFrom.frames) / ((now.at - playingFrom.at) / 1000)).toFixed(1);
+          report.fps[m[1]] = { fps, visibility: now.visibility };
+          // (as the walk's check: below 20, or hidden, the show came from a throttled page)
+          if (fps < 20 || now.visibility !== "visible") console.log(`  ${m[1]}: THROTTLED, ${fps} frames a second, ${now.visibility}`);
+        }
         capturing = null;
+        playingFrom = null;
         report.timings[`${m[1]} frames`] = frameNo;
         report.timings[`${m[1]} seconds`] = +(+at() - (startedAt[m[1]] ?? 0)).toFixed(1);
       } else if ((m = /livecheck (\w+) left/.exec(l))) marks[`${m[1]} left`] = logAt[shown];
