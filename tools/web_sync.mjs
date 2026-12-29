@@ -280,7 +280,8 @@ function buildAndCheck() {
     run("uv", ["run", "--with", "lz4", "tools/make_manifest.py", "--platform", "android"]);
 
   const src = sources();
-  if (flags.has("--rebuild") || state.sources !== src || !existsSync(join(build, "Build", "CampusWeb.loader.js"))) {
+  // (no CampusWeb.wasm.unityweb: none built, or one built here without WEBGL_COMPRESSION, uncompressed, which isn't to go up)
+  if (flags.has("--rebuild") || state.sources !== src || !existsSync(join(build, "Build", "CampusWeb.wasm.unityweb"))) {
     // (beside Unity.app: <install>/PlaybackEngines/WebGLSupport)
     if (!existsSync(resolve(dirname(webEditor), "../../../PlaybackEngines/WebGLSupport"))) {
       console.error(`web_sync: no WebGL module beside ${webEditor} (README, "The WebGL editor"; WEBGL_EDITOR names another)`);
@@ -290,7 +291,8 @@ function buildAndCheck() {
     const log = join(out, "web-build.log");
     const settingsClean = !String(capture("git", ["status", "--porcelain", "--", "ProjectSettings"])).trim();
     run("node", [join(project, "tools", "run_unity.mjs"), "-quit", "-buildTarget", "WebGL",
-      "-executeMethod", "HasuCampus.WebGLBuild.Walk", "-logFile", log], { env: { ...process.env, UNITY_EDITOR: webEditor } });
+      "-executeMethod", "HasuCampus.WebGLBuild.Walk", "-logFile", log],
+      { env: { ...process.env, UNITY_EDITOR: webEditor, WEBGL_COMPRESSION: "brotli" } });
     if (!readFileSync(log, "utf8").includes("[webgl] Succeeded")) {
       console.error(`web_sync: the build didn't succeed (${log})`);
       process.exit(1);

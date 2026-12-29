@@ -407,6 +407,11 @@ every keyword (153 MB of the player and most of an hour's build), and only the l
 `HasuPaths` reads it the same way. `web_walk_shots.mjs` serves the build, opens it in headless Chrome, waits for the
 walk, walks forward and writes `out/web-walk.mp4` and the page's console.
 
+Built as above, the player isn't compressed (`CampusWeb.wasm`, `.data`, `.framework.js`): Brotli took 105 s of the
+player's 215 s (2026-12-28), and the page's loader undid it in JavaScript on each local load. `WEBGL_COMPRESSION=brotli`
+builds it compressed (`….unityweb`), as the bucket serves it; `web_sync.mjs` always builds so, and builds again when the
+player in `Build/CampusWeb` isn't. Time the start (`StartUp`, below) on a Brotli build.
+
 **The bundles** are the game's **Android** builds. The iOS ones carry only Metal shaders; the Android ones also carry
 GLES3, which WebGL 2 draws with. `make_manifest.py --platform android` finds them: a bundle's file names (CAB-…) are the
 same on both platforms, so each iOS file is swapped for the Android one with the same names (read from its header). The

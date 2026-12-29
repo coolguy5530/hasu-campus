@@ -90,8 +90,16 @@ namespace HasuCampus
             PlayerSettings.SetGraphicsAPIs(BuildTarget.WebGL, new[] { GraphicsDeviceType.OpenGLES3 });
             PlayerSettings.stripEngineCode = false;
             PlayerSettings.SetManagedStrippingLevel(BuildTargetGroup.WebGL, ManagedStrippingLevel.Minimal);
-            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
-            PlayerSettings.WebGL.decompressionFallback = true; // any static server will do
+            // WEBGL_COMPRESSION=brotli: the player compressed, as it goes up (tools/web_sync.mjs builds so). Without it, a build
+            // only played here isn't: Brotli took 105 s of the player's 215 s in Bee (2026-12-28), and the page's loader then
+            // undid it in JavaScript on every load. Time the start (StartUp) on a Brotli build, as the bucket serves.
+            bool brotli = System.Environment.GetEnvironmentVariable("WEBGL_COMPRESSION") == "brotli";
+            PlayerSettings.WebGL.compressionFormat = brotli ? WebGLCompressionFormat.Brotli : WebGLCompressionFormat.Disabled;
+            PlayerSettings.WebGL.decompressionFallback = brotli; // any static server will do
+            // the other kind's files, from a build before (CampusWeb.wasm beside CampusWeb.wasm.unityweb), would go up too
+            string files = Path.Combine(output, "Build");
+            foreach (var f in Directory.Exists(files) ? Directory.GetFiles(files) : new string[0])
+                if (!f.EndsWith(".loader.js") && f.EndsWith(".unityweb") != brotli) File.Delete(f);
             PlayerSettings.WebGL.memorySize = 512;
             PlayerSettings.WebGL.maximumMemorySize = 4096;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
