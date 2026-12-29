@@ -903,7 +903,9 @@ through `tools/run_unity.mjs`: it waits for the Mac's heavy lock (`scripts/heavy
 across every session and agent, as many as the CPU, GPU and memory have room for), then runs this project in batch mode.
 Up to 4 Unity run at once (`HEAVY_UNITY_MAX`), one per project (a second run of the same worktree waits for the first);
 a run left inside a session's sandbox, with no Unity runner up (below), runs alone, as its compiler server mustn't take
-another's compile (CS2012), and `run_unity.mjs` fails any run whose log shows CS2012 (it tested the old code):
+another's compile (CS2012), and `run_unity.mjs` fails any run whose log shows CS2012 (it tested the old code). It keeps
+the Mac awake from the start until it exits (`caffeinate -i`): the Mac sleeps after a minute idle, and a sleep while
+runs waited in line once stopped every run the runner had (2026-12-29):
 
     node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusWalkTest \
       -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"

@@ -14,6 +14,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { advice, scanLog } from "./metal_cache.mjs";
 import { runnerUp, sandboxed, submit } from "./unity_runner.mjs";
 
+// The Mac kept awake while this run waits its turn and runs (caffeinate -i, until this process exits; it works from a
+// session's sandbox too). The Mac sleeps after a minute idle: Unity holds that off while it runs, but nothing did while
+// runs only waited in line. On waking, each waiting run found the runner's heartbeat minutes old and gave up, and the
+// runner then stopped every run, the running one too (2026-12-29: twice, four runs each).
+if (process.platform === "darwin") spawn("/usr/bin/caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore" }).on("error", () => {}).unref();
+
 // From inside a Claude session's sandbox the run goes to the Unity runner when one is up (tools/unity_runner.mjs, started
 // from Terminal.app), where Metal can compile the shaders it draws; it comes back here through this same script, with
 // HASU_UNITY_RUNNER_JOB set. HASU_UNITY_RUNNER=0 keeps it here.
