@@ -314,7 +314,7 @@ namespace HasuCampus
             yield return Spawn(playerCostume, g => me = g);
             if (me == null) { Fail($"{playerCostume} didn't load"); yield break; }
             var cam = Camera.main != null ? Camera.main : Keep(new GameObject("Main Camera") { tag = "MainCamera" }).AddComponent<Camera>();
-            cam.nearClipPlane = 0.05f;
+            cam.nearClipPlane = FollowCamera.Near; // (the follow camera moves it out on the web while nothing's close)
             cam.farClipPlane = 1500f;
             cam.fieldOfView = 45f;
             Follow = cam.gameObject.GetComponent<FollowCamera>();

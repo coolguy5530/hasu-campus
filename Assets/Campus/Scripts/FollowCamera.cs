@@ -7,9 +7,17 @@ namespace HasuCampus
     /// pitch, turned by a drag with the left or right mouse button, zoomed by the wheel, and pulled in where something
     /// stands between it and her (a sphere cast against the place's colliders: `castMask`, a room's camera collider). A drag or the wheel that starts over the
     /// HUD is the HUD's.
+    ///
+    /// Its near plane is Near, except where the depth buffer isn't reversed (the web player): there Near couldn't tell apart
+    /// surfaces 0.4 mm apart past about 19 m, and the gate's shed (stage 38's seimon/koya.001) showed its wall through its
+    /// shutter, a quad 0.42 mm in front of it. So there it's FarNear, four times the precision, while nothing is within
+    /// Clearance of the lens (so neither a wall nor the talk window's canvas, just past the near plane, is cut), and Near
+    /// again once the camera is handed to a show (disabled).
     /// </summary>
     public class FollowCamera : MonoBehaviour
     {
+        public const float Near = 0.05f;
+        const float FarNear = 0.2f, Clearance = 0.3f;
         public Transform target;
         /// <summary>A seated speaker's head when looking across the table at her.</summary>
         public Transform speaker;
@@ -40,6 +48,13 @@ namespace HasuCampus
                 && hit.collider.GetComponentInParent<CharacterController>() == null)
                 d = Mathf.Max(MinDistance * 0.5f, hit.distance - 0.1f);
             transform.SetPositionAndRotation(head + back * d, rot);
+            if (!SystemInfo.usesReversedZBuffer && TryGetComponent<Camera>(out var cam))
+                cam.nearClipPlane = Physics.CheckSphere(transform.position, Clearance, castMask, QueryTriggerInteraction.Ignore) ? Near : FarNear;
+        }
+
+        void OnDisable()
+        {
+            if (TryGetComponent<Camera>(out var cam)) cam.nearClipPlane = Near;
         }
     }
 }
