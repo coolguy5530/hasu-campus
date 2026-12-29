@@ -238,22 +238,27 @@ public class CampusTalkMotionTest : CampusPlayModeTest
 
         // Bye, with somewhere to go: back to standing over the crossfade, then she walks on
         var at = ginko.transform.position;
-        slot.goal = at + (at - kaho.transform.position).normalized * 6;
+        var away = Vector3.ProjectOnPlane(at - kaho.transform.position, Vector3.up).normalized;
+        slot.goal = at + away * 6;
         boot.EndTalk();
-        float endOff = 0;
-        int standing = 0;
+        float endOff = 0, crossfading = 0;
+        int inMotion = 0;
         for (int f = 0; f < 60; f++)
         {
             yield return null;
             endOff = Mathf.Max(endOff, Off());
-            if (ginko.ActWeight > 0) standing++;
+            if (ginko.ActWeight <= 0) continue;
+            inMotion++;
+            crossfading = Mathf.Max(crossfading, Vector3.Distance(at, ginko.transform.position));
         }
         for (int f = 0; f < 30; f++) yield return null;
         float on = Vector3.Distance(at, ginko.transform.position);
         clip.End();
-        Log($"after Bye: hips at most {endOff:F2} m off her, in the story motion {standing} frames; walked on {on:F2} m in 3 s");
+        Log($"after Bye: hips at most {endOff:F2} m off her; {inMotion} frames in the story motion, moving {crossfading:F2} m meanwhile; walked on {on:F2} m in 3 s");
         Assert.Less(startOff, 0.4f, "her hips left her as she stopped for the talk");
         Assert.Less(endOff, 0.4f, "her hips left her as she walked on after the talk");
+        Assert.Greater(inMotion, 0, "she wasn't in the talk's motion at Bye");
+        Assert.Less(crossfading, 0.02f, "she walked on while the talk's motion crossfaded out");
         Assert.Greater(on, 0.5f, "she didn't walk on after the talk");
         CampusBootstrap.VirtualStick = null;
     }
