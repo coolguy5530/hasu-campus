@@ -1232,9 +1232,9 @@ The plan, in one PR:
 - A straight blend from the follow camera behind you to a story shot in front went through Kaho's head; the blends swing
   round the point between your heads instead (`TalkCamera.Arc`).
 - `CampusParityTest` keeps the walk's talk view (`storyCameras` off): the browser has no M13 yet.
-- Follow-ups: the browser's M13 (a hasu-web-reader session), the members' own chats and quest scenes through the story's
-  cameras, and objects between the camera and a face that the collision mesh doesn't have (the trees' light strings
-  cross Ginko's face in one shot).
+- Follow-ups: the browser's M13 (a hasu-web-reader session, #163); the members' own chats and quest scenes through the
+  story's cameras, and objects between the camera and a face that the collision mesh doesn't have (the trees' light
+  strings cross Ginko's face in one shot), #164.
 
 **Its own repo** (the user, 2026-12-22): this repo, [coolguy5530/hasu-campus](https://github.com/coolguy5530/hasu-campus),
 public, moved out of this repo's `unity/CampusWalk` with its history (`git filter-repo`), so Unity's churn stays out of
