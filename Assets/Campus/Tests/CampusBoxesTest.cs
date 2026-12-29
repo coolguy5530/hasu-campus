@@ -103,6 +103,22 @@ public class CampusBoxesTest : CampusPlayModeTest
         game.KeyDown = k => down.Contains(k);
         var hips = boot.Player.Animator.GetBoneTransform(HumanBodyBones.Hips).position;
         Assert.Less(Vector2.Distance(new Vector2(hips.x, hips.z), new Vector2(boot.Player.transform.position.x, boot.Player.transform.position.z)), 0.3f, "her body over her");
+        // she and the stacks stand clear of her desk, chair and bed (she stood in the desk before)
+        foreach (var furniture in new[] { "kahodesk", "kahochair", "bed" })
+        {
+            var piece = game.GetComponentsInChildren<Transform>().First(t => t.name == furniture);
+            // (not the chair's shadow, flat on the floor)
+            var rs = piece.GetComponentsInChildren<Renderer>().Where(r => r.bounds.size.y > 0.01f).ToList();
+            var b = rs[0].bounds;
+            foreach (var r in rs.Skip(1)) b.Encapsulate(r.bounds);
+            var me = boot.Player.transform.position;
+            float clear = Vector2.Distance(new Vector2(me.x, me.z), new Vector2(Mathf.Clamp(me.x, b.min.x, b.max.x), Mathf.Clamp(me.z, b.min.z, b.max.z)));
+            Assert.Greater(clear, 0.25f, $"she stands clear of {furniture}");
+            // a double's footprint (0.55 by 0.45 m), the larger kind
+            foreach (var at in BoxParty.StackAt)
+                Assert.IsFalse(at.x + 0.275f > b.min.x && at.x - 0.275f < b.max.x && at.z + 0.225f > b.min.z && at.z - 0.225f < b.max.z,
+                    $"a stack at {at} stands clear of {furniture}");
+        }
         yield return null;
         Picture("start");
 
