@@ -68,6 +68,11 @@ Here:
   - Show the user the plan (what would go up, the check's numbers) and run `--upload` only after their OK, each time.
   - Then give the user `out/web-sync-handoff.md`: a hasu-web-reader session points `campus-full` at the new folder,
     regenerates the version, deploys the beta and later removes the old folders. Don't do that from here.
+- **One whole suite per PR** (the user, 2026-12-28). Unity runs one at a time across the Mac, and the whole PlayMode
+  suite takes 5–13 minutes: in Dec 23–28, 89 whole-suite runs held that one place in line for 19 hours, and one PR ran
+  it four times. While working, run only the fixtures the change touches (`-testFilter "CampusRoomsTest;CampusWalkTest"`,
+  quoted for the `;`), and take the PR's pictures and clips from those runs. Run the whole suite once, on the code you'll
+  merge, after the review's fixes; run it again only if code changes after that.
 - When a change is done: a PR here, one `/code-review`, the play-mode tests pass, then squash-merge; keep the branch.
   A change that is only docs is committed and pushed straight to main, with no branch or PR.
 - Unity 2022.3.62f2 only (the version that loads the game's bundles); the user's game-dev skills are written for Unity 6.

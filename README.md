@@ -937,7 +937,9 @@ lake, paddles, capsizes and climbs back on, crosses to the far shore and goes ba
 `out/unity_rafting_*.png`; `RaftRulesTest` checks its rules. Each checks its HUD's words as it goes (the prompts, the
 judgements, the first tip, the result's rows: `MinigameHud.HintText`, `FlashText`, `TipText`, `ResultText`); the HUD
 itself is in their pictures and clips with `CAMPUS_HUD_SHOTS=1`, as the walk's. Omit
-`-testFilter CampusWalkTest` above to run all the play-mode tests together.
+`-testFilter CampusWalkTest` above to run all the play-mode tests together; name several with `;`
+(`-testFilter "CampusRoomsTest;CampusWalkTest"`). The whole suite takes 5–13 minutes and holds the Mac's one Unity place
+in line, so while working run the fixtures a change touches, and the whole suite once before the merge (CLAUDE.md).
 
 `CampusCouncilTest` walks from spawn around the stage to the glass doors, through the school hall to the
 council room and back. It checks all eleven dorm door prompts, a visit to Kaho's room, the stair exits, direct
