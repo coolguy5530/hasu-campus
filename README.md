@@ -430,6 +430,9 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
 - `BundleStore` fetches the bundles from their URLs, trying each twice (a fetch now and then fails with "Unknown
   Error"). Before a scene opens, it loads the assets of the scene's other bundles: a scene from the game's bundles
   otherwise never finishes opening in the player, its objects waiting on data read in the background (#119).
+- **The members near her** are built three at a time, nearest first (one at a time on the Mac, from files). A campus
+  costume is 74–214 bundles, so one member after another left those nearby missing for a minute or more, though the
+  minimap showed them all along. A member whose costume didn't load is tried again 20 s later, up to three times in all.
 - `WebShaders` switches the URP asset to per-pixel additional lights with shadows. Every GLES3 variant of the members'
   toon shader was built for those, and the game's live asset's per-vertex setting left the members in shade colour with
   their face layers solid (#123).
