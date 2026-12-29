@@ -6,15 +6,18 @@
 // runs each through that worktree's own run_unity.mjs (the Mac's heavy lock and all), as if from Terminal.app.
 //   node tools/unity_runner.mjs              run here until Ctrl-C
 //   node tools/unity_runner.mjs --install    run as a launchd agent of this user: at login, restarted if it stops
+//                                            (from the main checkout, whose copy it runs)
 //   node tools/unity_runner.mjs --uninstall  stop the agent and remove it
 //   node tools/unity_runner.mjs --status     whether one is up, and the runs it has
 // A run is a folder in ~/.cache/hasu-campus/unity-runner/jobs/: run_unity.mjs writes job.json (the Unity arguments, the
-// worktree, the variables below), this writes out.log (the run's output) and exit.json, and run_unity.mjs prints the one
-// and exits with the other. A run whose run_unity.mjs is gone (killed, or it wrote cancel) is stopped.
-// It takes only hasu-campus checkouts (this one, its .claude/worktrees/ and the .worktrees/ beside it) and passes on only
-// the variables Unity runs read (CAMPUS_, HASU_, WEBGL_, HANASAKEBA_, HIKARI_, UNITY_, HEAVY_): a new one needs a prefix.
+// worktree, the variables below), this writes out.log and err.log (the run's output) and exit.json, and run_unity.mjs
+// prints the one and exits with the other. A run whose run_unity.mjs is gone (killed, or it wrote cancel) is stopped.
+// It runs the worktree's own code unsandboxed (run_unity.mjs, the project's C#, the variables' paths), so it isn't a
+// sandbox for them: it takes only hasu-campus checkouts (this one, its .claude/worktrees/ and the .worktrees/ beside it),
+// so a run goes where it would from Terminal.app, and passes on only the variables Unity runs read (CAMPUS_, HASU_,
+// WEBGL_, HANASAKEBA_, HIKARI_, UNITY_, HEAVY_), the session's and none of its own: a new one needs such a prefix.
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,23 +27,13 @@ export const JOBS = join(DIR, "jobs");
 export const STATE = join(DIR, "runner.json");
 export const PROTOCOL = 1;
 export const PASSED_ON = /^(CAMPUS|HASU|WEBGL|HANASAKEBA|HIKARI|UNITY|HEAVY)_/;
-const STALE_MS = 20000, KEEP_MS = 24 * 3600 * 1000;
+// a heartbeat older than STALE_MS: not up for a new run; one older than GONE_MS, or the runner's pid gone: a run's lost
+const STALE_MS = 20000, GONE_MS = 120000, KEEP_MS = 24 * 3600 * 1000;
 const LABEL = "com.hasu-campus.unity-runner";
 const plist = join(homedir(), "Library", "LaunchAgents", `${LABEL}.plist`);
 
 /** Whether this process is inside a sandbox (a Claude session's): applying another one then fails. */
 export const sandboxed = () => spawnSync("/usr/bin/sandbox-exec", ["-p", "(version 1)(allow default)", "/usr/bin/true"]).status !== 0;
-
-/** The runner that's up (runner.json, its heartbeat fresh, the same protocol), else null. */
-export function runnerUp() {
-  try {
-    if (Date.now() - statSync(STATE).mtimeMs > STALE_MS) return null;
-    const s = JSON.parse(readFileSync(STATE, "utf8"));
-    return s.protocol === PROTOCOL ? s : null;
-  } catch {
-    return null;
-  }
-}
 
 const alive = (pid) => {
   try {
@@ -51,11 +44,36 @@ const alive = (pid) => {
   }
 };
 
+/** runner.json and its heartbeat's age (ms), whichever runner wrote it, else null. */
+function runnerState() {
+  try {
+    return { ...JSON.parse(readFileSync(STATE, "utf8")), age: Date.now() - statSync(STATE).mtimeMs };
+  } catch {
+    return null;
+  }
+}
+
+/** The runner that's up (its heartbeat fresh, the same protocol), else null. */
+export function runnerUp() {
+  const s = runnerState();
+  return s && s.age <= STALE_MS && s.protocol === PROTOCOL && alive(s.pid) ? s : null;
+}
+
+/** Whether path is root or in it (both real paths). */
+function inside(path, root) {
+  try {
+    const p = realpathSync(path), r = realpathSync(root);
+    return p === r || p.startsWith(r + sep);
+  } catch {
+    return false;
+  }
+}
+
 // the checkouts it takes: the main one (git's common dir's parent), its .claude/worktrees/ and <main>.worktrees/
 const here = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const commonDir = () => {
+const mainCheckout = () => {
   const r = spawnSync("git", ["-C", here, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8" });
-  return r.status === 0 ? r.stdout.trim() : join(here, ".git");
+  return realpathSync(dirname(r.status === 0 ? r.stdout.trim() : join(here, ".git")));
 };
 export function allowed(project) {
   let real;
@@ -64,11 +82,13 @@ export function allowed(project) {
   } catch {
     return false;
   }
-  const main = realpathSync(dirname(commonDir()));
+  const main = mainCheckout();
   const under = (root) => real.startsWith(root + sep) && !real.slice(root.length + 1).includes(sep);
   return (real === main || under(join(main, ".claude", "worktrees")) || under(`${main}.worktrees`))
     && existsSync(join(real, "Assets", "Campus")) && existsSync(join(real, "tools", "run_unity.mjs"));
 }
+/** Whether a run may start in this folder: in the main checkout (its worktrees too) or the .worktrees/ beside it. */
+const cwdAllowed = (cwd) => { const main = mainCheckout(); return inside(cwd, main) || inside(cwd, `${main}.worktrees`); };
 
 /**
  * Hands a run to the runner and waits for it (run_unity.mjs, from inside a sandbox): prints its output as it comes and
@@ -85,14 +105,16 @@ export async function submit(project, args) {
   console.error(`run_unity: handed to the Unity runner, ${where} (${dir})`);
   for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"])
     process.on(sig, () => { try { writeFileSync(join(dir, "cancel"), sig); } catch {} process.exit(130); });
-  let at = 0;
+  const at = { out: 0, err: 0 };
   const drain = () => {
-    const log = join(dir, "out.log");
-    if (!existsSync(log)) return;
-    const fd = openSync(log, "r");
-    const buf = Buffer.alloc(1 << 16);
-    for (let n; (n = readSync(fd, buf, 0, buf.length, at)) > 0; at += n) process.stdout.write(buf.subarray(0, n));
-    closeSync(fd);
+    for (const [name, to] of [["out", process.stdout], ["err", process.stderr]]) {
+      const log = join(dir, `${name}.log`);
+      if (!existsSync(log)) continue;
+      const fd = openSync(log, "r");
+      const buf = Buffer.alloc(1 << 16);
+      for (let n; (n = readSync(fd, buf, 0, buf.length, at[name])) > 0; at[name] += n) to.write(buf.subarray(0, n));
+      closeSync(fd);
+    }
   };
   for (;;) {
     await new Promise((r) => setTimeout(r, 500));
@@ -101,23 +123,18 @@ export async function submit(project, args) {
       drain();
       const exit = JSON.parse(readFileSync(join(dir, "exit.json"), "utf8"));
       if (exit.why) console.error(`run_unity: the runner: ${exit.why}`);
-      rmSync(dir, { recursive: true, force: true });
+      // out of the runner's sight first (it passes over *.tmp), so it can't take the folder for a new run while it goes
+      const gone = join(JOBS, `${id}.done.tmp`);
+      renameSync(dir, gone);
+      rmSync(gone, { recursive: true, force: true });
       return exit.code ?? 1;
     }
-    if (!runnerUp()) {
+    // lost only when the runner is gone, or stalled for minutes: the Mac waking from sleep leaves the heartbeat old a moment
+    const s = runnerState();
+    if (!s || !alive(s.pid) || s.age > GONE_MS) {
       console.error(`run_unity: the Unity runner stopped before the run ended (${dir})`);
       return 1;
     }
-  }
-}
-
-/** Whether path is root or in it (both real paths). */
-function inside(path, root) {
-  try {
-    const p = realpathSync(path), r = realpathSync(root);
-    return p === r || p.startsWith(r + sep);
-  } catch {
-    return false;
   }
 }
 
@@ -126,22 +143,28 @@ function serve() {
     console.error("unity_runner: run this from Terminal.app: inside a Claude session its Unity runs would be sandboxed as theirs are");
     process.exit(2);
   }
-  const up = runnerUp();
-  if (up && up.pid !== process.pid && alive(up.pid)) {
-    console.error(`unity_runner: one is up already (pid ${up.pid}, since ${up.since})`);
+  // one at a time, whatever its version or heartbeat: two would take the same runs
+  const other = runnerState();
+  if (other && other.pid !== process.pid && alive(other.pid)) {
+    console.error(`unity_runner: one is up already (pid ${other.pid}, since ${other.since}; --uninstall, or stop it)`);
     process.exit(1);
   }
   mkdirSync(JOBS, { recursive: true, mode: 0o700 });
   const state = { pid: process.pid, since: new Date().toISOString(), protocol: PROTOCOL, sandboxed: sandboxed(), checkout: here };
   writeFileSync(STATE, JSON.stringify(state, null, 2));
-  const running = new Map(); // job id -> { child, client }
+  const running = new Map(); // job id -> { child, client, stopping }
   const say = (id, msg) => console.log(`${new Date().toISOString()} ${id}: ${msg}`);
+  const killGroup = (pid, sig) => { try { process.kill(-pid, sig); } catch {} };
 
   const finish = (id, code, signal, why) => {
-    const dir = join(JOBS, id);
-    writeFileSync(join(dir, "exit.json.tmp"), JSON.stringify({ code, signal, why, at: new Date().toISOString() }));
-    renameSync(join(dir, "exit.json.tmp"), join(dir, "exit.json"));
     running.delete(id);
+    const dir = join(JOBS, id);
+    try {
+      writeFileSync(join(dir, "exit.json.tmp"), JSON.stringify({ code, signal, why, at: new Date().toISOString() }));
+      renameSync(join(dir, "exit.json.tmp"), join(dir, "exit.json"));
+    } catch (e) {
+      console.error(`unity_runner: ${id}: couldn't write its exit: ${e.message}`);
+    }
     say(id, why ?? `exit ${code ?? signal}`);
   };
 
@@ -153,45 +176,65 @@ function serve() {
     } catch {
       return; // not a job (run_unity.mjs renames a job's folder in whole)
     }
-    // started by a runner before this one, which stopped during it: not run twice
-    if (existsSync(join(dir, "started"))) return finish(id, 1, null, "the runner stopped during it");
-    writeFileSync(join(dir, "started"), String(process.pid));
+    // claimed once ("started": the runner's pid), so never run twice
+    try {
+      const fd = openSync(join(dir, "started"), "wx");
+      writeSync(fd, String(process.pid));
+      closeSync(fd);
+    } catch {
+      const owner = Number(readFileSync(join(dir, "started"), "utf8")) || 0;
+      if (owner && owner !== process.pid && alive(owner)) return; // another runner's (a moment, before one gives way)
+      // a runner before this one stopped during it: its run (its own process group) is stopped too
+      const child = Number(existsSync(join(dir, "child")) ? readFileSync(join(dir, "child"), "utf8") : 0);
+      if (child && alive(child)) killGroup(child, "SIGKILL");
+      return finish(id, 1, null, "the runner stopped during it");
+    }
     const at = job.args.indexOf("-projectPath");
     if (!allowed(job.project) || (at >= 0 && !inside(job.args[at + 1], job.project)))
       return finish(id, 2, null, `refused: ${job.project} isn't a hasu-campus checkout`);
-    const env = { ...process.env, HASU_UNITY_RUNNER_JOB: id };
+    if (!cwdAllowed(job.cwd)) return finish(id, 2, null, `refused: start it from a hasu-campus checkout, not ${job.cwd}`);
+    if (!alive(job.client)) return finish(id, 1, null, "its run_unity.mjs was gone before it started");
+    // the session's variables, none of this process's own (from the shell that started it)
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !PASSED_ON.test(k)));
     for (const [k, v] of Object.entries(job.env ?? {})) if (PASSED_ON.test(k) && typeof v === "string") env[k] = v;
-    const out = openSync(join(dir, "out.log"), "a");
+    env.HASU_UNITY_RUNNER_JOB = id;
+    const out = openSync(join(dir, "out.log"), "a"), err = openSync(join(dir, "err.log"), "a");
     // its own process group, so stopping it stops the Unity its run_unity.mjs started too
     const child = spawn(process.execPath, [join(job.project, "tools", "run_unity.mjs"), ...job.args],
-      { cwd: inside(job.cwd, job.project) ? job.cwd : job.project, env, stdio: ["ignore", out, out], detached: true });
+      { cwd: job.cwd, env, stdio: ["ignore", out, err], detached: true });
     closeSync(out);
+    closeSync(err);
     const r = { child, client: job.client, stopping: false };
     running.set(id, r);
-    say(id, `${job.project}: ${job.args.join(" ").slice(0, 160)}`);
     let done = false;
     const end = (code, signal, why) => { if (!done) { done = true; finish(id, code, signal, why); } };
     child.on("error", (e) => end(1, null, `couldn't start: ${e.message}`));
     child.on("exit", (code, signal) => end(code, signal, r.stopping ? "stopped: its run_unity.mjs was gone or asked" : undefined));
+    if (child.pid) writeFileSync(join(dir, "child"), String(child.pid));
+    say(id, `${job.project}: ${job.args.join(" ").slice(0, 160)}`);
   };
 
   const tick = () => {
     const now = new Date();
     utimesSync(STATE, now, now); // the heartbeat
     for (const id of readdirSync(JOBS)) {
-      if (id.endsWith(".tmp")) continue;
       const dir = join(JOBS, id);
+      const old = () => now - statSync(dir).mtimeMs > KEEP_MS;
       const r = running.get(id);
-      if (r) {
+      if (id.endsWith(".tmp")) {
+        if (old()) rmSync(dir, { recursive: true, force: true }); // a run_unity.mjs killed while writing or removing it
+      } else if (r) {
         // stopped when its run_unity.mjs asks or is gone
         if (!r.stopping && (existsSync(join(dir, "cancel")) || !alive(r.client))) {
           r.stopping = true;
           say(id, "stopping: its run_unity.mjs is gone or asked");
-          try { process.kill(-r.child.pid, "SIGTERM"); } catch {}
-          setTimeout(() => { try { process.kill(-r.child.pid, "SIGKILL"); } catch {} }, 10000);
+          killGroup(r.child.pid, "SIGTERM");
+          setTimeout(() => killGroup(r.child.pid, "SIGKILL"), 10000);
         }
-      } else if (!existsSync(join(dir, "exit.json"))) start(id);
-      else if (now - statSync(join(dir, "exit.json")).mtimeMs > KEEP_MS) rmSync(dir, { recursive: true, force: true });
+      } else if (existsSync(join(dir, "exit.json"))) {
+        if (now - statSync(join(dir, "exit.json")).mtimeMs > KEEP_MS) rmSync(dir, { recursive: true, force: true });
+      } else if (existsSync(join(dir, "job.json"))) start(id);
+      else if (old()) rmSync(dir, { recursive: true, force: true });
     }
   };
   const timer = setInterval(() => {
@@ -201,7 +244,7 @@ function serve() {
   console.log(`unity_runner: up (pid ${process.pid}${state.sandboxed ? ", sandboxed: Metal won't compile here either" : ""}), taking runs from ${JOBS}`);
   const stop = () => {
     clearInterval(timer);
-    for (const { child } of running.values()) try { process.kill(-child.pid, "SIGTERM"); } catch {}
+    for (const { child } of running.values()) killGroup(child.pid, "SIGTERM");
     try {
       if (JSON.parse(readFileSync(STATE, "utf8")).pid === process.pid) rmSync(STATE);
     } catch {}
@@ -216,10 +259,15 @@ function install() {
     console.error("unity_runner: install it from Terminal.app: a launchd agent installed from a Claude session would be sandboxed");
     process.exit(2);
   }
+  // the agent runs this file: a worktree's copy would go when the worktree does
+  if (realpathSync(here) !== mainCheckout()) {
+    console.error(`unity_runner: install it from the main checkout (node ${join(mainCheckout(), "tools", "unity_runner.mjs")} --install)`);
+    process.exit(2);
+  }
   mkdirSync(DIR, { recursive: true, mode: 0o700 });
   mkdirSync(dirname(plist), { recursive: true });
   const x = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const vars = Object.entries(process.env).filter(([k]) => k === "PATH" || k === "HOME" || PASSED_ON.test(k));
+  const vars = Object.entries(process.env).filter(([k]) => k === "PATH" || k === "HOME");
   writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -246,8 +294,10 @@ function uninstall() {
 }
 
 function status() {
-  const up = runnerUp();
-  console.log(up ? `up: pid ${up.pid}, since ${up.since}, from ${up.checkout}${up.sandboxed ? " (sandboxed)" : ""}` : "not up");
+  const s = runnerState(), up = runnerUp();
+  console.log(up ? `up: pid ${up.pid}, since ${up.since}, from ${up.checkout}${up.sandboxed ? " (sandboxed)" : ""}`
+    : s && alive(s.pid) ? `not taking runs: pid ${s.pid}'s heartbeat is ${Math.round(s.age / 1000)} s old, protocol ${s.protocol} (this is ${PROTOCOL})`
+    : "not up");
   for (const id of existsSync(JOBS) ? readdirSync(JOBS) : []) {
     try {
       const job = JSON.parse(readFileSync(join(JOBS, id, "job.json"), "utf8"));

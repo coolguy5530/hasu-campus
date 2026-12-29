@@ -825,18 +825,20 @@ com.apple.metalfe … Operation not permitted`, then `monolithic_metal.pcm … O
 couldn't compile). There's no setting that moves the cache out of the way, so Unity runs from a session go outside the
 sandbox:
 
-**The Unity runner** (`tools/unity_runner.mjs`) runs them there. The user starts it once from Terminal.app, as a
-launchd agent of theirs (at login, restarted if it stops; `--uninstall` removes it, `--status` shows it and its runs):
+**The Unity runner** (`tools/unity_runner.mjs`) runs them there. The user starts it once from Terminal.app, from the
+main checkout, as a launchd agent of theirs (at login, restarted if it stops; `--uninstall` removes it, `--status` shows
+it and its runs):
 
     node tools/unity_runner.mjs --install      # or, until Ctrl-C: node tools/unity_runner.mjs
 
 Inside a sandbox, `run_unity.mjs` then hands each run to it: a folder in `~/.cache/hasu-campus/unity-runner/jobs/` with
-the arguments, the worktree and the variables the run reads (those starting `CAMPUS_`, `HASU_`, `WEBGL_`, `HANASAKEBA_`,
-`HIKARI_`, `UNITY_` or `HEAVY_`: a new one needs such a prefix). The runner runs it through that worktree's own
-`run_unity.mjs` (the heavy lock as usual), and `run_unity.mjs` prints its output as it comes and exits with its code.
-Stopping `run_unity.mjs` stops the run. The runner takes only this checkout, its `.claude/worktrees/` and the
-`.worktrees/` beside it, and won't start inside a sandbox. With no runner up, the run stays in the sandbox, as before, and
-says so; `HASU_UNITY_RUNNER=0` keeps it there all the same.
+the arguments, the folder it was started in and the variables the run reads (the session's, those starting `CAMPUS_`,
+`HASU_`, `WEBGL_`, `HANASAKEBA_`, `HIKARI_`, `UNITY_` or `HEAVY_`: a new one needs such a prefix). The runner runs it
+through that worktree's own `run_unity.mjs` (the heavy lock as usual), and `run_unity.mjs` prints its output and errors
+as they come and exits with its code. Stopping `run_unity.mjs` stops the run, and no run is started twice. The runner
+runs the worktree's code unsandboxed, as Terminal.app would, so it's no sandbox for that code: it takes only this
+checkout, its `.claude/worktrees/` and the `.worktrees/` beside it, and won't start inside a sandbox. With no runner up,
+the run stays in the sandbox, as before, and says so; `HASU_UNITY_RUNNER=0` keeps it there all the same.
 
 Without the runner, after a merge to main, a rebase or a new bundle group the user warms the cache from Terminal.app:
 

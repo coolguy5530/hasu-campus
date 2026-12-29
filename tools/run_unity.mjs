@@ -20,6 +20,10 @@ import { runnerUp, sandboxed, submit } from "./unity_runner.mjs";
 if (!process.env.HASU_UNITY_RUNNER_JOB && process.env.HASU_UNITY_RUNNER !== "0" && sandboxed()) {
   if (runnerUp()) {
     const a = process.argv.slice(2), i = a.indexOf("-projectPath");
+    if (i >= 0 && !a[i + 1]) {
+      console.error("run_unity: -projectPath needs a folder");
+      process.exit(2);
+    }
     const project = resolve(i >= 0 ? a[i + 1] : resolve(dirname(fileURLToPath(import.meta.url)), ".."));
     if (i >= 0) a[i + 1] = project;
     else a.unshift("-projectPath", project);

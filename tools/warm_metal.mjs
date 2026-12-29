@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Warms Metal's shader cache for the Claude sessions that follow (#90): run it from Terminal.app after a merge to main,
-// a rebase or a new bundle group. Not needed while the Unity runner is up (tools/unity_runner.mjs): their runs compile. A session's Unity can't compile a shader Metal hasn't compiled before
-// (tools/metal_cache.mjs says why); this one, outside the session's sandbox, can. In each worktree given (default: the
+// a rebase or a new bundle group, when the Unity runner isn't up (tools/unity_runner.mjs, where sessions' runs compile
+// their shaders). A session's Unity can't compile a shader Metal hasn't compiled before (tools/metal_cache.mjs says
+// why); this one, outside the session's sandbox, can. In each worktree given (default: the
 // checkout this script is in) it runs the whole PlayMode suite with CAMPUS_HUD_SHOTS=1, which draws every shader the
 // walk and its tests draw, through tools/run_unity.mjs (the Mac's heavy lock), then says what it warmed.
 //   node tools/warm_metal.mjs [worktree…]
@@ -11,9 +12,10 @@ import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { metalErrors } from "./metal_cache.mjs";
+import { sandboxed } from "./unity_runner.mjs";
 
 // Inside a sandbox (a Claude session's, tools/metal_cache.mjs), applying another one fails: then nothing would be warmed.
-if (spawnSync("/usr/bin/sandbox-exec", ["-p", "(version 1)(allow default)", "/usr/bin/true"]).status !== 0) {
+if (sandboxed()) {
   console.error("warm_metal: run this from Terminal.app: inside a Claude session Metal can't write its cache, so it warms nothing");
   process.exit(2);
 }
