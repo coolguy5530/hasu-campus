@@ -157,8 +157,8 @@ fishing's; the raft, the branch, the motions and the sounds are the story's (104
 [borrowed](docs/data-not-from-the-dump.md).
 
 **Straight to a minigame, for testing**: in the Editor, menu **Campus ▸ Play a minigame ▸** (tea, boxes, fishing or
-rafting) presses Play in `Campus.unity` and goes straight to it once the walk is up, its round started, as from P; picked
-while playing, it goes there from wherever she is. The Mac app takes `-campus-start <place>` (`tea`, `boxes`,
+rafting) presses Play in `Campus.unity` and goes straight to it once the walk is up, its round started, as from Places (P);
+picked while playing, it goes there from wherever she is. The Mac app takes `-campus-start <place>` (`tea`, `boxes`,
 `fishing`, `rafting`, or any place's id: `03`, `school_hall`…):
 
     HasuCampus.app/Contents/MacOS/HasuCampus -campus-start tea

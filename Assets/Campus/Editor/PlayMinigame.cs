@@ -6,7 +6,8 @@ namespace HasuCampus
     /// <summary>
     /// For testing a minigame: menu Campus ▸ Play a minigame ▸ … presses Play in Assets/Campus/Campus.unity and goes
     /// straight to it once the walk is up (CampusBootstrap.StartAt), its round started as from Places; while playing, it
-    /// goes there from wherever she is (CampusBootstrap.Jump). Esc leaves it for its disc, as ever.
+    /// goes there from wherever she is (CampusBootstrap.Jump), or once she's arrived where she's going. Esc leaves it
+    /// for its disc, as ever.
     /// </summary>
     public static class PlayMinigame
     {
@@ -28,10 +29,10 @@ namespace HasuCampus
 
         // (the lake's two need Local/lake.bin: tools/make_lake.py)
         [MenuItem("Campus/Play a minigame/Fishing at Lake Hasu", true)]
-        static bool CanFish() => System.IO.File.Exists(LakePlace.PathOf);
+        static bool CanFish() => CampusPlaces.CanVisit(FishParty.PlaceId);
 
         [MenuItem("Campus/Play a minigame/Rafting across Lake Hasu", true)]
-        static bool CanRaft() => System.IO.File.Exists(LakePlace.PathOf);
+        static bool CanRaft() => CampusPlaces.CanVisit(RaftParty.PlaceId);
 
         static void Play(string placeId)
         {
@@ -39,8 +40,15 @@ namespace HasuCampus
             {
                 var boot = UnityEngine.Object.FindObjectOfType<CampusBootstrap>();
                 if (boot == null) UnityEngine.Debug.LogWarning("[campus] no walk in this scene to take to " + placeId);
-                else if (boot.state == CampusBootstrap.State.Loading) CampusBootstrap.StartAt = placeId; // (still loading: once it's up)
+                // (still coming up, or between places: as soon as that's over)
+                else if (boot.state == CampusBootstrap.State.Loading) CampusBootstrap.StartAt = placeId;
                 else boot.Jump(placeId);
+                return;
+            }
+            // (Play wouldn't start, and the pick would wait for the next Play, whatever it was for)
+            if (EditorUtility.scriptCompilationFailed || EditorApplication.isCompiling)
+            {
+                UnityEngine.Debug.LogWarning("[campus] the scripts don't compile yet: no Play");
                 return;
             }
             if (EditorSceneManager.GetActiveScene().path != Scene)

@@ -8,7 +8,8 @@ using UnityEngine.TestTools;
 /// <summary>
 /// Going straight to a minigame, for testing (CampusBootstrap.StartAt, Jump: the Editor's Campus ▸ Play a minigame and
 /// the app's -campus-start): the walk comes up in the tea, its round started and no member built on the campus she
-/// left; Esc takes her to the club room, from where Jump takes her to the boxes. Records the PR's clip.
+/// left; Esc takes her to the club room, from where Jump takes her to the boxes; Esc again, and the tea picked on the
+/// way, takes her through the dorm hall back to the tea. Records the PR's clip.
 /// </summary>
 public class CampusStartAtTest : CampusPlayModeTest
 {
@@ -35,6 +36,7 @@ public class CampusStartAtTest : CampusPlayModeTest
         Assert.IsTrue(boot.Tea.Running, "its round started");
         Assert.IsTrue(boot.Slots.All(s => s.member == null && !s.building), "no member built on the campus she left");
         Assert.IsFalse(boot.Jump("nowhere"), "an unknown place");
+        Assert.IsFalse(boot.Jump(TeaParty.PlaceId), "where she is");
         Assert.AreEqual(TeaParty.PlaceId, boot.Place);
         for (int i = 0; i < 90; i++) yield return null;
 
@@ -50,6 +52,16 @@ public class CampusStartAtTest : CampusPlayModeTest
         Assert.IsNotNull(boot.Boxes);
         Assert.IsTrue(boot.Boxes.Running, "its round started");
         for (int i = 0; i < 90; i++) yield return null;
+
+        // Esc, and the tea picked while she's on her way to the dorm hall: there once she's arrived
+        boot.Boxes.KeyDown = k => down.Contains(k);
+        yield return Press(KeyCode.Escape);
+        Assert.IsTrue(boot.Busy, "on her way");
+        CampusBootstrap.StartAt = TeaParty.PlaceId;
+        yield return Until(() => boot.Place == TeaParty.PlaceId && !boot.Busy, 27000, "the tea once she's arrived");
+        Assert.IsNull(CampusBootstrap.StartAt, "used once");
+        Assert.IsTrue(boot.Tea.Running, "its round started");
+        for (int i = 0; i < 60; i++) yield return null;
         clip.End();
     }
 }
