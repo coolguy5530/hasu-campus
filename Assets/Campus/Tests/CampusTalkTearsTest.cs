@@ -62,55 +62,62 @@ public class CampusTalkTearsTest : CampusPlayModeTest
     /// A camera close on her eyes (0.45 m out, level, from where her face points: her head to her eyes), aimed each frame
     /// after her pose (LateUpdate, after CampusMember's and the tears' bone copies), so it's on this frame's face. Since
     /// M13 she stands at her story place, which can be within half a metre of the one she talks to: the camera swings
-    /// round her face (20° steps, up to 100° either way) to the nearest angle where it's clear of everyone else's head,
-    /// keeps that angle while it stays clear, and comes back towards her front once that's clear by 5 cm (no hopping).
+    /// round her face (20° steps, up to 80° either way: past that it sees her ear) to the nearest angle clear of the
+    /// others' heads (0.3 m from their eyes, its line of sight 0.18 m), with 5 cm to spare where one has it. It keeps its
+    /// angle while that stays clear, and eases back towards her front on its own side once that's clear by 5 cm: a cut now
+    /// and then, no hopping.
     /// </summary>
     [DefaultExecutionOrder(1000)]
     class FaceCamera : MonoBehaviour
     {
-        /// <summary>How far the camera keeps from another's eyes, and its line of sight from them (m: her hair round them).</summary>
         public const float Clear = 0.3f, SightClear = 0.18f;
         const float Distance = 0.45f, Rejoin = 0.05f;
-        static readonly float[] Angles = { 0, 20, -20, 40, -40, 60, -60, 80, -80, 100, -100 };
+        static readonly float[] Angles = { 0, 20, -20, 40, -40, 60, -60, 80, -80 };
 
         public CampusMember target;
         public CampusMember[] others = new CampusMember[0];
         public Camera Cam { get; private set; }
-        /// <summary>The angle it's at round her face (°), and the closest it came to another's eyes (m: for checks).</summary>
-        public float Angle { get; private set; }
+        /// <summary>Whether it keeps count (the talk, from its start to Bye), and what it counted: the least margin of its
+        /// angles (m, negative: in someone's head or line of sight) and the closest it came to another's eyes (m).</summary>
+        public bool measuring;
+        public float MinMargin { get; private set; } = float.PositiveInfinity;
         public float Closest { get; private set; } = float.PositiveInfinity;
+        public float Angle { get; private set; }
         Vector3 dir;
+        readonly System.Collections.Generic.List<Vector3> eyes = new System.Collections.Generic.List<Vector3>();
 
-        public static FaceCamera On(CampusMember m, params CampusMember[] others)
+        public static FaceCamera On(CampusMember m, System.Collections.Generic.IEnumerable<CampusMember> others)
         {
             var f = new GameObject("Face camera").AddComponent<FaceCamera>();
             f.Cam = f.gameObject.AddComponent<Camera>();
             f.Cam.fieldOfView = 26;
             f.Cam.nearClipPlane = 0.05f;
             f.target = m;
-            f.others = others;
+            f.others = others.Where(o => o != null && o != m).ToArray();
             f.Aim();
             return f;
         }
 
         void LateUpdate() => Aim();
 
-        static Vector3 Eyes(CampusMember m)
+        static Vector3? Eyes(CampusMember m)
         {
-            var l = m.Animator.GetBoneTransform(HumanBodyBones.LeftEye);
-            var r = m.Animator.GetBoneTransform(HumanBodyBones.RightEye);
-            return l != null && r != null ? (l.position + r.position) / 2 : m.Animator.GetBoneTransform(HumanBodyBones.Head).position + m.transform.up * 0.07f;
+            var animator = m != null ? m.Animator : null;
+            if (animator == null) return null;
+            var l = animator.GetBoneTransform(HumanBodyBones.LeftEye);
+            var r = animator.GetBoneTransform(HumanBodyBones.RightEye);
+            if (l != null && r != null) return (l.position + r.position) / 2;
+            var head = animator.GetBoneTransform(HumanBodyBones.Head);
+            return head != null ? head.position + m.transform.up * 0.07f : (Vector3?)null;
         }
 
-        /// <summary>How clear a camera at `pos` looking at `at` is of the others' heads (m; the less of the two margins).</summary>
+        /// <summary>How clear a camera at `pos` looking at `at` is of the others' heads (m: the least of the margins).</summary>
         float Margin(Vector3 pos, Vector3 at)
         {
             float margin = float.PositiveInfinity;
-            foreach (var o in others)
+            var seg = at - pos;
+            foreach (var h in eyes)
             {
-                if (o == null) continue;
-                var h = Eyes(o);
-                var seg = at - pos;
                 float t = Mathf.Clamp01(Vector3.Dot(h - pos, seg) / seg.sqrMagnitude);
                 margin = Mathf.Min(margin, Vector3.Distance(pos, h) - Clear, Vector3.Distance(pos + seg * t, h) - SightClear);
             }
@@ -119,34 +126,40 @@ public class CampusTalkTearsTest : CampusPlayModeTest
 
         public void Aim()
         {
-            if (target == null) return;
-            var head = target.Animator.GetBoneTransform(HumanBodyBones.Head);
-            var at = Eyes(target);
+            var head = target != null && target.Animator != null ? target.Animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (head == null || !(Eyes(target) is Vector3 at)) return;
+            eyes.Clear();
+            foreach (var o in others) if (Eyes(o) is Vector3 e) eyes.Add(e);
             var face = Vector3.ProjectOnPlane(at - head.position, Vector3.up);
             // (where her eyes come over her head's pivot, the direction it had: no jump to her body's)
             if (face.sqrMagnitude > 1e-4f) dir = face.normalized;
             else if (dir == Vector3.zero) dir = target.transform.forward;
             Vector3 At(float angle) => at + Quaternion.AngleAxis(angle, Vector3.up) * dir * Distance;
-            // (back towards her front where that's clear with room to spare: one cut, no hopping at the edge)
-            foreach (var a in Angles)
+            float now = Margin(At(Angle), at);
+            if (now >= 0)
             {
-                if (Mathf.Abs(a) >= Mathf.Abs(Angle)) break;
-                if (Margin(At(a), at) >= Rejoin) { Angle = a; break; }
+                // back towards her front, on its own side, where that's clear with room to spare
+                foreach (var a in Angles)
+                    if (Mathf.Abs(a) < Mathf.Abs(Angle) && a * Angle >= 0 && Margin(At(a), at) >= Rejoin) { Angle = a; break; }
             }
-            if (Margin(At(Angle), at) < 0)
+            else
             {
-                float best = Angle, bestMargin = float.NegativeInfinity;
+                // the nearest clear with room to spare, else the nearest clear, else the least bad
+                float spare = float.NaN, clear = float.NaN, least = Angle, leastMargin = now;
                 foreach (var a in Angles)
                 {
                     float m = Margin(At(a), at);
-                    if (m >= 0) { best = a; break; }
-                    if (m > bestMargin) { best = a; bestMargin = m; }
+                    if (m >= Rejoin && float.IsNaN(spare)) spare = a;
+                    if (m >= 0 && float.IsNaN(clear)) clear = a;
+                    if (m > leastMargin) { least = a; leastMargin = m; }
                 }
-                Angle = best;
+                Angle = !float.IsNaN(spare) ? spare : !float.IsNaN(clear) ? clear : least;
             }
             transform.position = At(Angle);
             transform.LookAt(at);
-            foreach (var o in others) if (o != null) Closest = Mathf.Min(Closest, Vector3.Distance(transform.position, Eyes(o)));
+            if (!measuring) return;
+            MinMargin = Mathf.Min(MinMargin, Margin(transform.position, at));
+            foreach (var h in eyes) Closest = Mathf.Min(Closest, Vector3.Distance(transform.position, h));
         }
     }
 
@@ -166,7 +179,7 @@ public class CampusTalkTearsTest : CampusPlayModeTest
         Assert.AreEqual((1, 3), (talk.lines[0].cues[Kaho].tearsStore, talk.lines[0].cues[Kaho].tearsFlow), "the talk's first line isn't Kaho crying");
         Assert.AreEqual(0, talk.lines[2].cues[Kaho].tearsStore, "Kaho still cries on the third line");
 
-        var face = FaceCamera.On(kaho, slot.member);
+        var face = FaceCamera.On(kaho, boot.Slots.Select(x => x.member));
         var faceCam = face.Cam;
         string suffix = before ? "-before" : "";
         var clip = ClipRecorder.Begin($"talk-tears-sayaka{suffix}", Camera.main, ui);
@@ -195,6 +208,7 @@ public class CampusTalkTearsTest : CampusPlayModeTest
         }
         for (int f = 0; f < 15; f++) yield return Frame();
         boot.StartTalk();
+        face.measuring = true;
         Assert.AreSame(slot, boot.Talking, "the talk didn't start");
         StoryTears tears = null;
         int frames = 0;
@@ -267,12 +281,13 @@ public class CampusTalkTearsTest : CampusPlayModeTest
         // Bye: the tears go once nothing of them shows (the close-up stays on her: she's the player and stays where she is,
         // rising into her standing loop; M5b's freezes for a member who walks off)
         boot.EndTalk();
+        face.measuring = false;
         Heard();
         for (int f = 0; f < 45; f++) yield return Frame();
         clip.End();
         faces.End();
-        Log($"the close-up ended {face.Angle:F0}° round her face, at least {face.Closest:F2} m from Sayaka's eyes");
-        Assert.Greater(face.Closest, FaceCamera.Clear - 0.01f, "the close-up went into Sayaka's head");
+        Log($"the close-up ended {face.Angle:F0}° round her face; in the talk it kept {face.MinMargin:F2} m to spare, at least {face.Closest:F2} m from another's eyes");
+        Assert.GreaterOrEqual(face.MinMargin, -0.01f, "the close-up went into someone's head or had it in its way during the talk");
         if (!before)
         {
             int gone = 0;
@@ -310,7 +325,7 @@ public class CampusTalkTearsTest : CampusPlayModeTest
         for (int f = 0; f < 60; f++) yield return null;
 
         // drawn the same at 0 and 1: the game's shaders don't draw it
-        var faceCam = FaceCamera.On(kaho, slot.member).Cam;
+        var faceCam = FaceCamera.On(kaho, boot.Slots.Select(x => x.member)).Cam;
         Color32[] at0 = null, at1 = null;
         flush.Set(0);
         Shot(faceCam, "unity_blush_0", 480, 480, t => at0 = t.GetPixels32());
