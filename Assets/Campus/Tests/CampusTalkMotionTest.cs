@@ -429,7 +429,8 @@ public class CampusTalkMotionTest : CampusPlayModeTest
 
         // Bye (during the last voice: it stops at once); her mouth closes and her live face is back after the crossfade
         boot.EndTalk();
-        aiming = false;
+        // (held still for a member, who walks off; on Kaho, the player, who stays where she is, it follows on)
+        aiming = speaker == kaho;
         Heard();
         Assert.IsNull(boot.Staging.Voice, "Bye didn't stop the voice");
         for (int f = 0; f < 19; f++) yield return Frame();

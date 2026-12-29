@@ -59,25 +59,43 @@ public class CampusTalkTearsTest : CampusPlayModeTest
     }
 
     /// <summary>
-    /// A camera close on her eyes (0.45 m out, level, from where her face points: her head to her eyes), kept there by Aim.
+    /// A camera close on her eyes (0.45 m out, level, from where her face points: her head to her eyes), aimed each frame
+    /// after her pose (LateUpdate, after CampusMember's and the tears' bone copies), so it's on this frame's face.
     /// </summary>
-    static Camera FaceCamera(out System.Action<CampusMember> aim)
+    [DefaultExecutionOrder(1000)]
+    class FaceCamera : MonoBehaviour
     {
-        var cam = new GameObject("Face camera").AddComponent<Camera>();
-        cam.fieldOfView = 26;
-        cam.nearClipPlane = 0.05f;
-        aim = m =>
+        public CampusMember target;
+        public Camera Cam { get; private set; }
+        Vector3 dir;
+
+        public static FaceCamera On(CampusMember m)
         {
-            var head = m.Animator.GetBoneTransform(HumanBodyBones.Head);
-            var l = m.Animator.GetBoneTransform(HumanBodyBones.LeftEye);
-            var r = m.Animator.GetBoneTransform(HumanBodyBones.RightEye);
-            var at = l != null && r != null ? (l.position + r.position) / 2 : head.position + m.transform.up * 0.07f;
+            var f = new GameObject("Face camera").AddComponent<FaceCamera>();
+            f.Cam = f.gameObject.AddComponent<Camera>();
+            f.Cam.fieldOfView = 26;
+            f.Cam.nearClipPlane = 0.05f;
+            f.target = m;
+            f.Aim();
+            return f;
+        }
+
+        void LateUpdate() => Aim();
+
+        public void Aim()
+        {
+            if (target == null) return;
+            var head = target.Animator.GetBoneTransform(HumanBodyBones.Head);
+            var l = target.Animator.GetBoneTransform(HumanBodyBones.LeftEye);
+            var r = target.Animator.GetBoneTransform(HumanBodyBones.RightEye);
+            var at = l != null && r != null ? (l.position + r.position) / 2 : head.position + target.transform.up * 0.07f;
             var face = Vector3.ProjectOnPlane(at - head.position, Vector3.up);
-            var dir = face.sqrMagnitude > 1e-4f ? face.normalized : m.transform.forward;
-            cam.transform.position = at + dir * 0.45f;
-            cam.transform.LookAt(at);
-        };
-        return cam;
+            // (where her eyes come over her head's pivot, the direction it had: no jump to her body's)
+            if (face.sqrMagnitude > 1e-4f) dir = face.normalized;
+            else if (dir == Vector3.zero) dir = target.transform.forward;
+            transform.position = at + dir * 0.45f;
+            transform.LookAt(at);
+        }
     }
 
     [UnityTest, Timeout(1800000)]
@@ -96,9 +114,7 @@ public class CampusTalkTearsTest : CampusPlayModeTest
         Assert.AreEqual((1, 3), (talk.lines[0].cues[Kaho].tearsStore, talk.lines[0].cues[Kaho].tearsFlow), "the talk's first line isn't Kaho crying");
         Assert.AreEqual(0, talk.lines[2].cues[Kaho].tearsStore, "Kaho still cries on the third line");
 
-        var faceCam = FaceCamera(out var aim);
-        bool aiming = true;
-        aim(kaho);
+        var faceCam = FaceCamera.On(kaho).Cam;
         string suffix = before ? "-before" : "";
         var clip = ClipRecorder.Begin($"talk-tears-sayaka{suffix}", Camera.main, ui);
         var faces = ClipRecorder.Begin($"talk-tears-sayaka-faces{suffix}", faceCam);
@@ -122,7 +138,6 @@ public class CampusTalkTearsTest : CampusPlayModeTest
         IEnumerator Frame()
         {
             yield return null;
-            if (aiming) aim(kaho);
             Heard();
         }
         for (int f = 0; f < 15; f++) yield return Frame();
@@ -196,9 +211,9 @@ public class CampusTalkTearsTest : CampusPlayModeTest
         Heard();
         for (int f = 0; f < 600 && (f < 75 || boot.Staging.Voice != null); f++) yield return Frame();
 
-        // Bye: the tears go once nothing of them shows
+        // Bye: the tears go once nothing of them shows (the close-up stays on her: she's the player and stays where she is,
+        // rising into her standing loop; M5b's freezes for a member who walks off)
         boot.EndTalk();
-        aiming = false;
         Heard();
         for (int f = 0; f < 45; f++) yield return Frame();
         clip.End();
@@ -240,8 +255,7 @@ public class CampusTalkTearsTest : CampusPlayModeTest
         for (int f = 0; f < 60; f++) yield return null;
 
         // drawn the same at 0 and 1: the game's shaders don't draw it
-        var faceCam = FaceCamera(out var aim);
-        aim(kaho);
+        var faceCam = FaceCamera.On(kaho).Cam;
         Color32[] at0 = null, at1 = null;
         flush.Set(0);
         Shot(faceCam, "unity_blush_0", 480, 480, t => at0 = t.GetPixels32());
@@ -264,6 +278,10 @@ public class CampusTalkTearsTest : CampusPlayModeTest
 
     protected override IEnumerator TearDownMore()
     {
+        // (a failed check leaves these behind otherwise)
+        foreach (var f in Object.FindObjectsOfType<FaceCamera>()) Object.Destroy(f.gameObject);
+        PlayerPrefs.DeleteKey($"campus.talk.{Kaho}.{Sayaka}");
+        PlayerPrefs.DeleteKey($"campus.talk.{Kaho}.{Rurino}");
         for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
         {
             var scene = SceneManager.GetSceneAt(i);
