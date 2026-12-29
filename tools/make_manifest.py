@@ -7,7 +7,7 @@ never from the project. This lists, for each asset the campus needs, its bundle 
 src/characters/room.ts; CampusRooms.cs), every exported costume of the members who have a room or are on the campus
 (hasu-web-reader's public/data/live_costumes.json, the wardrobe's list; their winter uniforms with loafers, series 1006, are the campus's,
 as the browser's campusCostume), the story motions for standing, walking and running (and the run-out CampusFaceTest holds), and each member's standing motion
-from this repo's data/campus/npcs.json. The 2-byte prefix the game adds is stripped when Unity loads them.
+from this repo's data/campus/npcs.json; the talks' cued motions and tears prefabs (M5, #128). The 2-byte prefix the game adds is stripped when Unity loads them.
 
 Usage: uv run tools/make_manifest.py
        uv run --with lz4 tools/make_manifest.py --platform android
@@ -189,30 +189,34 @@ def scene_props(slug: str, last_turn: int) -> list[str]:
     return list(dict.fromkeys(ids))
 
 
-def cue_motions(data: Path) -> list[str]:
-    """M5: every story motion the talks' lines cue (make_campus_npcs.py line_cues: m, and the motions in ev), across
-    data/campus/*.json, in the files' order."""
-    out = []
+def cue_lines(o):
+    """Every talk line in a data/campus file (each "lines" list's items, at any depth)."""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == "lines":
+                yield from v
+            else:
+                yield from cue_lines(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from cue_lines(v)
 
-    def lines(o):
-        if isinstance(o, dict):
-            for k, v in o.items():
-                if k == "lines":
-                    yield from v
-                else:
-                    yield from lines(v)
-        elif isinstance(o, list):
-            for v in o:
-                yield from lines(v)
 
+def cue_assets(data: Path) -> tuple[list[str], list[str]]:
+    """M5: every story motion the talks' lines cue (make_campus_npcs.py line_cues: m, and the motions in ev), and #128:
+    the tears prefab (3d_tears_<cid>) of everyone they make cry (tr, and tr in ev), across data/campus/*.json, in the
+    files' order."""
+    motions, tears = [], []
     for f in sorted(data.glob("npcs*.json")):
-        for line in lines(json.loads(f.read_text(encoding="utf-8"))):
+        for line in cue_lines(json.loads(f.read_text(encoding="utf-8"))):
             cues = line[4] if isinstance(line, list) and len(line) > 4 else (line.get("cues") if isinstance(line, dict) else None)
-            for cue in (cues or {}).values():
+            for cid, cue in (cues or {}).items():
                 if cue.get("m"):
-                    out.append(cue["m"])
-                out += [ev[2] for ev in cue.get("ev", []) if ev[1] == "m"]
-    return list(dict.fromkeys(out))
+                    motions.append(cue["m"])
+                motions += [ev[2] for ev in cue.get("ev", []) if ev[1] == "m"]
+                if cue.get("tr") or any(ev[1] == "tr" for ev in cue.get("ev", [])):
+                    tears.append(f"3d_tears_{cid}")
+    return list(dict.fromkeys(motions)), list(dict.fromkeys(tears))
 
 
 def costume(cid: int) -> str:
@@ -252,8 +256,10 @@ def main():
     wanted = [(f"3d_stage_{n}", SCENE.format(n)) for n in ["38", *ROOMS, *EXTRA_STAGES, *VENUE_STAGES]]
     wanted += [(s, s) for s in STORY_SETS]
     wanted += [(c, c) for c in dict.fromkeys([costume(c) for c in cids + TEA_GUESTS] + wardrobe)]
+    cued_motions, cued_tears = cue_assets(campus_data())
     wanted += [(m, m) for m in dict.fromkeys(MOTIONS + TEA_MOTIONS + BOX_MOTIONS + FISH_MOTIONS + RAFT_MOTIONS + [n["idle"] for n in npcs["npcs"]]
-                                              + cue_motions(campus_data()))]
+                                              + cued_motions)]
+    wanted += [(t, t) for t in cued_tears]
     wanted += [(p, p) for p in dict.fromkeys(scene_props(TEA_SCENE, TEA_TURN) + scene_props(BOX_SCENE, BOX_TURN) + BOX_EXTRA + FISH_PROPS + RAFT_PROPS)]
     # The field stage borrows the skinned panels and both sub-clips from one FBX. No second venue scene.
     wanted += [(asset, asset) for asset in ("__curtain_anm.fbx", "ppadv089_flower")]

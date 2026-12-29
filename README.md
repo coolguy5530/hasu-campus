@@ -651,6 +651,13 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   among 0, 40 and 70 every 0.125 s, closing 0.2 s after); a line's `[キャラ口パク開始]` flaps a mouth without a voice.
   A speaker the story keeps off screen on a line (no expression, so no flap in the game) flaps with NORMAL_TUUJO's lip
   data (composed, a row in `docs/data-not-from-the-dump.md`).
+- Each line's tears and blush (M5c, #128): one who cries in the story cries on the walk. Her tears prefab
+  (`3d_tears_<cid>`, `StoryTears`) is put on her as the talk starts, and the game's TearsHandler (`TearsHandler`) drives
+  its own Animator: the holds on her lower lids, the random streaks and drops, told her expressions and blinks by her
+  story face. Its `TearsSettings` and `TearsController` are the game's Assembly-CSharp scripts, so their field stubs are
+  in `Assets/Campus/GameScriptsAssemblyCSharp/` (no asmdef). Her blush is set as the game sets it (`FaceFlush`:
+  `_SecondaryColor.a` on the face), and nothing shows, as in the game: the costumes' shader ships no variant that
+  draws it. After the talk her tears stop and run out (composed, the talk face's row).
 - The fonts are the game's own, from the APK's built-in data (`resources.assets`, where each TextMeshPro font's
   source `Font` ships whole; `tools/make_game_fonts.py` → `Local/fonts/`, opened at run time as dynamic SDF fonts; never
   in the project). The message line and name: Klee One SemiBold, whole (the game's `KleeOne-SemiBold SDF`; without it
@@ -841,6 +848,12 @@ depth of field, Next's cut and the blend back (clip `talk-camera-ginko`; with `C
 talk view, `-before`), and Kosuzu's and Ceras's talks' timed cut and turn and a camera move the game seeks into, where
 the line's clock puts them (`talk-camera-commands`); `TalkCameraTest` (EditMode) checks the transform, the turns' order, the eases, the shots as read
 and the story camera through a line's commands.
+`CampusTalkTearsTest.cs` (M5c) plays Sayaka's talk 10 as Kaho. Kaho cries on its first two lines: her tears prefab
+binds, its flows fire and its tears show on her face. She's dry from the third, and the prefab goes after Bye (clips
+`talk-tears-sayaka` and `talk-tears-sayaka-faces`, close on Kaho). Its `KahoBlushes` plays Rurino's talk 14: the face's
+`_SecondaryColor.a` follows the line, and the face draws the same at 0 and at 1. `StoryTearsTest` (EditMode) checks
+`TearsHandler` on Kaho's own tears controller, the story face's hook, the `bl` and `tr` cues, and every crying member's
+tears in the manifest.
 `CampusParityTest.cs` checks the minimap, a talk with Ginko (the prompt, her turning, the window, the camera back),
 the character menu and walking as Sayaka, and members freed far away. With `CAMPUS_HUD_SHOTS=1` its pictures include
 the HUD (its panel drawn into a texture, and the message window's TextMeshPro canvas drawn by the camera): run that
@@ -1031,7 +1044,8 @@ the sounds a test said were heard (`ClipRecorder.Sound`: a file's part from a fr
 `sound.txt`) mixed in. The tests
 record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motion-ginko`, `talk-voice-ginko`,
 `talk-voice-ginko-faces`, `talk-voice-sayaka` and `talk-voice-sayaka-faces` and, with `CAMPUS_TALK_BEFORE=1`, their
-`-before`, and `talk-walk-off` (CampusTalkMotionTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
+`-before`, and `talk-walk-off` (CampusTalkMotionTest), `talk-tears-sayaka` and `talk-tears-sayaka-faces` (and their
+`-before`, CampusTalkTearsTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
 `council` and `dorm` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest),
 `hanasakeba` (CampusHanaSakebaTest),
 `performance-framework` (CampusPerformanceSessionTest),

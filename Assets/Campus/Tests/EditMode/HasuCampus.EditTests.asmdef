@@ -1,6 +1,6 @@
 {
     "name": "HasuCampus.EditTests",
-    "references": ["UnityEngine.TestRunner", "UnityEditor.TestRunner", "HasuCampus"],
+    "references": ["UnityEngine.TestRunner", "UnityEditor.TestRunner", "HasuCampus", "Core"],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

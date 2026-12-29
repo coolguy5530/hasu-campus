@@ -27,8 +27,8 @@ place, which the Unity walk plays when two members meet there (M6).
 
 Each line keeps its English where the reader has one (the reader's order: curated, Riimuda, Idol Story, Hasu-KO), its
 line number for the reader's `?line=` link, the motion the story gives the speaker on it (a char_motion in the line,
-else the one she's in), her characterId, and 5th, where the story has any, its cues (line_cues): the story motion and
-expression of each walk character in the talk on that line (in npcs.json the speaker's, in npcs-<cid>.json both of the
+else the one she's in), her characterId, and 5th, where the story has any, its cues (line_cues): the story motion,
+expression, blush and tears of each walk character in the talk on that line (in npcs.json the speaker's, in npcs-<cid>.json both of the
 pair's), which the Unity walk plays (docs/campus-roadmap.md M5), 6th its voice (line_voice: M5b), and 7th in talks
 with you its shot (line_shot: the story's camera, where the two of you stand and face, the depth of field and their
 commands during the line: M13). So a line is [ja, en, motion, cid, cues, voice, shot], cues {} where a voiced line has
@@ -170,11 +170,17 @@ def line_cues(turn: dict, cids: set[int], times: dict) -> dict[str, dict]:
          motionElapsedSec): where the game's skip seeks it (OnSkipAnimationCorrector.GetMotionState);
       b  the breathing layer's weight, where the command gave one (else the game's 0.2);
       e  her expression and et its transition (s) where the command gave one; ec her EmotionData where it isn't her usual;
+      bl her blush where it isn't 0 (#128): [level, fade s], the face material's _SecondaryColor.a a [顔紅潮操作] set and
+         the fade it set it over (FlushingController.StartFlushing; the game's shipped shaders don't draw it);
+      tr her tears where she's crying (#128): [store, flow, her latest expressions], the TearsHandler levels (store 1-2,
+         flow 0 or 3-5) and the expressions TearsAnimator.SetExpression was last given (the reader's restart);
       ev her commands during the line, in order: [t, "m", motion, playType, immediate (0/1), normalizedTime, breathing or
-         null], [t, "e", expression, transition s or -1] and [t, "l", s, interval s] (a [キャラ口パク開始]: her mouth
-         flaps for s seconds without a voice, every interval or CharaLipCommand's 0.125), t in seconds from the line's
-         start (turnOffsetSec).
-    Only characters shown at the line's start get m / e (a hidden one's snapshot is where she was last seen)."""
+         null], [t, "e", expression, transition s or -1], [t, "l", s, interval s] (a [キャラ口パク開始]: her mouth
+         flaps for s seconds without a voice, every interval or CharaLipCommand's 0.125), [t, "bl", level, fade s] (a
+         [顔紅潮操作]) and [t, "tr", store, flow] (a [涙再生], [全涙停止] or [流涙停止]: TearsHandler's levels), t in seconds
+         from the line's start (turnOffsetSec).
+    Only characters shown at the line's start get m / e / bl / tr (a hidden one's snapshot is where she was last seen);
+    a shown one without bl or tr has none."""
     sb = turn.get("stateBefore") or {}
     chars = sb.get("characters") or {}
     out: dict[str, dict] = {}
@@ -206,6 +212,12 @@ def line_cues(turn: dict, cids: set[int], times: dict) -> dict[str, dict]:
                 cue["et"] = round(c["emotionTransitionSec"], 3)
         if c.get("emotionController") and c["emotionController"] != USUAL_EMOTION.get(cid):
             cue["ec"] = c["emotionController"]
+        if c.get("blush"):
+            cue["bl"] = [round(c["blush"], 3), round(c.get("blushFadeSec") or 0, 3)]
+        tears = c.get("tears") or {}
+        if tears.get("store"):
+            check_tears(cid, tears.get("id"), tears.get("flowInterval"))
+            cue["tr"] = [tears["store"], tears.get("flow") or 0, tears.get("emotions") or []]
         out[str(cid)] = cue
     for e in turn.get("intraEvents") or []:
         cid = (chars.get(e.get("character") or "") or {}).get("characterId")
@@ -220,10 +232,24 @@ def line_cues(turn: dict, cids: set[int], times: dict) -> dict[str, dict]:
             ev = [t, "e", e["emotion"], round(e["transitionSec"], 3) if e.get("transitionSec") is not None else -1]
         elif e.get("type") == "char_lip" and e.get("durationSec"):
             ev = [t, "l", round(e["durationSec"], 3), round(e.get("intervalSec") or LIP_INTERVAL, 3)]
+        elif e.get("type") == "char_blush":
+            ev = [t, "bl", round(e.get("blush") or 0, 3), round(e.get("fadeSec") or 0, 3)]
+        elif e.get("type") == "char_tears":
+            check_tears(cid, None, e.get("flowInterval"))
+            ev = [t, "tr", e.get("store") or 0, e.get("flow") or 0]
         else:
             continue
         out.setdefault(str(cid), {}).setdefault("ev", []).append(ev)
     return out
+
+
+def check_tears(cid: int, prefab: str | None, interval) -> None:
+    """The walk hangs 3d_tears_<cid> on her and gives the flows TearsHandler's default interval (1, 3) s: stop if a line
+    ever names another prefab or interval (none did, 2026-12-28: no [涙再生] gives one)."""
+    if prefab and prefab != f"3d_tears_{cid}":
+        raise SystemExit(f"{cid}: tears prefab {prefab}, not 3d_tears_{cid}: teach line_cues and the walk about it")
+    if interval and list(interval) != [1.0, 3.0]:
+        raise SystemExit(f"{cid}: tears flow interval {interval}, not (1, 3): teach line_cues and the walk about it")
 
 
 def line_voice(turn: dict) -> str | list | None:
