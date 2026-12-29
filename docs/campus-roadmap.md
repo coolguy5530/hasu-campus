@@ -16,7 +16,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M3 | Rooms and wardrobe: each member's room to walk into; her wardrobe opens the costume changer | done in Unity (2026-12-23): rooms, the way in and out, a wardrobe in all 11; the browser's rooms not started | #10 |
 | M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | Unity walk (2026-12-25, `m4-places-seasons`): doors from #54's halls, the campus and the club room; the halls and story sets by season / date; Places (P) as a map of the campus with the halls' floor plans (2026-12-28, #143); the browser's not started | #4 |
 | M4 | Student council room (生徒会室) at warm dusk | Unity walk (2026-12-24) | #33 |
-| M4 | One campus: the story's courtyard and gate laid on stage 38 by season, no separate story gate and courtyard | Unity walk, in PR (2026-12-28, `campus/story-campus`); the browser's not started | #144 |
+| M4 | One campus: the story's courtyard and gate laid on stage 38 by season, no separate story gate and courtyard | Unity walk, merged (2026-12-29, PR #159); the browser's not started | #144 |
 | M3/M4 | Walk through the school entrances and along the corridors to all twelve rooms | Unity walk (2026-12-24) | #52 |
 | M3/M4 | Sachi seated in the council room; a member's room starts just inside its front door | Unity walk (2026-12-25) | #58 |
 | M3/M4 | Story costumes' hair and skirts (UTJ SpringBone) | Unity walk (2026-12-25) | #75 |
