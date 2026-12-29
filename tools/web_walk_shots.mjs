@@ -9,7 +9,9 @@
 // WALK_LATENCY=<ms> delays every request that long (DevTools' network emulation), to time the start as from the CDN.
 // WALK_CDN=<version> plays the bucket's copy instead (gs://hasu-archive-assets/campus-web/), as the beta's campus-full.html
 // does: from the CDN on the signer's prefix signature, under v=<version>. The CDN keys on path + v, so a version it hasn't
-// seen yet fetches every file from the bucket afresh (tools/web_sync.mjs checks an upload so).
+// seen yet fetches every file from the bucket afresh (tools/web_sync.mjs checks an upload so). WALK_FOLDER=<build id>
+// plays the build in campus-web/<build id>/ (web_sync's folders, under the same campus-web/ signature) instead of the
+// files at campus-web/'s top.
 // The numbers go to out/web-walk-check.json, read from the start and end pictures: the share of Unity's error magenta,
 // how much the ground below the horizon varies (a flat colour is the ground missing) and the sky's brightness. It exits 1
 // when the walk crashes, stalls, throws, or a picture has magenta or no ground.
@@ -29,6 +31,11 @@ const out = join(project, "out");
 const seconds = Number(process.argv[2] ?? 6);
 const tag = process.env.WALK_TAG ? `-${process.env.WALK_TAG}` : "";
 const cdn = process.env.WALK_CDN;
+const folder = process.env.WALK_FOLDER ?? "";
+if (folder && !/^[0-9a-f]{12}$/.test(folder)) {
+  console.error(`WALK_FOLDER is a build's folder under campus-web/ (12 hex digits, tools/web_sync.mjs): ${folder}`);
+  process.exit(2);
+}
 const signer = process.env.HASU_SIGNER ?? "https://hasu-asset-signer-396219585185.us-central1.run.app";
 // (the bounds: magenta as CampusSmoke counts it, but a smaller share, so a part as small as the eyes' highlight (#123)
 // fails; the start's ground at the gate varies by about 41, a missing one by nothing, 2026-12-28)
@@ -46,7 +53,7 @@ const cdnPage = `<!doctype html><html><body style="margin:0;background:#000;over
 (async () => {
   const sigs = await (await fetch(${JSON.stringify(signer)} + "/sign-prefixes", { credentials: "omit" })).json();
   if (!sigs.prefixes || !sigs.prefixes["campus-web/"]) throw new Error("the signer signs no campus-web/");
-  const base = sigs.base + "/campus-web/", query = "v=" + ${JSON.stringify(cdn ?? "")} + "&" + sigs.prefixes["campus-web/"];
+  const base = sigs.base + "/campus-web/" + ${JSON.stringify(folder ? `${folder}/` : "")}, query = "v=" + ${JSON.stringify(cdn ?? "")} + "&" + sigs.prefixes["campus-web/"];
   window.hasuAssetQuery = query;
   const url = (p) => base + p + "?" + query;
   const s = document.createElement("script");
@@ -78,7 +85,7 @@ await new Promise((r) => server.once("listening", r));
 
 const chrome = await launchChrome({ width: 1280, height: 720 });
 const frames = join(out, `web-walk${tag}-frames`);
-const check = { source: cdn ? `cdn v=${cdn}` : "Build/CampusWeb", readySeconds: null, errors: [], shots: {}, failures: [] };
+const check = { source: cdn ? `cdn campus-web/${folder ? `${folder}/` : ""} v=${cdn}` : "Build/CampusWeb", readySeconds: null, errors: [], shots: {}, failures: [] };
 const crashed = (l) => l.startsWith("error: [campus]") || l.includes("[web-check]") || /out of memory|RuntimeError|Aborted/.test(l);
 try {
   // the page's console, kept for this script (Unity's default page doesn't keep it)
