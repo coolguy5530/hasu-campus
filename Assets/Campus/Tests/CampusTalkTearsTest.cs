@@ -58,17 +58,23 @@ public class CampusTalkTearsTest : CampusPlayModeTest
         done(boot, slot);
     }
 
-    /// <summary>A camera close on her face (0.6 m in front), kept there by Aim.</summary>
+    /// <summary>
+    /// A camera close on her eyes (0.45 m out, level, from where her face points: her head to her eyes), kept there by Aim.
+    /// </summary>
     static Camera FaceCamera(out System.Action<CampusMember> aim)
     {
         var cam = new GameObject("Face camera").AddComponent<Camera>();
-        cam.fieldOfView = 24;
+        cam.fieldOfView = 26;
         cam.nearClipPlane = 0.05f;
         aim = m =>
         {
             var head = m.Animator.GetBoneTransform(HumanBodyBones.Head);
-            var at = head.position + m.transform.up * 0.05f;
-            cam.transform.position = at + m.transform.forward * 0.6f;
+            var l = m.Animator.GetBoneTransform(HumanBodyBones.LeftEye);
+            var r = m.Animator.GetBoneTransform(HumanBodyBones.RightEye);
+            var at = l != null && r != null ? (l.position + r.position) / 2 : head.position + m.transform.up * 0.07f;
+            var face = Vector3.ProjectOnPlane(at - head.position, Vector3.up);
+            var dir = face.sqrMagnitude > 1e-4f ? face.normalized : m.transform.forward;
+            cam.transform.position = at + dir * 0.45f;
             cam.transform.LookAt(at);
         };
         return cam;
