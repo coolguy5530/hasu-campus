@@ -500,7 +500,8 @@ run on the Mac then reimports everything. The editor is the WebGL one above (`WE
 
     node tools/web_sync.mjs              # build if needed, package, check in Chrome, compare with the beta's folder
     node tools/web_sync.mjs --upload     # only once the user has seen the plan and said yes: into a new folder
-    node tools/web_sync.mjs --status     # the folder the beta plays, the bucket's folders, the versions
+    node tools/web_sync.mjs --status     # the folder the beta plays, the bucket's folders, the pointer, the versions
+    node tools/web_sync.mjs --point <build id>   # check a folder that's up through the CDN, point the beta at it (roll back)
     node tools/web_sync.mjs [--upload] --dry-run   # the build as it is: what the plan or the upload would do, nothing written
 
 The first form:
@@ -509,8 +510,9 @@ The first form:
 - puts `ProjectSettings` back as committed after a build, which writes its WebGL-only settings there;
 - packages the data every time (`make_manifest.py --platform android` first when the iOS manifest is newer);
 - runs `web_walk_shots.mjs`;
-- compares the build with the folder the beta plays (`FOLDER` in hasu-web-reader's `src/campus/full/main.ts` on its
-  `beta` branch) and writes what would go up to `out/web-sync-plan.json`.
+- compares the build with the folder the beta plays and writes what would go up to `out/web-sync-plan.json`. That's the
+  folder the pointer names (below) once hasu-web-reader's `src/campus/full/main.ts` on its `beta` branch reads it, its
+  `FOLDER` until then.
 
 It takes `Local/` and the manifest as the checkout has them, as `build_mac.mjs` does.
 
@@ -558,15 +560,30 @@ the unchanged files again after a move either: the player keeps the bundles by n
 whatever the URL ("The browser keeps a copy" above).
 
 It then plays the new folder through the CDN (`WALK_CDN=<version> WALK_FOLDER=<build id>`, as `campus-full.html` loads
-it), and writes `out/web-sync-handoff.md` for a hasu-web-reader session:
-1. point `src/campus/full/main.ts` at the new folder (`const FOLDER = "campus-web/<build id>/";`, kept that one string,
-   since `web_sync` reads it from `beta`). The signer's `campus-web/` prefix signature already covers every folder under
-   it: a Cloud CDN URL prefix covers any URL that starts with it (hasu-web-reader's `signCdnPrefix`, and
-   `ALLOWED_PREFIXES` for the per-file fallback);
-2. regenerate the versions (`update_asset_versions.py`; `"campus-web"` in `src/assetVersionsBeta.ts` covers every folder);
-3. commit both to `beta` and deploy the beta;
-4. once the beta plays the new folder, remove the one it played before (the handoff gives the `gcloud storage rm` line;
-   it only names any other folders, which may be newer uploads from another checkout).
+it) and, if that passes, **points the beta at it**: `campus-web/current.json`, `{"folder": "campus-web/<build id>/",
+"build": …, "commit": …, "at": …}`, uploaded `Cache-Control: no-store`. A failed check leaves the pointer where it was.
+`--point <build id>` does the same for a folder that's up already: it checks that folder through the CDN, then points
+at it. Rolling back is pointing at an older folder.
+
+**The pointer** (the user, 2026-12-28): with it a release needs nothing from hasu-web-reader. Before it, each upload
+needed a hasu-web-reader session to name the new folder in `src/campus/full/main.ts`, regenerate the versions and
+deploy. The page reads the pointer through the signer, uncached (`fetch(… { cache: "no-store" })`). It can't go through
+the CDN, which caches every file for a week whatever its `Cache-Control` (`FORCE_CACHE_ALL`, hasu-web-reader's
+docs/asset-server.md). Without a version, the signer sends the request to the bucket itself. The page versions the
+folder's files by `build`: a folder is never written again, so its id is a version, and the whole-folder version in
+`assetVersionsBeta.ts` no longer matters to the walk. `web_sync` knows the page follows the pointer when `main.ts` on
+`beta` names `campus-web/current.json`. Then it reads the pointer for the folder the beta plays, and still never
+uploads into that one.
+
+Until the page reads it, `--upload` still writes the pointer (nothing reads it yet), and `out/web-sync-handoff.md`
+asks a hasu-web-reader session for the switch, once:
+1. read the folder from `campus-web/current.json` in `src/campus/full/main.ts`, instead of `const FOLDER`;
+2. version the folder's files by `build`;
+3. keep the literal `campus-web/current.json` in `main.ts`;
+4. deploy the beta.
+
+After the switch, the handoff only names the folders the beta no longer plays, which can go (the `gcloud storage rm`
+line; it only names any other folders, which may be newer uploads from another checkout).
 
 Nothing here deletes from the bucket: the old folders stay until that session removes them. Until then each costs its
 size in storage (about 3 GB for a copy of everything).
