@@ -273,7 +273,7 @@ four, which fall in months the season picker resolves to 37 (October) or, with B
 (`3d_stage_NN_audience.json`, the game's seven rigs and 1,819 seats) shows and plays the show's penlights, body colour
 and moves. 竜胆祭 and Bloom Garden Party have their songs' own timelines in the game's bundles, so they play with their
 own lighting, moving lights, the hall's laser fans, follow spots, effects and lyric screens, and their song cameras;
-Bloom Garden Party's first view is the broadcast's own switcher (**On air**, its `camera.json`: the song cameras, and
+their first view is the broadcast's own switcher (**On air**, its `camera.json`: the song cameras, and
 the fixed cameras it cut to at each song's start and end), then the song cameras. The other six have no song lighting in
 the data: the hall keeps its own materials and the bar's chip says so (the browser borrows partial stand-ins from other
 hall stages for 3月度, ALC 第2部 and 撫子祭; they aren't used here). Run `tools/make_manifest.py` again for their

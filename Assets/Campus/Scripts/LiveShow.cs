@@ -102,7 +102,7 @@ namespace HasuCampus
         bool timelines;
         /// <summary>The waveforms the lights need are there (Local/dmx_forms.json), so the timelines can play.</summary>
         bool lightingSetUp;
-        /// <summary>The broadcast's switcher (camera.json: Bloom Garden Party's), the first view where it's there, or null.</summary>
+        /// <summary>The broadcast's switcher (camera.json: 竜胆祭's, Bloom Garden Party's), the first view where it's there, or null.</summary>
         BroadcastCamera broadcast;
         /// <summary>The pose On air drew last this song (an unported camera on air holds it), or null.</summary>
         BroadcastCamera.Pose? onAirLast;

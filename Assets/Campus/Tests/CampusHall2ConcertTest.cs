@@ -180,7 +180,8 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 foreach (var s in shows.Skip(6))
                     Assert.IsTrue(s.Songs.All(x => x.Note == null), $"{s.LiveId}: every song's own lighting set up");
             else Debug.LogWarning("CAMPUS hall2: no Local/dmx_forms.json, so 竜胆祭 and Bloom Garden Party play without their lighting");
-            Assert.IsNull(shows[6].Broadcast, "竜胆祭 has no switcher in the data");
+            // (竜胆祭's camera.json came into the live store on 2026-12-28, hasu-web-reader's On air export)
+            Assert.IsNotNull(shows[6].Broadcast, "竜胆祭's switcher (camera.json)");
             Assert.IsNotNull(shows[7].Broadcast, "Bloom Garden Party's switcher (camera.json)");
             var dreams = shows[6].Songs.Where(x => x.Segment.timeline == "3d_timeline_0050048371").ToList();
             Assert.AreEqual(2, dreams.Count, "竜胆祭 sings Dream Believers twice");

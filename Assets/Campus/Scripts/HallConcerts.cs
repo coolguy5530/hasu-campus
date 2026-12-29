@@ -28,8 +28,8 @@ namespace HasuCampus
     ///   (fes-20250330), months the season picker resolves to 39 and 37 (and 26 only in December and February);
     /// - 33: 105期OPENING！ (fes-20250430); 35: 撫子祭 (fes-20250629);
     /// - 37: 竜胆祭 (fes-20251031) and 39: Bloom Garden Party (fes-20260330), the two whose songs' timelines survive in the
-    ///   game's bundles, so they play with their own lighting, moving lights and song cameras (M17b), and Bloom Garden
-    ///   Party with its broadcast's switcher too (camera.json: On air).
+    ///   game's bundles, so they play with their own lighting, moving lights and song cameras (M17b), and with their
+    ///   broadcasts' switchers too (camera.json: On air).
     /// The other six have neither song lighting nor crowd tracks of their own in the data: the hall keeps its own materials
     /// and its crowd its own penlight colours, and the chip says so (D4, D5; the browser's partial stand-ins for 3月度, ALC
     /// 第2部 and 撫子祭, borrowed from other hall stages, and its penlights derived from the rosters aren't used: the user,
