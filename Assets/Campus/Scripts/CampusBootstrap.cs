@@ -43,6 +43,12 @@ namespace HasuCampus
         public Vector3 start = new Vector3(-4f, -1.22f, 30f);
         public float startYaw = 180f;
         public bool spawnMembers = true;
+        /// <summary>
+        /// For testing: a place to go straight to once the walk is up, instead of the gate road (a minigame's, "tea",
+        /// "boxes", "fishing", "rafting", or any place's id); used once. The Editor's Campus ▸ Play a minigame sets it,
+        /// and so does `-campus-start &lt;place&gt;` on the app's command line.
+        /// </summary>
+        public static string StartAt;
         /// <summary>M6 living campus: runtime NavMesh, 4-slot school-day schedule, NPC walking, pair meetings, and LOD.</summary>
         public bool enableLivingCampus = true;
         /// <summary>M5: talks play each line's story motion and expression (TalkStaging); off, the lines are text alone (as before M5).</summary>
@@ -356,6 +362,13 @@ namespace HasuCampus
             }
             state = State.Ready;
             WebProgress.Done();
+            // (before the members: she's on her way, so none is built on the campus she's leaving)
+            if (StartAt != null)
+            {
+                var at = StartAt;
+                StartAt = null;
+                Jump(at);
+            }
             if (spawnMembers) StartCoroutine(KeepMembers());
             Debug.Log($"[campus] ready, walking as {Player.name}; talks from {Talks.source}");
             StartUp.Over("the walk up");
@@ -1168,6 +1181,35 @@ namespace HasuCampus
         {
             if (Game == null || Busy) return;
             StartCoroutine(GoTo(CampusPlaces.Of(Place)?.parent ?? Campus, throughDoor: true));
+        }
+
+        /// <summary>
+        /// For testing: straight to a place by its id from wherever she is (StartAt, or Campus ▸ Play a minigame while
+        /// playing), a minigame starting its round as from Places. False, and logged, for a place that's unknown or not set
+        /// up here (CanVisit: the lake's need Local/lake.bin), or while the walk is busy.
+        /// </summary>
+        public bool Jump(string id)
+        {
+            if (CampusPlaces.Of(CampusSeason.Resolve(id, Season)) == null || !CampusPlaces.CanVisit(id))
+            {
+                Debug.LogWarning($"[campus] can't go straight to {id}: no such place, or its data isn't here");
+                return false;
+            }
+            if (Busy || state != State.Ready)
+            {
+                Debug.LogWarning($"[campus] can't go straight to {id} now: the walk is busy");
+                return false;
+            }
+            StartCoroutine(GoTo(id));
+            return true;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void StartAtFromCommandLine()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-campus-start");
+            if (i >= 0 && i + 1 < args.Length) StartAt = args[i + 1];
         }
 
         /// <summary>A costume's prefab, made (its bundles loaded: release them with BundleStore.Release when it's gone).</summary>
