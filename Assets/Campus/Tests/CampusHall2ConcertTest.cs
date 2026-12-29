@@ -286,7 +286,7 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 {
                     Assert.IsNull(boot.Hud.ConcertNote, $"{live}: its own lighting: no chip");
                     Assert.IsNotNull(show.SongLighting, $"{live}: the song's timeline on the venue");
-                    Assert.AreEqual(live == Bloom ? LiveShow.OnAirView : LiveShow.SongCameraView, boot.Hud.ConcertView, $"{live}: the game's cameras first");
+                    Assert.AreEqual(show.Broadcast != null ? LiveShow.OnAirView : LiveShow.SongCameraView, boot.Hud.ConcertView, $"{live}: the game's cameras first");
                 }
                 else
                 {
