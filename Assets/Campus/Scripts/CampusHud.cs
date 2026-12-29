@@ -18,7 +18,7 @@ namespace HasuCampus
     ///   −26 and an outside black SDF outline, the reader's English under it), Space, Enter or a click for her next line,
     ///   after the last "Read this scene" and "Bye"; Esc closes it (Dialogue.tsx).
     /// - The minimap (UI Toolkit, Minimap.tsx): the campus round her from above, her arrow, the members as the story's
-    ///   face icons in their colours; a click (or M) opens the whole map.
+    ///   face icons in their colours; a click (or M) opens Places on the campus's map (CampusAtlas).
     /// - The character menu (UI Toolkit, C): who you walk as, The Buds' eight.
     /// </summary>
     public class CampusHud : MonoBehaviour
@@ -81,8 +81,6 @@ namespace HasuCampus
         public string AmbientText { get; private set; }
         readonly Dictionary<int, VisualElement> pins = new Dictionary<int, VisualElement>();
         readonly Label[] doorNames = new Label[2];
-        Label schoolPin;
-        int schoolPinFor = -1;
         readonly int[] nearestDoor = new int[2];
         readonly float[] nearestDoorDistance = new float[2];
         readonly Vector3[] nearestDoorAt = new Vector3[2];
@@ -101,7 +99,6 @@ namespace HasuCampus
         internal FontDefinition? JapaneseUiFontDef => japaneseUi;
         internal FontDefinition? DateFontDef => dates ??= Definition(StoryFont.LoadUiFace(StoryFont.UiRegular));
         CampusMap map;
-        bool fullMap;
 
         // the message window (uGUI + TextMeshPro on Camera.main)
         GameObject talkCanvasGo, talkWindowGo, buttonsGo;
@@ -121,9 +118,10 @@ namespace HasuCampus
         /// <summary>A line of the talk on screen is shown (its index): the first as the talk opens, then each Next.</summary>
         public event System.Action<int> LineShown;
         public bool MenuOpen => menu != null && menu.style.display == DisplayStyle.Flex;
-        public bool MapOpen => fullMap;
+        /// <summary>Places' map is open (CampusAtlas: the minimap's click and M open it, as P does).</summary>
+        public bool MapOpen => boot.Menu != null && boot.Menu.Atlas.Open;
         public bool AmbientVisible => ambientLayer != null && ambientLayer.style.display == DisplayStyle.Flex;
-        /// <summary>Where the screen, the message window, the map and the menu's grid are laid out (panel units: for checks).</summary>
+        /// <summary>Where the screen, the message window and the menu's grid are laid out (panel units: for checks).</summary>
         public Rect ScreenBounds => root.worldBound;
         public Rect WindowBounds
         {
@@ -168,7 +166,6 @@ namespace HasuCampus
             return Rect.MinMaxRect((b.min.x - cr.xMin) / cr.width, (b.min.y - cr.yMin) / cr.height,
                 (b.max.x - cr.xMin) / cr.width, (b.max.y - cr.yMin) / cr.height);
         }
-        public Rect MapBounds => mapBox.worldBound;
         public Rect MenuBounds => menuGrid.worldBound;
         public Rect ClockBounds => clockChip.worldBound;
         public int LineIndex => lineIndex;
@@ -252,6 +249,7 @@ namespace HasuCampus
             mapLayer.pickingMode = PickingMode.Ignore;
             mapBox = new VisualElement();
             mapBox.style.flexShrink = 0;
+            mapBox.style.width = mapBox.style.height = MapSize;
             mapBox.style.overflow = Overflow.Hidden;
             mapBox.style.backgroundColor = Hex("#0d1424");
             Radius(mapBox, 30);
@@ -259,14 +257,12 @@ namespace HasuCampus
             mapImage = new VisualElement { pickingMode = PickingMode.Ignore };
             mapImage.style.position = Position.Absolute;
             mapBox.Add(mapImage);
-            schoolPin = DoorName(mapBox);
             arrow = new VisualElement { pickingMode = PickingMode.Ignore };
             arrow.style.position = Position.Absolute;
             arrow.style.width = arrow.style.height = 34;
             arrow.generateVisualContent += DrawArrow;
             mapBox.Add(arrow);
             mapBox.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); ToggleMap(); });
-            mapLayer.RegisterCallback<ClickEvent>(e => { if (fullMap) ToggleMap(); });
             mapLayer.Add(mapBox);
             mapLayer.style.display = DisplayStyle.None;
             root.Add(mapLayer);
@@ -478,18 +474,16 @@ namespace HasuCampus
             else if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (MenuOpen) ToggleMenu();
-                else if (fullMap) ToggleMap();
                 else if (Talking) boot.EndTalk();
             }
             else if (Talking && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) Next();
-            else if (!MenuOpen && OnCampus && Input.GetKeyDown(KeyCode.M)) ToggleMap();
 
             // (a minigame has its clock and its way out in that corner: MinigameHud)
             var corner = boot.Game != null ? DisplayStyle.None : DisplayStyle.Flex;
             if (topRight.style.display != corner) topRight.style.display = corner;
-            bool overlay = Talking || MenuOpen || fullMap;
+            bool overlay = Talking || MenuOpen;
             ShowPrompt(overlay ? null : boot.Prompt);
-            // (hidden while talking or with a menu or the whole map open, when B doesn't toggle it either)
+            // (hidden while talking or with a menu open, when B doesn't toggle it either)
             UpdateCrowdButton(!overlay && OnCampus && boot.Crowd != null && boot.Crowd.Available);
             ShowClockChip(!overlay && OnCampus && boot.enableLivingCampus && boot.Schedule != null ? boot.Schedule.ChipText : null);
             ShowAmbient(!overlay && OnCampus && boot.enableLivingCampus ? boot.Living?.ActiveAmbient : null);
@@ -566,7 +560,7 @@ namespace HasuCampus
             if (Panel) Panel.clearColor = Panel.targetTexture != null;
             if (!boot) return;
             var doors =!boot.Busy && boot.Player != null && !Talking && !MenuOpen &&
-                !fullMap && boot.Menu != null && !boot.Menu.Open ? boot.Doors : null;
+                boot.Menu != null && !boot.Menu.Open ? boot.Doors : null;
             if (!walkCamera && doors != null) walkCamera = Camera.main;
             var exits = boot.StairSigns;
             int count = doors == null || !walkCamera ? 0 : doors.Count + (exits?.Count ?? 0);
@@ -881,18 +875,14 @@ namespace HasuCampus
             mapLayer.style.display = DisplayStyle.Flex;
         }
 
+        /// <summary>Open Places on the campus's map (the minimap's click, as P), or close it.</summary>
         public void ToggleMap()
         {
-            if (boot.Performing) return;
-            fullMap = !fullMap;
-            // the whole map: over a dark screen, 86% of its shorter side (Minimap.tsx); a click anywhere closes it
-            var s = mapLayer.style;
-            s.left = s.top = fullMap ? 0 : 24;
-            s.right = s.bottom = fullMap ? new StyleLength(0f) : new StyleLength(StyleKeyword.Auto);
-            s.alignItems = fullMap ? Align.Center : Align.FlexStart;
-            s.justifyContent = fullMap ? Justify.Center : Justify.FlexStart;
-            s.backgroundColor = fullMap ? new Color(0, 0, 0, 0.6f) : Color.clear;
-            mapLayer.pickingMode = fullMap ? PickingMode.Position : PickingMode.Ignore;
+            if (boot.Menu == null) return;
+            if (MapOpen) { boot.Menu.Atlas.Hide(); return; }
+            // (as P: not over a talk, the characters or another list, nor while a place loads)
+            if (Talking || MenuOpen || boot.Menu.Open || boot.Busy) return;
+            boot.ShowPlaces();
         }
 
         /// <summary>Whether she's on the campus (the map is the campus's: in a room there's none).</summary>
@@ -906,32 +896,15 @@ namespace HasuCampus
             bool visible = OnCampus && !(boot.Menu != null && boot.Menu.Atlas.Open);
             mapLayer.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
             if (!visible) return;
-            var panel = root.layout;
-            float size = fullMap ? Mathf.Min(panel.width, panel.height) * 0.86f : MapSize;
-            if (float.IsNaN(size) || size <= 0) size = MapSize;
-            mapBox.style.width = mapBox.style.height = size;
+            const float size = MapSize;
             // px per map unit; the map's (0-1 across, 0-1 down) top left in the box
             var m = map.ToMap(me.transform.position);
             float mx = m.x, my = 1 - m.y;
-            float scale = fullMap ? size : size / (Span / CampusMap.Square.size);
-            float ox = fullMap ? 0 : size / 2 - mx * scale, oy = fullMap ? 0 : size / 2 - my * scale;
+            float scale = size / (Span / CampusMap.Square.size);
+            float ox = size / 2 - mx * scale, oy = size / 2 - my * scale;
             mapImage.style.left = ox;
             mapImage.style.top = oy;
             mapImage.style.width = mapImage.style.height = scale;
-            var entrances = boot.Place == CampusBootstrap.Campus ? boot.Entrances : null;
-            schoolPin.style.display = fullMap && entrances != null && entrances.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            if (fullMap && entrances != null && entrances.Count > 0)
-            {
-                // The entrances stand side by side, so one pin names them all (each hall's Places card).
-                var entry = map.ToMap(entrances[0].at);
-                if (schoolPinFor != entrances.Count)
-                {
-                    schoolPinFor = entrances.Count;
-                    schoolPin.text = string.Join(" · ", entrances.Select(d => boot.DoorName(d.destination)));
-                }
-                schoolPin.style.left = entry.x * size;
-                schoolPin.style.top = (1 - entry.y) * size;
-            }
             var seen = new HashSet<int>();
             foreach (var s in boot.Slots)
             {

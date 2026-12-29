@@ -14,10 +14,11 @@ namespace HasuCampus
     /// of their own: the hall's floor plan (CampusFloorPlan, from its collision mesh) with a node at each of its doors,
     /// the members' rooms by their faces. Beside the map, the place under the pointer (its card's picture, its names)
     /// and every place on the map in a list, with the off-campus Fes×LIVE venues, which no door on the campus leads to,
-    /// under it. Her arrow where she is; the place she's in, or the building she's in, ringed.
+    /// under it. Her arrow where she is; the place she's in, or the building she's in, ringed. On the campus's map the
+    /// members' faces where they walk (the minimap's pins); a click on the minimap opens it too.
     ///
     /// Keys: W/S or the arrows up and down move through the list, A/D or left and right to the next node that way on the
-    /// map, Enter goes (or opens a building), Esc backs out to the campus, then closes; T the season / date, P closes.
+    /// map, Enter goes (or opens a building), Esc backs out to the campus, then closes; T the season / date, P or M closes.
     /// Drawn on the HUD's panel; CampusMenu owns it (its Open, Keys and Hide cover this too).
     /// </summary>
     public class CampusAtlas
@@ -62,6 +63,8 @@ namespace HasuCampus
             /// <summary>Where she is in its space when she's in its place, and her facing (degrees), for her arrow.</summary>
             public Vector3? me;
             public float meYaw;
+            /// <summary>The members on it now (their cid, where they are in its space), or null.</summary>
+            public Func<IEnumerable<(int cid, Vector3 at)>> members;
             public float Aspect => picture != null ? picture.width / (float)picture.height : 16f / 9;
         }
 
@@ -74,9 +77,13 @@ namespace HasuCampus
         readonly VisualElement layer, back, frame, canvas, picture, lines, arrow, listViewport, listContent, cardPicture;
         readonly Label title, titleJa, note, cardTitle, cardSub, cardHint, listTitle, seasonLabel;
         readonly List<Sheet> sheets = new List<Sheet>();
+        /// <summary>The members' faces on the map shown, by cid.</summary>
+        readonly Dictionary<int, VisualElement> pins = new Dictionary<int, VisualElement>();
         Sheet sheet;
         int selected;
         float offset;
+        /// <summary>The map's picture as laid out (px, inside its edge).</summary>
+        Vector2 size;
         bool reveal;
         Action season, close;
 
@@ -87,6 +94,8 @@ namespace HasuCampus
         public string Title => title.text;
         public IEnumerable<string> Labels => sheet?.nodes.Select(n => n.label) ?? Enumerable.Empty<string>();
         public string Selected => sheet != null && selected < sheet.nodes.Count ? sheet.nodes[selected].label : null;
+        /// <summary>How many members' faces are on the map shown (for checks).</summary>
+        public int MembersShown => pins.Values.Count(p => p.style.display == DisplayStyle.Flex);
 
         public CampusAtlas(CampusHud hud)
         {
@@ -265,6 +274,7 @@ namespace HasuCampus
 
             // the nodes and their names on the map, the rows in the list
             foreach (var child in canvas.Children().Where(c => c != picture && c != lines && c != arrow).ToList()) child.RemoveFromHierarchy();
+            pins.Clear();
             listContent.Clear();
             ScrollTo(0);
             for (int i = 0; i < s.nodes.Count; i++)
@@ -308,6 +318,34 @@ namespace HasuCampus
             int here = s.nodes.FindIndex(n => n.here);
             Select(here >= 0 ? here : 0);
             Arrange();
+        }
+
+        /// <summary>
+        /// The members' faces where they are now (the minimap's pins, 36 px), under the nodes so those stay clickable;
+        /// moved each frame it's open.
+        /// </summary>
+        void Follow()
+        {
+            if (sheet?.members == null || sheet.picture == null || !(size.x > 0)) return;
+            var seen = new HashSet<int>();
+            foreach (var (cid, at) in sheet.members())
+            {
+                seen.Add(cid);
+                if (!pins.TryGetValue(cid, out var pin))
+                {
+                    pin = hud.Face(cid, 36, 3);
+                    pin.pickingMode = PickingMode.Ignore;
+                    pin.style.position = Position.Absolute;
+                    pins[cid] = pin;
+                    canvas.Insert(canvas.IndexOf(lines) + 1, pin);
+                }
+                var p = Vector2.Scale(sheet.toUv(at), size);
+                bool shown = p.x > -18 && p.y > -18 && p.x < size.x + 18 && p.y < size.y + 18;
+                pin.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+                pin.style.left = p.x - 18;
+                pin.style.top = p.y - 18;
+            }
+            foreach (var kv in pins) if (!seen.Contains(kv.Key)) kv.Value.style.display = DisplayStyle.None;
         }
 
         static string NameOnMap(Node n) => n.mapLabel ?? n.label + (n.area ? "  ›" : "");
@@ -389,7 +427,7 @@ namespace HasuCampus
             canvas.style.width = cw;
             canvas.style.height = ch;
             // (inside its edge, where the picture and the nodes are)
-            var size = new Vector2(cw - 2 * Edge, ch - 2 * Edge);
+            size = new Vector2(cw - 2 * Edge, ch - 2 * Edge);
 
             var shown = sheet.nodes.Where(n => n.dot != null).ToList();
             foreach (var n in shown) n.px = Vector2.Scale(n.spot, size);
@@ -458,6 +496,7 @@ namespace HasuCampus
             }
             lines.MarkDirtyRepaint();
             Paint();
+            Follow();
         }
 
         static bool Inside(Rect r, Vector2 size) => r.xMin >= 6 && r.yMin >= 6 && r.xMax <= size.x - 6 && r.yMax <= size.y - 6;
@@ -559,18 +598,19 @@ namespace HasuCampus
             return true;
         }
 
-        /// <summary>The keys while it's open (above).</summary>
+        /// <summary>The keys while it's open (above), and the members' faces moved.</summary>
         public void Keys()
         {
             if (!Open || sheet == null) return;
             if (reveal) Reveal();
+            Follow();
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace))
             {
                 if (sheet.id != CampusBootstrap.Campus) ShowSheet(CampusBootstrap.Campus);
                 else Hide();
                 return;
             }
-            if (Input.GetKeyDown(KeyCode.P)) { Hide(); return; }
+            if (Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.M)) { Hide(); return; }
             if (Input.GetKeyDown(KeyCode.T)) { season?.Invoke(); return; }
             if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) Select(selected + 1);
             if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) Select(selected - 1);
@@ -696,6 +736,8 @@ namespace HasuCampus
                 if (to == CampusDoors.DainiDoor && CampusPlaces.CanVisit("31")) campus.nodes.Add(Place("31", CampusPlaces.NameOf("31"), kind, null));
             }
             Me(campus, Campus);
+            // (the members where they walk, as the minimap has them: while she's on the campus)
+            if (boot.Place == Campus) campus.members = () => boot.Slots.Select(s => (s.data.cid, s.spot));
             string section = "Off campus · Fes×LIVE venues";
             foreach (var v in CampusPlaces.Venues.Where(v => CampusPlaces.CanVisit(v.id)))
             {

@@ -1633,7 +1633,8 @@ namespace HasuCampus
                 foreach (var s in Slots) if (s.member != null) s.member.wantSpeed = 0;
                 return;
             }
-            if (free && KeyDown(KeyCode.P)) { ShowPlaces(); return; }
+            // (M, the minimap's key, opens the same map)
+            if (free && (KeyDown(KeyCode.P) || KeyDown(KeyCode.M))) { ShowPlaces(); return; }
             // (in a minigame, it takes the keys)
             if (Game != null) { Player.wantSpeed = 0; return; }
             if (free && KeyDown(KeyCode.T)) { ShowSeasons(); return; }
