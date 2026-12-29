@@ -346,7 +346,8 @@ namespace HasuCampus
             var d = cam - head;
             var hits = Physics.RaycastAll(head, d.normalized, d.magnitude, boot.Follow.castMask, QueryTriggerInteraction.Ignore).Where(h => !IsPair(h.collider)).ToList();
             float? first = hits.Count == 0 ? (float?)null : hits.Min(h => h.distance);
-            return CampusOccluders.Before(head, cam, FaceRadius) is float o && (first == null || o < first) ? o : first;
+            // (an occluder too near her face to come in front of is left: pulled to Near, the shot would be lost and it'd still be there)
+            return CampusOccluders.Before(head, cam, FaceRadius) is float o && o - PullShort >= PullNear && (first == null || o < first) ? o : first;
         }
 
         static bool IsCast(Collider c) => c is CharacterController || c.GetComponentInParent<CampusMember>() != null;
@@ -561,6 +562,9 @@ namespace HasuCampus
             Dof(cam, story.DofOn ? w : 0);
         }
 
+        /// <summary>How short of what's in the way the pull-in stops, and the nearest to her head it comes (m).</summary>
+        const float PullShort = 0.15f, PullNear = Near + 0.05f;
+
         /// <summary>
         /// The fallback (composed: a row): where something stands between the camera and a framed one's head, the camera
         /// comes in front of it along the line to her head, the FOV widened to keep her the size the story framed her.
@@ -578,7 +582,7 @@ namespace HasuCampus
                 if (!InFrame(pos, rot, fov, Aspect, head)) continue;
                 float d = Vector3.Distance(pos, head);
                 if (!(FirstHit(head, pos) is float h) || d < 0.01f) continue;
-                float dn = Mathf.Max(Near + 0.05f, h - 0.15f);
+                float dn = Mathf.Max(PullNear, h - PullShort);
                 if (dn / d < scale)
                 {
                     scale = dn / d;

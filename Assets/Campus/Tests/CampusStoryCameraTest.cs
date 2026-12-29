@@ -155,7 +155,7 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         float followFov = cam.fieldOfView;
         int volumesBefore = cam.GetUniversalAdditionalCameraData().volumeLayerMask.value;
         Log($"{CampusOccluders.Count} places' occluders up{(OccludersOff ? " (not seen: CAMPUS_OCCLUDERS_OFF)" : "")}");
-        Assert.Greater(CampusOccluders.Count, 0, "no occluders at the gate: run tools/make_collision.py");
+        Assert.IsTrue(CampusOccluders.IsUp("38_gate"), "no occluders at the gate (its light strings): run tools/make_collision.py");
         CampusOccluders.Seen = !OccludersOff;
 
         var clip = ClipRecorder.Begin(Before ? "talk-camera-ginko-before" : OccludersOff ? "talk-camera-ginko-occluders-off" : "talk-camera-ginko", cam, ui);

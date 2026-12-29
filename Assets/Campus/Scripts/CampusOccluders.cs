@@ -19,6 +19,7 @@ namespace HasuCampus
     {
         static Scene scene;
         static readonly List<CampusOccluders> up = new List<CampusOccluders>();
+        static int followed = -1;
         static readonly Collider[] overlap = new Collider[1];
 
         GameObject twin;
@@ -28,6 +29,11 @@ namespace HasuCampus
         public static bool Seen = true;
         /// <summary>How many places' occluders are up.</summary>
         public static int Count => up.Count;
+
+        string stage;
+
+        /// <summary>Whether a place's (or cut's) occluders are up.</summary>
+        public static bool IsUp(string stage) => up.Exists(o => o.stage == stage);
 
         public static string FilePath(string stage) => HasuPaths.Local($"occluders_{stage}.bin");
 
@@ -44,6 +50,7 @@ namespace HasuCampus
             var twin = new GameObject($"Occluders {stage}");
             SceneManager.MoveGameObjectToScene(twin, scene);
             var o = collider.AddComponent<CampusOccluders>();
+            o.stage = stage;
             o.twin = twin;
             o.twinCollider = twin.AddComponent<MeshCollider>();
             o.twinCollider.sharedMesh = mesh;
@@ -69,9 +76,11 @@ namespace HasuCampus
             Destroy(twin);
         }
 
-        /// <summary>The twins where their colliders stand (one moved since is put back in the physics scene where it is now).</summary>
+        /// <summary>The twins where their colliders stand, once a frame (one moved since is put back in the physics scene where it is now).</summary>
         static void Follow()
         {
+            if (followed == Time.frameCount) return;
+            followed = Time.frameCount;
             foreach (var o in up)
             {
                 if (o.twin == null) continue;

@@ -38,7 +38,7 @@ GLES3 = 9  # ShaderCompilerPlatform
 # ground: CampusStoryGround, which fetches the sets' own as it lays them) and the school and dorm halls' (CampusHallway
 # checks for those at the start), each with the occluders the story's cameras see beside it (CampusOccluders)
 BOOT_COLLISION = {"collision_38.bin", "collision_38_base.bin", "campus_collision.bin", "collision_school.bin", "collision_dorm.bin",
-                  "occluders_38.bin", "occluders_school.bin", "occluders_dorm.bin"}
+                  "occluders_38.bin", "occluders_38_base.bin", "occluders_school.bin", "occluders_dorm.bin"}
 
 
 def remark(src: str, dst: str) -> str:
