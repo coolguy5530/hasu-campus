@@ -893,8 +893,11 @@ TextMeshPro shader Metal couldn't compile (a cold cache: `tools/warm_metal.mjs`,
 Without it the message window isn't drawn, and its check takes the window's laid-out height.
 `CampusRoomsTest.cs` plays Izumi into every room and back (a wide view, a view from straight above and her in each),
 then in her own room to her clothes, the wardrobe's list, another outfit, walking and running in it. Run Unity
-through `tools/run_unity.mjs`: it waits for the Mac's heavy lock (`scripts/heavy_lock.mjs`: one heavy job at a time,
-Unity or headless Chrome, across every session and agent), then runs this project in batch mode:
+through `tools/run_unity.mjs`: it waits for the Mac's heavy lock (`scripts/heavy_lock.mjs`: Unity and headless Chrome
+across every session and agent, as many as the CPU, GPU and memory have room for), then runs this project in batch mode.
+Up to 4 Unity run at once (`HEAVY_UNITY_MAX`), one per project (a second run of the same worktree waits for the first);
+a run left inside a session's sandbox, with no Unity runner up (below), runs alone, as its compiler server mustn't take
+another's compile (CS2012), and `run_unity.mjs` fails any run whose log shows CS2012 (it tested the old code):
 
     node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusWalkTest \
       -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
@@ -1045,8 +1048,8 @@ lake, paddles, capsizes and climbs back on, crosses to the far shore and goes ba
 judgements, the first tip, the result's rows: `MinigameHud.HintText`, `FlashText`, `TipText`, `ResultText`); the HUD
 itself is in their pictures and clips with `CAMPUS_HUD_SHOTS=1`, as the walk's. Omit
 `-testFilter CampusWalkTest` above to run all the play-mode tests together; name several with `;`
-(`-testFilter "CampusRoomsTest;CampusWalkTest"`). The whole suite takes 5–13 minutes and holds the Mac's one Unity place
-in line, so while working run the fixtures a change touches, and the whole suite once before the merge (CLAUDE.md).
+(`-testFilter "CampusRoomsTest;CampusWalkTest"`). The whole suite takes 5–13 minutes and holds one of the Mac's Unity
+places, so while working run the fixtures a change touches, and the whole suite once before the merge (CLAUDE.md).
 
 `CampusCouncilTest` walks from spawn around the stage to the glass doors, through the school hall to the
 council room and back. It checks all eleven dorm door prompts, a visit to Kaho's room, the stair exits, direct

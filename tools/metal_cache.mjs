@@ -11,21 +11,33 @@ import { closeSync, existsSync, openSync, readSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export function metalErrors(log) {
-  if (!existsSync(log)) return 0;
+/**
+ * One pass over a Unity log: `metal`, the shader compiles Metal's cold cache lost; `staleCompile`, whether its last
+ * compile failed in another Unity's compiler server (CS2012 after the last "Tundra build success"), so the run went on
+ * with the old assemblies.
+ */
+export function scanLog(log) {
+  if (!existsSync(log)) return { metal: 0, staleCompile: false };
   // read in pieces: a run whose shaders fell back logged a stack trace a frame, 10 GB (2026-12-27), past what one string holds
   const fd = openSync(log, "r"), buf = Buffer.alloc(16 << 20);
-  let n = 0, rest = "";
+  let metal = 0, staleCompile = false, rest = "";
+  const line = (l) => {
+    if (l.includes("monolithic_metal.pcm") && l.includes("Operation not permitted")) metal++;
+    else if (l.includes("error CS2012")) staleCompile = true;
+    else if (l.includes("*** Tundra build success")) staleCompile = false;
+  };
   try {
     for (let got; (got = readSync(fd, buf, 0, buf.length, null)) > 0;) {
       const lines = (rest + buf.toString("utf8", 0, got)).split("\n");
       rest = lines.pop();
-      for (const l of lines) if (l.includes("monolithic_metal.pcm") && l.includes("Operation not permitted")) n++;
+      lines.forEach(line);
     }
   } finally { closeSync(fd); }
-  if (rest.includes("monolithic_metal.pcm") && rest.includes("Operation not permitted")) n++;
-  return n;
+  line(rest);
+  return { metal, staleCompile };
 }
+
+export const metalErrors = (log) => scanLog(log).metal;
 
 export const advice = (n, worktree) =>
   `${n} shader compile${n === 1 ? "" : "s"} failed: Metal's cache is cold for this run (a Claude session's sandbox ` +
