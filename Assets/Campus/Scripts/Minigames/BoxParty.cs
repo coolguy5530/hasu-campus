@@ -22,8 +22,6 @@ namespace HasuCampus
     /// growing 2 m. A stack full to the ceiling (2.25 m) slides further into the room and a fresh one starts (composed:
     /// the user, 2026-12-25). Space lifts and sets down, A/D picks the stack, Esc goes back to the dorm.
     /// </summary>
-    // (after the members: her box goes where her hands are once her pose is done)
-    [DefaultExecutionOrder(100)]
     public sealed class BoxParty : CampusMinigame
     {
         public const string Slug = "104-ep1-part17";
@@ -60,8 +58,15 @@ namespace HasuCampus
         /// the bones it keeps clear of (her spine to her head: her clothes and chest, with a little air).
         /// </summary>
         const float HandsAboveBottom = 0.06f, BodyDepth = 0.15f;
-        static readonly HumanBodyBones[] HoldClearOf =
-            { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest, HumanBodyBones.Neck, HumanBodyBones.Head };
+        /// <summary>The bones her box keeps clear of: her body from her knees to her head (she squats to lift and set down).</summary>
+        public static readonly IReadOnlyList<HumanBodyBones> HoldClearOf = new[]
+        {
+            HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg,
+            HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest, HumanBodyBones.Neck,
+            HumanBodyBones.Head,
+        };
+        /// <summary>How fast her box moves out or back from her body as her pose changes (m/s), so it doesn't jump.</summary>
+        const float PushRate = 1.2f;
         /// <summary>How high a stack may go in her room before it's carried further in (m: its ceiling is about 2.3 m).</summary>
         const float MaxStack = 2.25f;
         /// <summary>
@@ -94,6 +99,8 @@ namespace HasuCampus
         /// it lit her back, and her face, turned to the camera, was in shadow. LateUpdate.
         /// </summary>
         Quaternion storyLight = Quaternion.identity;
+        /// <summary>How far in front of her hands her box is held (m; HoldInHands), or null to place it at once.</summary>
+        float? push;
         BoxHud hud;
         readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
         readonly Dictionary<string, (AnimationClip a, AnimationClip l)> motions = new Dictionary<string, (AnimationClip, AnimationClip)>();
@@ -261,8 +268,7 @@ namespace HasuCampus
         void LateUpdate()
         {
             if (inHand != null) HoldInHands();
-            if (sun != null && boot != null && boot.Follow != null)
-                sun.transform.rotation = Quaternion.Euler(0, boot.Follow.transform.eulerAngles.y, 0) * storyLight;
+            if (boot != null && boot.Follow != null) TurnLight(boot.Follow.transform.eulerAngles.y);
         }
 
         void Update()
@@ -360,38 +366,41 @@ namespace HasuCampus
             inHand = Instantiate(prefabs[carriedKind], transform);
             inHand.transform.localScale = carried.pose.scale;
             inHand.name = carriedKind;
-            HoldInHands();
+            push = null; // (where it starts, at once; LateUpdate holds it)
             CampusSound.Play(this, LiftSound);
         }
 
         /// <summary>
         /// The box in her hands, held between them each frame as her motion has them (ours, composed: the scene's carry is
         /// Sayaka's, on her right hand at a single's offsets, which put a double through her chest and swung a single into
-        /// her as she set it down): upright, square to the line between her hands, its sides at her hands a little above its
-        /// bottom, and pushed out until its near face is in front of her body where it's as high as the box.
+        /// her as she set it down): upright and square to her, between her hands a little above its bottom, and pushed out
+        /// until its near face is in front of her body where it's as high as the box (easing out and back, PushRate).
         /// </summary>
         void HoldInHands()
         {
             var a = boot.Player.Animator;
             Transform left = a.GetBoneTransform(HumanBodyBones.LeftHand), right = a.GetBoneTransform(HumanBodyBones.RightHand);
             if (left == null || right == null) return;
-            var body = boot.Player.transform;
+            var forward = boot.Player.transform.forward;
             var mid = (left.position + right.position) / 2;
-            var across = Vector3.ProjectOnPlane(right.position - left.position, Vector3.up);
-            if (across.sqrMagnitude < 1e-4f) across = body.right;
-            var forward = Vector3.Cross(across.normalized, Vector3.up);
-            if (Vector3.Dot(forward, body.forward) < 0) forward = -forward;
             var (size, _, middle) = sizes[carriedKind];
             float bottom = mid.y - HandsAboveBottom, top = bottom + size.y;
             // her front where it's as high as the box (bent over it, her chest above its top doesn't push it on)
-            float front = float.MinValue;
+            float? front = null;
             foreach (var b in HoldClearOf)
                 if (a.GetBoneTransform(b) is Transform t && t.position.y > bottom - BodyDepth && t.position.y < top + BodyDepth)
-                    front = Mathf.Max(front, Vector3.Dot(t.position - mid, forward) + BodyDepth);
-            float ahead = front == float.MinValue ? 0 : Mathf.Max(0, front + size.z / 2);
+                    front = Mathf.Max(front ?? float.MinValue, Vector3.Dot(t.position - mid, forward) + BodyDepth);
+            float want = front is float f ? Mathf.Max(0, f + size.z / 2) : 0;
+            push = push is float p ? Mathf.MoveTowards(p, want, PushRate * Time.deltaTime) : want;
             var rotation = Quaternion.LookRotation(forward, Vector3.up);
-            var centre = mid + forward * ahead + Vector3.up * (size.y / 2 - HandsAboveBottom);
+            var centre = mid + forward * push.Value + Vector3.up * (size.y / 2 - HandsAboveBottom);
             inHand.transform.SetPositionAndRotation(centre - rotation * middle, rotation);
+        }
+
+        /// <summary>The scene's light for a camera turned to `yaw` (degrees): the story's rotation, from that camera's side.</summary>
+        public void TurnLight(float yaw)
+        {
+            if (sun != null) sun.transform.rotation = Quaternion.Euler(0, yaw, 0) * storyLight;
         }
 
         void OnAim()

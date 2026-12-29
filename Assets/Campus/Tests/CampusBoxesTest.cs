@@ -77,7 +77,7 @@ public class CampusBoxesTest : CampusPlayModeTest
         cam.LookAt(me.position + Vector3.up * 1.05f);
         Camera.main.fieldOfView = 40;
         // (the light as LateUpdate turns it for this camera; it turns back on the next frame)
-        foreach (var l in game.GetComponentsInChildren<Light>()) l.transform.rotation = Quaternion.Euler(0, cam.eulerAngles.y - rot.eulerAngles.y, 0) * l.transform.rotation;
+        game.TurnLight(cam.eulerAngles.y);
         Drawn(Camera.main, "unity_boxes_" + name, HudShots(boot));
         cam.SetPositionAndRotation(pos, rot);
         Camera.main.fieldOfView = fov;
@@ -88,11 +88,18 @@ public class CampusBoxesTest : CampusPlayModeTest
     float nearestBox = float.MaxValue;
     string nearestBone;
     int boxFrames;
+    /// <summary>Hands checked while she holds it, how many weren't at the box's sides, and the last that wasn't.</summary>
+    int holdFrames, handOff;
+    /// <summary>A hand bone is her wrist: her fingers reach this far on (m), so a wrist just off the box's face still holds it.</summary>
+    const float Reach = 0.06f;
+    string handOffAt;
 
-    /// <summary>Every frame a box is in her hands: how near her body comes to it (she held them through her chest before).</summary>
+    /// <summary>
+    /// Every frame a box is in her hands: how near her body comes to it (she held them through her chest before), and while
+    /// she holds it, whether her hands are at its sides.
+    /// </summary>
     IEnumerator WatchTheBox()
     {
-        var bones = new[] { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest, HumanBodyBones.Neck, HumanBodyBones.Head };
         while (game != null && boot != null)
         {
             if (game.InHand != null)
@@ -102,7 +109,7 @@ public class CampusBoxesTest : CampusPlayModeTest
                 {
                     var lb = rend.localBounds;
                     var s = rend.transform.lossyScale;
-                    foreach (var hb in bones)
+                    foreach (var hb in BoxParty.HoldClearOf)
                     {
                         var bone = boot.Player.Animator.GetBoneTransform(hb);
                         if (bone == null) continue;
@@ -115,6 +122,20 @@ public class CampusBoxesTest : CampusPlayModeTest
                     }
                 }
             }
+            // while she holds it: her hands at its sides, within its depth and its height (not inside it, not off its faces)
+            if (game.InHand != null && game.Round.phase == BoxRound.Phase.Aiming && game.Round.phaseTime > 0.6f)
+                foreach (var hb in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand })
+                {
+                    var rend = game.InHand.GetComponentInChildren<Renderer>();
+                    var lb = rend.localBounds;
+                    var s = rend.transform.lossyScale;
+                    var p = rend.transform.InverseTransformPoint(boot.Player.Animator.GetBoneTransform(hb).position) - lb.center;
+                    holdFrames++;
+                    float side = Mathf.Abs(p.x) * Mathf.Abs(s.x) - lb.extents.x * Mathf.Abs(s.x);
+                    bool atSide = side > -0.05f && side < 0.06f
+                        && Mathf.Abs(p.z) * Mathf.Abs(s.z) < lb.extents.z * Mathf.Abs(s.z) + Reach && Mathf.Abs(p.y) < lb.extents.y;
+                    if (!atSide) { handOff++; handOffAt = $"{hb} at {Vector3.Scale(p, s):F3} of a box ±{Vector3.Scale(lb.extents, s):F3}"; }
+                }
             yield return null;
         }
     }
@@ -229,6 +250,9 @@ public class CampusBoxesTest : CampusPlayModeTest
         Debug.Log($"CAMPUS boxes: her body came within {nearestBox:F3} m of the box in her hands ({nearestBone}, over {boxFrames} frames)");
         Assert.Greater(boxFrames, 0, "a box in her hands");
         Assert.Greater(nearestBox, 0.1f, $"the box in her hands stays clear of her {nearestBone}");
+        Debug.Log($"CAMPUS boxes: her hands off the box's sides in {handOff} of {holdFrames} checks{(handOffAt != null ? $" (last: {handOffAt})" : "")}");
+        Assert.Greater(holdFrames, 0, "her hands checked while she held a box");
+        Assert.AreEqual(0, handOff, $"her hands at the box's sides ({handOffAt})");
         Debug.Log($"CAMPUS boxes: {game.Round.score} points, rank {BoxRules.Rank(game.Round.score)}, stacks {game.Round.height[0]} and {game.Round.height[1]}, {game.Round.carried} carried in");
 
         // Esc: back to the corridor, by the disc
