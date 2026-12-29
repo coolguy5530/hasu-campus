@@ -286,10 +286,12 @@ namespace HasuCampus
             Performances = gameObject.AddComponent<PerformanceSession>();
             Performances.Host = this;
             Performances.Left += HallVersionBack;
+            StartUp.Step("the walk's scene open");
             // (the web player's bar through the start, WebProgress: the campus's 226 bundles take most of it)
             WebProgress.Step("Downloading the campus", 0, 62);
             yield return LoadPlace(Campus, Campus);
             if (state == State.Failed) yield break;
+            StartUp.Step("the campus built");
             Talks = CampusTalks.For(PlayerCid);
             // everyone's spot, before anyone's collider stands in it
             foreach (var m in Talks.members) spots[m.cid] = OpenSpot(m.at);
@@ -307,12 +309,14 @@ namespace HasuCampus
             if (idles[Standing] == null || walkClip == null) { Fail("the standing motion or the walk didn't load (run tools/make_manifest.py again?)"); yield break; }
             walkStride = CampusMember.StrideOf(walkClip, CampusMember.Walk);
             runStride = runClip ? CampusMember.StrideOf(runClip, CampusMember.Run) : (CampusMember.Stride?)null;
+            StartUp.Step("the gaits loaded");
 
             // her
             GameObject me = null;
             WebProgress.Step($"Loading {Talks.Of(PlayerCid)?.name ?? "her"}", 76, 88);
             yield return Spawn(playerCostume, g => me = g);
             if (me == null) { Fail($"{playerCostume} didn't load"); yield break; }
+            StartUp.Step("her model built");
             var cam = Camera.main != null ? Camera.main : Keep(new GameObject("Main Camera") { tag = "MainCamera" }).AddComponent<Camera>();
             cam.nearClipPlane = FollowCamera.Near; // (the follow camera moves it out on the web while nothing's close)
             cam.farClipPlane = 1500f;
@@ -335,6 +339,7 @@ namespace HasuCampus
             RefreshDoors();
 
             MakeSlots();
+            StartUp.Step("the map, menu and doors made");
             if (enableLivingCampus)
             {
                 NavMesh = new CampusNavMesh();
@@ -347,11 +352,13 @@ namespace HasuCampus
                 Debug.Log($"[campus] living campus: NavMesh ready={NavMesh.IsReady}, cafeteria front at {Schedule.CafeteriaAnchor:F1}, " +
                     $"dorm door at {Schedule.DormAnchor:F1}");
                 Living.SyncNewSlots();
+                StartUp.Step("the living campus made (NavMesh)");
             }
             state = State.Ready;
             WebProgress.Done();
             if (spawnMembers) StartCoroutine(KeepMembers());
             Debug.Log($"[campus] ready, walking as {Player.name}; talks from {Talks.source}");
+            StartUp.Over("the walk up");
         }
 
         void MakePlayer(GameObject me, Vector3 at, float yaw)
@@ -419,9 +426,11 @@ namespace HasuCampus
                     yield break;
                 }
                 var path = stage.GetAllScenePaths()[0];
+                StartUp.Step($"stage {assetId}'s bundles in");
                 WebProgress.Step("Opening the campus", 62, 67);
                 var op = SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive);
                 while (!op.isDone) { WebProgress.Report(op.progress / 0.9f); yield return null; }
+                StartUp.Step($"stage {assetId}'s scene open");
                 var scene = SceneManager.GetSceneByPath(path);
                 SceneManager.SetActiveScene(scene);
                 foreach (var c in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Camera>(true))) c.gameObject.SetActive(false);
@@ -436,9 +445,11 @@ namespace HasuCampus
                     if (campusCollider == null) campusCollider = Keep(CampusColliders.Load(assetId, false, out report));
                     else campusCollider.SetActive(true);
                     if (campusCollider == null) { Fail(report); yield break; }
+                    StartUp.Step("the campus's collision mesh in");
                     WatchSky(scene);
                     WebProgress.Step("Dressing the stages", 67, 72);
                     yield return FieldStage.Load(savedSet, s => Stage = s);
+                    StartUp.Step("the field stage loaded");
                     if (Stage != null)
                     {
                         // Hana Sakeba Yume Kakeru, started from the field in front of the runways (M18)
@@ -448,6 +459,7 @@ namespace HasuCampus
                         Performances.Venues.Add("hanasakeba", Campus, "The field stage", Stage.InAudience, Stage, hana);
                     }
                     yield return HikariStage.Load(s => Hikari = s);
+                    StartUp.Step("the amphitheater loaded (Hikari)");
                     if (Hikari != null && Hikari.Performance != null)
                     {
                         Hikari.Performance.Session = Performances;
@@ -462,6 +474,7 @@ namespace HasuCampus
                         buds.Crowd = () => Crowd;
                         Performances.Venues.Add("buds", Campus, BudsShow.Venue, buds.InReach, buds, buds);
                     }
+                    StartUp.Step("the crowd and The Buds' stage made");
                 }
                 else if ((roomCollider = Keep(CampusColliders.Load(assetId, def.forCamera, out report))) == null)
                 {
@@ -1502,6 +1515,7 @@ namespace HasuCampus
         /// <summary>Everything it made goes with it: her, the members, the colliders, the menu, the place's scene.</summary>
         void OnDestroy()
         {
+            if (state == State.Loading) StartUp.Over("the walk closed before it was up");
             if (Performing) Performances.Leave();
             if (Game != null) Game.Cleanup();
             Application.logMessageReceived -= SkyVariantFellBack;
@@ -1532,6 +1546,7 @@ namespace HasuCampus
         {
             state = State.Failed;
             Debug.LogError("[campus] " + why);
+            StartUp.Over("the start failed");
         }
 
         // ------------------------------------------------------------------ performances (IPerformanceHost)

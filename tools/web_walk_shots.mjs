@@ -6,6 +6,9 @@
 //   node tools/web_walk_shots.mjs [seconds of walking, default 6]
 // WALK_QUERY adds to the page's query (addlights=vertex: the URP asset's own additional lights, WebShaders); WALK_TAG
 // names the outputs out/web-walk-<tag>…
+// WALK_HIDDEN=1 loads it in a background tab (another tab in front, as when a link is opened in a new tab and left), and
+// brings it to the front once the walk is ready: a hidden tab gets no animation frames, and the start has to go on
+// without them (StartUp; Plugins/WebGL/HasuWeb.jslib). WALK_WAIT gives up after that many seconds (default 600).
 // WALK_LATENCY=<ms> delays every request that long (DevTools' network emulation), to time the start as from the CDN.
 // WALK_TURN=<px> first drags the camera round by that many pixels (+ is to the right, turning the view right; FollowCamera),
 // and WALK_KEY holds another letter than W (s walks her back towards the camera); give such a run its own WALK_TAG.
@@ -33,6 +36,9 @@ const out = join(project, "out");
 const seconds = Number(process.argv[2] ?? 6);
 const tag = process.env.WALK_TAG ? `-${process.env.WALK_TAG}` : "";
 const cdn = process.env.WALK_CDN;
+const hidden = process.env.WALK_HIDDEN === "1";
+/** seconds to wait for the walk (WALK_WAIT, default 600) */
+const wait = Number(process.env.WALK_WAIT ?? 600);
 const folder = process.env.WALK_FOLDER ?? "";
 if (folder && !/^[0-9a-f]{12}$/.test(folder)) {
   console.error(`WALK_FOLDER is a build's folder under campus-web/ (12 hex digits, tools/web_sync.mjs): ${folder}`);
@@ -92,7 +98,7 @@ await new Promise((r) => server.once("listening", r));
 
 const chrome = await launchChrome({ width: 1280, height: 720 });
 const frames = join(out, `web-walk${tag}-frames`);
-const check = { source: cdn ? `cdn campus-web/${folder ? `${folder}/` : ""} v=${cdn}` : "Build/CampusWeb", readySeconds: null, errors: [], shots: {}, failures: [] };
+const check = { source: cdn ? `cdn campus-web/${folder ? `${folder}/` : ""} v=${cdn}` : "Build/CampusWeb", hidden, readySeconds: null, errors: [], shots: {}, failures: [] };
 const crashed = (l) => l.startsWith("error: [campus]") || l.includes("[web-check]") || /out of memory|RuntimeError|Aborted/.test(l);
 try {
   // the page's console, kept for this script (Unity's default page doesn't keep it)
@@ -104,10 +110,20 @@ try {
   }
   await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__log = [];
     for (const k of ["log", "warn", "error"]) { const was = console[k]; console[k] = (...a) => { window.__log.push(k + ": " + a.join(" ")); was(...a); }; }` });
+  // (another tab in front: this one's document.hidden, and its animation frames stop)
+  let walkTab = null;
+  if (hidden) {
+    walkTab = (await chrome.send("Target.getTargets")).targetInfos.find((t) => t.type === "page" && t.attached)?.targetId;
+    if (!walkTab) throw new Error("WALK_HIDDEN: the walk's tab wasn't found");
+    const front = await chrome.send("Target.createTarget", { url: "about:blank" });
+    await chrome.send("Target.activateTarget", { targetId: front.targetId });
+    await sleep(500);
+    console.log(`  the walk's tab is ${await chrome.evaluate("document.visibilityState")}`);
+  }
   const t0 = Date.now();
   await chrome.send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/index.html${process.env.WALK_QUERY ? "?" + process.env.WALK_QUERY : ""}` });
   let log = [], shown = 0;
-  for (let i = 0; i < 600 && !log.some((l) => l.includes("[campus] ready") || crashed(l)); i++) {
+  for (let i = 0; i < wait && !log.some((l) => l.includes("[campus] ready") || crashed(l)); i++) {
     await sleep(1000);
     log = await chrome.evaluate("window.__log || []", 15000).catch(() => log);
     // (as they come: what the walk says, and errors)
@@ -152,6 +168,13 @@ try {
   };
   if (log.some((l) => l.includes("[campus] ready"))) {
     check.readySeconds = Math.round((Date.now() - t0) / 1000);
+    if (hidden) {
+      check.hiddenAtReady = await chrome.evaluate("document.hidden");
+      if (!check.hiddenAtReady) check.failures.push("the walk's tab wasn't hidden when the walk was ready");
+      await chrome.send("Target.activateTarget", { targetId: walkTab });
+      await sleep(500);
+      if (await chrome.evaluate("document.hidden")) check.failures.push("the walk's tab didn't come to the front");
+    }
     await sleep(2000);
     // focus the canvas (dragging by WALK_TURN pixels on the way), then hold the key
     await chrome.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 640, y: 360, button: "left", buttons: 1, clickCount: 1 });
@@ -181,7 +204,7 @@ try {
     console.log(`${n} frames (${fps.toFixed(1)} fps captured)${r.status === 0 ? ` → out/web-walk${tag}.mp4` : ", ffmpeg failed"}`);
   } else {
     await shot(join(out, `web-walk${tag}-stalled.png`));
-    check.failures.push(log.some(crashed) ? "the walk crashed" : "the walk wasn't ready after 600 s");
+    check.failures.push(log.some(crashed) ? "the walk crashed" : `the walk wasn't ready after ${wait} s`);
   }
   log = await chrome.evaluate("window.__log || []", 15000).catch(() => log);
   writeFileSync(join(out, `web-walk${tag}-console.txt`), log.join("\n"));

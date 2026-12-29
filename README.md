@@ -419,6 +419,16 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
 - **The browser keeps a copy.** Each small file is also written to Unity's `persistentDataPath` (IndexedDB) under its
   hash, and the bundles go through Unity's bundle cache, keyed by their names (content hashes). A later visit loads them
   from there; the browser's own HTTP cache never matches, as the signed URLs change every visit.
+- **It loads in a background tab too.** The player's main loop runs on animation frames, which a hidden tab doesn't
+  get, so a walk opened in a tab left behind stood still until it was shown. Until the walk is ready, a hidden tab's
+  frames come from a `MessageChannel` (`HasuWeb.jslib`), which browsers don't throttle the way they throttle timers. Once
+  it's ready, a hidden tab rests again; so does one whose start hasn't ended after 10 minutes (an exception can stop a
+  start without a word). `WALK_HIDDEN=1 node tools/web_walk_shots.mjs` loads it behind another tab.
+- **The start is timed** (`StartUp`): each step logs `[campus] start: <step> at 41.2 s (+3.1 s)`, on the page's clock
+  (seconds since it opened), from the page's own load, the signer's signatures and the player's four files (the
+  browser's resource timing) to the walk being ready. The small files say where they came from (already there, the
+  browser's copy or fetched, with MB and seconds), each bundle group that took a while says how long and what it
+  downloaded, and the tab going to the background and back is logged. Steps stop once the walk is ready.
 - `BundleStore` fetches the bundles from their URLs, trying each twice (a fetch now and then fails with "Unknown
   Error"). Before a scene opens, it loads the assets of the scene's other bundles: a scene from the game's bundles
   otherwise never finishes opening in the player, its objects waiting on data read in the background (#119).

@@ -41,6 +41,9 @@ namespace HasuCampus
         static readonly HashSet<AssetBundle> Preloaded = new HashSet<AssetBundle>();
         /// <summary>The web player's bundles whose materials WebShaders has seen (once each).</summary>
         static readonly HashSet<AssetBundle> Fixed = new HashSet<AssetBundle>();
+        /// <summary>The web player's bundle downloads so far: how many, and their bytes (StartUp's lines).</summary>
+        static int fetched;
+        static ulong fetchedBytes;
 
         /// <summary>The manifest's path: HASU_CAMPUS_MANIFEST, else campus_manifest.json beside Assets/ (HasuPaths.Project).</summary>
         public static string ManifestPath =>
@@ -75,9 +78,13 @@ namespace HasuCampus
         /// <summary>How many bundles are loaded now.</summary>
         public static int LoadedCount => Loaded.Count;
 
-        /// <summary>Load an asset's bundles (its own last), then hand over its own bundle; null if any failed.</summary>
+        /// <summary>
+        /// Load an asset's bundles (its own last), then hand over its own bundle; null if any failed. During the start
+        /// (StartUp) it logs how long the group took and, in the web player, what it downloaded.
+        /// </summary>
         public static IEnumerator LoadGroup(string name, Action<AssetBundle> done, Scene owner = default)
         {
+            if (!StartUp.IsOver) done = Timed(name, done);
             var g = Array.Find(Load().groups, x => x.name == name);
             if (g == null)
             {
@@ -151,6 +158,25 @@ namespace HasuCampus
         }
 
         /// <summary>
+        /// `done`, logging first how long the group took from now and what was downloaded meanwhile (a quick one isn't
+        /// logged; the start loads its groups one at a time, so that's the group's own).
+        /// </summary>
+        static Action<AssetBundle> Timed(string name, Action<AssetBundle> done)
+        {
+            double from = StartUp.Now();
+            int fetchedBefore = fetched;
+            ulong bytesBefore = fetchedBytes;
+            return b =>
+            {
+                double took = StartUp.Now() - from;
+                if (!StartUp.IsOver && took >= 0.05)
+                    Debug.Log($"[campus] start: bundles {name}: {took:F1} s" + (HasuPaths.Web
+                        ? $", {fetched - fetchedBefore} downloaded ({(fetchedBytes - bytesBefore) / 1e6:F1} MB)" : ""));
+                done(b);
+            };
+        }
+
+        /// <summary>
         /// One bundle into the web player: fetched from its URL (the game's prefix is gone: tools/package_web.py), tried
         /// twice, as a fetch now and then fails with "Unknown Error" (M12w).
         /// </summary>
@@ -166,7 +192,7 @@ namespace HasuCampus
                 Fetching.Remove(url);
                 using var req = op.webRequest;
                 var bundle = req.result == UnityWebRequest.Result.Success ? DownloadHandlerAssetBundle.GetContent(req) : null;
-                if (bundle != null) Loaded[url] = bundle;
+                if (bundle != null) { Loaded[url] = bundle; fetched++; fetchedBytes += req.downloadedBytes; }
                 else Debug.LogWarning($"[campus] bundle failed ({req.error}): {url}");
             }
             // (a caller whose last turn was another's request waits for that one's retry to finish)
