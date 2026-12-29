@@ -383,10 +383,12 @@ above. With the sandbox off:
     node tools/web_walk_shots.mjs
     node tools/web_live_shots.mjs     # the concerts, from the archive's real bucket (below)
 
-On the site (hasu-web-reader's beta, `campus-full.html`) it's served from `gs://hasu-archive-assets/campus-web/`, the
-same layout, through the signer's prefix signatures. The small files go up gzipped (`gcloud storage cp -Z`: about half
-the bytes, the JSON a seventh), the bundles and the player as they are; after an upload hasu-web-reader regenerates the
-folder's version.
+On the site (hasu-web-reader's beta, `campus-full.html`) it's served from a folder of the bucket's `campus-web/`, the
+same layout, through the signer's prefix signature for `campus-web/`: each build in its own `campus-web/<build id>/`
+(`web_sync.mjs`, below), and before those, the files at `campus-web/`'s top. The small files go up gzipped
+(`gcloud storage cp -Z`: about half the bytes, the JSON a seventh), the bundles and the player as they are; after an
+upload hasu-web-reader points the page at the new folder and regenerates the version. Nothing in the player names the
+folder: its StreamingAssets URL is the page's `streamingAssetsUrl`, and `HasuPaths.Url` adds the page's query to it.
 
 `HasuCampus.WebGLBuild.Walk` builds a boot scene (`WebBoot`) and `Assets/Campus/Campus.unity` into `Build/CampusWeb`
 (git-ignored), with the Mac app's always-included shaders, except URP's `Particles/Simple Lit`. That one compiles with
@@ -486,9 +488,10 @@ build with embedded symbols (`WEBGL_DEV=1`).
 off, in a worktree kept for the web build and detached at that main. A build leaves the Library on WebGL, and a play-mode
 run on the Mac then reimports everything. The editor is the WebGL one above (`WEBGL_EDITOR` names another).
 
-    node tools/web_sync.mjs              # build if needed, package, check in Chrome, compare with the bucket
-    node tools/web_sync.mjs --upload     # only once the user has seen the plan and said yes
-    node tools/web_sync.mjs --status     # the beta's version of campus-web/ against the bucket's
+    node tools/web_sync.mjs              # build if needed, package, check in Chrome, compare with the beta's folder
+    node tools/web_sync.mjs --upload     # only once the user has seen the plan and said yes: into a new folder
+    node tools/web_sync.mjs --status     # the folder the beta plays, the bucket's folders, the versions
+    node tools/web_sync.mjs [--upload] --dry-run   # the build as it is: what the plan or the upload would do, nothing written
 
 The first form:
 - rebuilds the player only when its sources changed since its last build (`out/web-sync.json`; `--rebuild` forces it):
@@ -496,7 +499,8 @@ The first form:
 - puts `ProjectSettings` back as committed after a build, which writes its WebGL-only settings there;
 - packages the data every time (`make_manifest.py --platform android` first when the iOS manifest is newer);
 - runs `web_walk_shots.mjs`;
-- compares the build with `gs://hasu-archive-assets/campus-web/` and writes what would go up to `out/web-sync-plan.json`.
+- compares the build with the folder the beta plays (`FOLDER` in hasu-web-reader's `src/campus/full/main.ts` on its
+  `beta` branch) and writes what would go up to `out/web-sync-plan.json`.
 
 It takes `Local/` and the manifest as the checkout has them, as `build_mac.mjs` does.
 
@@ -513,25 +517,49 @@ start and end pictures:
 
 It also fails on a crash, a stall or an exception.
 
-`--upload` sends only the files that differ:
-- the bundles and the player compared by MD5;
-- the small files by their hash in `files.json`, since the bucket keeps them gzipped and its MD5 is of the gzip;
-- `files.json` last.
+`--upload` puts the build in a folder of its own, `campus-web/<build id>/` (the build id is the hash `web_sync` already
+keeps of the build's files, 12 hex digits, so the same build always goes to the same folder), and **never writes into
+the folder the beta plays** (the user, 2026-12-28). It used to upload in place under `campus-web/`. Under the beta's
+version the CDN then kept whatever it already had, so until hasu-web-reader regenerated the version and deployed, it
+mixed two builds' files: on 2026-12-28 the beta's previous version (`c5ed16f9`), played after #137's upload, crashed on
+start (`TypeError … 'apply'` in `mainThreadEM_ASM`, the framework from one build and the wasm from the other). A new
+folder is a new path, so no CDN or browser has any of it, and the beta plays its old folder until its page names the new
+one.
 
-Re-uploading an unchanged gzipped file would give it a new MD5 (gzip's header holds a time) and re-key the whole folder
-for every visitor. `--upload` refuses:
+It fills the new folder in two steps:
+1. The files the build shares with the beta's folder are copied inside the bucket (`gcloud storage rsync --no-clobber`, a
+   server-side copy that keeps their gzip and MD5), leaving out the build folders when that's `campus-web/`'s top, the
+   files the build doesn't have and the ones it uploads anyway (but `files.json`, which says what the copied small files
+   hold until the build's own goes up).
+2. The rest go up from the build, compared as the plan compares them:
+   - the bundles and the player by MD5;
+   - the small files by their hash in `files.json`, since the bucket keeps them gzipped and its MD5 is of the gzip
+     (re-uploading an unchanged one would give it a new MD5, as gzip's header holds a time);
+   - `files.json` last.
+
+An interrupted run goes on where it stopped (if it stopped before `files.json`, every small file goes again).
+`--upload` refuses:
 - a plan from anything but a commit on origin/main with nothing uncommitted (a PR's plan is for its check);
-- a build that changed since its check.
+- a build that changed since its check;
+- when it can't read which folder the beta plays.
 
-If an upload stops before `files.json` is up, the next run sends every small file again. It then plays the bucket's copy through the
-CDN (`WALK_CDN=<version>`, as `campus-full.html` loads it) under the folder's new version: a version the CDN hasn't
-seen, so every file comes fresh from the bucket.
+A build the beta's folder already holds (all its files, the same content) doesn't go up again. Visitors don't download
+the unchanged files again after a move either: the player keeps the bundles by name and the small files by hash,
+whatever the URL ("The browser keeps a copy" above).
 
-Last, it writes `out/web-sync-handoff.md`: the version hasu-web-reader's `update_asset_versions.py` will find, for a
-session there to regenerate, commit to `beta` and deploy. Until then the beta plays its old version. Under that version
-the CDN keeps whatever it already had, so after an upload it can mix two builds' files. On 2026-12-28 the beta's
-previous version (`c5ed16f9`), played after #137's upload, crashed on start: `TypeError … 'apply'` in
-`mainThreadEM_ASM`, the framework from one build and the wasm from the other. The new one (`1646d028`) played right.
+It then plays the new folder through the CDN (`WALK_CDN=<version> WALK_FOLDER=<build id>`, as `campus-full.html` loads
+it), and writes `out/web-sync-handoff.md` for a hasu-web-reader session:
+1. point `src/campus/full/main.ts` at the new folder (`const FOLDER = "campus-web/<build id>/";`, kept that one string,
+   since `web_sync` reads it from `beta`). The signer's `campus-web/` prefix signature already covers every folder under
+   it: a Cloud CDN URL prefix covers any URL that starts with it (hasu-web-reader's `signCdnPrefix`, and
+   `ALLOWED_PREFIXES` for the per-file fallback);
+2. regenerate the versions (`update_asset_versions.py`; `"campus-web"` in `src/assetVersionsBeta.ts` covers every folder);
+3. commit both to `beta` and deploy the beta;
+4. once the beta plays the new folder, remove the one it played before (the handoff gives the `gcloud storage rm` line;
+   it only names any other folders, which may be newer uploads from another checkout).
+
+Nothing here deletes from the bucket: the old folders stay until that session removes them. Until then each costs its
+size in storage (about 3 GB for a copy of everything).
 
 ## What's in it (2026-12-22)
 

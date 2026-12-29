@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The web build's check (M12w, README "The web build"): Build/CampusWeb (WebGLBuild.Walk, then tools/package_web.py)
 // served from here and opened in headless Chrome (hasu-web-reader's scripts/headless_chrome.mjs: the heavy lock, ANGLE on
-// Metal). It waits for the walk's "[campus] ready", takes a picture, then walks forward (W held) for a few seconds while
+// Metal). It waits for the walk's "[campus] ready", takes a picture, then walks (W held: forward) for a few seconds while
 // it saves frames, and joins them into out/web-walk.mp4 with ffmpeg. The page's console goes to out/web-walk-console.txt.
 //   node tools/web_walk_shots.mjs [seconds of walking, default 6]
 // WALK_QUERY adds to the page's query (addlights=vertex: the URP asset's own additional lights, WebShaders); WALK_TAG
@@ -10,9 +10,13 @@
 // brings it to the front once the walk is ready: a hidden tab gets no animation frames, and the start has to go on
 // without them (StartUp; Plugins/WebGL/HasuWeb.jslib). WALK_WAIT gives up after that many seconds (default 600).
 // WALK_LATENCY=<ms> delays every request that long (DevTools' network emulation), to time the start as from the CDN.
+// WALK_TURN=<px> first drags the camera round by that many pixels (+ is to the right, turning the view right; FollowCamera),
+// and WALK_KEY holds another letter than W (s walks her back towards the camera); give such a run its own WALK_TAG.
 // WALK_CDN=<version> plays the bucket's copy instead (gs://hasu-archive-assets/campus-web/), as the beta's campus-full.html
 // does: from the CDN on the signer's prefix signature, under v=<version>. The CDN keys on path + v, so a version it hasn't
-// seen yet fetches every file from the bucket afresh (tools/web_sync.mjs checks an upload so).
+// seen yet fetches every file from the bucket afresh (tools/web_sync.mjs checks an upload so). WALK_FOLDER=<build id>
+// plays the build in campus-web/<build id>/ (web_sync's folders, under the same campus-web/ signature) instead of the
+// files at campus-web/'s top.
 // The numbers go to out/web-walk-check.json, read from the start and end pictures: the share of Unity's error magenta,
 // how much the ground below the horizon varies (a flat colour is the ground missing) and the sky's brightness. It exits 1
 // when the walk crashes, stalls, throws, or a picture has magenta or no ground.
@@ -35,6 +39,16 @@ const cdn = process.env.WALK_CDN;
 const hidden = process.env.WALK_HIDDEN === "1";
 /** seconds to wait for the walk (WALK_WAIT, default 600) */
 const wait = Number(process.env.WALK_WAIT ?? 600);
+const folder = process.env.WALK_FOLDER ?? "";
+if (folder && !/^[0-9a-f]{12}$/.test(folder)) {
+  console.error(`WALK_FOLDER is a build's folder under campus-web/ (12 hex digits, tools/web_sync.mjs): ${folder}`);
+  process.exit(2);
+}
+const turn = Number(process.env.WALK_TURN ?? 0), letter = (process.env.WALK_KEY ?? "w").toLowerCase();
+if (!Number.isFinite(turn) || !/^[a-z]$/.test(letter)) {
+  console.error("WALK_TURN is a number of pixels and WALK_KEY one letter");
+  process.exit(2);
+}
 const signer = process.env.HASU_SIGNER ?? "https://hasu-asset-signer-396219585185.us-central1.run.app";
 // (the bounds: magenta as CampusSmoke counts it, but a smaller share, so a part as small as the eyes' highlight (#123)
 // fails; the start's ground at the gate varies by about 41, a missing one by nothing, 2026-12-28)
@@ -52,7 +66,7 @@ const cdnPage = `<!doctype html><html><body style="margin:0;background:#000;over
 (async () => {
   const sigs = await (await fetch(${JSON.stringify(signer)} + "/sign-prefixes", { credentials: "omit" })).json();
   if (!sigs.prefixes || !sigs.prefixes["campus-web/"]) throw new Error("the signer signs no campus-web/");
-  const base = sigs.base + "/campus-web/", query = "v=" + ${JSON.stringify(cdn ?? "")} + "&" + sigs.prefixes["campus-web/"];
+  const base = sigs.base + "/campus-web/" + ${JSON.stringify(folder ? `${folder}/` : "")}, query = "v=" + ${JSON.stringify(cdn ?? "")} + "&" + sigs.prefixes["campus-web/"];
   window.hasuAssetQuery = query;
   const url = (p) => base + p + "?" + query;
   const s = document.createElement("script");
@@ -84,7 +98,7 @@ await new Promise((r) => server.once("listening", r));
 
 const chrome = await launchChrome({ width: 1280, height: 720 });
 const frames = join(out, `web-walk${tag}-frames`);
-const check = { source: cdn ? `cdn v=${cdn}` : "Build/CampusWeb", hidden, readySeconds: null, errors: [], shots: {}, failures: [] };
+const check = { source: cdn ? `cdn campus-web/${folder ? `${folder}/` : ""} v=${cdn}` : "Build/CampusWeb", hidden, readySeconds: null, errors: [], shots: {}, failures: [] };
 const crashed = (l) => l.startsWith("error: [campus]") || l.includes("[web-check]") || /out of memory|RuntimeError|Aborted/.test(l);
 try {
   // the page's console, kept for this script (Unity's default page doesn't keep it)
@@ -162,13 +176,19 @@ try {
       if (await chrome.evaluate("document.hidden")) check.failures.push("the walk's tab didn't come to the front");
     }
     await sleep(2000);
+    // focus the canvas (dragging by WALK_TURN pixels on the way), then hold the key
+    await chrome.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 640, y: 360, button: "left", buttons: 1, clickCount: 1 });
+    for (let dx = 0; Math.abs(dx) < Math.abs(turn); dx += Math.sign(turn) * 10) {
+      await chrome.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 640 + dx, y: 360, button: "left", buttons: 1 });
+      await sleep(50);
+    }
+    await chrome.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 640 + turn, y: 360, button: "left", clickCount: 1 });
+    if (turn) await sleep(1000);
     await judge("start", await shot(join(out, `web-walk${tag}-start.png`)));
-    // focus the canvas, then hold W
-    await chrome.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 640, y: 360, button: "left", clickCount: 1 });
-    await chrome.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 640, y: 360, button: "left", clickCount: 1 });
     rmSync(frames, { recursive: true, force: true });
     mkdirSync(frames, { recursive: true });
-    const key = { key: "w", code: "KeyW", windowsVirtualKeyCode: 87, nativeVirtualKeyCode: 87 };
+    const upper = letter.toUpperCase().charCodeAt(0);
+    const key = { key: letter, code: `Key${letter.toUpperCase()}`, windowsVirtualKeyCode: upper, nativeVirtualKeyCode: upper };
     await chrome.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
     const start = Date.now();
     let n = 0;
