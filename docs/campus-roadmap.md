@@ -22,7 +22,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M3/M4 | Seated cloth: a seat under seated skirts | Unity walk, UTJ (2026-12-26); MagicaCloth not yet | #88 |
 | M5 | Lines with their motions and expressions | done in Unity (2026-12-27, PR #124): talks with you play each line's story motion and expression on her and you (`TalkStaging`, `StoryEmotion`); voice and lip flap are M5b; the browser's needs the new `data/campus/` copied over from a hasu-web-reader session | #3 |
 | M5b | Lines' voices and the story's A/B lip flap | done in Unity (2026-12-28, PR #130): each talk line plays its story voice, and the speaker's mouth flaps while it's audible (`CampusVoice`, `StoryEmotion`'s PlayABLip); the voices are Ogg copies in `Local/voice/` (`tools/make_talk_voices.py`) | #126 |
-| M5c | The story's blush and tears on the talks' faces | done in Unity (2026-12-28, PR #PRNUM): each line's tears play on the character's own tears prefab (`StoryTears`: the game's TearsHandler on its Animator), and its blush is set as the game sets it (`FaceFlush`), which the game's shaders don't draw | #128 |
+| M5c | The story's blush and tears on the talks' faces | done in Unity (2026-12-28, PR #156): each line's tears play on the character's own tears prefab (`StoryTears`: the game's TearsHandler on its Animator), and its blush is set as the game sets it (`FaceFlush`), which the game's shaders don't draw | #128 |
 | M6 | A living campus: members walking on a day's schedule | Unity walk (2026-12-25, #50): NavMesh walking on a 4-slot, 48-minute school day, pair meetings with the story's exchanges at that place, LOD; the browser's version not yet (it needs the new `data/campus/` copied over from a hasu-web-reader session) | #5 |
 | M7 | Performances on the campus; The Buds' crowd | in progress: The Buds' crowd (#7, Unity `CampusCrowd`: off while roaming, `B`/HUD opt-in, walk-through, off by default on phones; user's decisions 2026-12-25); performances (#6 / #34): The Buds after Snowmelt's show calls its performance hook and plays its penlights and triggers (M17a, in review) | #6, #7 |
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
@@ -1086,7 +1086,7 @@ What changed:
 
 ## M5c: the story's blush and tears on the talks' faces (#128)
 
-Done 2026-12-28 (PR #PRNUM, after M5b's #130). How the game does it, from hasu-web-reader's `docs/story-reader.md`
+Done 2026-12-28 (PR #156, after M5b's #130). How the game does it, from hasu-web-reader's `docs/story-reader.md`
 ("Tears", and blush under Expressions), `storyTears.ts`, `faceFlush.ts` and `storyEmotion.ts`:
 - **Blush.** `[顔紅潮操作 c lv fade]` (`SchoolTears.FlushingController`) fades `_SecondaryColor.a` on the face material
   (secondary texture `face_cheek_cry`) linearly to the level over 0.1–10 s, from what's on screen.
