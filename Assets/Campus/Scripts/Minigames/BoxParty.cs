@@ -38,17 +38,32 @@ namespace HasuCampus
         const string LiftScene = "103-ep1-part2", PutScene = "104-ep4-part1";
         const int LiftTurn = 35, PutTurn = 0;
 
-        /// <summary>Ours (composed): where she stands and faces, the two stacks' feet (singles left, doubles right), the next box.</summary>
-        static readonly Vector3 StandAt = new Vector3(0.85f, -1.25f, -1.15f);
+        /// <summary>
+        /// Ours (composed): where she stands and faces, the two stacks' feet (singles left, doubles right), the next box. Left
+        /// of her desk (x −0.93 to 0.93, z −1.45 to −0.95) and in front of it, between the left wall (x −1.6, its door from
+        /// z −0.7 to 0.3) and her chair (x from −0.36, z −0.83 to −0.16), short of the bed (z from 0.62) and the scene's
+        /// boxes (x from 0.23). The camera behind her sees in through the back wall; to the desk's right, the room's corner
+        /// column (x from 1.5) stood in its way. The singles' stack stands before the door, so the left wall doesn't hide
+        /// it, and the doubles' far enough left that the chair's back doesn't; the next box waits in the corner between
+        /// the desk and that wall.
+        /// </summary>
+        public static readonly Vector3 StandAt = new Vector3(-1f, -1.25f, -0.55f);
         const float StandYaw = 0;
-        static readonly Vector3[] StackAt = { new Vector3(0.3f, -1.25f, -0.45f), new Vector3(1.4f, -1.25f, -0.45f) };
-        static readonly Vector3 NextAt = new Vector3(1.3f, -1.25f, -1.05f);
+        static readonly Vector3[] StackAt = { new Vector3(-1.35f, -1.25f, 0.1f), new Vector3(-0.65f, -1.25f, 0.1f) };
+        static readonly Vector3 NextAt = new Vector3(-1.27f, -1.25f, -1.15f);
         /// <summary>The walk's camera behind her, high enough to see the stacks' tops and near enough to stay in the room.</summary>
         const float CameraPitch = 28, CameraDistance = 1.7f;
         /// <summary>How high a stack may go in her room before it's carried further in (m: its ceiling is about 2.3 m).</summary>
         const float MaxStack = 2.25f;
-        /// <summary>How far back a full stack slides as it's carried in (m), and how long it takes (s).</summary>
-        const float CarryBack = 0.6f, CarryTime = 1.2f;
+        /// <summary>
+        /// Where a full stack slides as it's carried in (m), each stack's own way into the room (the singles' towards the
+        /// bed's foot, the doubles' to the room's middle, clear of the bed), and how long it takes (s).
+        /// </summary>
+        static readonly Vector3[] CarryBy = { new Vector3(0, 0, 0.6f), new Vector3(0.5f, 0, 0) };
+        /// <summary>Each stack's foot, and where a full one ends up as it's carried in (the tests check both stand clear).</summary>
+        public static IReadOnlyList<Vector3> StackFeet => StackAt;
+        public static IReadOnlyList<Vector3> CarriedTo => StackAt.Select((at, i) => at + CarryBy[i]).ToList();
+        const float CarryTime = 1.2f;
         const string BestKey = "campus.boxes.best";
         /// <summary>Its one-time tip's id (MinigameHud.Tip).</summary>
         public const string TipCentre = "boxes.centre";
@@ -75,7 +90,7 @@ namespace HasuCampus
         readonly Dictionary<string, (Vector3 size, float bottom)> sizes = new Dictionary<string, (Vector3, float)>();
         readonly List<CampusMember> helpers = new List<CampusMember>();
         readonly List<GameObject> falling = new List<GameObject>();
-        readonly List<(Transform group, float t)> carrying = new List<(Transform, float)>();
+        readonly List<(Transform group, int stack, float t)> carrying = new List<(Transform, int, float)>();
         int carriedWas;
         GameObject nextBox, inHand, marker;
         string carriedKind;
@@ -190,6 +205,9 @@ namespace HasuCampus
             return result;
         }
 
+        /// <summary>A box kind's size at the scene's scale (across, up, deep), as measured when the place was built.</summary>
+        public Vector3 BoxSize(string kind) => sizes[kind].size;
+
         /// <summary>Where a box of a kind goes to stand with its bottom at `foot`.</summary>
         Vector3 Standing(string kind, Vector3 foot) => foot + Vector3.up * sizes[kind].bottom;
 
@@ -211,7 +229,7 @@ namespace HasuCampus
         void NewRound()
         {
             foreach (var s in stacks) { foreach (var b in s) Destroy(b); s.Clear(); }
-            foreach (var (g, _) in carrying) if (g != null) Destroy(g.gameObject);
+            foreach (var (g, _, _) in carrying) if (g != null) Destroy(g.gameObject);
             carrying.Clear();
             var lift = motions[Lift].a != null ? motions[Lift].a.length : 4.6f;
             int Fits(string kind) => Mathf.Max(1, Mathf.FloorToInt(MaxStack / sizes[kind].size.y));
@@ -303,7 +321,7 @@ namespace HasuCampus
             boot.Player.EndAct();
             if (inHand != null) { Destroy(inHand); inHand = null; }
             if (nextBox != null) Destroy(nextBox);
-            nextBox = Instantiate(prefabs[Kind], Standing(Kind, NextAt), Quaternion.Euler(0, 15, 0), transform);
+            nextBox = Instantiate(prefabs[Kind], Standing(Kind, NextAt), Quaternion.identity, transform);
             nextBox.transform.localScale = carried.pose.scale;
             nextBox.name = "Next box";
         }
@@ -375,7 +393,7 @@ namespace HasuCampus
             }
         }
 
-        /// <summary>A stack full to the ceiling goes further into the room (composed): its boxes slide back together and go.</summary>
+        /// <summary>A stack full to the ceiling goes further into the room (composed): its boxes slide in together (CarryBy) and go.</summary>
         void CarryIn(int s)
         {
             var group = new GameObject($"Carried in ({s})").transform;
@@ -383,19 +401,19 @@ namespace HasuCampus
             group.position = StackAt[s];
             foreach (var b in stacks[s]) if (b != null) b.transform.SetParent(group, true);
             stacks[s].Clear();
-            carrying.Add((group, 0));
+            carrying.Add((group, s, 0));
         }
 
         void UpdateCarrying()
         {
             for (int i = carrying.Count - 1; i >= 0; i--)
             {
-                var (g, t) = carrying[i];
+                var (g, s, t) = carrying[i];
                 t += Time.deltaTime;
                 if (g == null) { carrying.RemoveAt(i); continue; }
-                g.position += Vector3.forward * CarryBack / CarryTime * Time.deltaTime;
+                g.position += CarryBy[s] / CarryTime * Time.deltaTime;
                 if (t >= CarryTime) { Destroy(g.gameObject); carrying.RemoveAt(i); }
-                else carrying[i] = (g, t);
+                else carrying[i] = (g, s, t);
             }
         }
 
