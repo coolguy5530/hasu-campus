@@ -255,15 +255,16 @@ public class CampusLivingTest : CampusPlayModeTest
         string ambient = null;
         bool ambientSet = false;
         int talkLines = ginko.chatTalk.lines.Count;
-        // the whole exchange (a line every 3.2 s), and a second after it as they set off again
+        // the whole exchange (each line until its voice is over and the reader's auto delay: #127), and a second after it
+        // as they set off again
         int after = -1;
-        for (int i = 0; i < 600 && (after < 0 || i < after); i++)
+        for (int i = 0; i < 1800 && (after < 0 || i < after); i++)
         {
             cam.transform.position = view;
             cam.transform.LookAt(mid + Vector3.up * 1.1f);
             if (i == 45)
             {
-                // (the first line is up for 3.2 s from when they met)
+                // (the first line is up for at least its voice from when they met)
                 Assert.AreEqual(CampusLiving.AgentState.Chatting, ginko.agentState, "the exchange ended within 1.5 s");
                 var gToK = partner.member.transform.position - ginko.member.transform.position; gToK.y = 0f;
                 angleG = Vector3.Angle(ginko.member.transform.forward, gToK);
