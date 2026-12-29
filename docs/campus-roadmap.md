@@ -1343,8 +1343,14 @@ The plan, in one PR:
   round the point between your heads instead (`TalkCamera.Arc`).
 - `CampusParityTest` keeps the walk's talk view (`storyCameras` off): the browser has no M13 yet.
 - Follow-ups: the browser's M13 (a hasu-web-reader session, #163); the members' own chats and quest scenes through the
-  story's cameras, and objects between the camera and a face that the collision mesh doesn't have (the trees' light
-  strings cross Ginko's face in one shot), #164.
+  story's cameras, #164.
+- What the collision mesh leaves out but the walk draws (#164, 2026-12-29): `make_collision.py` writes it beside each
+  collider, `Local/occluders_<id>.bin` (the additive and see-through meshes, the laid sets' leaves and the snow on them),
+  and `CampusOccluders` puts it in a physics scene of its own that only `TalkCamera` asks, so nothing that walks or
+  bakes the NavMesh meets it. December's light strings at the gate are ribbons 7.6 cm wide wound round the trees, which
+  a ray to a head's middle slips past while they cross the face, so the check is a cone from the camera over a 12 cm
+  ball round each head. Ginko's first talk now turns from 286° to 1° and both lines see the two of you clear. The
+  gate's pale-light particles drift through shots still: particles have no mesh to steer round.
 
 **Its own repo** (the user, 2026-12-22): this repo, [coolguy5530/hasu-campus](https://github.com/coolguy5530/hasu-campus),
 public, moved out of this repo's `unity/CampusWalk` with its history (`git filter-repo`), so Unity's churn stays out of

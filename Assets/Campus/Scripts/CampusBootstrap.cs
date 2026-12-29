@@ -937,7 +937,7 @@ namespace HasuCampus
         IEnumerator FetchPlans()
         {
             fetchingPlans = true;
-            try { yield return WebFiles.Ensure($"project/Local/collision_{CampusDoors.ClubDoor}.bin"); }
+            try { yield return CampusColliders.Fetch(CampusDoors.ClubDoor); }
             finally { fetchingPlans = false; }
             // (tried once: without it the club room's places are in the campus's list)
             plansFetched = true;

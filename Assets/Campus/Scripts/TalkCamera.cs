@@ -19,8 +19,9 @@ namespace HasuCampus
     /// So one rigid transform per talk takes the story's frame onto the campus: her story feet onto where she stands,
     /// turned about y. Which turn (composed: rows in docs/data-not-from-the-dump.md, the user's pick 2026-12-28): the one
     /// that keeps you on the side you came from (the story's line from her to you along the campus's), unless a line's
-    /// camera wouldn't see the two of you (a collider between it and a framed head, or one within its near clip) or your
-    /// story place isn't floor beside her; then the nearest of 15° steps that clears every line. She stays where she is;
+    /// camera wouldn't see the two of you (a collider between it and a framed head, or one within its near clip; or what
+    /// the colliders leave out that's drawn, the light strings and leaves: CampusOccluders) or your story place isn't
+    /// floor beside her; then the nearest of 15° steps that clears every line. She stays where she is;
     /// you step to your story place during the blend in, or where the story doesn't show you, to a spot beside her outside
     /// every shot. Where she's never shown, the talk is placed on you; where neither of you is, the walk's own talk view
     /// plays (CampusBootstrap.TalkView). Positions stay where the talk's first line (each one's first showing) puts them;
@@ -36,6 +37,8 @@ namespace HasuCampus
         public const float TurnStep = 15f;
         /// <summary>A member's head and chest above her feet, for what a shot must see (and the story camera's near clip).</summary>
         public const float Head = 1.42f, Chest = 1.12f, Near = 0.3f;
+        /// <summary>The ball round a head that must be clear of what's drawn but not collided with (CampusOccluders.Before), m.</summary>
+        public const float FaceRadius = 0.12f;
         /// <summary>How far from her you may stand off-shot where the story doesn't show you (the story's median, m).</summary>
         public const float BesideM = 1.1f;
 
@@ -267,7 +270,8 @@ namespace HasuCampus
             var rot = Quaternion.Euler(0, turn, 0) * Quaternion.Euler(s.rotation);
             var cams = new List<Vector3> { ToCampus(s.position, storyAnchor, campusAnchor, turn) };
             cams.AddRange(s.events.Where(e => e.kind == 'm').Select(e => ToCampus(e.to, storyAnchor, campusAnchor, turn)));
-            if (Physics.OverlapSphere(cams[0], Near, boot.Follow.castMask, QueryTriggerInteraction.Ignore).Any(c => !IsCast(c))) return false;
+            if (Physics.OverlapSphere(cams[0], Near, boot.Follow.castMask, QueryTriggerInteraction.Ignore).Any(c => !IsCast(c))
+                || CampusOccluders.Near(cams[0], Near)) return false;
             foreach (var p in stage)
             {
                 var feet = ToCampus(p.Value.at, storyAnchor, campusAnchor, turn);
@@ -275,7 +279,7 @@ namespace HasuCampus
                 // (one the story doesn't show on the line needn't be seen)
                 if (!s.poses.ContainsKey(p.Key)) continue;
                 if (!InFrame(cams[0], rot, s.fov, Aspect, head) && !InFrame(cams[0], rot, s.fov, Aspect, feet + Vector3.up * Chest)) continue;
-                if (cams.Any(c => Blocked(c, head))) return false;
+                if (cams.Any(c => Blocked(c, head) || CampusOccluders.Before(head, c, FaceRadius) != null)) return false;
             }
             return true;
         }
@@ -336,12 +340,14 @@ namespace HasuCampus
         /// <summary>What she walks on and into (every layer but the rooms' camera collider, which has only the walls' backs).</summary>
         static int WalkMask => ~(1 << CampusColliders.CameraLayer);
 
-        /// <summary>The first thing in the way from a to b (another walker too, but not the two of you): its distance from a, or null.</summary>
-        float? FirstHit(Vector3 a, Vector3 b)
+        /// <summary>The first thing in the way from a head to the camera (another walker or, over her face, an occluder too, but not the two of you): its distance from the head, or null.</summary>
+        float? FirstHit(Vector3 head, Vector3 cam)
         {
-            var d = b - a;
-            var hits = Physics.RaycastAll(a, d.normalized, d.magnitude, boot.Follow.castMask, QueryTriggerInteraction.Ignore).Where(h => !IsPair(h.collider)).ToList();
-            return hits.Count == 0 ? (float?)null : hits.Min(h => h.distance);
+            var d = cam - head;
+            var hits = Physics.RaycastAll(head, d.normalized, d.magnitude, boot.Follow.castMask, QueryTriggerInteraction.Ignore).Where(h => !IsPair(h.collider)).ToList();
+            float? first = hits.Count == 0 ? (float?)null : hits.Min(h => h.distance);
+            // (an occluder too near her face to come in front of is left: pulled to Near, the shot would be lost and it'd still be there)
+            return CampusOccluders.Before(head, cam, FaceRadius) is float o && o - PullShort >= PullNear && (first == null || o < first) ? o : first;
         }
 
         static bool IsCast(Collider c) => c is CharacterController || c.GetComponentInParent<CampusMember>() != null;
@@ -556,6 +562,9 @@ namespace HasuCampus
             Dof(cam, story.DofOn ? w : 0);
         }
 
+        /// <summary>How short of what's in the way the pull-in stops, and the nearest to her head it comes (m).</summary>
+        const float PullShort = 0.15f, PullNear = Near + 0.05f;
+
         /// <summary>
         /// The fallback (composed: a row): where something stands between the camera and a framed one's head, the camera
         /// comes in front of it along the line to her head, the FOV widened to keep her the size the story framed her.
@@ -573,7 +582,7 @@ namespace HasuCampus
                 if (!InFrame(pos, rot, fov, Aspect, head)) continue;
                 float d = Vector3.Distance(pos, head);
                 if (!(FirstHit(head, pos) is float h) || d < 0.01f) continue;
-                float dn = Mathf.Max(Near + 0.05f, h - 0.15f);
+                float dn = Mathf.Max(PullNear, h - PullShort);
                 if (dn / d < scale)
                 {
                     scale = dn / d;

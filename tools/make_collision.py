@@ -14,6 +14,12 @@ every mesh but the moving lights, beams, effects, the sky's effect set, the crow
 (Ground_outfield_base), additive materials and those Unity draws see-through (_Surface 1 or _ZWrite 0). Inactive
 objects aren't in the export.
 
+What a collider leaves out that the walk still draws between a camera and a face (#164: the gate's light strings across
+Ginko's in her first talk with Kaho) goes in a second mesh beside it, Local/occluders_NN.bin, which only the story's
+cameras see (TalkCamera, through CampusOccluders' physics scene of their own): the additive and see-through meshes, and in the sets laid on the
+campus the trees' leaves and the snow on them; not the lights, beams, effects or crowd above, the sky, or the shadow
+and moon cards (flat on what they shade, or far off). No file where a place has none.
+
 Format (little-endian): uint32 vertex count, uint32 index count, float32 xyz per vertex (glTF space: Unity mirrors x
 and turns the triangles round), uint32 per index.
 
@@ -97,7 +103,10 @@ def gate_dressing(path: str) -> bool:
 # what a laid set's collider leaves out besides its hidden pieces: its sky dome (an invisible bowl round the walk) and its
 # trees' leaves and the snow on them (the avenue's cherries hang to 0.95 m over the road): under trees/, only the trunks
 # (their "Wood" material) and the low hedges (groves) stay
-GROUND_SKIP = re.compile(r"/sky(/|$)|/Snow/(Snow|L02)(/|$)")
+GROUND_SKIP = re.compile(r"/sky(/|$)")
+LEAF_SNOW = re.compile(r"/Snow/(Snow|L02)(/|$)")
+# the see-through cards that don't stand between a camera and a face: shadows laid on what they shade, and the moon
+UNSEEN = re.compile(r"shadow|/moon(/|$)", re.I)
 TRUNK = re.compile(r"Wood", re.I)
 # the campus's cut versions: output id → (source place, which meshes it keeps: (path, renderer) → bool)
 CUTS = {
@@ -338,6 +347,9 @@ def write(name: str):
         print(f"WARNING: {name}: {src} not found in local store, skipping", file=sys.stderr)
         return
     out = LOCAL / f"collision_{name}.bin"
+    occ_out = LOCAL / f"occluders_{name}.bin"
+    # (rewritten below where the place has any: none left from an earlier run)
+    occ_out.unlink(missing_ok=True)
     j, acc = load_glb(src)
     # a gate set laid on the campus: its ground cut off the courtyard's (written for the walk to draw, and collided with)
     ground = write_ground(stage) if name.endswith("_campus") and stage in GATE_SETS else {}
@@ -352,13 +364,21 @@ def write(name: str):
 
     def leafy(path, mat_index):
         mat = j["materials"][mat_index].get("name", "") if mat_index is not None else ""
-        return "/trees/" in path and "/groves" not in path and not TRUNK.search(mat)
+        return ("/trees/" in path and "/groves" not in path and not TRUNK.search(mat)) or bool(LEAF_SNOW.search(path))
+
+    def placed(pr, m):
+        """A primitive's vertices placed by m, and its indices."""
+        pos = acc(pr["attributes"]["POSITION"]).astype(np.float64)
+        ind = acc(pr["indices"]).reshape(-1).astype(np.uint32) if "indices" in pr else np.arange(len(pos), dtype=np.uint32)
+        return (np.c_[pos, np.ones(len(pos))] @ m.T)[:, :3], ind
 
     verts, idx, used, left = [], [], 0, 0
     base = 0
+    # the occluders: (vertices, indices) and their count
+    occ, occ_base, occ_used = ([], []), 0, 0
 
     def walk(i, parent, path, is_root=False):
-        nonlocal base, used, left
+        nonlocal base, used, left, occ_base, occ_used
         nd = j["nodes"][i]
         extras = nd.get("extras") or {}
         if is_story and not is_root and extras.get("active") is False:
@@ -370,21 +390,27 @@ def write(name: str):
             return
         if "mesh" in nd and not nd.get("skin") and (KEEP.search(p) or not SKIP.search(p)) and not (stage in VENUE_STAGES and VENUE_SKIP.search(p)) \
                 and (keep is None or keep(p, str(extras.get("renderer", "")))):
+            piece = "/".join([x for x in p.split("/") if x][2:])
             for pr in j["meshes"][nd["mesh"]]["primitives"]:
                 if pr.get("mode", 4) != 4 or not solid(pr.get("material")) or (name.endswith("_campus") and leafy(p, pr.get("material"))) \
-                        or "/".join([x for x in p.split("/") if x][2:]) in ground:
+                        or piece in ground:
                     left += 1
+                    # (drawn, but not walked into: seen by the story's cameras)
+                    if pr.get("mode", 4) == 4 and piece not in ground and not UNSEEN.search(p):
+                        w, ind = placed(pr, m)
+                        occ[0].append(w.astype(np.float32))
+                        occ[1].append(ind + occ_base)
+                        occ_base += len(w)
+                        occ_used += 1
                     continue
-                pos = acc(pr["attributes"]["POSITION"]).astype(np.float64)
-                w = (np.c_[pos, np.ones(len(pos))] @ m.T)[:, :3]
-                ind = acc(pr["indices"]).reshape(-1).astype(np.uint32) if "indices" in pr else np.arange(len(pos), dtype=np.uint32)
-                if ground and "/".join([x for x in p.split("/") if x][2:]) == BOLLARDS[0]:
+                w, ind = placed(pr, m)
+                if ground and piece == BOLLARDS[0]:
                     c = ((np.c_[w, np.ones(len(w))] @ frame("gate").T)[:, :3])[ind.reshape(-1, 3)].mean(axis=1)
                     row = (c[:, 2] >= BOLLARDS[1]) & (c[:, 2] <= BOLLARDS[2]) & (np.abs(c[:, 0]) < BOLLARDS[3])
                     ind = ind.reshape(-1, 3)[~row].reshape(-1)
                 verts.append(w.astype(np.float32))
                 idx.append(ind + base)
-                base += len(pos)
+                base += len(w)
                 used += 1
         for c in nd.get("children", []):
             walk(c, m, p, is_root=False)
@@ -400,14 +426,22 @@ def write(name: str):
     if not verts:
         print(f"WARNING: {name}: no solid primitives found, skipping", file=sys.stderr)
         return
+    LOCAL.mkdir(exist_ok=True)
+    save(out, verts, idx)
+    print(f"{out}: {used} primitives ({left} left out), {sum(map(len, verts))} vertices, {sum(map(len, idx)) // 3} triangles, {out.stat().st_size / 1e6:.1f} MB")
+    if occ_used:
+        save(occ_out, *occ)
+        print(f"{occ_out}: {occ_used} primitives, {sum(map(len, occ[1])) // 3} triangles")
+
+
+def save(out: Path, verts: list, idx: list):
+    """A mesh in the format above."""
     v = np.concatenate(verts)
     ix = np.concatenate(idx)
-    LOCAL.mkdir(exist_ok=True)
     with out.open("wb") as f:
         f.write(struct.pack("<II", len(v), len(ix)))
         f.write(v.astype("<f4").tobytes())
         f.write(ix.astype("<u4").tobytes())
-    print(f"{out}: {used} primitives ({left} left out), {len(v)} vertices, {len(ix) // 3} triangles, {out.stat().st_size / 1e6:.1f} MB")
 
 
 def main():
