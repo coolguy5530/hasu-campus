@@ -177,6 +177,92 @@ public class CampusTalkMotionTest : CampusPlayModeTest
         CampusBootstrap.VirtualStick = null;
     }
 
+    /// <summary>
+    /// A walking member talked to and left to walk on (the warp of 2026-12-28): a story motion and a stride never show
+    /// together (CampusMember), so her hips stay over where she stands all along, as she stops for the talk, goes into
+    /// its motions and, after Bye, crossfades back to standing and walks on. Blended with a stride, the walk's loop
+    /// (4.2 m ahead of her, taken back only in the gaits alone) swung her metres out for the 0.5 s crossfade. A clip in
+    /// out/clips/talk-walk-off/.
+    /// </summary>
+    [UnityTest, Timeout(1800000)]
+    public IEnumerator WalkingMemberStaysOverHerFeet()
+    {
+        LogAssert.ignoreFailingMessages = true;
+        Time.captureFramerate = 30;
+        PlayerPrefs.DeleteKey($"campus.talk.{Kaho}.{Ginko}");
+        var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
+        camGo.AddComponent<Camera>();
+        var boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
+        CampusBootstrap.VirtualStick = Vector2.zero;
+        yield return null;
+        var ui = HudShots(boot);
+        float waited = 0;
+        while (boot.state == CampusBootstrap.State.Loading && waited < 900) { yield return null; waited += Time.unscaledDeltaTime; }
+        Assert.AreEqual(CampusBootstrap.State.Ready, boot.state, "the campus didn't load");
+        var slot = boot.Slots.First(s => s.data.cid == Ginko);
+        yield return Until(() => slot.member != null && slot.hasAssignedSlot, 3600, "Ginko wasn't built near the gate");
+        var ginko = slot.member;
+        var kaho = boot.Player;
+        var hips = ginko.Animator.GetBoneTransform(HumanBodyBones.Hips);
+        // (how far her hips are from where she stands, across the ground)
+        float Off()
+        {
+            var d = hips.position - ginko.transform.position;
+            return new Vector2(d.x, d.z).magnitude;
+        }
+
+        // she sets off for a spot 6 m ahead; Kaho waits beside her way
+        slot.goal = ginko.transform.position + ginko.transform.forward * 6;
+        boot.Living.OnPlayerEndTalk(slot);
+        Assert.AreEqual(CampusLiving.AgentState.Walking, slot.agentState, "Ginko didn't set off");
+        var setOff = ginko.transform.position;
+        var spot = setOff + ginko.transform.forward * 1.2f + ginko.transform.right * 1.4f;
+        kaho.PlaceAt(spot, Quaternion.LookRotation(setOff - spot).eulerAngles.y);
+        boot.Follow.yaw = kaho.transform.eulerAngles.y;
+        var clip = ClipRecorder.Begin("talk-walk-off", Camera.main, ui);
+        yield return Frames(30);
+        float walked = Vector3.Distance(setOff, ginko.transform.position);
+        Log($"Ginko walked {walked:F2} m in 1 s ({ginko.WalkSpeed:F2} m/s), hips {Off():F2} m off her");
+        Assert.Greater(walked, 0.3f, "Ginko isn't walking");
+        Assert.AreSame(slot, boot.Near, "Ginko isn't near enough to talk to");
+
+        // talked to mid-stride: she stops, then goes into her line's motion
+        boot.StartTalk();
+        Assert.AreSame(slot, boot.Talking, "the talk didn't start");
+        float startOff = 0;
+        for (int f = 0; f < 75; f++) { yield return null; startOff = Mathf.Max(startOff, Off()); }
+        Log($"talk start: Ginko {ginko.ActClip} ({ginko.ActWeight:F2}), hips at most {startOff:F2} m off her");
+        Assert.AreEqual(1, ginko.ActWeight, 1e-3f, "Ginko isn't in her line's motion");
+        var talk = boot.Talks.Of(Ginko).talks[0];
+        while (boot.Hud.LineIndex < talk.lines.Count - 1) { boot.Hud.Next(); yield return Frames(30); }
+
+        // Bye, with somewhere to go: back to standing over the crossfade, then she walks on
+        var at = ginko.transform.position;
+        var away = Vector3.ProjectOnPlane(at - kaho.transform.position, Vector3.up).normalized;
+        slot.goal = at + away * 6;
+        boot.EndTalk();
+        float endOff = 0, crossfading = 0;
+        int inMotion = 0;
+        for (int f = 0; f < 60; f++)
+        {
+            yield return null;
+            endOff = Mathf.Max(endOff, Off());
+            if (ginko.ActWeight <= 0) continue;
+            inMotion++;
+            crossfading = Mathf.Max(crossfading, Vector3.Distance(at, ginko.transform.position));
+        }
+        for (int f = 0; f < 30; f++) yield return null;
+        float on = Vector3.Distance(at, ginko.transform.position);
+        clip.End();
+        Log($"after Bye: hips at most {endOff:F2} m off her; {inMotion} frames in the story motion, moving {crossfading:F2} m meanwhile; walked on {on:F2} m in 3 s");
+        Assert.Less(startOff, 0.4f, "her hips left her as she stopped for the talk");
+        Assert.Less(endOff, 0.4f, "her hips left her as she walked on after the talk");
+        Assert.Greater(inMotion, 0, "she wasn't in the talk's motion at Bye");
+        Assert.Less(crossfading, 0.02f, "she walked on while the talk's motion crossfaded out");
+        Assert.Greater(on, 0.5f, "she didn't walk on after the talk");
+        CampusBootstrap.VirtualStick = null;
+    }
+
     [UnityTest, Timeout(1800000)]
     public IEnumerator GinkoTalkSpeaks() => Speaks(Ginko, 0, "ginko", byeDuringLast: true, living: true,
         "vo_adv_10500908_0888_m1031_01@kaho", "vo_adv_10500908_0889_m1041_01@ginko");

@@ -23,9 +23,10 @@ namespace HasuCampus
     /// what it shows as the talk starts; each line's expression transitions in as the command does (EmotionData's
     /// TransitionTime, 0.2 s, unless the command gives one).
     ///
-    /// Neither the story nor the game says what happens after: when the talk ends she crossfades back to standing (or
-    /// walking) over the same 0.5 s, her face goes to NORMAL_TUUJO over its transition and the live face takes over
-    /// (both composed: rows in docs/data-not-from-the-dump.md). The talk's motion bundles go once she's out of them.
+    /// Neither the story nor the game says what happens after: when the talk ends she crossfades back to standing over
+    /// the same 0.5 s and walks on after it (CampusMember: a story motion and a stride never show together), her face
+    /// goes to NORMAL_TUUJO over its transition and the live face takes over (both composed: rows in
+    /// docs/data-not-from-the-dump.md). The talk's motion bundles go once she's out of them.
     /// Seated members (Sachi at the council table) keep their seat: their cues are left out.
     ///
     /// Voices (M5b, #126): each line's voice (CampusVoice) plays as it's shown, the part of its clip the line has where a
