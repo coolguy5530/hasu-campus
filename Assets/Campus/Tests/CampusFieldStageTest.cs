@@ -198,18 +198,21 @@ public class CampusFieldStageTest : CampusPlayModeTest
         Aim();
         for (int i = 0; i < 30; i++) yield return null;
 
-        // the 2nd hall in March, from where she comes in (the same in each version): 2603 (39) with it on, the
-        // undecorated 26 with it off
+        // the 2nd hall in March, from where she comes in (the same in each version), turned to the back of the stage:
+        // 2603 (39) with it on, the undecorated 26 with it off
         boot.Follow.enabled = true;
         boot.SetSeason(CampusSeason.Season.SpringMar);
         yield return Ready();
         yield return boot.GoTo(CampusDoors.DainiDoor);
         yield return Ready();
         Assert.AreEqual(CampusSeason.BloomGardenPartyStage, boot.Place);
+        void Turn() { boot.Follow.yaw = boot.Player.transform.eulerAngles.y + 180; boot.Follow.pitch = -8; }
+        Turn();
         for (int i = 0; i < 45; i++) yield return null;
         Drawn(cam, "unity_bgp_hall_on", ui);
         yield return Switch(false);
         Assert.AreEqual("26", boot.Place, "March without Bloom Garden Party is the undecorated hall");
+        Turn();
         for (int i = 0; i < 45; i++) yield return null;
         Drawn(cam, "unity_bgp_hall_off", ui);
         boot.SetSeason(CampusSeason.Season.Autumn);
