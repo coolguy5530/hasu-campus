@@ -178,7 +178,11 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 foreach (var s in shows.Skip(6))
                     Assert.IsTrue(s.Songs.All(x => x.Note == null), $"{s.LiveId}: every song's own lighting set up");
             else Debug.LogWarning("CAMPUS hall2: no Local/dmx_forms.json, so 竜胆祭 and Bloom Garden Party play without their lighting");
-            Assert.IsNull(shows[6].Broadcast, "竜胆祭 has no switcher in the data");
+            // (a concert has the On-air switcher where its recording in the local store has a camera.json: Bloom Garden Party's
+            // always, 竜胆祭's since hasu-web-reader's On-air export of 2026-12-28)
+            foreach (var s in shows)
+                Assert.AreEqual(File.Exists(Path.Combine(LiveRecording.StoreDirectory(s.LiveId), "camera.json")), s.Broadcast != null,
+                    $"{s.LiveId}: a switcher just where its recording has a camera.json");
             Assert.IsNotNull(shows[7].Broadcast, "Bloom Garden Party's switcher (camera.json)");
             var dreams = shows[6].Songs.Where(x => x.Segment.timeline == "3d_timeline_0050048371").ToList();
             Assert.AreEqual(2, dreams.Count, "竜胆祭 sings Dream Believers twice");
@@ -283,7 +287,7 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 {
                     Assert.IsNull(boot.Hud.ConcertNote, $"{live}: its own lighting: no chip");
                     Assert.IsNotNull(show.SongLighting, $"{live}: the song's timeline on the venue");
-                    Assert.AreEqual(live == Bloom ? LiveShow.OnAirView : LiveShow.SongCameraView, boot.Hud.ConcertView, $"{live}: the game's cameras first");
+                    Assert.AreEqual(show.Broadcast != null ? LiveShow.OnAirView : LiveShow.SongCameraView, boot.Hud.ConcertView, $"{live}: the game's cameras first (On air where it has a switcher)");
                 }
                 else
                 {
@@ -458,7 +462,7 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 Assert.IsNotNull(show.SongLighting, $"{live}: the song's own timeline on the venue");
                 Assert.IsNull(song.Note);
                 yield return Frames(2);
-                string firstView = live == Bloom ? LiveShow.OnAirView : LiveShow.SongCameraView;
+                string firstView = show.Broadcast != null ? LiveShow.OnAirView : LiveShow.SongCameraView;
                 Assert.AreEqual(firstView, boot.Performances.ViewName, $"{live}: the game's cameras first");
 
                 // The five fixed times against the browser's: hips, head, elbows and wrists, and the limbs' turn; a picture each
