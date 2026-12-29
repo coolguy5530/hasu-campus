@@ -327,7 +327,7 @@ namespace HasuCampus
         /// <summary>
         /// Play a story motion as the scripts do (playType 2): a 0.5 s crossfade from whatever she's doing into its @a,
         /// started `from` s in, then its @l over and over (a held end pose, for most). Without an @l she holds @a's end.
-        /// EndAct crossfades back to standing (or walking). Works while she's held.
+        /// EndAct crossfades back to standing; she walks on once it's over. Works while she's held.
         /// </summary>
         public void Act(AnimationClip a, AnimationClip l, double from = 0) => Act(null, a, l, from);
 
@@ -363,7 +363,7 @@ namespace HasuCampus
             ApplyAct();
         }
 
-        /// <summary>Back from the story motion to standing (or walking), over the crossfade.</summary>
+        /// <summary>Back from the story motion to standing, over the crossfade (she walks on after it).</summary>
         public void EndAct() => acting = false;
 
         /// <summary>The story motion gone at once (its clips about to be unloaded): back to the gaits, the slots freed.</summary>
@@ -484,7 +484,11 @@ namespace HasuCampus
         {
             if (actSlot < 0) return;
             actClock += dt;
-            topWeight = Mathf.MoveTowards(topWeight, acting ? 1 : 0, dt / ActBlend);
+            // a story motion and a stride never show together: the strides' loops stand metres out (the walk's 4.2 m
+            // ahead), which KeepOverFeet takes back only in the gaits alone, so one comes in from standing (a member
+            // stopped mid-stride first comes to a stand) and she stands till it's gone (Update); held, as she was
+            bool waiting = acting && topWeight <= 0 && weights.x < 0.999f && !held;
+            topWeight = Mathf.MoveTowards(topWeight, acting && !waiting ? 1 : 0, dt / ActBlend);
             if (!acting && topWeight <= 0) { ClearAct(); return; }
             // the newest rises; the others keep their proportions in what's left
             float was = slotWeight[actSlot], now = Mathf.MoveTowards(was, 1, dt / ActBlend);
@@ -515,10 +519,10 @@ namespace HasuCampus
             float dt = Time.deltaTime;
             float yaw = transform.eulerAngles.y;
             transform.rotation = Quaternion.Euler(0, yaw + Mathf.DeltaAngle(yaw, wantYaw) * Mathf.Min(1, TurnRate * dt), 0);
-            // the blend for the speed asked for
+            // the blend for the speed asked for (standing while a story motion is in her pose, or coming in: UpdateAct)
             float ws = WalkSpeed, rs = RunSpeed;
             var target = new Vector3(1, 0, 0);
-            if (wantSpeed > 0.01f && walkP.IsValid() && ws > 0)
+            if (wantSpeed > 0.01f && walkP.IsValid() && ws > 0 && !acting && topWeight <= 0)
             {
                 if (wantSpeed <= ws || !runP.IsValid() || rs <= ws) target = new Vector3(Mathf.Max(0, 1 - wantSpeed / ws), Mathf.Min(1, wantSpeed / ws), 0);
                 else { float f = Mathf.Min(1, (wantSpeed - ws) / (rs - ws)); target = new Vector3(0, 1 - f, f); }

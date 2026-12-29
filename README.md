@@ -758,7 +758,9 @@ commands 2 s into the second line, and both back to standing and their live face
 plays the same talk's voices, each as its line is shown, with only the speaker's mouth flapping, closing after it, and
 Bye stopping it (clips `talk-voice-ginko` and `talk-voice-ginko-faces`, close on the speaker, with the voices mixed
 in), and `OffScreenVoicesFlap` a talk with Sayaka whose lines are off-screen voices in the story (the composed flap:
-`talk-voice-sayaka`, `talk-voice-sayaka-faces`);
+`talk-voice-sayaka`, `talk-voice-sayaka-faces`), and `WalkingMemberStaysOverHerFeet` talks to Ginko as she walks and
+lets her walk on: her hips stay over where she stands as she stops, goes into the talk's motions and walks off after Bye
+(clip `talk-walk-off`);
 `StoryEmotionTest` (EditMode) checks the story face and its lip flap against the characters' EmotionData, the voice
 gate, the lines' cues and voices, every cued motion in the manifest and every voice in `Local/voice/`.
 `CampusParityTest.cs` checks the minimap, a talk with Ginko (the prompt, her turning, the window, the camera back),
@@ -931,7 +933,7 @@ the sounds a test said were heard (`ClipRecorder.Sound`: a file's part from a fr
 `sound.txt`) mixed in. The tests
 record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motion-ginko`, `talk-voice-ginko`,
 `talk-voice-ginko-faces`, `talk-voice-sayaka` and `talk-voice-sayaka-faces` and, with `CAMPUS_TALK_BEFORE=1`, their
-`-before` (CampusTalkMotionTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
+`-before`, and `talk-walk-off` (CampusTalkMotionTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
 `council` and `dorm` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest),
 `hanasakeba` (CampusHanaSakebaTest),
 `performance-framework` (CampusPerformanceSessionTest),
