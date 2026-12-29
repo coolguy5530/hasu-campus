@@ -75,6 +75,10 @@ Here:
   it four times. While working, run only the fixtures the change touches (`-testFilter "CampusRoomsTest;CampusWalkTest"`,
   quoted for the `;`), and take the PR's pictures and clips from those runs. Run the whole suite once, on the code you'll
   merge, after the review's fixes; run it again only if code changes after that.
+- **Give a Unity run time to wait its turn** (2026-12-28). The Bash tool stops a background command after 30 minutes,
+  and the heavy lock stops waiting after 30 (`HEAVY_LOCK_WAIT_MIN`), while 10 or more runs can be in line: a whole suite
+  was killed partway through so. Run Unity in the background with the longest timeout (7200000 ms) and
+  `HEAVY_LOCK_WAIT_MIN=100`.
 - When a change is done: a PR here, one `/code-review`, the play-mode tests pass, then squash-merge; keep the branch.
   A change that is only docs is committed and pushed straight to main, with no branch or PR.
 - Unity 2022.3.62f2 only (the version that loads the game's bundles); the user's game-dev skills are written for Unity 6.
