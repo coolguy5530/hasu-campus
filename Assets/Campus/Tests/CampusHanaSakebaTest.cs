@@ -6,9 +6,9 @@ using UnityEngine;
 using UnityEngine.TestTools;
 
 /// <summary>
-/// M18: Hana Sakeba Yume Kakeru on the field stage. Started from the field in front of the runways, its camera follows
-/// the film's takes on a fixed clock (batch Unity draws faster or slower than real time), its curtain closes and opens
-/// on the film's cues, and leaving gives the walk its set back. With HANASAKEBA_FILM=1 it draws every film frame of the
+/// M18: Hana Sakeba Yume Kakeru on the field stage (the 蓮を散歩 mirror's, #177). Started from the field in front of the
+/// runways, its camera follows the film's takes on a fixed clock (batch Unity draws faster or slower than real time), its
+/// sets change on the film's curtain cues, and leaving gives the walk its set back. With HANASAKEBA_FILM=1 it draws every film frame of the
 /// song into out/clips/hanasakeba-film/ for comparing with the movie (privately: the film stays out of the project).
 /// </summary>
 public class CampusHanaSakebaTest : CampusPlayModeTest
@@ -34,24 +34,24 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state);
         var stage = boot.Stage;
         var show = boot.HanaSakeba;
-        Assert.IsNotNull(stage, "Run uv run tools/make_manifest.py for the field stage");
+        Assert.IsNotNull(stage, "Run python3 -I tools/make_bgp.py for the mirror's field stage");
         Assert.IsNotNull(show);
         Vector3 At(float x, float y, float z) => stage.transform.TransformPoint(new Vector3(x, y, z));
 
-        // The audience's ground and the decks' reach don't meet: E works the curtain on the decks.
+        // The audience's ground and the thrust's reach don't meet: E changes the sets on the thrust.
         const float field = -FieldStage.DeckHeight;
-        Assert.IsTrue(stage.InAudience(At(0, field, 22)));
-        Assert.IsFalse(stage.InAudience(At(0, field, 17)), "by the middle runway's round end");
-        Assert.IsFalse(stage.InAudience(At(5.8f, field, 19.6f)), "where CampusFieldStageTest starts");
-        Assert.IsFalse(stage.InAudience(At(0, 0, 22)), "in the air");
-        for (float z = 14; z <= 28; z += 0.5f)
+        Assert.IsTrue(stage.InAudience(At(0, field, 30)));
+        Assert.IsFalse(stage.InAudience(At(0, field, 23)), "by the middle runway's round end");
+        Assert.IsFalse(stage.InAudience(At(6.5f, field, 16.65f)), "where CampusFieldStageTest starts");
+        Assert.IsFalse(stage.InAudience(At(0, 0, 30)), "in the air");
+        for (float z = 10; z <= 30; z += 0.5f)
         for (float x = -16; x <= 16; x += 0.5f)
         {
             var p = At(x, field, z);
             Assert.IsFalse(stage.InAudience(p) && stage.InReach(p), $"both at ({x}, {z})");
         }
 
-        Assert.IsTrue(Physics.Raycast(At(0, 2, 22), Vector3.down, out var hit, 6), "no field in front of the stage");
+        Assert.IsTrue(Physics.Raycast(At(0, 2, 30), Vector3.down, out var hit, 6), "no field in front of the stage");
         boot.Follow.yaw = stage.transform.eulerAngles.y + 180;
         boot.Player.PlaceAt(hit.point, boot.Follow.yaw);
         for (int i = 0; i < 10; i++) yield return null;
@@ -98,20 +98,20 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
         var low = stage.transform.InverseTransformPoint(cam.transform.position);
         Assert.GreaterOrEqual(low.y, stage.FloorUnder(low) + 0.1f, "above the runway");
         Assert.AreEqual(0, stage.FloorUnder(new Vector3(0, 0, 10)), 0.01f, "the middle runway's deck");
-        Assert.AreEqual(field, stage.FloorUnder(new Vector3(5, 0, 10)), 0.01f, "the field beside it");
+        Assert.AreEqual(field, stage.FloorUnder(new Vector3(4, 0, 20)), 0.01f, "the field beside it");
         // Kosuzu facing the field: the camera looks out at the gym.
         yield return Watch(705.7, 6);
         Assert.Greater(Vector3.Dot(cam.transform.forward, stage.transform.forward), 0.5f, "facing the field");
         // The nine in front of the floral panel.
         yield return Watch(740.9, 60);
         Shot(cam, "hanasakeba_nine", 1280, 720);
-        // The curtain closes over the panel and parts on the staircase.
+        // The curtain closes over the opening set and opens on the staircase (the mirror's sets, half-way through the film's).
         yield return Watch(764.95, 18);
         Assert.AreEqual(FieldStage.Set.Closed, stage.ShowSet, "closed over the panel");
         yield return Watch(766.5, 60);
         yield return Watch(768.5, 60);
         Assert.AreEqual(FieldStage.Set.Open, stage.ShowSet);
-        Assert.IsFalse(stage.PanelShown, "the floral panel gone with the curtain open");
+        Assert.IsFalse(stage.PanelShown, "the opening set's picture gone with the curtain open");
         Shot(cam, "hanasakeba_stairs", 1280, 720);
         // Behind the pair on the landing, out over the field.
         yield return Watch(777.3, 30);
@@ -168,15 +168,20 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
         }
     }
 
-    /// <summary>Every film frame of the song, drawn for comparing with the movie (HANASAKEBA_FILM=1).</summary>
+    /// <summary>
+    /// Every film frame of the song, drawn for comparing with the movie (HANASAKEBA_FILM=1), or the 13th of each take
+    /// (HANASAKEBA_FILM=takes: a sheet of the shots on the stage, into out/clips/hanasakeba-takes/).
+    /// </summary>
     [UnityTest, Timeout(7200000)]
     public IEnumerator FilmFrames()
     {
-        if (Environment.GetEnvironmentVariable("HANASAKEBA_FILM") != "1")
+        string mode = Environment.GetEnvironmentVariable("HANASAKEBA_FILM");
+        if (mode != "1" && mode != "takes")
         {
-            Assert.Ignore("Set HANASAKEBA_FILM=1 to draw the song's film frames");
+            Assert.Ignore("Set HANASAKEBA_FILM=1 to draw the song's film frames, or =takes for one of each take");
             yield break;
         }
+        bool takes = mode == "takes";
         LogAssert.ignoreFailingMessages = true;
         Time.captureFramerate = 30;
         var cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
@@ -186,7 +191,7 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
         var stage = boot.Stage;
         var show = boot.HanaSakeba;
         Assert.IsNotNull(show);
-        Assert.IsTrue(Physics.Raycast(stage.transform.TransformPoint(new Vector3(0, 2, 22)), Vector3.down, out var hit, 6));
+        Assert.IsTrue(Physics.Raycast(stage.transform.TransformPoint(new Vector3(0, 2, 30)), Vector3.down, out var hit, 6));
         boot.Player.PlaceAt(hit.point, stage.transform.eulerAngles.y + 180);
         for (int i = 0; i < 10; i++) yield return null;
         var clock = new Clock();
@@ -204,14 +209,17 @@ public class CampusHanaSakebaTest : CampusPlayModeTest
         for (int i = 0; i < 5; i++) yield return null;
         // Drawn into a folder of its own and moved over the last complete render only when every frame is in, so a run
         // that fails half-way (a cold Metal cache) leaves the last good one.
-        var clip = ClipRecorder.Begin("hanasakeba-film-new", cam);
+        string folder = takes ? "hanasakeba-takes" : "hanasakeba-film";
+        var clip = ClipRecorder.Begin(folder + "-new", cam);
         int drawn = 0;
-        for (int k = first; Song(MovieTakes.MovieSeconds(k)) < HanaSakebaCamera.Length; k++, drawn++)
+        for (int k = first; Song(MovieTakes.MovieSeconds(k)) < HanaSakebaCamera.Length; k++)
         {
+            if (takes && !HanaSakebaCamera.IsCut(k - first - 12)) continue;
             clock.seconds = Song(MovieTakes.MovieSeconds(k));
             yield return null;
+            drawn++;
         }
-        string fresh = clip.End(), done = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(fresh), "hanasakeba-film");
+        string fresh = clip.End(), done = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(fresh), folder);
         Assert.AreEqual(drawn, System.IO.Directory.GetFiles(fresh, "*.jpg").Length, "every film frame drawn");
         if (System.IO.Directory.Exists(done)) System.IO.Directory.Delete(done, true);
         System.IO.Directory.Move(fresh, done);
