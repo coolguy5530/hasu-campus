@@ -178,11 +178,15 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 foreach (var s in shows.Skip(6))
                     Assert.IsTrue(s.Songs.All(x => x.Note == null), $"{s.LiveId}: every song's own lighting set up");
             else Debug.LogWarning("CAMPUS hall2: no Local/dmx_forms.json, so 竜胆祭 and Bloom Garden Party play without their lighting");
-            // (a concert has the On-air switcher where its recording in the local store has a camera.json: Bloom Garden Party's
-            // always, 竜胆祭's since hasu-web-reader's On-air export of 2026-12-28)
+            // (a concert that plays its songs' own timelines has the On-air switcher where its recording in the local store has a
+            // camera.json: Bloom Garden Party's always, 竜胆祭's since hasu-web-reader's On-air export of 2026-12-28; the
+            // others play on the fixed cameras, whatever their recordings have)
             foreach (var s in shows)
-                Assert.AreEqual(File.Exists(Path.Combine(LiveRecording.StoreDirectory(s.LiveId), "camera.json")), s.Broadcast != null,
-                    $"{s.LiveId}: a switcher just where its recording has a camera.json");
+            {
+                bool songCameras = ((IPerformanceShow)s).Views.Contains(LiveShow.SongCameraView);
+                Assert.AreEqual(songCameras && File.Exists(Path.Combine(LiveRecording.StoreDirectory(s.LiveId), "camera.json")), s.Broadcast != null,
+                    $"{s.LiveId}: a switcher just where it plays its timelines and its recording has a camera.json");
+            }
             Assert.IsNotNull(shows[7].Broadcast, "Bloom Garden Party's switcher (camera.json)");
             var dreams = shows[6].Songs.Where(x => x.Segment.timeline == "3d_timeline_0050048371").ToList();
             Assert.AreEqual(2, dreams.Count, "竜胆祭 sings Dream Believers twice");
