@@ -829,9 +829,11 @@ of separate "Courtyard (story)" and "School gate (story)" places behind discs, `
 versions on the campus where they [fit stage 38](data-not-from-the-dump.md) (by ICP on our exports; the gate within
 0.4 m RMS), hides stage 38's pieces under them and each set's pieces that are the other's (the gate sets' ground drawn from cut
 copies of our exports, as it lies over the courtyard's banks and steps), and swaps them when the season
-changes (the campus reloads where she stands; the NavMesh, discs and minimap follow). The months are matched by time of
+changes (the campus reloads where she stands; the NavMesh, discs and minimap follow). The months were matched by time of
 day: by day in April, June and March, at evening in October, at night at Halloween, December and February (with stage
-38's own gate at Halloween and in December). A day or evening courtyard brings its sky (scaled to take in the whole walk)
+38's own gate at Halloween and in December). Since #167 (the user, 2026-12-29) the K clock's hour picks the versions
+(day at Morning and Lunch, evening after school, night at Night) and the month the season's gate; the campus is laid
+again where she stands when the hour changes them, once she's free (not in a show, a talk or a menu). A day or evening courtyard brings its sky (scaled to take in the whole walk)
 and puts stage 38's night sky, snow, fog and far scenery away; the halls, gym, track and roads beyond stay stage 38's
 night-baked models. The campus's shows (Hikari, The Buds) play on stage 38 as it was; Hana Sakeba hides the campus itself.
 Stage 38's collider comes cut the same way (`make_collision.py`'s `CUTS`). Where the courtyard set's ground ends it can

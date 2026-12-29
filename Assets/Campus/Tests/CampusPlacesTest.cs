@@ -177,6 +177,8 @@ public class CampusPlacesTest : CampusPlayModeTest
         var cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
         var boot = Boot();
         yield return Wait(boot);
+        // (the clock's hour held, so the story ground's versions change only with the month: CampusStoryGround.VersionsOf)
+        boot.Schedule.SetPinned(boot.Schedule.Slot);
         int baselineBundles = BundleStore.LoadedCount;
         int snowBefore = CountStageSnow(boot);
         Log($"ready on stage 38: {baselineBundles} bundles, doors {string.Join(", ", boot.Doors.Select(d => $"{d.destination} {d.at:F2}"))}, {snowBefore} snow renderers");
@@ -329,7 +331,11 @@ public class CampusPlacesTest : CampusPlayModeTest
         string clipDir = clip.End();
         Assert.Greater(Directory.GetFiles(clipDir, "*.jpg").Length, 0, "m4-places clip has no frames");
 
-        // 6. Back on stage 38 with nothing left over.
+        // 6. Back on stage 38 with nothing left over (in December again, the story ground as at the start: April's spring gate
+        // is a set of its own)
+        boot.SetSeason(CampusSeason.Season.WinterDec);
+        yield return null;
+        yield return Wait(boot);
         Assert.AreEqual(0, CountStoryScenes(), "a story set's scene left loaded");
         Assert.IsTrue(boot.PlaceScene.IsValid() && boot.PlaceScene.isLoaded);
         Log($"back on stage 38: {BundleStore.LoadedCount} bundles loaded (baseline {baselineBundles})");

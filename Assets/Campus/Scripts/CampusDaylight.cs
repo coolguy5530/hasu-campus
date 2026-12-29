@@ -490,8 +490,9 @@ namespace HasuCampus
                 var hits = Physics.RaycastAll(new Vector3(at.x, 30, at.y), Vector3.down, 60, ~0, QueryTriggerInteraction.Ignore)
                     .Where(h => h.collider is MeshCollider && h.normal.y > 0.7f).ToArray();
                 if (hits.Length == 0) continue;
-                // (none on a story set laid there, CampusStoryGround: the spring gate has its own cherries, the user, 2026-12-29)
-                if (hits.Any(h => h.collider.GetComponentsInParent<Transform>().Any(t => t.name.StartsWith("Collision ppadv")))) { inSets++; continue; }
+                // (none on a story gate set laid there, CampusStoryGround: the spring gate has its own cherries, the user,
+                // 2026-12-29; the courtyard set's collider reaches over the gate road too, but it has none there)
+                if (hits.Any(h => h.collider.GetComponentsInParent<Transform>().Any(t => t.name.StartsWith("Collision ppadv") && t.name.Contains("schoolgate")))) { inSets++; continue; }
                 var root = new GameObject("Cherry tree").transform;
                 root.SetParent(blossom.transform, false);
                 root.position = hits.OrderBy(h => h.point.y).First().point;
