@@ -518,8 +518,9 @@ one.
 
 It fills the new folder in two steps:
 1. The files the build shares with the beta's folder are copied inside the bucket (`gcloud storage rsync --no-clobber`, a
-   server-side copy that keeps their gzip and MD5), leaving out the build folders when that's `campus-web/`'s top, and
-   the files the build doesn't have.
+   server-side copy that keeps their gzip and MD5), leaving out the build folders when that's `campus-web/`'s top, the
+   files the build doesn't have and the ones it uploads anyway (but `files.json`, which says what the copied small files
+   hold until the build's own goes up).
 2. The rest go up from the build, compared as the plan compares them:
    - the bundles and the player by MD5;
    - the small files by their hash in `files.json`, since the bucket keeps them gzipped and its MD5 is of the gzip
@@ -544,7 +545,8 @@ it), and writes `out/web-sync-handoff.md` for a hasu-web-reader session:
    `ALLOWED_PREFIXES` for the per-file fallback);
 2. regenerate the versions (`update_asset_versions.py`; `"campus-web"` in `src/assetVersionsBeta.ts` covers every folder);
 3. commit both to `beta` and deploy the beta;
-4. once the beta plays the new folder, remove the old ones (the handoff gives the `gcloud storage rm` lines).
+4. once the beta plays the new folder, remove the one it played before (the handoff gives the `gcloud storage rm` line;
+   it only names any other folders, which may be newer uploads from another checkout).
 
 Nothing here deletes from the bucket: the old folders stay until that session removes them. Until then each costs its
 size in storage (about 3 GB for a copy of everything).
