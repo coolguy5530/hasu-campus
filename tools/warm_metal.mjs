@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Warms Metal's shader cache for the Claude sessions that follow (#90): run it from Terminal.app after a merge to main,
-// a rebase or a new bundle group. A session's Unity can't compile a shader Metal hasn't compiled before
+// a rebase or a new bundle group. Not needed while the Unity runner is up (tools/unity_runner.mjs): their runs compile. A session's Unity can't compile a shader Metal hasn't compiled before
 // (tools/metal_cache.mjs says why); this one, outside the session's sandbox, can. In each worktree given (default: the
 // checkout this script is in) it runs the whole PlayMode suite with CAMPUS_HUD_SHOTS=1, which draws every shader the
 // walk and its tests draw, through tools/run_unity.mjs (the Mac's heavy lock), then says what it warmed.

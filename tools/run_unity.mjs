@@ -12,6 +12,22 @@ import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { advice, metalErrors } from "./metal_cache.mjs";
+import { runnerUp, sandboxed, submit } from "./unity_runner.mjs";
+
+// From inside a Claude session's sandbox the run goes to the Unity runner when one is up (tools/unity_runner.mjs, started
+// from Terminal.app), where Metal can compile the shaders it draws; it comes back here through this same script, with
+// HASU_UNITY_RUNNER_JOB set. HASU_UNITY_RUNNER=0 keeps it here.
+if (!process.env.HASU_UNITY_RUNNER_JOB && process.env.HASU_UNITY_RUNNER !== "0" && sandboxed()) {
+  if (runnerUp()) {
+    const a = process.argv.slice(2), i = a.indexOf("-projectPath");
+    const project = resolve(i >= 0 ? a[i + 1] : resolve(dirname(fileURLToPath(import.meta.url)), ".."));
+    if (i >= 0) a[i + 1] = project;
+    else a.unshift("-projectPath", project);
+    process.exit(await submit(project, a));
+  }
+  console.error("run_unity: no Unity runner is up, so this run stays in the session's sandbox, where Metal can't compile " +
+    "shaders it hasn't compiled before (the user starts one from Terminal.app: node tools/unity_runner.mjs --install)");
+}
 
 // the Mac's heavy lock lives in the hasu-web-reader checkout (HASU_WEB_READER, else ~/github/hasu-web-reader)
 const hasu = process.env.HASU_WEB_READER ?? resolve(homedir(), "github/hasu-web-reader");
