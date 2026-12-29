@@ -34,7 +34,7 @@ public class CampusBoxesTest : CampusPlayModeTest
     /// One box: lift it, face a stack (its own unless told), and set it down when the marker will be within 0.04 of `at`
     /// on the frame that reads the press (the next one, 1/30 s on).
     /// </summary>
-    IEnumerator Box(float at, int stack = -1)
+    IEnumerator Box(float at, int stack = -1, string front = null)
     {
         var r = game.Round;
         yield return Until(() => r.phase == BoxRound.Phase.Ready, 600, "the next box");
@@ -46,6 +46,11 @@ public class CampusBoxesTest : CampusPlayModeTest
         yield return null;
         Assert.AreEqual("[A] [D] Stack  [Space] Set down", game.Hud.HintText);
         Assert.IsNotNull(game.InHand, "the box in her hands");
+        if (front != null)
+        {
+            for (int i = 0; i < 30; i++) yield return null; // (into the hold)
+            Front(front);
+        }
         if (stack < 0) stack = r.doubled ? 1 : 0;
         yield return Press(stack == 1 ? KeyCode.D : KeyCode.A);
         for (int i = 0; i < 300; i++)
@@ -56,6 +61,62 @@ public class CampusBoxesTest : CampusPlayModeTest
         yield return Press(KeyCode.Space);
         Assert.AreEqual(BoxRound.Phase.Placing, r.phase);
         yield return Until(() => r.graded != graded, 600, "set down");
+    }
+
+    /// <summary>
+    /// A picture of her from the front, holding the box: her face lit from the camera's side, as the scene's light is turned
+    /// with the camera. The camera is put back in the same frame, so the clip doesn't see it.
+    /// </summary>
+    void Front(string name)
+    {
+        var cam = Camera.main.transform;
+        var (pos, rot, fov) = (cam.position, cam.rotation, Camera.main.fieldOfView);
+        boot.Follow.enabled = false;
+        var me = boot.Player.transform;
+        cam.position = me.position + me.forward * 1.5f + Vector3.up * 1.25f;
+        cam.LookAt(me.position + Vector3.up * 1.05f);
+        Camera.main.fieldOfView = 40;
+        // (the light as LateUpdate turns it for this camera; it turns back on the next frame)
+        foreach (var l in game.GetComponentsInChildren<Light>()) l.transform.rotation = Quaternion.Euler(0, cam.eulerAngles.y - rot.eulerAngles.y, 0) * l.transform.rotation;
+        Drawn(Camera.main, "unity_boxes_" + name, HudShots(boot));
+        cam.SetPositionAndRotation(pos, rot);
+        Camera.main.fieldOfView = fov;
+        boot.Follow.enabled = true;
+    }
+
+    /// <summary>Her spine to her head, nearest the box in her hands over the round (m), and which (WatchTheBox).</summary>
+    float nearestBox = float.MaxValue;
+    string nearestBone;
+    int boxFrames;
+
+    /// <summary>Every frame a box is in her hands: how near her body comes to it (she held them through her chest before).</summary>
+    IEnumerator WatchTheBox()
+    {
+        var bones = new[] { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest, HumanBodyBones.Neck, HumanBodyBones.Head };
+        while (game != null && boot != null)
+        {
+            if (game.InHand != null)
+            {
+                boxFrames++;
+                foreach (var rend in game.InHand.GetComponentsInChildren<Renderer>())
+                {
+                    var lb = rend.localBounds;
+                    var s = rend.transform.lossyScale;
+                    foreach (var hb in bones)
+                    {
+                        var bone = boot.Player.Animator.GetBoneTransform(hb);
+                        if (bone == null) continue;
+                        // the bone's signed distance to the box's own bounds (below 0 inside), in metres
+                        var p = rend.transform.InverseTransformPoint(bone.position) - lb.center;
+                        var q = new Vector3((Mathf.Abs(p.x) - lb.extents.x) * Mathf.Abs(s.x), (Mathf.Abs(p.y) - lb.extents.y) * Mathf.Abs(s.y),
+                            (Mathf.Abs(p.z) - lb.extents.z) * Mathf.Abs(s.z));
+                        float d = q.x <= 0 && q.y <= 0 && q.z <= 0 ? Mathf.Max(q.x, Mathf.Max(q.y, q.z)) : Vector3.Max(q, Vector3.zero).magnitude;
+                        if (d < nearestBox) { nearestBox = d; nearestBone = hb.ToString(); }
+                    }
+                }
+            }
+            yield return null;
+        }
     }
 
     /// <summary>What a piece of furniture or a member takes up (not a shadow, flat on the floor).</summary>
@@ -110,6 +171,7 @@ public class CampusBoxesTest : CampusPlayModeTest
         game = boot.Boxes;
         Assert.IsNotNull(game);
         game.KeyDown = k => down.Contains(k);
+        boot.StartCoroutine(WatchTheBox());
         var hips = boot.Player.Animator.GetBoneTransform(HumanBodyBones.Hips).position;
         Assert.Less(Vector2.Distance(new Vector2(hips.x, hips.z), new Vector2(boot.Player.transform.position.x, boot.Player.transform.position.z)), 0.3f, "her body over her");
         // she, the stacks and where a full one is carried to stand clear of her desk, chair and bed, and of Sayaka and Rurino
@@ -132,7 +194,7 @@ public class CampusBoxesTest : CampusPlayModeTest
 
         // a perfect box
         bool firstDouble = game.Round.doubled;
-        yield return Box(0);
+        yield return Box(0, front: "front");
         Assert.AreEqual(BoxRules.Grade.Perfect, game.Round.lastGrade);
         Assert.AreEqual(1, game.Stack(firstDouble ? 1 : 0).Count, "on its stack");
         // one on the wrong stack
@@ -163,6 +225,9 @@ public class CampusBoxesTest : CampusPlayModeTest
         for (int i = 0; i < 75; i++) yield return null;
         StringAssert.Contains($"PERFECT {game.Round.perfects}  GOOD 1  MISS 1", game.Hud.ResultText);
         Picture("result");
+        Debug.Log($"CAMPUS boxes: her body came within {nearestBox:F3} m of the box in her hands ({nearestBone}, over {boxFrames} frames)");
+        Assert.Greater(boxFrames, 0, "a box in her hands");
+        Assert.Greater(nearestBox, 0.1f, $"the box in her hands stays clear of her {nearestBone}");
         Debug.Log($"CAMPUS boxes: {game.Round.score} points, rank {BoxRules.Rank(game.Round.score)}, stacks {game.Round.height[0]} and {game.Round.height[1]}, {game.Round.carried} carried in");
 
         // Esc: back to the corridor, by the disc
