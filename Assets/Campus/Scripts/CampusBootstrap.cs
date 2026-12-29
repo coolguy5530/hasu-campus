@@ -495,6 +495,7 @@ namespace HasuCampus
                     // the day and the months (the clock's hour, the season's dressing), over all of the above
                     Daylight = CampusDaylight.Attach(scene, this);
                     yield return Daylight.LoadPieces();
+                    StartUp.Step("the day's sky, blossom and petals loaded");
                 }
                 else if ((roomCollider = Keep(CampusColliders.Load(assetId, def.forCamera, out report))) == null)
                 {
