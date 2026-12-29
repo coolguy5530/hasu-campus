@@ -227,7 +227,8 @@ public class CampusStoryCameraTest : CampusPlayModeTest
             float look = Vector3.Angle(cam.transform.forward, head - cam.transform.position);
             Log($"after: the camera {Vector3.Distance(cam.transform.position, head):F2} m from Kaho's head, looking {look:F1}° off it");
             Assert.Less(look, 8f, "the follow camera isn't looking at Kaho");
-            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(boot.Follow.yaw, kaho.transform.eulerAngles.y)), 1f, "the follow camera isn't behind her");
+            var toGinko = Flat(ginko.transform.position - kaho.transform.position);
+            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(boot.Follow.yaw, Mathf.Atan2(toGinko.x, toGinko.z) * Mathf.Rad2Deg)), 1f, "the follow camera isn't behind Kaho facing Ginko");
         }
         else yield return Frames(45);
         yield return Frames(15);

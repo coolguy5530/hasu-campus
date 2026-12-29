@@ -61,11 +61,13 @@ namespace HasuCampus
         float fromFov, followFov;
         bool moveYou;
 
-        /// <summary>What the blends swing round: between your heads.</summary>
+        /// <summary>What the blends swing round: between your heads; and the depth of field's weight at Bye.</summary>
         Vector3 pivot;
+        float dofFrom;
         Volume volume;
         DepthOfField dof;
         LayerMask savedVolumeMask;
+        bool ownsPost, savedPost, windowLayerWasDrawn;
         /// <summary>The talk's volume's layer: the camera reads volumes from it alone while the depth of field is up (HikariView has 28–31).</summary>
         public const int VolumeLayer = 27;
         Camera windowCam;
@@ -128,7 +130,6 @@ namespace HasuCampus
         /// <summary>The blends' ease.</summary>
         public static float Smooth(float k) => k * k * (3 - 2 * k);
 
-        /// <summary>A FOV between two, even in tan(FOV/2) (the picture's size), k of the way.</summary>
         /// <summary>
         /// A point k of the way from a to b round a pivot (the blends' path: the two of you between the follow camera
         /// behind you and a story camera in front, a straight line would pass through you): the bearing turned the short
@@ -143,6 +144,7 @@ namespace HasuCampus
             return pivot + Quaternion.Euler(0, yaw, 0) * Vector3.forward * r + Vector3.up * Mathf.Lerp(a.y - pivot.y, b.y - pivot.y, k);
         }
 
+        /// <summary>A FOV between two, even in tan(FOV/2) (the picture's size), k of the way.</summary>
         public static float FovBetween(float a, float b, float k) =>
             2 * Mathf.Atan(Mathf.Lerp(Mathf.Tan(a * 0.5f * Mathf.Deg2Rad), Mathf.Tan(b * 0.5f * Mathf.Deg2Rad), k)) * Mathf.Rad2Deg;
 
@@ -218,7 +220,7 @@ namespace HasuCampus
             return true;
         }
 
-        /// <summary>Bye: the blend back to the follow camera behind you (facing where you look: at her).</summary>
+        /// <summary>Bye: the blend back to the follow camera behind you, facing her.</summary>
         public void End()
         {
             if (!Holds) return;
@@ -228,8 +230,10 @@ namespace HasuCampus
             fromRot = cam.transform.rotation;
             fromFov = cam.fieldOfView;
             pivot = Pivot();
+            // (the depth of field fades from where it is: none where the talk ended without one)
+            dofFrom = DofWeight;
             if (moveYou && phase == Phase.In) Put(you, youTo, you.transform.eulerAngles.y);
-            boot.Follow.yaw = you.transform.eulerAngles.y;
+            boot.Follow.yaw = YawOf(Flat(her.transform.position - you.transform.position));
             boot.Follow.enabled = true;
             blend = 0;
             phase = Phase.Out;
@@ -283,12 +287,12 @@ namespace HasuCampus
         {
             if (!stage.ContainsKey(herCid) || !stage.TryGetValue(youCid, out var y)) return true;
             var at = ToCampus(y.at, storyAnchor, campusAnchor, turn);
-            return Floor(at) is Vector3 f && !Blocked(campusAnchor + Vector3.up * Chest, f + Vector3.up * Chest);
+            return Floor(at) is Vector3 f && !Blocked(campusAnchor + Vector3.up * Chest, f + Vector3.up * Chest, WalkMask);
         }
 
         Vector3? Floor(Vector3 at)
         {
-            var hits = Physics.RaycastAll(at + Vector3.up * 0.6f, Vector3.down, 1.2f, boot.Follow.castMask, QueryTriggerInteraction.Ignore);
+            var hits = Physics.RaycastAll(at + Vector3.up * 0.6f, Vector3.down, 1.2f, WalkMask, QueryTriggerInteraction.Ignore);
             var floor = hits.Where(h => !IsCast(h.collider)).OrderBy(h => h.distance).Select(h => (Vector3?)h.point).FirstOrDefault();
             return floor;
         }
@@ -310,7 +314,7 @@ namespace HasuCampus
             for (float a = 0; a < 360; a += TurnStep)
             {
                 var at = campusAnchor + Quaternion.Euler(0, a, 0) * Vector3.forward * BesideM;
-                if (!(Floor(at) is Vector3 f) || Blocked(campusAnchor + Vector3.up * Chest, f + Vector3.up * Chest)) continue;
+                if (!(Floor(at) is Vector3 f) || Blocked(campusAnchor + Vector3.up * Chest, f + Vector3.up * Chest, WalkMask)) continue;
                 bool seen = talk.lines.Any(l =>
                 {
                     var c = ToCampus(l.shot.position, storyAnchor, campusAnchor, Turn);
@@ -322,21 +326,27 @@ namespace HasuCampus
             if (best is Vector3 b) (moveYou, youTo) = (true, b);
         }
 
-        bool Blocked(Vector3 a, Vector3 b)
+        /// <summary>Whether a collider (not one of the cast) stands between a and b: by default what the camera meets (the follow camera's mask: in a room, its camera collider).</summary>
+        bool Blocked(Vector3 a, Vector3 b, int? mask = null)
         {
             var d = b - a;
-            return Physics.RaycastAll(a, d.normalized, d.magnitude, boot.Follow.castMask, QueryTriggerInteraction.Ignore).Any(h => !IsCast(h.collider));
+            return Physics.RaycastAll(a, d.normalized, d.magnitude, mask ?? boot.Follow.castMask, QueryTriggerInteraction.Ignore).Any(h => !IsCast(h.collider));
         }
 
-        /// <summary>The first thing in the way from a to b (not one of the cast): its distance from a, or null.</summary>
+        /// <summary>What she walks on and into (every layer but the rooms' camera collider, which has only the walls' backs).</summary>
+        static int WalkMask => ~(1 << CampusColliders.CameraLayer);
+
+        /// <summary>The first thing in the way from a to b (another walker too, but not the two of you): its distance from a, or null.</summary>
         float? FirstHit(Vector3 a, Vector3 b)
         {
             var d = b - a;
-            var hits = Physics.RaycastAll(a, d.normalized, d.magnitude, boot.Follow.castMask, QueryTriggerInteraction.Ignore).Where(h => !IsCast(h.collider)).ToList();
+            var hits = Physics.RaycastAll(a, d.normalized, d.magnitude, boot.Follow.castMask, QueryTriggerInteraction.Ignore).Where(h => !IsPair(h.collider)).ToList();
             return hits.Count == 0 ? (float?)null : hits.Min(h => h.distance);
         }
 
         static bool IsCast(Collider c) => c is CharacterController || c.GetComponentInParent<CampusMember>() != null;
+
+        bool IsPair(Collider c) => c.GetComponentInParent<CampusMember>() is CampusMember m && (m == her || m == you);
 
         // ------------------------------------------------------------------ the lines
 
@@ -503,7 +513,7 @@ namespace HasuCampus
                 float k = Smooth(Mathf.Clamp01(blend));
                 cam.transform.SetPositionAndRotation(Arc(fromPos, cam.transform.position, pivot, k), Quaternion.Slerp(fromRot, cam.transform.rotation, k));
                 cam.fieldOfView = FovBetween(fromFov, followFov, k);
-                Dof(cam, 1 - k);
+                Dof(cam, dofFrom * (1 - k));
                 if (blend >= 1)
                 {
                     phase = Phase.Off;
@@ -539,6 +549,8 @@ namespace HasuCampus
                     if (!stage.ContainsKey(youCid)) you.wantYaw = YawOf(Flat(her.transform.position - you.transform.position));
                 }
             }
+            // (where the story never shows her, nothing of its turns her: she faces you, as the walk's talk has her)
+            if (!stage.ContainsKey(herCid) && !her.Seated) her.wantYaw = YawOf(Flat(you.transform.position - her.transform.position));
             cam.transform.SetPositionAndRotation(pos, rot);
             cam.fieldOfView = fov;
             Dof(cam, story.DofOn ? w : 0);
@@ -602,12 +614,20 @@ namespace HasuCampus
             volume.enabled = w > 0;
             var data = cam.GetUniversalAdditionalCameraData();
             if (data == null) return;
-            if (data.renderPostProcessing != w > 0)
+            // (the places' scenes carry the game's own volumes, never drawn on the walk: only the talk's applies; the camera's
+            // own settings put back as they were after)
+            if (w > 0 && !ownsPost)
             {
-                // (the places' scenes carry the game's own volumes, never drawn on the walk: only the talk's applies)
-                if (w > 0) (savedVolumeMask, data.volumeLayerMask) = (data.volumeLayerMask, 1 << VolumeLayer);
-                else data.volumeLayerMask = savedVolumeMask;
-                data.renderPostProcessing = w > 0;
+                (savedPost, savedVolumeMask) = (data.renderPostProcessing, data.volumeLayerMask);
+                data.volumeLayerMask = 1 << VolumeLayer;
+                data.renderPostProcessing = true;
+                ownsPost = true;
+            }
+            else if (w <= 0 && ownsPost)
+            {
+                data.volumeLayerMask = savedVolumeMask;
+                data.renderPostProcessing = savedPost;
+                ownsPost = false;
             }
             WindowCamera(cam, data, w > 0);
         }
@@ -634,15 +654,17 @@ namespace HasuCampus
             if (windowCam == null) return;
             bool stacked = data.cameraStack.Contains(windowCam);
             if (on == stacked) return;
+            int bit = 1 << CampusHud.WindowLayer;
             if (on)
             {
                 data.cameraStack.Add(windowCam);
-                cam.cullingMask &= ~(1 << CampusHud.WindowLayer);
+                windowLayerWasDrawn = (cam.cullingMask & bit) != 0;
+                cam.cullingMask &= ~bit;
             }
             else
             {
                 data.cameraStack.Remove(windowCam);
-                cam.cullingMask |= 1 << CampusHud.WindowLayer;
+                if (windowLayerWasDrawn) cam.cullingMask |= bit;
             }
             windowCam.enabled = on;
             boot.Hud.TalkWindowCamera = on ? windowCam : null;

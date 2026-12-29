@@ -772,6 +772,8 @@ namespace HasuCampus
             }
         }
         Camera talkWindowCamera;
+        /// <summary>How many objects the message window had when it was last put on its camera's layer.</summary>
+        int layeredCount;
         /// <summary>The layer the message window is on while it has a camera of its own (Unity's built-in UI layer).</summary>
         public const int WindowLayer = 5;
 
@@ -787,11 +789,15 @@ namespace HasuCampus
             var cam = TalkWindowCamera != null ? TalkWindowCamera : Camera.main;
             if (cam == null) return;
             if (talkCanvas.worldCamera != cam) talkCanvas.worldCamera = cam;
-            // (on its own camera, the window's layer is the one that camera draws and the main camera leaves out; every
-            // time, for the text's sub-meshes TextMeshPro adds as a line needs them)
+            // (on its own camera, the window's layer is the one that camera draws and the main camera leaves out: again
+            // when the camera changes or TextMeshPro adds a sub-mesh for a line)
             int layer = cam == TalkWindowCamera ? WindowLayer : 0;
-            if (layer != 0 || talkCanvasGo.layer != 0)
+            int count = talkCanvasGo.transform.hierarchyCount;
+            if (layer != talkCanvasGo.layer || (layer != 0 && count != layeredCount))
+            {
                 foreach (var t in talkCanvasGo.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
+                layeredCount = count;
+            }
             float plane = cam.nearClipPlane + 0.05f;
             if (!Mathf.Approximately(talkCanvas.planeDistance, plane)) talkCanvas.planeDistance = plane;
             talkCanvas.enabled = Talking;
