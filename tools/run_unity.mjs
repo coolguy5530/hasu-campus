@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Runs Unity 2022.3.62f2 in batch mode on this project once the Mac's heavy lock is ours (hasu-web-reader's scripts/heavy_lock.mjs:
-// one heavy job at a time across every session and agent; Unity counts, as Chrome does). Arguments go to Unity as they
-// are; -projectPath defaults to this project. Exits with Unity's code.
+// Runs Unity 2022.3.62f2 in batch mode on this project once the Mac's heavy lock gives it a place (hasu-web-reader's
+// scripts/heavy_lock.mjs: heavy jobs across every session and agent, as many as the Mac has room for; up to 4 Unity, one
+// per project). Arguments go to Unity as they are; -projectPath defaults to this project. Exits with Unity's code.
 //   node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusWalkTest \
 //     -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
 // A Unity project opens in one process at a time: an agent on its own worktree runs its own copy.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -59,12 +59,35 @@ if (!args.includes("-batchmode")) args.unshift("-batchmode");
 const projectPath = resolve(args[args.indexOf("-projectPath") + 1]);
 const tmp = resolve(homedir(), ".cache/hasu-unity", createHash("sha1").update(projectPath).digest("hex").slice(0, 10));
 mkdirSync(tmp, { recursive: true });
-await holdHeavyLock(`Unity ${args.join(" ").slice(0, 80)}`);
-// The TMPDIR isn't enough: the servers' pipe name is the same for every Unity from this install, and a server another
-// session's Unity started still took this one's compiles and failed them (CS2012 "Cannot open …HasuCampus.dll for
-// writing", 2026-12-23; the tests then ran the old assemblies). Holding the lock, no Unity run through this script is
-// compiling, so any server left is idle: stop them now, so this run's compile starts its own, and again when it's done.
-// Not while another Unity of this install runs (an editor the user has open, which the lock doesn't cover).
+// One run of a project at a time (Unity won't open it twice): a later one waits here, before the heavy lock's line.
+const projectLock = resolve(tmp, "run.lock");
+for (let said = false; ;) {
+  try {
+    const fd = openSync(projectLock, "wx");
+    writeSync(fd, String(process.pid));
+    closeSync(fd);
+    break;
+  } catch {
+    const pid = Number(existsSync(projectLock) ? readFileSync(projectLock, "utf8") : 0);
+    let alive = false;
+    try { process.kill(pid, 0); alive = pid > 0; } catch (e) { alive = e.code === "EPERM"; }
+    if (!alive) { rmSync(projectLock, { force: true }); continue; } // its run is gone
+    if (!said) console.error(`run_unity: waiting for this project's other run (pid ${pid}) to end`);
+    said = true;
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+}
+process.on("exit", () => { try { if (Number(readFileSync(projectLock, "utf8")) === process.pid) rmSync(projectLock); } catch {} });
+// Up to 4 Unity at once (HEAVY_UNITY_MAX; the heavy lock still admits one only when the CPU, the GPU and memory have room).
+// They share Roslyn's compiler server (its pipe's name is the same for every Unity from this install), which went wrong
+// only when a server started inside one session's sandbox took another's compile (CS2012, 2026-12-23): outside a sandbox
+// (the Unity runner, Terminal.app) they share it as it's meant to be. A run left inside a sandbox (no runner up) runs
+// alone, so its server is never anyone else's.
+const inSandbox = sandboxed();
+if (!inSandbox) process.env.HEAVY_UNITY_MAX ??= "4";
+await holdHeavyLock(`Unity ${args.join(" ").slice(0, 80)}`, inSandbox ? { kind: "exclusive" } : {});
+// Stop the compiler servers left idle, so this run's compile starts its own (and again when it's done): only when no other
+// Unity of this install runs, as another's may be compiling (or an editor the user has open, which the lock doesn't cover).
 const roslyn = resolve(dirname(unity), "../DotNetSdkRoslyn/VBCSCompiler.dll");
 const stopServers = () => {
   if (spawnSync("pgrep", ["-f", unity]).status === 0) {
@@ -84,5 +107,9 @@ child.on("exit", (code) => {
   if (!log || log === "-") console.error("run_unity: the log went to stdout, so it can't be checked for a cold Metal cache");
   const n = log && log !== "-" ? metalErrors(resolve(log)) : 0;
   if (n) console.error(`run_unity: ${advice(n, projectPath)}`);
-  process.exit(code ?? 1);
+  // A compile another Unity's compiler server failed (CS2012): the run went on with the old assemblies, so it fails here.
+  const collided = log && log !== "-" && existsSync(resolve(log)) && /error CS2012/.test(readFileSync(resolve(log), "utf8"));
+  if (collided) console.error("run_unity: the compile failed in another Unity's compiler server (CS2012): this run tested the old " +
+    "code; run it again (inside a sandbox, start the Unity runner: tools/unity_runner.mjs)");
+  process.exit(collided ? 1 : code ?? 1);
 });
