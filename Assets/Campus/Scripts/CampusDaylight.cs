@@ -110,6 +110,7 @@ namespace HasuCampus
         readonly List<Renderer> snow = new List<Renderer>(), glow = new List<Renderer>(), nightSky = new List<Renderer>();
         readonly List<Renderer> snowfall = new List<Renderer>(), clouds = new List<Renderer>(), illumination = new List<Renderer>();
         Renderer sky;
+        Bounds? nightDome;
         Light chLight;
         // what Apply changed, to give back
         readonly Dictionary<Renderer, MaterialPropertyBlock> blocks = new Dictionary<Renderer, MaterialPropertyBlock>();
@@ -140,6 +141,7 @@ namespace HasuCampus
 
         /// <summary>Every look's recoloured textures and evened-out maps, kept for the walk's next visit to the campus.</summary>
         static readonly Dictionary<string, Texture2D> Made = new Dictionary<string, Texture2D>();
+        readonly Dictionary<string, Texture2D> madeHere = new Dictionary<string, Texture2D>();
 
         /// <summary>Relight the campus scene she's on (after its stages and sets are in place); then LoadPieces.</summary>
         public static CampusDaylight Attach(Scene scene, CampusBootstrap boot)
@@ -179,13 +181,24 @@ namespace HasuCampus
                     else if (material.IndexOf("snow", StringComparison.OrdinalIgnoreCase) >= 0) snowfall.Add(r);
                     continue;
                 }
-                if (!m || !Under(r.transform, "Sc_bg038_Gakuen_all_00") && !Under(r.transform, "Sky_Moon") && !Under(r.transform, "Sc_bg038_Moon")) continue;
-                if (material == "Sc_bg036_sky") { nightSky.Add(r); sky = r; }
-                else if (material == "Sc_bg038_moon") nightSky.Add(r);
+                if (!m) continue;
+                // (the field stage's own baked sets, M14's, are relit with the campus)
+                if (boot.Stage && r.transform.IsChildOf(boot.Stage.transform))
+                {
+                    if (m.HasProperty(DLM)) lit.Add(r);
+                    continue;
+                }
+                // (the night's dome by where it is: WatchSky may have given it a stand-in material)
+                if (Under(r.transform, "Sky_Moon")) { nightSky.Add(r); if (material.StartsWith("Sc_bg036_sky")) sky = r; continue; }
+                if (Under(r.transform, "Sc_bg038_Moon")) { nightSky.Add(r); continue; }
+                if (!Under(r.transform, "Sc_bg038_Gakuen_all_00")) continue;
+                if (material == "Sc_bg038_moon") nightSky.Add(r);
                 else if (material.StartsWith("Sc_bg038_gakuen_snow") || name == "Ground_main_Snow") snow.Add(r);
                 else if (material == "Sc_bg038_gakuen_light_bc" || name == "ground_light_plane") glow.Add(r);
                 else if (m.HasProperty(DLM) || material == "Sc_bg038_gakuen_ground_outfield" || material == "Sc_bg038_gakuen_enkei") lit.Add(r);
             }
+            // (measured now, while it's drawn: a hidden renderer's bounds are empty)
+            if (sky) nightDome = sky.bounds;
             chLight = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Light>(true)).FirstOrDefault(l => l.name == "ChLight");
             Debug.Log($"[campus] daylight: {lit.Count} renderers to relight, {snow.Count} snow, {glow.Count} lamps' glow, {illumination.Count} illumination, " +
                 $"{nightSky.Count} night sky, {snowfall.Count} snowfall and {clouds.Count} cloud systems, ChLight {(chLight ? "found" : "missing")}");
@@ -262,15 +275,18 @@ namespace HasuCampus
         /// <summary>A renderer's day: its evened-out map, its colour in the hour's light, its texture recoloured.</summary>
         void Relight(Renderer r, Mood mood, Dressing dressing)
         {
+            if (!r || blocks.ContainsKey(r)) return;
             var m = r.sharedMaterial;
-            if (!r || !m || blocks.ContainsKey(r)) return;
+            if (!m) return;
+            bool day = mood != Mood.Night;
+            string material = m.name;
+            // (at night only the trees and lawns change, outside winter)
+            if (!day && material != "Sc_bg038_gakuen_prop" && material != "Sc_bg038_gakuen_ground_main") return;
             var before = new MaterialPropertyBlock();
             r.GetPropertyBlock(before);
             blocks[r] = before;
             var block = new MaterialPropertyBlock();
             r.GetPropertyBlock(block);
-            bool day = mood != Mood.Night;
-            string material = m.name;
             int mapSlot = m.HasProperty(BaseMap) ? BaseMap : m.HasProperty(UnlitMap) ? UnlitMap : MainTex;
             var map = block.HasTexture(mapSlot) ? block.GetTexture(mapSlot) : m.HasProperty(mapSlot) ? m.GetTexture(mapSlot) : null;
             Texture recoloured = null;
@@ -387,10 +403,19 @@ namespace HasuCampus
         {
             loading = true;
             AssetBundle yard = null, branches = null, blossomBundle = null, petalBundle = null;
-            if (BundleStore.Has(YardSet)) yield return BundleStore.LoadGroup(YardSet, b => yard = b, scene);
-            if (BundleStore.Has(Branches)) yield return BundleStore.LoadGroup(Branches, b => branches = b, scene);
-            if (BundleStore.Has(Blossom)) yield return BundleStore.LoadGroup(Blossom, b => blossomBundle = b, scene);
-            if (BundleStore.Has(Petals)) yield return BundleStore.LoadGroup(Petals, b => petalBundle = b, scene);
+            // (the four at once: each waits on its own bundles)
+            int left = 0;
+            IEnumerator One(string name, Action<AssetBundle> done)
+            {
+                left++;
+                if (BundleStore.Has(name)) yield return BundleStore.LoadGroup(name, done, scene);
+                left--;
+            }
+            StartCoroutine(One(YardSet, b => yard = b));
+            StartCoroutine(One(Branches, b => branches = b));
+            StartCoroutine(One(Blossom, b => blossomBundle = b));
+            StartCoroutine(One(Petals, b => petalBundle = b));
+            while (left > 0 && this) yield return null;
             loading = false;
             if (!this) yield break;
             try { Dome(yard); }
@@ -420,10 +445,9 @@ namespace HasuCampus
             r.sharedMaterial = domeMaterial;
             dome.transform.SetPositionAndRotation(Vector3.zero, source.transform.rotation);
             dome.transform.localScale = source.transform.lossyScale;
-            if (sky)
+            if (nightDome is Bounds night)
             {
                 // as large as the night's dome and where it is (its bounds, the dome hemispheres both)
-                var night = sky.bounds;
                 dome.transform.localScale *= night.extents.x / Max(r.bounds.extents.x, 1e-3f);
                 var own = r.bounds;
                 dome.transform.position += new Vector3(night.center.x - own.center.x, night.min.y - own.min.y, night.center.z - own.center.z);
@@ -456,10 +480,13 @@ namespace HasuCampus
             var rng = new System.Random(38);
             foreach (var at in CherryTrees)
             {
-                if (!Physics.Raycast(new Vector3(at.x, 30, at.y), Vector3.down, out var ground, 60, ~0, QueryTriggerInteraction.Ignore)) continue;
+                // (the lowest upward-facing surface of the collision meshes there: the ground, not a roof or someone's capsule)
+                var hits = Physics.RaycastAll(new Vector3(at.x, 30, at.y), Vector3.down, 60, ~0, QueryTriggerInteraction.Ignore)
+                    .Where(h => h.collider is MeshCollider && h.normal.y > 0.7f).ToArray();
+                if (hits.Length == 0) continue;
                 var root = new GameObject("Cherry tree").transform;
                 root.SetParent(blossom.transform, false);
-                root.position = ground.point;
+                root.position = hits.OrderBy(h => h.point.y).First().point;
                 // a crown of seven rooted together 3.6 m up, one standing, one hanging, five leaning out round it: the
                 // sprays' planters (part of their meshes, which scripts can't cut) meet in the middle, inside the blossom
                 for (int i = 0; i < 7; i++)
@@ -539,10 +566,14 @@ namespace HasuCampus
         // ------------------------------------------------------------------ the textures
 
         /// <summary>A texture made from another by a recipe (its pixels' colour per pixel), kept for later visits.</summary>
-        static Texture2D Remade(Texture source, string recipe, Action<Color32[], int, int> make)
+        Texture2D Remade(Texture source, string recipe, Action<Color32[], int, int> make)
         {
-            string key = recipe + ":" + (string.IsNullOrEmpty(source.name) ? source.GetInstanceID().ToString() : source.name) + ":" + source.width;
-            if (Made.TryGetValue(key, out var done) && done) return done;
+            // (a named texture is the game's, the same on every visit: kept; an unnamed one, made this visit (Hikari's
+            // lightmap copy), only for this visit)
+            bool named = !string.IsNullOrEmpty(source.name);
+            var cache = named ? Made : madeHere;
+            string key = recipe + ":" + (named ? source.name : source.GetInstanceID().ToString()) + ":" + source.width + "×" + source.height;
+            if (cache.TryGetValue(key, out var done) && done) return done;
             float t0 = Time.realtimeSinceStartup;
             int w = Min(source.width, 2048), h = Min(source.height, 2048);
             var previous = RenderTexture.active;
@@ -570,7 +601,8 @@ namespace HasuCampus
             make(pixels, w, h);
             made.SetPixels32(pixels);
             made.Apply(true, true);
-            Made[key] = made;
+            if (!named) made.hideFlags = HideFlags.None;
+            cache[key] = made;
             Debug.Log($"[campus] daylight: made {made.name} ({w}×{h}) in {(Time.realtimeSinceStartup - t0) * 1000:F0} ms");
             return made;
         }
@@ -587,8 +619,19 @@ namespace HasuCampus
         /// </summary>
         static void Evened(Color32[] px, int w, int h)
         {
-            var lums = px.Select(Lum).Where(l => l > 0.01f).OrderBy(l => l).ToArray();
-            float p90 = lums.Length > 0 ? Max(lums[(int)(lums.Length * 0.9f)], 0.05f) : 1;
+            // (the 90th percentile of the texels in use, from a histogram of their brightness)
+            var counts = new int[256];
+            int used = 0;
+            foreach (var c in px)
+            {
+                int l = (int)(Lum(c) * 255);
+                if (l < 3) continue;
+                counts[l]++;
+                used++;
+            }
+            float p90 = 1;
+            for (int l = 0, seen = 0; l < 256 && used > 0; l++)
+                if ((seen += counts[l]) >= used * 0.9f) { p90 = Max(l / 255f, 0.05f); break; }
             for (int i = 0; i < px.Length; i++)
             {
                 float v = 0.62f + 0.38f * Pow(Clamp01(Lum(px[i]) / p90), 0.7f);
@@ -658,6 +701,7 @@ namespace HasuCampus
             }
             // (the scene's own renderers go with it; the light and ambient are the walk's next place's)
             Destroy(domeMaterial);
+            foreach (var t in madeHere.Values) Destroy(t);
         }
     }
 }
