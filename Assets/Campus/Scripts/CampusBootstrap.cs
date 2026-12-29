@@ -100,7 +100,9 @@ namespace HasuCampus
             string talkLabel;
             /// <summary>The prompt button's words for talking to her.</summary>
             public string TalkLabel => talkLabel ??= $"Talk to {data.name}";
-            /// <summary>Her costume didn't load or set up: she isn't tried again.</summary>
+            /// <summary>
+            /// Her costume didn't load or set up: she isn't tried again (in the web player, a load only after WebTries).
+            /// </summary>
             public bool failed;
             /// <summary>The web player's failed loads of her costume, and when she may be tried again (Time.time).</summary>
             public int tries;
@@ -1034,7 +1036,7 @@ namespace HasuCampus
                     var p = Player.transform.position;
                     foreach (var s in Slots)
                         if (s.member != null && s != Talking && Vector3.Distance(s.spot, p) > FarM) Free(s);
-                    var room = BuildingAtOnce - Slots.Count(s => s.building);
+                    var room = BuildingAtOnce - buildsUnderWay;
                     if (room > 0)
                         foreach (var next in Slots.Where(s => s.member == null && !s.building && !s.failed && Time.time >= s.retryAt
                                      && Vector3.Distance(s.spot, p) < NearM)
@@ -1045,18 +1047,28 @@ namespace HasuCampus
             }
         }
 
+        /// <summary>Builds under way, counted here rather than from Slots: a change of who you walk as drops a slot whose build goes on.</summary>
+        int buildsUnderWay;
+        /// <summary>Standing motions being loaded by a build, which another build of the same one waits for.</summary>
+        readonly HashSet<string> idlesLoading = new HashSet<string>();
+
         /// <summary>Her, in her uniform and her standing motion, at her spot.</summary>
         IEnumerator Build(Slot s)
         {
             s.building = true;
+            buildsUnderWay++;
             var idle = s.data.idle;
+            while (idlesLoading.Contains(idle)) yield return null;
             if (!idles.ContainsKey(idle))
             {
+                idlesLoading.Add(idle);
                 AssetBundle motion = null;
                 yield return BundleStore.LoadGroup(idle, b => motion = b);
-                var loaded = CampusMember.Clip(motion, idle.Replace("mot_", "m_") + "@l");
-                // (a web fetch that failed is tried again by the next member who stands so; she stands as usual meanwhile)
-                if (loaded != null || !HasuPaths.Web) idles[idle] = loaded;
+                // (a web fetch that failed, its bundle missing, is let go and tried again by the next member who stands so;
+                // she stands as usual meanwhile. A bundle without the clip is kept as it is)
+                if (motion == null && HasuPaths.Web) BundleStore.Release(idle);
+                else idles[idle] = CampusMember.Clip(motion, idle.Replace("mot_", "m_") + "@l");
+                idlesLoading.Remove(idle);
             }
             var clip = (idles.TryGetValue(idle, out var own) ? own : null) ?? idles[Standing];
             var costume = CostumeOf(s.data.cid);
@@ -1065,6 +1077,7 @@ namespace HasuCampus
             // (a change of who you walk as under way: whether she's still someone to meet is known after it)
             while (switching) yield return null;
             s.building = false;
+            buildsUnderWay--;
             if (go != null && (moving || Place != Campus))
             {
                 // (she went into a room meanwhile: the members went with the campus)
@@ -1075,7 +1088,8 @@ namespace HasuCampus
             if (go == null)
             {
                 BundleStore.Release(costume);
-                if (HasuPaths.Web && ++s.tries < WebTries)
+                // (only a costume the manifest has: one it lacks won't come by trying again)
+                if (HasuPaths.Web && BundleStore.Has(costume) && ++s.tries < WebTries)
                 {
                     s.retryAt = Time.time + RetryS;
                     Debug.LogWarning($"[campus] {s.data.name}: {costume} didn't load; tried again in {RetryS:F0} s");
