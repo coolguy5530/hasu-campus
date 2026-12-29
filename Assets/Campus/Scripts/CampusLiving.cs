@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 
 namespace HasuCampus
@@ -8,6 +9,10 @@ namespace HasuCampus
     /// NavMesh paths between their 4-slot school-day spots (CampusSchedule), simulates off-screen members virtually at
     /// walk speed so the minimap and streaming stay consistent, runs pairwise NPC-to-NPC meetings using real school
     /// story exchanges (CampusTalks.LoadPairExchange), and updates animation and cloth LOD by distance to the player.
+    ///
+    /// The members' chats play as the story plays their lines (#127): within the near LOD of you each is staged
+    /// (TalkStaging.BeginChat: its lines' motions, expressions and commands on both, the one you overhear voiced), and
+    /// its lines move on as the reader's auto mode moves on (LineSeconds).
     /// </summary>
     public sealed class CampusLiving
     {
@@ -29,8 +34,13 @@ namespace HasuCampus
         public const float VirtualWalkSpeed = 0.58f;
         /// <summary>Two spawned NPCs stop to chat when they come within this flat distance (m).</summary>
         public const float MeetingDistance = 2.6f;
-        /// <summary>How long each line of an NPC-to-NPC exchange stays up (s).</summary>
+        /// <summary>
+        /// How long a line of an NPC-to-NPC exchange stays up (s) where its voice isn't in Local/voice, and every line's
+        /// with boot.stageChats off (as before #127).
+        /// </summary>
         public const float ChatLineSeconds = 3.2f;
+        /// <summary>The reader's auto mode's wait after a line's voice (App.tsx autoPlayDelaySec), s.</summary>
+        public const float AutoDelay = 0.8f;
         /// <summary>Minimum cooldown between NPC-to-NPC chats for a member (s).</summary>
         public const float ChatCooldownSeconds = 45f;
         /// <summary>Maximum distance from the player to show an ambient overheard subtitle chip (m).</summary>
@@ -99,6 +109,26 @@ namespace HasuCampus
             }
             ActiveAmbient = null;
         }
+
+        /// <summary>
+        /// How long line `i` of a chat stays up (s), as the reader's auto mode moves on (App.tsx): once its voice is over
+        /// (its part of a shared recording), AutoDelay more, or none where the next line goes on in the same recording;
+        /// and not before its last command has run (the line's durationSec, which the data doesn't carry, is at least
+        /// that). Without its voice's file, ChatLineSeconds.
+        /// </summary>
+        public static float LineSeconds(CampusTalks.Talk t, int i)
+        {
+            var line = t.lines[i];
+            float commands = line.cues.Values.SelectMany(c => c.events).Select(e => e.isLip ? e.at + e.sec : e.at).DefaultIfEmpty(0).Max();
+            float clip = CampusVoice.Seconds(line.voice);
+            if (clip < 0) return Mathf.Max(ChatLineSeconds, commands);
+            float voice = Mathf.Max(0, (line.voiceEnd >= 0 ? Mathf.Min(line.voiceEnd, clip) : clip) - line.voiceStart);
+            var next = i + 1 < t.lines.Count ? t.lines[i + 1] : null;
+            bool goesOn = next != null && next.voice == line.voice && line.voiceEnd >= 0 && Mathf.Abs(next.voiceStart - line.voiceEnd) < 0.05f;
+            return Mathf.Max(voice + (goesOn ? 0 : AutoDelay), commands);
+        }
+
+        float LineLength(CampusTalks.Talk t, int i) => boot.stageChats ? LineSeconds(t, i) : ChatLineSeconds;
 
         /// <summary>Called when a spawned member is freed past FarM.</summary>
         public void OnMemberFreed(CampusBootstrap.Slot s)
@@ -189,6 +219,9 @@ namespace HasuCampus
 
             // 6. Pick the closest overheard NPC exchange within AmbientRange.
             UpdateAmbient();
+
+            // 7. Stage the chats within the near LOD; voice the one overheard.
+            UpdateChatStaging();
         }
 
         void AssignGoal(CampusBootstrap.Slot s, CampusSchedule.DaySlot daySlot)
@@ -371,17 +404,24 @@ namespace HasuCampus
                 if (a.member != null) { a.member.wantSpeed = 0f; a.member.wantYaw = yawA; a.spot = a.member.transform.position; }
                 if (b.member != null) { b.member.wantSpeed = 0f; b.member.wantYaw = yawB; b.spot = b.member.transform.position; }
 
-                a.chatTimer += dt;
+                // (a staged chat's clock waits for its line's voice and motions to load, as the reader waits for its stage)
+                var staging = boot.stageChats ? boot.Staging : null;
+                if (staging == null || !staging.ChatHolding(a)) a.chatTimer += dt;
                 b.chatTimer = a.chatTimer;
-                if (a.chatTimer >= ChatLineSeconds)
+                if (a.chatTimer >= a.chatLineSeconds)
                 {
                     a.chatTimer = 0f;
                     b.chatTimer = 0f;
                     a.chatLineIndex++;
                     b.chatLineIndex = a.chatLineIndex;
                     if (a.chatTalk == null || a.chatLineIndex >= a.chatTalk.lines.Count)
+                    {
                         EndPairChat(a, applyCooldown: true);
+                        continue;
+                    }
+                    a.chatLineSeconds = b.chatLineSeconds = LineLength(a.chatTalk, a.chatLineIndex);
                 }
+                staging?.ChatAt(a, a.chatLineIndex, a.chatTimer);
             }
 
             // Detect new meetings between spawned non-talking NPCs off cooldown.
@@ -428,6 +468,7 @@ namespace HasuCampus
             b.chatLineIndex = 0;
             a.chatTimer = 0f;
             b.chatTimer = 0f;
+            a.chatLineSeconds = b.chatLineSeconds = LineLength(exchange, 0);
 
             var posA = CurrentPosition(a);
             var posB = CurrentPosition(b);
@@ -450,6 +491,7 @@ namespace HasuCampus
         void EndPairChat(CampusBootstrap.Slot s, bool applyCooldown, bool resume = true)
         {
             var p = s.chatPartner;
+            boot.Staging?.EndChat(p != null && p.data.cid < s.data.cid ? p : s);
             float until = Time.time + ChatCooldownSeconds;
             ClearChatFields(s, applyCooldown ? until : s.chatCooldownUntil);
             bool paired = p != null && p.chatPartner == s;
@@ -467,6 +509,7 @@ namespace HasuCampus
             s.chatAtPlace = false;
             s.chatLineIndex = 0;
             s.chatTimer = 0f;
+            s.chatLineSeconds = 0f;
             s.chatCooldownUntil = cooldownUntil;
             if (s.agentState == AgentState.Chatting) s.agentState = AgentState.Idle;
         }
@@ -542,6 +585,47 @@ namespace HasuCampus
 
             ActiveAmbient = best;
         }
+
+        /// <summary>
+        /// Each chat staged while its middle is within the near LOD of you (and let go 1.5 m past it, LodBand), so its
+        /// bundles load only there; the one whose chip shows heard, its loudness falling to nothing at AmbientRange.
+        /// </summary>
+        void UpdateChatStaging()
+        {
+            var staging = boot.Staging;
+            if (staging == null || !boot.stageChats) return;
+            // (one whose chat is over however it ended, or whose key isn't the pair's lower id any more, let go)
+            if (staging.ChatCount > 0)
+            {
+                stale.Clear();
+                foreach (var a in staging.StagedChats)
+                    if (a.agentState != AgentState.Chatting || a.chatPartner == null || a.data.cid > a.chatPartner.data.cid) stale.Add(a);
+                foreach (var a in stale) staging.EndChat(a);
+            }
+            var playerPos = boot.Player.transform.position;
+            float near = NearLodDistance;
+            CampusBootstrap.Slot heard = null;
+            for (int i = 0; i < boot.Slots.Count; i++)
+            {
+                var a = boot.Slots[i];
+                if (a.agentState != AgentState.Chatting || a.chatPartner == null || a.chatTalk == null) continue;
+                var b = a.chatPartner;
+                if (a.data.cid > b.data.cid) continue;
+                bool staged = staging.Staged(a);
+                if (a.member == null || b.member == null)
+                {
+                    if (staged) staging.EndChat(a);
+                    continue;
+                }
+                float d = Vector3.Distance(playerPos, (a.member.transform.position + b.member.transform.position) * 0.5f);
+                if (!staged && d <= near) staging.BeginChat(a, b, a.chatTalk, a.chatLineIndex, a.chatTimer);
+                else if (staged && d > near + LodBand) staging.EndChat(a);
+                if (ActiveAmbient is AmbientBubble ab && ab.cidA == a.data.cid) heard = a;
+            }
+            staging.HearChat(heard, ActiveAmbient is AmbientBubble on ? 1 - on.distance / AmbientRange : 0);
+        }
+
+        readonly System.Collections.Generic.List<CampusBootstrap.Slot> stale = new System.Collections.Generic.List<CampusBootstrap.Slot>();
 
         static Vector3 CurrentPosition(CampusBootstrap.Slot s) =>
             s.member != null ? s.member.transform.position : s.spot;

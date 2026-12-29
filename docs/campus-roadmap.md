@@ -23,6 +23,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M5 | Lines with their motions and expressions | done in Unity (2026-12-27, PR #124): talks with you play each line's story motion and expression on her and you (`TalkStaging`, `StoryEmotion`); voice and lip flap are M5b; the browser's needs the new `data/campus/` copied over from a hasu-web-reader session | #3 |
 | M5b | Lines' voices and the story's A/B lip flap | done in Unity (2026-12-28, PR #130): each talk line plays its story voice, and the speaker's mouth flaps while it's audible (`CampusVoice`, `StoryEmotion`'s PlayABLip); the voices are Ogg copies in `Local/voice/` (`tools/make_talk_voices.py`) | #126 |
 | M5c | The story's blush and tears on the talks' faces | done in Unity (2026-12-28, PR #156): each line's tears play on the character's own tears prefab (`StoryTears`: the game's TearsHandler on its Animator), and its blush is set as the game sets it (`FaceFlush`), which the game's shaders don't draw | #128 |
+| M5d | The members' own chats play their lines' motions, expressions and voices | done in Unity (2026-12-29, PR #152): a chat within the near LOD of you plays each line's story motion and expression on both (`TalkStaging.BeginChat`; seated, walking and lying motions left out, in talks with you too), the one you overhear is voiced from the speaker, and its lines move on as the reader's auto mode does (`CampusLiving.LineSeconds`) | #127 |
 | M6 | A living campus: members walking on a day's schedule | Unity walk (2026-12-25, #50): NavMesh walking on a 4-slot, 48-minute school day, pair meetings with the story's exchanges at that place, LOD; the browser's version not yet (it needs the new `data/campus/` copied over from a hasu-web-reader session) | #5 |
 | M7 | Performances on the campus; The Buds' crowd | in progress: The Buds' crowd (#7, Unity `CampusCrowd`: off while roaming, `B`/HUD opt-in, walk-through, off by default on phones; user's decisions 2026-12-25); performances (#6 / #34): The Buds after Snowmelt's show calls its performance hook and plays its penlights and triggers (M17a, in review) | #6, #7 |
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
@@ -1132,6 +1133,45 @@ What changed:
     the same at 0 and 1, and it's reset after Bye.
 - **One composed piece** (approved 2026-12-28, in the talk face's row of `docs/data-not-from-the-dump.md`): at the
   talk's end her tears stop (`StopCry`) and run out, and her blush goes back.
+
+## M5d: the members' own chats play their lines (#127)
+
+Done 2026-12-29 (PR #152, after M5b's #130 and M5c's #156; the members' chats don't cry, M5c's tears and blush staying on talks with you). `CampusLiving`'s pair chats (M6) showed their exchange as overheard
+subtitles, a line every 3.2 s, while the members stood. The `meet` exchanges and the pairs' talks already carry each
+line's cues for both and its voice (M5, M5b).
+
+The user's decisions (2026-12-28, a row in `docs/data-not-from-the-dump.md`):
+- **Voices.** Only the chat whose chip shows (the nearest within 10 m) is heard, from the speaker's head, as loud as
+  1 − your distance / 10 m. The others play silent, mouths still (the game flaps only to an audible voice).
+- **Pacing.** The reader's auto mode: a line moves on once its voice is over and 0.8 s more (`autoPlayDelaySec`), or
+  at once where the next line goes on in the same recording, and not before its last command has run. 396 of the
+  meetings' 672 lines have a voice longer than the old 3.2 s (median 3.7 s, longest 15.5 s).
+- **Range.** A chat is staged only within the near LOD (18 m, 12 m on phones; let go 1.5 m past it), so its bundles
+  load only there. Further off both stand, as before.
+- **M5's and M5b's composed rows apply** to the chats: back to standing at the end (or as the chat leaves the near
+  LOD), the story's face for the chat only, and an off-screen speaker flapping with NORMAL_TUUJO's lip data.
+- **Seated, walking and lying motions are left out**, in talks with you too. The first clip showed Ginko and Ceras
+  sitting on air: their courtyard exchange (105-ep1-part6) is on a bench, and every motion it cues is 着座. A motion the
+  game's motion list describes with 着座, 歩, 走, 座る or 寝 isn't played (`TalkStaging.Standing`). She stays as she is,
+  and her face and voice go on. That's 238 of the 1,476 motions cued in the meetings and 1,136 of the 5,708 in the
+  pairs' talks. The browser's M5 (#129) should do the same.
+
+What changed:
+- `TalkStaging` plays any number of talks at once: one stage per talk with you or staged chat, over one shared cache
+  of motions (held and released per stage). A chat's voices load only once it's heard. Its clock is `CampusLiving`'s,
+  held at a line's start while the line's motions and (heard) its voice load (5 s at most). A chat staged partway
+  through a line picks it up there: its motions from that far in, its commands so far at once, its voice from there.
+- The packaged Mac and web players ship the store's `3d/metadata/motions.json` (`tools/package_mac.py`) for
+  `TalkStaging.Standing`.
+- `CampusLiving.LineSeconds` paces the lines, staged or not, from each voice's length. `CampusVoice.Seconds` reads that
+  from the Ogg's last page without decoding it (equal to ffprobe's on 40 of the 2,117 clips, and to the decoded clip in the test).
+- `CampusBootstrap.stageChats` turns it off, for the PR's before clip (`CAMPUS_CHAT_BEFORE=1`).
+- `ClipRecorder.Sound` and `tools/make_clip.py` take a gain, so the clip's voice is as loud as the walk heard it.
+- Check: PlayMode `CampusChatStagingTest`, Rurino and Hime in the morning at the school front (104-ep3-part5, line 25,
+  whose motions are all standing ones but the walk-in they start in, left out). Each frame
+  of the chat has both in the motion and expression the story has them in by then, each voice is heard at the speaker
+  and only she flaps, and each line stays up past its voice. At the end both go back to standing and their live faces.
+  Their next chat, begun 30 m off, isn't staged until you come near partway through a line.
 
 ## M12: a Unity version (#14)
 

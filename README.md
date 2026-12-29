@@ -624,9 +624,16 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
 - Meetings: each slot pairs the members up at a campus place where the story has exchanges between the two of them.
   Two built members within 2.6 m stop, face each other and go through one of their exchanges from where they are (the
   background or 3D set its lines are at in the story: `data/campus/npcs-<cid>.json`'s `at` and `meet`, from
-  `tools/make_campus_npcs.py`), else one of theirs from elsewhere at school (the log says which); a line every 3.2 s,
-  then 45 s before either chats again, overheard in a chip at the bottom when you're within 10 m. Talking to either ends
-  it, and the other walks on. The day waits while a show plays (members stop where they are; a show's performers
+  `tools/make_campus_npcs.py`), else one of theirs from elsewhere at school (the log says which), then 45 s before
+  either chats again, overheard in a chip at the bottom when you're within 10 m. Talking to either ends it, and the other
+  walks on. A chat within 18 m of you (12 m on phones, the near LOD) plays as a talk does (#127, `TalkStaging.BeginChat`):
+  each line's story motion, expression and commands on both, from where the line is if it comes into range partway, and
+  back to standing and their live faces at its end or as it leaves the range; further off they stand. A motion the game
+  describes as seated, walking or lying (着座, 歩, 走) isn't played, in talks with you too: she stays as she is. The one in the
+  chip is heard, from the speaker, quieter the further you are (silent at 10 m), and her mouth flaps. Its lines move on
+  as the reader's auto mode does: once the voice is over, 0.8 s more (none where the next line goes on in the same
+  recording), and not before the line's last command (`CampusLiving.LineSeconds`; 3.2 s where a voice's file is
+  missing). Composed, rows in `docs/data-not-from-the-dump.md`. The day waits while a show plays (members stop where they are; a show's performers
   can be hidden until it's over; Hikari hides none).
 - Far members cost less: past 18 m (12 m on phones) their MagicaCloth is off and their helper bones and face shapes
   update every 2nd frame, every 4th past 35 m (each threshold with 1.5 m either way before it switches back; the face
@@ -840,6 +847,11 @@ in), and `OffScreenVoicesFlap` a talk with Sayaka whose lines are off-screen voi
 `talk-voice-sayaka`, `talk-voice-sayaka-faces`), and `WalkingMemberStaysOverHerFeet` talks to Ginko as she walks and
 lets her walk on: her hips stay over where she stands as she stops, goes into the talk's motions and walks off after Bye
 (clip `talk-walk-off`);
+`CampusChatStagingTest.cs` (#127) has Rurino and Hime chat in the morning at the school front: each frame both in the
+motion and expression the story has them in by then (the walk-in they start in left out), each voice heard at the
+speaker as loud as you are near, only she flapping, each line up past its voice, then both back to standing; their next
+chat, begun 30 m off, staged only as you come near (clips `chat-rurino-hime` and `chat-rurino-hime-faces`; with
+`CAMPUS_CHAT_BEFORE=1`, as before #127: `-before`);
 `StoryEmotionTest` (EditMode) checks the story face and its lip flap against the characters' EmotionData, the voice
 gate, the lines' cues and voices, every cued motion in the manifest and every voice in `Local/voice/`.
 `CampusStoryCameraTest.cs` (M13) talks to Ginko as Kaho through the story's own cameras: the blend in from the follow
@@ -1040,12 +1052,13 @@ session's Unity had started, in that session's sandbox, and fail to write this p
 between `Begin` and `End` as JPEGs in `out/clips/<name>/`, at the tests' 30 frames a second of game time, with the HUD
 over them when `CAMPUS_HUD_SHOTS=1`. It leaves out frames the camera drew elsewhere, and any while its `pause` holds (a
 place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg, with
-the sounds a test said were heard (`ClipRecorder.Sound`: a file's part from a frame on, listed in the folder's
-`sound.txt`) mixed in. The tests
+the sounds a test said were heard (`ClipRecorder.Sound`: a file's part from a frame on, at a gain, listed in the
+folder's `sound.txt`) mixed in. The tests
 record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motion-ginko`, `talk-voice-ginko`,
 `talk-voice-ginko-faces`, `talk-voice-sayaka` and `talk-voice-sayaka-faces` and, with `CAMPUS_TALK_BEFORE=1`, their
 `-before`, and `talk-walk-off` (CampusTalkMotionTest), `talk-tears-sayaka` and `talk-tears-sayaka-faces` (and their
-`-before`, CampusTalkTearsTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
+`-before`, CampusTalkTearsTest), `chat-rurino-hime` and `chat-rurino-hime-faces` and, with `CAMPUS_CHAT_BEFORE=1`,
+their `-before` (CampusChatStagingTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
 `council` and `dorm` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest),
 `hanasakeba` (CampusHanaSakebaTest),
 `performance-framework` (CampusPerformanceSessionTest),

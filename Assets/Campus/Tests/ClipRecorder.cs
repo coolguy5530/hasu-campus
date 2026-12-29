@@ -83,12 +83,12 @@ public class ClipRecorder : MonoBehaviour
     public int Frames => frames;
 
     /// <summary>
-    /// A sound heard from frame `at` on (-1: the next frame): `from` to `to` s of an audio file (make_clip.py mixes it
-    /// into the MP4).
+    /// A sound heard from frame `at` on (-1: the next frame): `from` to `to` s of an audio file, at `gain` (make_clip.py
+    /// mixes it into the MP4).
     /// </summary>
-    public void Sound(string path, float from, float to, int at = -1) =>
+    public void Sound(string path, float from, float to, int at = -1, float gain = 1) =>
         File.AppendAllText(Path.Combine(dir, "sound.txt"), string.Format(System.Globalization.CultureInfo.InvariantCulture,
-            "{0}\t{1}\t{2:F3}\t{3:F3}\n", at < 0 ? frames : at, Path.GetFullPath(path), from, to));
+            "{0}\t{1}\t{2:F3}\t{3:F3}" + (gain != 1 ? "\t{4:F3}" : "") + "\n", at < 0 ? frames : at, Path.GetFullPath(path), from, to, gain));
 
     /// <summary>Stop recording: the camera draws where it did before. Returns the frames' folder.</summary>
     public string End()

@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 namespace HasuCampus
@@ -25,6 +27,52 @@ namespace HasuCampus
 
         /// <summary>A voice clip, decompressed (its samples are read for the gate), or null (logged) without it.</summary>
         public static IEnumerator Load(string id, Action<AudioClip> done) => CampusSound.LoadOgg(PathOf(id), id, "tools/make_talk_voices.py", done);
+
+        static readonly Dictionary<string, float> lengths = new Dictionary<string, float>();
+
+        /// <summary>
+        /// A voice clip's length (s), without decoding it (the members' chats pace their lines by it, #127): the granule
+        /// position of its last Ogg page (the samples to its end) over the rate in its Vorbis identification header. -1
+        /// without the file.
+        /// </summary>
+        public static float Seconds(string id)
+        {
+            if (id == null) return -1;
+            if (lengths.TryGetValue(id, out var seconds)) return seconds;
+            seconds = -1;
+            try
+            {
+                using var f = File.OpenRead(PathOf(id));
+                // (the first page: its 27-byte header and one lacing byte, then "\x01vorbis", version, channels, rate)
+                var head = new byte[44];
+                if (f.Read(head, 0, head.Length) == head.Length && head[28] == 1 && head[29] == (byte)'v')
+                {
+                    int rate = BitConverter.ToInt32(head, 40);
+                    int n = (int)Math.Min(f.Length, 65536);
+                    var tail = new byte[n];
+                    f.Seek(-n, SeekOrigin.End);
+                    int got = 0;
+                    while (got < n) { int r = f.Read(tail, got, n - got); if (r <= 0) break; got += r; }
+                    for (int i = got - 27; i >= 0 && rate > 0; i--)
+                        if (tail[i] == 'O' && tail[i + 1] == 'g' && tail[i + 2] == 'g' && tail[i + 3] == 'S')
+                        {
+                            long granule = BitConverter.ToInt64(tail, i + 6);
+                            if (granule < 0) continue;
+                            seconds = granule / (float)rate;
+                            break;
+                        }
+                }
+            }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+            catch (Exception e)
+            {
+                // (kept: a file that can't be read isn't tried again every time its line comes round)
+                Debug.LogWarning($"[campus] {PathOf(id)} unreadable ({e.Message}): its line keeps CampusLiving.ChatLineSeconds");
+            }
+            lengths[id] = seconds;
+            return seconds;
+        }
 
         static float[] buffer = new float[0];
 
