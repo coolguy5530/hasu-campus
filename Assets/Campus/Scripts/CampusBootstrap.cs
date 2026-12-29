@@ -43,6 +43,13 @@ namespace HasuCampus
         public Vector3 start = new Vector3(-4f, -1.22f, 30f);
         public float startYaw = 180f;
         public bool spawnMembers = true;
+        /// <summary>
+        /// For testing: a place to go straight to as soon as the walk is free (a minigame's, "tea", "boxes", "fishing",
+        /// "rafting", or any place's id): once it's up, instead of the gate road (before any member is built), or once a
+        /// move between places is over; used once. The Editor's Campus ▸ Play a minigame sets it, and so does
+        /// `-campus-start &lt;place&gt;` on the Mac app's command line.
+        /// </summary>
+        public static string StartAt;
         /// <summary>M6 living campus: runtime NavMesh, 4-slot school-day schedule, NPC walking, pair meetings, and LOD.</summary>
         public bool enableLivingCampus = true;
         /// <summary>M5: talks play each line's story motion and expression (TalkStaging); off, the lines are text alone (as before M5).</summary>
@@ -356,6 +363,8 @@ namespace HasuCampus
             }
             state = State.Ready;
             WebProgress.Done();
+            // (before the members: she's on her way, so none is built on the campus she's leaving)
+            if (StartAt != null) GoToStartAt();
             if (spawnMembers) StartCoroutine(KeepMembers());
             Debug.Log($"[campus] ready, walking as {Player.name}; talks from {Talks.source}");
             StartUp.Over("the walk up");
@@ -578,12 +587,23 @@ namespace HasuCampus
         /// Go to a place (Go above); `version`, a version of it other than the season's (the halls' concerts, D7: the
         /// season stays); `at`, where she stands and the camera looks from there instead of where she'd come in.
         /// </summary>
+        /// <summary>Why Go wouldn't take her to a place now, or null if it would.</summary>
+        string CantGo(string id, bool reload = false, string version = null)
+        {
+            if (state == State.Failed) return "the walk didn't load";
+            if (Busy || state != State.Ready) return "the walk is busy";
+            if (string.IsNullOrEmpty(id)) return "no place given";
+            if (CampusRooms.Of(id) is CampusRooms.StoryRoom target && !available.Contains(target)) return "its data isn't here";
+            var assetId = version ?? CampusSeason.Resolve(id, Season);
+            if (CampusPlaces.Of(assetId) == null) return "no such place";
+            if (!reload && (id == Place || id == LogicalPlace) && assetId == Place) return "she's there";
+            return null;
+        }
+
         IEnumerator Go(string id, bool throughDoor, bool reload, string version = null, WalkPose? at = null)
         {
-            if (Busy || state != State.Ready || string.IsNullOrEmpty(id)) yield break;
-            if (CampusRooms.Of(id) is CampusRooms.StoryRoom target && !available.Contains(target)) yield break;
+            if (CantGo(id, reload, version) != null) yield break;
             var assetId = version ?? CampusSeason.Resolve(id, Season);
-            if (CampusPlaces.Of(assetId) == null || (!reload && (id == Place || id == LogicalPlace) && assetId == Place)) yield break;
             moving = true;
             state = State.Loading;
             Menu.Hide();
@@ -1170,6 +1190,41 @@ namespace HasuCampus
             StartCoroutine(GoTo(CampusPlaces.Of(Place)?.parent ?? Campus, throughDoor: true));
         }
 
+        /// <summary>
+        /// For testing: straight to a place by its id from wherever she is (StartAt, or Campus ▸ Play a minigame while
+        /// playing), a minigame starting its round as from Places. False, and logged, when she can't go (CantGo: an unknown
+        /// place, the walk busy, she's there) or the place isn't set up here (CanVisit: the lake's need Local/lake.bin).
+        /// </summary>
+        public bool Jump(string id)
+        {
+            var why = CantGo(id) ?? (CampusPlaces.CanVisit(id) ? null : "its data isn't here");
+            if (why != null)
+            {
+                Debug.LogWarning($"[campus] can't go straight to {id}: {why}");
+                return false;
+            }
+            StartCoroutine(GoTo(id));
+            return true;
+        }
+
+        /// <summary>StartAt, used up: she goes there (Jump) as soon as the walk is free.</summary>
+        void GoToStartAt()
+        {
+            var at = StartAt;
+            StartAt = null;
+            Jump(at);
+        }
+
+#if UNITY_STANDALONE && !UNITY_EDITOR
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void StartAtFromCommandLine()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-campus-start");
+            if (i >= 0 && i + 1 < args.Length) StartAt = args[i + 1];
+        }
+#endif
+
         /// <summary>A costume's prefab, made (its bundles loaded: release them with BundleStore.Release when it's gone).</summary>
         public IEnumerator Spawn(string costume, System.Action<GameObject> done)
         {
@@ -1420,6 +1475,7 @@ namespace HasuCampus
         void Update()
         {
             if (state != State.Ready || Player == null) return;
+            if (StartAt != null && !Busy) GoToStartAt();
             // (the M4 discs are the walk's, not the venue's: out of sight while a show plays, the hall's way out on its stage)
             foreach (var d in activeDoors)
                 if (d.marker && d.marker.activeSelf == Performing) d.marker.SetActive(!Performing);

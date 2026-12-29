@@ -156,6 +156,16 @@ climbs back on), and paddling when spent wears the branch till it snaps. Cross t
 fishing's; the raft, the branch, the motions and the sounds are the story's (104-ep1-part8); its rules are
 [borrowed](docs/data-not-from-the-dump.md).
 
+**Straight to a minigame, for testing**: in the Editor, menu **Campus ▸ Play a minigame ▸** (tea, boxes, fishing or
+rafting) presses Play in `Campus.unity` and goes straight to it once the walk is up, its round started, as from Places (P);
+picked while playing, it goes there from wherever she is. The Mac app takes `-campus-start <place>` (`tea`, `boxes`,
+`fishing`, `rafting`, or any place's id: `03`, `school_hall`…):
+
+    HasuCampus.app/Contents/MacOS/HasuCampus -campus-start tea
+
+Esc leaves for the minigame's disc, as ever. The lake's two need `Local/lake.bin`; without it their menu items are
+greyed out and the app stays on the gate road (`CampusBootstrap.StartAt`, `Jump`; `CampusStartAtTest`).
+
 **Hikari no Naka de Hana Saite** is at the open-air theater in the lower left of the map. Walk down the
 terraces towards the round deck. On the first terrace, front steps or deck, press **E** or click
 **Start performance**. The camera follows the song from the terraces to overhead shots, pulls back through
