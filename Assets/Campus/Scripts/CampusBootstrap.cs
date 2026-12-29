@@ -542,6 +542,8 @@ namespace HasuCampus
             spawnAt = Physics.Raycast(def.spawn + Vector3.up * 1.5f, Vector3.down, out var ground, 12f, ~0, QueryTriggerInteraction.Ignore)
                 ? ground.point : def.spawn;
             ClearDoors();
+            // (the campus's discs stand on its floor: found again where another season's story ground changed it)
+            if (assetId == Campus && Ground?.Key != navFor) CampusDoors.ForgetCampus();
             activeDoors.AddRange(CampusDoors.BuildForPlace(logicalId, def, hall ? hall.transform : null, spawnAt, p => OpenSpot(p), Keep));
             RefreshDoors();
         }
@@ -567,6 +569,9 @@ namespace HasuCampus
             campusColliderId = id;
             return campusCollider != null;
         }
+
+        /// <summary>The story ground the campus should have in this season (CampusStoryGround.Key), or null: stage 38 whole.</summary>
+        string GroundWanted() => enableStoryGround && CampusStoryGround.Available(Season) ? CampusStoryGround.KeyOf(Season) : null;
 
         /// <summary>The colliders the NavMesh takes besides the campus's: the outdoor stages' and the story ground's.</summary>
         Transform[] NavExtras() => new[] { Stage?.transform, Hikari?.transform, Ground?.Collision?.transform };
@@ -707,10 +712,6 @@ namespace HasuCampus
                         yield return NavMesh.Build(campusCollider, NavExtras());
                     }
                     navFor = Ground?.Key;
-                    CampusDoors.ForgetCampus();
-                    ClearDoors();
-                    activeDoors.AddRange(CampusDoors.BuildForPlace(Campus, currentPlaceDef, null, spawnAt, p => OpenSpot(p), Keep));
-                    RefreshDoors();
                     foreach (var m in new[] { Map, AtlasMap }) if (m?.texture != null) Destroy(m.texture);
                     Map = DrawMap();
                     AtlasMap = DrawAtlas();
@@ -765,12 +766,11 @@ namespace HasuCampus
         public void SetSeason(CampusSeason.Season season)
         {
             if (Busy || state != State.Ready) return;
-            var groundWas = CampusStoryGround.VersionsOf(Season);
             Season = season;
             string resolved = CampusSeason.Resolve(LogicalPlace, Season);
             Debug.Log($"[campus] season set to {CampusSeason.Label(season)} ({LogicalPlace} → {resolved})");
             if (resolved != Place && CampusPlaces.Of(resolved) != null) StartCoroutine(Go(LogicalPlace, false, true));
-            else if (Place == Campus && Ground != null && !CampusStoryGround.VersionsOf(Season).Equals(groundWas)) StartCoroutine(Go(Campus, false, true));
+            else if (Place == Campus && Ground?.Key != GroundWanted()) StartCoroutine(Go(Campus, false, true));
             else if (Menu != null && Menu.Open) ShowSeasons();
         }
 

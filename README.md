@@ -46,7 +46,7 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
    - `uv run --with numpy --with brotli python -I tools/make_collision.py`: each place's collision
      mesh from our exports of stage 38, the rooms, both halls, M4's places and the off-campus venues →
      `Local/collision_<id>.bin` (the game's own meshes are unreadable to scripts; missing GLBs in the local store are
-     skipped with a warning), and the campus's cuts for the story ground (`collision_38_base`, `collision_38_gate` and
+     skipped with a warning), and the campus's cuts for the story ground (`collision_38_base`, `collision_38_gate`, `collision_38_under` and
      each courtyard and gate set's `collision_<id>_campus`, and the gate sets' ground cut off the courtyard's,
      `ground_<id>.bin`; without them the campus is stage 38 alone)
    - `uv run --with pillow --with fonttools --with brotli python -I tools/make_ui_assets.py`: the

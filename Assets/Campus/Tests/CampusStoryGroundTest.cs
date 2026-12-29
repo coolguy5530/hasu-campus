@@ -12,7 +12,8 @@ using UnityEngine.TestTools;
 /// The story's courtyard and gate laid on the campus (CampusStoryGround; the user, 2026-12-28): December's (the night
 /// courtyard, stage 38's own gate), then April's, October's and February's, each from the gate road, the courtyard, the
 /// school front and above (out/unity_ground_&lt;month&gt;_&lt;view&gt;.png), with the NavMesh across them and the campus's
-/// discs on their floor; and the walk from the gate road into the courtyard in April, with the story ground
+/// discs on their floor, stepping aside for a show (its sets and colliders swapped for stage 38's; the show itself isn't
+/// started); and the walk from the gate road into the courtyard in April, with the story ground
 /// (out/clips/story-ground) and without it, stage 38 whole as before (story-ground-before).
 ///   node tools/run_unity.mjs -runTests -testPlatform PlayMode -testFilter CampusStoryGroundTest \
 ///     -testResults "$PWD/out/ground.xml" -logFile "$PWD/out/ground.log"
@@ -159,11 +160,14 @@ public class CampusStoryGroundTest : CampusPlayModeTest
         yield return Shots(boot, "apr");
         yield return WalkClip(boot, "story-ground");
 
-        // a show steps the story ground aside and gives it back
+        // stepping aside (as a show does through PerformanceSession.Starting and Left: not started here) and back, the colliders
+        // swapped with the sets
         boot.Ground.Shown = false;
         Assert.IsFalse(boot.Ground.Root.activeSelf);
+        Assert.IsTrue(boot.Ground.Stage38Collision.activeInHierarchy && !boot.Ground.Collision.activeSelf, "stage 38's colliders under the sets");
         boot.Ground.Shown = true;
         Assert.IsTrue(boot.Ground.Root.activeSelf);
+        Assert.IsTrue(boot.Ground.Collision.activeInHierarchy && !boot.Ground.Stage38Collision.activeSelf, "the sets' colliders back");
 
         boot.SetSeason(CampusSeason.Season.Autumn);
         yield return null;

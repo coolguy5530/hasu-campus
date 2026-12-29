@@ -77,6 +77,8 @@ namespace HasuCampus
         /// <summary>The sets in the campus scene, and their colliders (with stage 38's gate pieces when it's its own).</summary>
         public GameObject Root { get; private set; }
         public GameObject Collision { get; private set; }
+        /// <summary>Stage 38's own colliders under the sets (collision_38_under), up instead while a show steps the sets aside.</summary>
+        public GameObject Stage38Collision { get; private set; }
         /// <summary>Stage 38's renderers hidden under the sets.</summary>
         public int HiddenCount { get; private set; }
         /// <summary>The sets' sky domes (the minimap is drawn without them).</summary>
@@ -91,8 +93,12 @@ namespace HasuCampus
             return (CampusSeason.Resolve(Courtyard, season), gate == CampusSeason.Campus38 ? null : gate);
         }
 
-        /// <summary>Whether a courtyard version is lit by day or evening (its own sky), not at night.</summary>
-        public static bool IsDay(string courtyard) => courtyard != "ppadv154_courtyard_night";
+        /// <summary>Which versions a season lays, as Key has them.</summary>
+        public static string KeyOf(CampusSeason.Season season)
+        {
+            var (courtyard, gate) = VersionsOf(season);
+            return $"{courtyard}/{gate ?? CampusSeason.Campus38}";
+        }
 
         /// <summary>
         /// Whether the story ground can be laid here: stage 38's cut collider (make_collision.py) and the season's sets in the
@@ -103,7 +109,7 @@ namespace HasuCampus
             var (courtyard, gate) = VersionsOf(season);
             // (the web player has the sets' colliders only once fetched, in Lay: WebFiles lists them lazy)
             bool Here(string id) => HasuPaths.Web || System.IO.File.Exists(CampusColliders.FilePath(id));
-            return System.IO.File.Exists(CampusColliders.FilePath("38_base"))
+            return System.IO.File.Exists(CampusColliders.FilePath("38_base")) && Here("38_under")
                 && BundleStore.Has(courtyard) && Here(courtyard + "_campus")
                 && (gate == null ? Here("38_gate")
                     : BundleStore.Has(gate) && Here(gate + "_campus") && (HasuPaths.Web || System.IO.File.Exists(GroundPath(gate))));
@@ -119,7 +125,7 @@ namespace HasuCampus
         public static IEnumerator Lay(Scene campus, CampusSeason.Season season, Transform collisionParent, Action<CampusStoryGround> done)
         {
             var (courtyardId, gateId) = VersionsOf(season);
-            var ground = new CampusStoryGround { CourtyardId = courtyardId, GateId = gateId, DaySky = IsDay(courtyardId) };
+            var ground = new CampusStoryGround { CourtyardId = courtyardId, GateId = gateId, DaySky = !CampusSeason.Night(season) };
             GameObject courtyard = null, gate = null;
             yield return Instance(courtyardId, campus, g => courtyard = g);
             if (gateId != null) yield return Instance(gateId, campus, g => gate = g);
@@ -153,11 +159,19 @@ namespace HasuCampus
             // the colliders first (a set without one isn't laid): each set's as laid, at its frame; stage 38's own gate
             // pieces where no gate set is laid
             var colliders = Colliders(courtyardId, gateId);
-            if (HasuPaths.Web) foreach (var id in colliders) yield return WebFiles.Ensure($"project/Local/collision_{id}.bin");
+            if (HasuPaths.Web) foreach (var id in colliders.Append("38_under")) yield return WebFiles.Ensure($"project/Local/collision_{id}.bin");
             ground.Collision = new GameObject("Story ground collision");
             ground.Collision.transform.SetParent(collisionParent, false);
             var reports = new List<string>();
-            if (!AddCollider(ground.Collision.transform, colliders[0], CourtyardFrame, reports)
+            ground.Stage38Collision = CampusColliders.Load("38_under", false, out var underReport);
+            if (ground.Stage38Collision != null)
+            {
+                ground.Stage38Collision.transform.SetParent(collisionParent, false);
+                ground.Stage38Collision.SetActive(false);
+            }
+            else reports.Add(underReport);
+            if (ground.Stage38Collision == null
+                || !AddCollider(ground.Collision.transform, colliders[0], CourtyardFrame, reports)
                 || !AddCollider(ground.Collision.transform, colliders[1], gateId != null ? GateFrame : null, reports))
             {
                 Debug.LogWarning($"[campus] the story ground's colliders didn't load ({string.Join("; ", reports)}): stage 38 alone");
@@ -188,6 +202,7 @@ namespace HasuCampus
                     ground.stage38.Add(r);
             var offRoots = (gate != null ? GateDressing : Array.Empty<string>()).Concat(ground.DaySky ? NightSky : Array.Empty<string>());
             ground.stage38Roots.AddRange(roots.Where(r => r.activeSelf && offRoots.Contains(r.name)));
+            foreach (var r in ground.stage38Roots.SelectMany(g => g.GetComponentsInChildren<Renderer>()).Where(r => r.enabled)) ground.underRoots.Add(r);
             ground.HiddenCount = ground.stage38.Count + ground.stage38Roots.Count;
             ground.fog = RenderSettings.fog;
             ground.Apply(true);
@@ -199,11 +214,18 @@ namespace HasuCampus
 
         readonly List<Renderer> stage38 = new List<Renderer>();
         readonly List<GameObject> stage38Roots = new List<GameObject>();
+
+        /// <summary>The renderers showing under the roots the sets put away, as they were when the sets were laid.</summary>
+        readonly HashSet<Renderer> underRoots = new HashSet<Renderer>();
+
+        /// <summary>Whether one of stage 38's renderers that showed is hidden under the sets (or under a root they put away).</summary>
+        public bool Hides(Renderer r) => stage38.Contains(r) || underRoots.Contains(r);
         bool fog, shown;
 
         /// <summary>
         /// Whether the sets are up, or stage 38 as it was (its pieces, night sky and fog back): the campus's shows step them
-        /// aside while they play (StepsAsideFor), as their cameras and light were made on stage 38. The colliders stay.
+        /// aside while they play (StepsAsideFor), as their cameras and light were made on stage 38, and stage 38's colliders
+        /// under them come back with them (a walkable show's crowd stands on what's drawn).
         /// </summary>
         public bool Shown
         {
@@ -221,6 +243,10 @@ namespace HasuCampus
         {
             shown = show;
             if (Root != null) Root.SetActive(show);
+            // (the floor she stands on in a show's crowd is the one drawn)
+            if (Collision != null) Collision.SetActive(show);
+            if (Stage38Collision != null) Stage38Collision.SetActive(!show);
+            Physics.SyncTransforms();
             foreach (var r in stage38) if (r != null) r.enabled = !show;
             foreach (var g in stage38Roots) if (g != null) g.SetActive(!show);
             if (DaySky) RenderSettings.fog = !show && fog;
@@ -232,12 +258,13 @@ namespace HasuCampus
             foreach (var m in cutMeshes) if (m != null) UnityEngine.Object.Destroy(m);
             cutMeshes.Clear();
             if (Root != null) UnityEngine.Object.Destroy(Root);
-            if (Collision != null)
-            {
-                foreach (var c in Collision.GetComponentsInChildren<MeshCollider>(true)) UnityEngine.Object.Destroy(c.sharedMesh);
-                UnityEngine.Object.Destroy(Collision);
-            }
-            Root = Collision = null;
+            foreach (var col in new[] { Collision, Stage38Collision })
+                if (col != null)
+                {
+                    foreach (var c in col.GetComponentsInChildren<MeshCollider>(true)) UnityEngine.Object.Destroy(c.sharedMesh);
+                    UnityEngine.Object.Destroy(col);
+                }
+            Root = Collision = Stage38Collision = null;
         }
 
         readonly List<Mesh> cutMeshes = new List<Mesh>();
@@ -255,7 +282,21 @@ namespace HasuCampus
             why = null;
             var file = GroundPath(gate.name);
             if (!System.IO.File.Exists(file)) { why = $"no {file}: run tools/make_collision.py"; return false; }
+            try { return ReadCutGround(gate, file); }
+            catch (Exception e) when (e is System.IO.IOException || e is ArgumentException || e is OverflowException)
+            {
+                // (half written, or from an older make_collision.py: stage 38 alone, as without it)
+                why = $"{file} didn't read ({e.GetType().Name}: {e.Message}): run tools/make_collision.py again";
+                foreach (var m in cutMeshes) if (m != null) UnityEngine.Object.Destroy(m);
+                cutMeshes.Clear();
+                return false;
+            }
+        }
+
+        bool ReadCutGround(GameObject gate, string file)
+        {
             var top = Top(gate);
+            var copies = new List<(Renderer original, Mesh mesh, Transform piece)>();
             using var r = new System.IO.BinaryReader(System.IO.File.OpenRead(file));
             int pieces = (int)r.ReadUInt32();
             for (int p = 0; p < pieces; p++)
@@ -291,6 +332,7 @@ namespace HasuCampus
                 var original = piece != null ? piece.GetComponent<Renderer>() : null;
                 if (original == null) { Debug.LogWarning($"[campus] {gate.name}: no {path} to cut"); continue; }
                 var mesh = new Mesh { name = $"{path} (cut)", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                cutMeshes.Add(mesh);
                 mesh.SetVertices(verts);
                 mesh.SetNormals(normals);
                 mesh.SetUVs(0, uv0);
@@ -298,7 +340,11 @@ namespace HasuCampus
                 mesh.subMeshCount = tris.Count;
                 for (int s = 0; s < tris.Count; s++) mesh.SetTriangles(tris[s], s);
                 mesh.RecalculateBounds();
-                cutMeshes.Add(mesh);
+                copies.Add((original, mesh, piece));
+            }
+            // (only once the whole file has read: a half-read one leaves the set as it was)
+            foreach (var (original, mesh, piece) in copies)
+            {
                 var copy = new GameObject($"{piece.name} (cut)") { layer = piece.gameObject.layer };
                 copy.transform.SetParent(gate.transform, false);
                 copy.AddComponent<MeshFilter>().sharedMesh = mesh;

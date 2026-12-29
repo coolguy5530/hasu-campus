@@ -7,7 +7,7 @@ public/assets/live/stage/3d_stage_NN.glb (export_live_stage.py): stage 38, the c
 (make_manifest.py ROOMS), the music halls' versions and the With×MEETS club rooms (EXTRA_STAGES). The two halls
 (school, dorm) use the story's prop exports in 3d/ppadv, and so do the story's sets (STORY_SETS,
 public/assets/3d/ppadv/<id>/<id>.glb, without the objects their prefab has inactive). The campus with the story's
-courtyard and gate laid on it (CampusStoryGround.cs) has its own cuts (CUTS): collision_38_base, collision_38_gate and
+courtyard and gate laid on it (CampusStoryGround.cs) has its own cuts (CUTS): collision_38_base, collision_38_gate, collision_38_under and
 collision_<set>_campus for each set in STORY_GROUND. Each is cut down as the browser's
 floor is (src/campus/ground.ts):
 every mesh but the moving lights, beams, effects, the sky's effect set, the crowd, the far base plane under everything
@@ -103,6 +103,8 @@ TRUNK = re.compile(r"Wood", re.I)
 CUTS = {
     "38_base": ("38", lambda p, r: not under(UNDER_COURTYARD | UNDER_GATE, p, r) and not gate_dressing(p)),
     "38_gate": ("38", lambda p, r: under(UNDER_GATE, p, r) or gate_dressing(p)),
+    # and all of stage 38 under the sets, up instead while a show steps them aside (CampusStoryGround.Shown)
+    "38_under": ("38", lambda p, r: under(UNDER_COURTYARD | UNDER_GATE, p, r) or gate_dressing(p)),
     **{f"{s}_campus": (s, lambda p, r, s=s: not GROUND_SKIP.search(p) and not any(
         "/".join([x for x in p.split("/") if x][2:] + [""]).startswith(h + "/") for h in CAMPUS_HIDE[s]))
        for s in CAMPUS_HIDE},
@@ -219,9 +221,19 @@ def courtyard_cover():
     """The courtyard set's ground from above, on stage 38: its height in each CELL (NaN off it), and the grid's corner."""
     global _cover
     if _cover is None:
+        # (the courtyard's versions share their ground: the gate sets are cut once, against the day's)
+        courtyards = [s for s in STORY_GROUND if "courtyard" in s]
+        first = set_pieces(courtyards[0], COURTYARD_GROUND)
+        for other in courtyards[1:]:
+            theirs = set_pieces(other, COURTYARD_GROUND)
+            same = first.keys() == theirs.keys() and all(
+                len(a) == len(b) and all(np.allclose(x[1], y[1]) and np.array_equal(x[5], y[5]) for x, y in zip(a, b))
+                for a, b in zip((first[k] for k in sorted(first)), (theirs[k] for k in sorted(first))))
+            if not same:
+                sys.exit(f"{other}'s ground isn't {courtyards[0]}'s: the gate sets' cut would be wrong beside it")
         world = frame("courtyard")
         tris = []
-        for prims in set_pieces(STORY_GROUND[0], COURTYARD_GROUND).values():
+        for prims in first.values():
             for _, pos, _, _, _, ind in prims:
                 tris.append(((np.c_[pos, np.ones(len(pos))] @ world.T)[:, :3])[ind])
         t = np.concatenate(tris)

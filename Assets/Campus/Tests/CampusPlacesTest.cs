@@ -124,12 +124,16 @@ public class CampusPlacesTest : CampusPlayModeTest
             Assert.Less(Vector3.Distance(boot.Player.transform.position, door.outside), 0.3f, $"not back by the door to {left}");
     }
 
-    /// <summary>Stage 38's own snow (the story ground laid on it hides some by season: CampusStoryGroundTest checks that).</summary>
-    static int CountStageSnow(Scene scene) =>
-        scene.GetRootGameObjects()
+    /// <summary>
+    /// Stage 38's own snow that shows, and what of it the story ground laid on it hides by season (CampusStoryGround.Hides):
+    /// together, stage 38's snow as the scene has it.
+    /// </summary>
+    static int CountStageSnow(CampusBootstrap boot) =>
+        boot.PlaceScene.GetRootGameObjects()
             .Where(g => g.name != "Story ground")
             .SelectMany(g => g.GetComponentsInChildren<Renderer>(true))
-            .Count(r => r.name.IndexOf("snow", System.StringComparison.OrdinalIgnoreCase) >= 0);
+            .Count(r => r.name.IndexOf("snow", System.StringComparison.OrdinalIgnoreCase) >= 0
+                && (r.gameObject.activeInHierarchy && r.enabled || boot.Ground != null && boot.Ground.Hides(r)));
 
     static int CountStoryScenes()
     {
@@ -167,7 +171,7 @@ public class CampusPlacesTest : CampusPlayModeTest
         var boot = Boot();
         yield return Wait(boot);
         int baselineBundles = BundleStore.LoadedCount;
-        int snowBefore = CountStageSnow(boot.PlaceScene);
+        int snowBefore = CountStageSnow(boot);
         Log($"ready on stage 38: {baselineBundles} bundles, doors {string.Join(", ", boot.Doors.Select(d => $"{d.destination} {d.at:F2}"))}, {snowBefore} snow renderers");
         Assert.AreEqual(CampusBootstrap.Campus, boot.Place);
         int lake = CampusPlaces.CanVisit(FishParty.PlaceId) ? 2 : 0; // (the lake's discs only with Local/lake.bin)
@@ -191,7 +195,7 @@ public class CampusPlacesTest : CampusPlayModeTest
             yield return null;
             yield return Wait(boot); // (the campus reloads for the season's story ground)
             Assert.AreEqual(CampusBootstrap.Campus, boot.Place, "not on stage 38 after a season change");
-            Assert.AreEqual(snowBefore, CountStageSnow(boot.PlaceScene), "stage 38's own snow changed");
+            Assert.AreEqual(snowBefore, CountStageSnow(boot), "stage 38's own snow changed");
         }
         if (CampusPictures.HudShots) boot.Hud.Panel.targetTexture = ui = new RenderTexture(1280, 720, 24);
         boot.KeyDown = k => k == KeyCode.T;

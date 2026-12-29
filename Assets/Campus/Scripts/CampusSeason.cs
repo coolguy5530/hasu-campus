@@ -47,7 +47,8 @@ namespace HasuCampus
         public static string ShortLabel(Season season) => InfoOf(season).shortLabel;
         public static string JaLabel(Season season) => InfoOf(season).ja;
 
-        static bool Night(Season s) => s == Season.Halloween || s == Season.WinterDec || s == Season.WinterFeb;
+        /// <summary>Whether a season's versions are at night (the dorm's lounge, the story's courtyard on the campus).</summary>
+        public static bool Night(Season s) => s == Season.Halloween || s == Season.WinterDec || s == Season.WinterFeb;
 
         /// <summary>Stage 38 itself: the campus's own gate, which needs no story set laid on it.</summary>
         public const string Campus38 = CampusBootstrap.Campus;
