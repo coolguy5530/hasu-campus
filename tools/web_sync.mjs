@@ -4,15 +4,20 @@
 // upload waits for the user's OK:
 //   node tools/web_sync.mjs [--rebuild]   rebuild the player only if its sources changed since the last build (or
 //       always, --rebuild), package the game data, check it in headless Chrome (web_walk_shots.mjs), and compare it with
-//       the bucket: what would go up is printed and kept in out/web-sync-plan.json
-//   node tools/web_sync.mjs --upload [--prune]   upload that plan's files, if the build is still the one checked (--prune
-//       also deletes the bucket's files the build no longer has), check the bucket's copy through the CDN under the
-//       version it now has, and write the handoff for hasu-web-reader (out/web-sync-handoff.md)
-//   node tools/web_sync.mjs --status   the beta's version of the folder against the bucket's
+//       the folder the beta plays: what would go up is printed and kept in out/web-sync-plan.json
+//   node tools/web_sync.mjs --upload   put that plan's build, if it's still the one checked, into a folder of its own,
+//       campus-web/<build id>/, never the one the beta plays: the files it shares with the beta's folder are copied
+//       inside the bucket, the rest uploaded. Then check that folder through the CDN, and write the handoff for
+//       hasu-web-reader (out/web-sync-handoff.md): point campus-full at the new folder, regenerate the versions, deploy
+//   node tools/web_sync.mjs --status   which folder the beta plays, and its version of campus-web/ against the bucket's
+//   --dry-run (alone or with --upload)   build, package and check nothing, write nothing: compare the build already in
+//       Build/CampusWeb with the bucket and print what --upload would do and the handoff it would write
+// Uploading into the folder the beta plays broke the beta (2026-12-28): until hasu-web-reader regenerated the folder's
+// version and deployed, the CDN served one build's files with the other's. A folder per build can't mix: the beta keeps
+// its folder until its page names the new one (the user, 2026-12-28). The old folders stay until a hasu-web-reader
+// session removes them, once the beta plays the new one (the handoff says how); nothing here deletes from the bucket.
 // Only changed files go up: the small files go gzipped (gcloud's -Z), and gzip's header holds a time, so an unchanged one
-// uploaded again gets a new MD5 and re-keys the whole folder for every visitor (hasu-web-reader's
-// scripts/update_asset_versions.py). The beta serves the new files only once hasu-web-reader regenerates the folder's
-// version and deploys the beta; that repo is changed from its own sessions, so this writes what to ask them.
+// uploaded again gets a new MD5. That repo is changed from its own sessions, so this writes what to ask them.
 // Run it with the sandbox off, as any Unity run.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -25,12 +30,23 @@ import { gunzipSync } from "node:zlib";
 const project = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(project, "out");
 const build = join(project, "Build", "CampusWeb");
-const BUCKET = "gs://hasu-archive-assets", FOLDER = "campus-web";
+// campus-web/ is the prefix the signer signs and hasu-web-reader versions as one (WHOLE_FOLDERS); each build goes in a
+// folder of its own under it, named by its build id (buildId below). The files at campus-web/'s top are the build the
+// beta played before there were build folders.
+const BUCKET = "gs://hasu-archive-assets", ROOT = "campus-web";
+const BUILD_DIR = /^[0-9a-f]{12}$/;
 const statePath = join(out, "web-sync.json"), planPath = join(out, "web-sync-plan.json"), handoffPath = join(out, "web-sync-handoff.md");
 // the editor with the WebGL module (README, "The WebGL editor"); WEBGL_EDITOR overrides it, not UNITY_EDITOR, which often
 // names the usual editor
 const webEditor = process.env.WEBGL_EDITOR ?? resolve(homedir(), ".cache/hasu-campus/unity-2022.3.62f2-webgl/Unity.app/Contents/MacOS/Unity");
 const flags = new Set(process.argv.slice(2));
+for (const f of flags) {
+  if (["--rebuild", "--upload", "--status", "--dry-run"].includes(f)) continue;
+  console.error(f === "--prune" ? "web_sync: --prune is gone: --upload fills a new folder, which gets only the build's files"
+    : `web_sync: unknown option ${f} (--rebuild, --upload, --status, --dry-run)`);
+  process.exit(2);
+}
+const dryRun = flags.has("--dry-run");
 mkdirSync(out, { recursive: true });
 
 const run = (cmd, args, opts = {}) => {
@@ -50,7 +66,7 @@ const capture = (cmd, args, opts = {}) => {
 };
 const sha1 = (data) => createHash("sha1").update(data).digest("hex");
 const readJson = (path, fallback) => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : fallback);
-const mb = (bytes) => `${(bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0)} MB`;
+const mb = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${(bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0)} MB`);
 
 /** The player's sources: what WebGLBuild.Walk compiles and bakes (committed, changed or new), and its switches. */
 function sources() {
@@ -101,44 +117,74 @@ function localFiles() {
   return files.sort((a, b) => (a.rel < b.rel ? -1 : 1));
 }
 
-/** The bucket's copy: each object's MD5 (or CRC32C, or generation) and whether it's stored gzipped. */
-function bucketObjects() {
-  const r = spawnSync("gcloud", ["storage", "objects", "list", `${BUCKET}/${FOLDER}/**`,
+/**
+ * Everything under campus-web/, every build's folder: each object's name, MD5 (or CRC32C, or generation) and whether it's
+ * stored gzipped.
+ */
+function listBucket() {
+  const r = spawnSync("gcloud", ["storage", "objects", "list", `${BUCKET}/${ROOT}/**`,
     "--format=value(name,md5_hash,crc32c_hash,generation,content_encoding)"], { maxBuffer: 1 << 30 });
   if (r.status !== 0 && !String(r.stderr).includes("matched no objects")) {
-    console.error(`web_sync: listing ${BUCKET}/${FOLDER} failed: ${String(r.stderr).trim().slice(-500)}`);
+    console.error(`web_sync: listing ${BUCKET}/${ROOT} failed: ${String(r.stderr).trim().slice(-500)}`);
     process.exit(1);
   }
-  const objects = new Map();
+  const all = [];
   for (const line of String(r.stdout).split("\n")) {
     const [name, md5, crc, gen, enc] = (line.split("\t").concat(["", "", "", "", ""])).slice(0, 5);
     if (!name || name.endsWith("/")) continue;
-    objects.set(name.slice(FOLDER.length + 1), { md5, fp: md5 || crc || gen, gz: enc === "gzip" });
+    all.push({ name, md5, fp: md5 || crc || gen, gz: enc === "gzip" });
+  }
+  return all;
+}
+
+/** A folder's files in that listing, by their path in the build (campus-web itself: the files at its top, not the build folders). */
+function folderObjects(all, folder) {
+  const objects = new Map(), pre = `${folder}/`;
+  for (const o of all) {
+    if (!o.name.startsWith(pre)) continue;
+    const rel = o.name.slice(pre.length), top = rel.split("/")[0];
+    if (folder === ROOT && rel !== top && BUILD_DIR.test(top)) continue;
+    objects.set(rel, o);
   }
   return objects;
 }
 
-/** The folder's version as hasu-web-reader's update_asset_versions.py works it out (WHOLE_FOLDERS): the names and MD5s. */
-const version = (objects) => sha1([...objects].map(([rel, o]) => `${FOLDER}/${rel}\t${o.fp}`).sort().join("\n")).slice(0, 8);
+/** campus-web's version as hasu-web-reader's update_asset_versions.py works it out (WHOLE_FOLDERS): all its names and MD5s. */
+const version = (all) => sha1(all.map((o) => `${o.name}\t${o.fp}`).sort().join("\n")).slice(0, 8);
 
-/** The bucket's files.json, as the player reads it (null when there's none). */
-function bucketListing() {
-  const r = spawnSync("gcloud", ["storage", "cat", `${BUCKET}/${FOLDER}/StreamingAssets/files.json`], { maxBuffer: 1 << 28 });
+/** The build folders under campus-web/, from the listing. */
+const buildFolders = (all) => [...new Set(all.map((o) => o.name.split("/"))
+  .filter((p) => p.length > 2 && BUILD_DIR.test(p[1])).map((p) => `${ROOT}/${p[1]}`))].sort();
+
+/** A folder's files.json, as the player reads it (null when there's none). */
+function bucketListing(folder) {
+  const r = spawnSync("gcloud", ["storage", "cat", `${BUCKET}/${folder}/StreamingAssets/files.json`], { maxBuffer: 1 << 28 });
   if (r.status !== 0) return null;
   const raw = r.stdout[0] === 0x1f && r.stdout[1] === 0x8b ? gunzipSync(r.stdout) : r.stdout;
   return raw.toString("utf8");
 }
 
-/** The version the beta plays (hasu-web-reader's src/assetVersionsBeta.ts on its beta branch), or null. */
-function betaVersion() {
-  const r = spawnSync("gh", ["api", "repos/coolguy5530/hasu-web-reader/contents/src/assetVersionsBeta.ts?ref=beta", "-q", ".content"]);
-  if (r.status !== 0) return null;
-  return Buffer.from(String(r.stdout), "base64").toString("utf8").match(/"campus-web":\s*"(\w+)"/)?.[1] ?? null;
+/** A file of hasu-web-reader's beta branch, or null. */
+function betaFile(path) {
+  const r = spawnSync("gh", ["api", `repos/coolguy5530/hasu-web-reader/contents/${path}?ref=beta`, "-q", ".content"]);
+  return r.status === 0 ? Buffer.from(String(r.stdout), "base64").toString("utf8") : null;
 }
 
-/** What differs from the bucket: the build's files to upload, and the bucket's the build no longer has. */
-function compare(files, objects, unfinished = readJson(statePath, {}).uploading) {
-  const remoteListing = bucketListing();
+/** The version the beta plays (hasu-web-reader's src/assetVersionsBeta.ts on its beta branch), or null. */
+const betaVersion = () => betaFile("src/assetVersionsBeta.ts")?.match(/"campus-web":\s*"(\w+)"/)?.[1] ?? null;
+
+/**
+ * The folder the beta plays: FOLDER in hasu-web-reader's src/campus/full/main.ts on its beta branch, "campus-web/" or
+ * "campus-web/<build id>/", without its slash; null if it can't be read or names something else.
+ */
+function betaFolder() {
+  const f = betaFile("src/campus/full/main.ts")?.match(/const FOLDER = "([^"]+)"/)?.[1]?.replace(/\/+$/, "");
+  return f === ROOT || (f?.startsWith(`${ROOT}/`) && BUILD_DIR.test(f.slice(ROOT.length + 1))) ? f : null;
+}
+
+/** What differs from a folder: the build's files to upload, and the folder's the build doesn't have. */
+function compare(files, objects, folder, unfinished = readJson(statePath, {}).uploading === folder) {
+  const remoteListing = objects.has("StreamingAssets/files.json") ? bucketListing(folder) : null;
   const remoteHashes = new Map(remoteListing ? JSON.parse(remoteListing).files.map((e) => [`StreamingAssets/${e.path}`, e.hash]) : []);
   const changed = files.filter((f) => {
     const o = objects.get(f.rel);
@@ -152,60 +198,8 @@ function compare(files, objects, unfinished = readJson(statePath, {}).uploading)
   return { changed, stale: [...objects.keys()].filter((rel) => !have.has(rel)).sort() };
 }
 
-/**
- * web_walk_shots.mjs on the local build ("") or on the bucket's copy under a version, with none of the caller's WALK_
- * variables; its check, passed only if the script exited 0 having written a new one.
- */
-function walkCheck(cdnVersion) {
-  const tag = cdnVersion ? "cdn" : "";
-  const file = join(out, `web-walk${tag ? `-${tag}` : ""}-check.json`);
-  rmSync(file, { force: true });
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("WALK_")));
-  if (cdnVersion) Object.assign(env, { WALK_CDN: cdnVersion, WALK_TAG: tag });
-  const r = spawnSync("node", [join(project, "tools", "web_walk_shots.mjs")], { stdio: "inherit", cwd: project, env });
-  const check = readJson(file, { pass: false, failures: [`no ${relative(project, file)}`] });
-  if (r.status !== 0 && check.pass) Object.assign(check, { pass: false, failures: [`web_walk_shots.mjs exited ${r.status ?? r.signal}`] });
-  return check;
-}
-
-const buildId = (files) => sha1(files.map((f) => `${f.rel}\t${f.fp}`).join("\n")).slice(0, 12);
-const commit = () => String(capture("git", ["rev-parse", "--short", "HEAD"])).trim() +
-  (String(capture("git", ["status", "--porcelain", "--", "Assets", "Packages", "ProjectSettings", "data", "tools"])).trim() ? "+changes" : "");
-const where = (rel) => (rel.startsWith("StreamingAssets/bundles/") ? "bundles" : rel.startsWith("StreamingAssets/") ? "small files" : "player");
-
-function summary(changed, stale) {
-  const kinds = {};
-  for (const f of changed) (kinds[where(f.rel)] ??= []).push(f);
-  const parts = Object.entries(kinds).map(([k, fs]) => `${fs.length} ${k} (${mb(fs.reduce((s, f) => s + f.size, 0))})`);
-  return `${changed.length ? parts.join(", ") : "nothing"} to upload` +
-    (stale.length ? `; ${stale.length} file(s) in the bucket the build no longer has (deleted only with --prune)` : "");
-}
-
-function handoff({ v, beta, uploaded, cdnCheck }) {
-  const text = `# The campus walk's web build: campus-web/ is at version ${v}
-
-From hasu-campus ${commit()}, ${new Date().toISOString().slice(0, 16)}Z (tools/web_sync.mjs).
-${uploaded ? `${uploaded}\n` : ""}The bucket's folder now fingerprints to **${v}**; the beta plays **${beta ?? "(couldn't read)"}**.
-${cdnCheck ? `Checked through the CDN under v=${v}: ${cdnCheck}\n` : ""}
-For a hasu-web-reader session (docs/asset-server.md, "The campus walk's web build"):
-
-    uv run scripts/update_asset_versions.py
-
-then check that \`src/assetVersionsBeta.ts\` has \`"campus-web": "${v}"\`, commit it to \`beta\`, and deploy the beta.
-${uploaded ? "Do it right away: until then the beta's old version can get the CDN's old copies of some player files and the\nbucket's new ones of others, and a player mixed from two builds doesn't start.\n" : ""}`;
-  writeFileSync(handoffPath, text);
-  return text;
-}
-
-if (flags.has("--status")) {
-  const v = version(bucketObjects()), beta = betaVersion();
-  console.log(`web_sync: the bucket's ${FOLDER}/ is at ${v}, the beta plays ${beta ?? "(couldn't read it: gh api)"}` +
-    (!beta ? "" : v === beta ? ": in step" : ": the beta is behind (out/web-sync-handoff.md)"));
-  if (beta && v !== beta) handoff({ v, beta });
-  process.exit(beta ? 0 : 1);
-}
-
-if (!flags.has("--upload")) {
+/** The plain run's build and check: rebuild if needed, package, play it in headless Chrome. -> the check */
+function buildAndCheck() {
   const state = readJson(statePath, {});
   // the Android manifest is made from the iOS one (make_manifest.py): redone when it's older
   const ios = join(project, "campus_manifest.json"), android = join(project, "campus_manifest.android.json");
@@ -237,61 +231,230 @@ if (!flags.has("--upload")) {
     console.log(`web_sync: the player is up to date (built from ${state.built})`);
   }
 
-  run("uv", ["run", "--with", "UnityPy==1.25.4", "--with", "lz4", "python", "-I", "tools/package_web.py"]);
-  const check = walkCheck("");
 
-  const files = localFiles(), objects = bucketObjects();
-  const { changed, stale } = compare(files, objects);
-  const beta = betaVersion(), v = version(objects);
-  writeFileSync(planPath, JSON.stringify({
-    buildId: buildId(files), commit: commit(), at: new Date().toISOString(), check, bucketVersion: v, betaVersion: beta,
-    changed: changed.map(({ rel, size, gz, fp }) => ({ rel, size, gz, fp })), stale,
-  }, null, 2));
-  console.log(`\nweb_sync: ${summary(changed, stale)}`);
-  console.log(`  the bucket's ${FOLDER}/ is at ${v}; the beta plays ${beta ?? "(couldn't read it: gh api)"}${beta && v !== beta ? " (behind the bucket)" : ""}`);
+  run("uv", ["run", "--with", "UnityPy==1.25.4", "--with", "lz4", "python", "-I", "tools/package_web.py"]);
+  return walkCheck("");
+}
+
+/**
+ * web_walk_shots.mjs on the local build ("") or on a folder of the bucket under a version, with none of the caller's
+ * WALK_ variables; its check, passed only if the script exited 0 having written a new one.
+ */
+function walkCheck(cdnVersion, folder = ROOT) {
+  const tag = cdnVersion ? "cdn" : "";
+  const file = join(out, `web-walk${tag ? `-${tag}` : ""}-check.json`);
+  rmSync(file, { force: true });
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("WALK_")));
+  if (cdnVersion) Object.assign(env, { WALK_CDN: cdnVersion, WALK_TAG: tag }, folder !== ROOT ? { WALK_FOLDER: folder.slice(ROOT.length + 1) } : {});
+  const r = spawnSync("node", [join(project, "tools", "web_walk_shots.mjs")], { stdio: "inherit", cwd: project, env });
+  const check = readJson(file, { pass: false, failures: [`no ${relative(project, file)}`] });
+  if (r.status !== 0 && check.pass) Object.assign(check, { pass: false, failures: [`web_walk_shots.mjs exited ${r.status ?? r.signal}`] });
+  return check;
+}
+
+const buildId = (files) => sha1(files.map((f) => `${f.rel}\t${f.fp}`).join("\n")).slice(0, 12);
+const commit = () => String(capture("git", ["rev-parse", "--short", "HEAD"])).trim() +
+  (String(capture("git", ["status", "--porcelain", "--", "Assets", "Packages", "ProjectSettings", "data", "tools"])).trim() ? "+changes" : "");
+const where = (rel) => (rel.startsWith("StreamingAssets/bundles/") ? "bundles" : rel.startsWith("StreamingAssets/") ? "small files" : "player");
+const size = (fs) => mb(fs.reduce((s, f) => s + f.size, 0));
+
+/** "3 player (14 MB), 10 small files (1.3 MB)", or "nothing" */
+function kinds(changed) {
+  const by = {};
+  for (const f of changed) (by[where(f.rel)] ??= []).push(f);
+  return changed.length ? Object.entries(by).map(([k, fs]) => `${fs.length} ${k} (${size(fs)})`).join(", ") : "nothing";
+}
+
+/** Every folder that holds a build: campus-web's top (if anything's there) and the build folders. */
+const folders = (all) => (folderObjects(all, ROOT).size ? [ROOT] : []).concat(buildFolders(all));
+
+/**
+ * Where a build goes and what that takes: its folder (campus-web/<build id>), the folder its unchanged files are copied
+ * from (the beta's, else the last one uploaded from here, else campus-web's top), what differs from that one, and what
+ * the build's own folder still lacks if it's there already (null if it isn't).
+ */
+function placement(files, all, live) {
+  const id = buildId(files), target = `${ROOT}/${id}`;
+  const seed = [live, readJson(statePath, {}).uploaded?.folder, ROOT].find((f) => f && f !== target && folderObjects(all, f).size) ?? null;
+  const fromSeed = seed ? compare(files, folderObjects(all, seed), seed) : { changed: files, stale: [] };
+  const there = folderObjects(all, target);
+  const left = there.size ? compare(files, there, target) : null;
+  // (the beta's folder holding this build already, as campus-web's top holds the build from before the build folders)
+  const inBeta = seed !== null && seed === live && !fromSeed.changed.length;
+  return { id, target, seed, fromSeed, left, complete: !!left && !left.changed.length, inBeta };
+}
+
+/** What a placement takes, for the plan and --upload --dry-run. */
+function describe(files, p, live) {
+  const lines = [`web_sync: the build is ${p.id}; its folder is ${p.target}/`];
+  if (p.inBeta && !p.complete) return `${lines[0]}\n  the beta's ${live}/ holds this build already: nothing to upload`;
+  if (p.complete) lines.push(p.target === live ? "  the beta already plays it: nothing to upload" : "  it's up already, all of it; the beta isn't pointed at it yet");
+  else if (p.left) lines.push(`  it's partly up: ${kinds(p.left.changed)} still to go`);
+  if (!p.complete) {
+    const up = new Set(p.fromSeed.changed), same = files.filter((f) => !up.has(f));
+    lines.push(p.seed
+      ? `  against ${p.seed}/${p.seed === live ? " (the beta's)" : ""}: ${kinds(p.fromSeed.changed)} to upload; ` +
+        `${same.length} file(s) (${size(same)}) copied inside the bucket` +
+        (p.fromSeed.stale.length ? `; ${p.fromSeed.stale.length} there the build doesn't have, left out` : "")
+      : `  nothing in the bucket to copy from: all ${files.length} file(s) (${size(files)}) to upload`);
+    lines.push(`  ${live ?? "the beta's folder"}/ isn't written to: the beta plays it until its page names ${p.target}/`);
+  }
+  return lines.join("\n");
+}
+
+/** The commands that remove a folder: a build folder whole, campus-web's top file by file (not the build folders under it). */
+function removal(all, folder) {
+  if (folder !== ROOT) return `gcloud storage rm -r ${BUCKET}/${folder}/`;
+  const tops = [...new Set([...folderObjects(all, ROOT).keys()].map((rel) => (rel.includes("/") ? `${rel.split("/")[0]}/` : rel)))].sort();
+  return `gcloud storage rm -r ${tops.map((t) => `${BUCKET}/${ROOT}/${t}`).join(" ")}`;
+}
+
+/** The handoff for hasu-web-reader (out/web-sync-handoff.md, unless --dry-run): point campus-full at the new folder. */
+function handoff({ all, target, live, v, beta, uploaded, cdnCheck }) {
+  const old = folders(all).filter((f) => f !== target);
+  const text = `# The campus walk's web build: ${target}/ is ready for the beta
+
+From hasu-campus ${commit()}, ${new Date().toISOString().slice(0, 16)}Z (tools/web_sync.mjs).
+${uploaded ? `${uploaded}\n` : ""}The beta plays ${live ? `\`${live}/\`` : "(couldn't read its folder)"} under v=${beta ?? "(couldn't read)"}; that folder wasn't touched, so the beta keeps
+working until its page names the new one.
+${cdnCheck ? `Checked through the CDN from \`${target}/\` under v=${v}: ${cdnCheck}\n` : ""}
+For a hasu-web-reader session (docs/asset-server.md, "The campus walk's web build"):
+
+1. Point the full campus at the new folder, in \`src/campus/full/main.ts\`:
+
+       const FOLDER = "${target}/";
+
+   Keep it that one string: hasu-campus's \`tools/web_sync.mjs\` reads it from \`beta\` to know which folder the beta plays,
+   and never writes into that one. The signer's \`campus-web/\` prefix signature covers the folder (a Cloud CDN URL
+   prefix: every URL under \`<cdn>/campus-web/\`), as \`ALLOWED_PREFIXES\` does for the per-file fallback, so the signer
+   doesn't change; the player takes its StreamingAssets URL from the page (\`streamingAssetsUrl\`).
+2. \`uv run scripts/update_asset_versions.py\`, and check that \`src/assetVersionsBeta.ts\` has \`"campus-web": "${v}"\`
+   (WHOLE_FOLDERS: all of campus-web/, every build folder in it).
+3. Commit both to \`beta\` and deploy the beta. The old folder is as it was, so nothing breaks before the deploy or after.
+${old.length ? `4. Once the deployed beta plays \`${target}/\`, the old ${old.length > 1 ? "folders" : "folder"} can go (hasu-campus doesn't delete from the bucket):
+
+${old.map((f) => `       ${removal(all, f)}`).join("\n")}
+
+   That changes campus-web's fingerprint: regenerate the versions with the next deploy (no hurry, since the new folder's
+   files and paths stay as they are).
+` : ""}`;
+  if (!dryRun) writeFileSync(handoffPath, text);
+  return text;
+}
+
+if (flags.has("--status")) {
+  const all = listBucket(), v = version(all), beta = betaVersion(), live = betaFolder();
+  const last = readJson(statePath, {}).uploaded;
+  console.log(`web_sync: the beta plays ${live ? `${live}/` : "(couldn't read its folder: gh api)"} under v=${beta ?? "(couldn't read it)"}; ` +
+    `campus-web/ is at ${v}`);
+  console.log(`  in the bucket: ${folders(all).map((f) => `${f}/${f === live ? " (the beta's)" : ""}`).join(", ") || "nothing"}`);
+  if (live && last?.folder && last.folder !== live && folders(all).includes(last.folder)) {
+    handoff({ all, target: last.folder, live, v, beta });
+    console.log(`  the last upload from here, ${last.folder}/ (${last.commit}), isn't on the beta yet: ${dryRun ? "(--dry-run: no handoff)" : handoffPath}`);
+  } else if (beta && v !== beta) console.log("  campus-web/ changed since the beta's version: a folder came or went (regenerate the versions with the next deploy)");
+  process.exit(beta && live ? 0 : 1);
+}
+
+if (!flags.has("--upload")) {
+  const check = dryRun ? null : buildAndCheck();
+  if (!existsSync(join(build, "StreamingAssets", "files.json"))) {
+    console.error("web_sync: no Build/CampusWeb/StreamingAssets/files.json (--dry-run takes the build as it is: build and package first)");
+    process.exit(2);
+  }
+  const files = localFiles(), all = listBucket(), live = betaFolder(), beta = betaVersion(), v = version(all);
+  const p = placement(files, all, live);
+  if (!dryRun) {
+    writeFileSync(planPath, JSON.stringify({
+      buildId: p.id, commit: commit(), at: new Date().toISOString(), check, folder: p.target, betaFolder: live, against: p.seed,
+      bucketVersion: v, betaVersion: beta, changed: p.fromSeed.changed.map(({ rel, size, gz, fp }) => ({ rel, size, gz, fp })), stale: p.fromSeed.stale,
+    }, null, 2));
+  }
+  console.log(`\n${describe(files, p, live)}`);
+  console.log(`  the beta plays ${live ? `${live}/` : "(couldn't read its folder: gh api)"} under v=${beta ?? "(couldn't read it)"}; campus-web/ is at ${v}`);
+  if (dryRun) {
+    console.log("  (--dry-run: Build/CampusWeb as it is, nothing built, checked or written)");
+    process.exit(0);
+  }
   if (!check.pass) {
     console.error(`web_sync: the browser check failed (${(check.failures ?? []).join("; ")}): nothing should go up`);
     process.exit(1);
   }
   console.log("  the browser check passed: out/web-walk.mp4, out/web-walk-check.json");
-  if (changed.length || stale.length) console.log(`  to upload, once the user says so: node tools/web_sync.mjs --upload${stale.length ? " [--prune]" : ""}`);
-  else if (beta && v !== beta) {
-    handoff({ v, beta });
-    console.log(`  nothing to upload, but the beta is behind: ${handoffPath}`);
+  if (!p.complete && !p.inBeta) console.log("  to upload, once the user says so: node tools/web_sync.mjs --upload");
+  else if (p.complete && p.target !== live) {
+    handoff({ all, target: p.target, live, v, beta });
+    console.log(`  for hasu-web-reader: ${handoffPath}`);
   }
   process.exit(0);
 }
 
-// --upload: the plan's build, if it's still the one checked
+// --upload: the plan's build, if it's still the one checked, into its own folder (--dry-run: say what it would do)
+const refuse = (why, code = 1) => {
+  if (dryRun) return console.log(`web_sync: --upload would refuse: ${why}`);
+  console.error(`web_sync: ${why}`);
+  process.exit(code);
+};
 const plan = readJson(planPath, null);
-if (!plan) {
-  console.error("web_sync: no out/web-sync-plan.json: run node tools/web_sync.mjs first");
-  process.exit(2);
-}
-if (!plan.check?.pass) {
-  console.error("web_sync: the plan's browser check failed: nothing goes up");
-  process.exit(1);
-}
+if (!plan) refuse("no out/web-sync-plan.json: run node tools/web_sync.mjs first", 2);
+else if (!plan.check?.pass) refuse("the plan's browser check failed: nothing goes up");
 // only main goes on the site: a merged commit, nothing uncommitted (a PR's plan is for its check)
 spawnSync("git", ["fetch", "-q", "origin", "main"], { cwd: project, stdio: "inherit" });
 const onMain = spawnSync("git", ["merge-base", "--is-ancestor", "HEAD", "origin/main"], { cwd: project }).status === 0;
-if (plan.commit.endsWith("+changes") || !onMain || commit() !== plan.commit) {
-  console.error(`web_sync: the plan is from ${plan.commit}, the checkout at ${commit()}: only a commit on origin/main, ` +
+if (plan && (plan.commit.endsWith("+changes") || !onMain || commit() !== plan.commit)) {
+  refuse(`the plan is from ${plan.commit}, the checkout at ${commit()}: only a commit on origin/main, ` +
     "with nothing uncommitted, goes up (run node tools/web_sync.mjs again from a worktree on main)");
-  process.exit(1);
 }
 const files = localFiles();
-if (buildId(files) !== plan.buildId) {
-  console.error("web_sync: Build/CampusWeb changed since its check: run node tools/web_sync.mjs again");
-  process.exit(1);
+if (plan && buildId(files) !== plan.buildId) refuse("Build/CampusWeb changed since its check: run node tools/web_sync.mjs again");
+const before = listBucket(), live = betaFolder(), beta = betaVersion();
+// never into the folder the beta plays, nor while it's unknown which that is
+if (!live) refuse("can't tell which folder the beta plays (FOLDER in hasu-web-reader's src/campus/full/main.ts on beta, gh api)");
+const p = placement(files, before, live);
+console.log(describe(files, p, live));
+if (p.inBeta && !p.complete) process.exit(0);
+if (p.target === live) {
+  if (p.complete) process.exit(0);
+  refuse(`the beta plays ${p.target}/ and it differs from the build: nothing is written into the beta's folder`);
+  process.exit(0);
 }
-// compared again, in case the bucket changed since
-const before = bucketObjects();
-const { changed, stale } = compare(files, before);
-console.log(`web_sync: ${summary(changed, stale)}`);
+const into = `${BUCKET}/${p.target}/`;
 
-// Staged as APFS clones in the build's layout, in four passes: the bundles, then the small files (gzipped), then the
-// player, then files.json, so the listing that names the new files goes up last.
+/**
+ * rsync's --exclude for copying a folder into a build's: the build folders when it's campus-web's top, and the files the
+ * build doesn't have. gcloud splits the flag at commas, so a path with one is copied anyway, as are all of them when
+ * they'd make the command too long; the player reads only what files.json lists.
+ */
+function exclude(seed, stale) {
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const leave = stale.filter((rel) => !rel.includes(",")).map(esc);
+  const parts = [...(seed === ROOT ? ["[0-9a-f]{12}/.*"] : []), ...(leave.join("|").length < 100_000 ? leave : [])];
+  return parts.length ? [`--exclude=^(?:${parts.join("|")})$`] : [];
+}
+
+// 1. the files the build shares with the seed folder, copied inside the bucket (never overwriting what's there: an
+// interrupted run goes on where it stopped)
+if (!p.complete && p.seed) {
+  const args = ["storage", "rsync", `${BUCKET}/${p.seed}/`, into, "--recursive", "--no-clobber", ...exclude(p.seed, p.fromSeed.stale)];
+  console.log(`web_sync: copying ${p.seed}/ into ${p.target}/ inside the bucket`);
+  if (!dryRun) run("gcloud", args);
+  else {
+    // gcloud's own dry run of the copy: which objects its --exclude leaves in
+    const r = spawnSync("gcloud", [...args, "--dry-run"], { maxBuffer: 1 << 30 });
+    if (r.status !== 0) console.log(`  (gcloud storage rsync --dry-run failed: ${String(r.stderr).trim().slice(-300)})`);
+    const would = `${r.stdout}\n${r.stderr}`.split("\n").filter((l) => l.startsWith("Would copy "));
+    const nested = would.filter((l) => BUILD_DIR.test(l.split(`${BUCKET}/${p.seed}/`)[1]?.split("/")[0] ?? ""));
+    console.log(`  (gcloud storage rsync --dry-run: it would copy ${would.length} file(s)${nested.length ? `, ${nested.length} of them from other build folders: WRONG` : ""})`);
+  }
+}
+// 2. the rest uploaded, staged as APFS clones in the build's layout, in four passes: the bundles, then the small files
+// (gzipped), then the player, then files.json, so the listing that names the new files goes up last
+const seeded = dryRun ? null : folderObjects(listBucket(), p.target);
+const changed = seeded ? compare(files, seeded, p.target).changed : p.left?.changed ?? p.fromSeed.changed;
+if (dryRun) {
+  console.log(`web_sync: would upload ${kinds(changed)} into ${p.target}/, files.json last, then play it through the CDN`);
+  console.log(`\n(--dry-run: the handoff it would write)\n\n${handoff({ all: before, target: p.target, live, v: "<campus-web's version after the upload>", beta })}`);
+  process.exit(0);
+}
 const stageRoot = join(out, "web-sync-stage");
 rmSync(stageRoot, { recursive: true, force: true });
 const passes = [
@@ -300,9 +463,9 @@ const passes = [
   ["player", (f) => where(f.rel) === "player"],
   ["listing", (f) => f.rel === "StreamingAssets/files.json"],
 ];
-// files.json names the small files' hashes, which compare() goes by: until it's up, they're all taken as changed
+// files.json names the small files' hashes, which compare() goes by: until it's up, the folder's are all taken as changed
 const setUploading = (uploading) => writeFileSync(statePath, JSON.stringify({ ...readJson(statePath, {}), uploading }, null, 2));
-if (changed.some((f) => f.gz)) setUploading(true);
+if (changed.some((f) => f.gz)) setUploading(p.target);
 for (const [name, pick] of passes) {
   const fs = changed.filter(pick);
   if (!fs.length) continue;
@@ -311,33 +474,30 @@ for (const [name, pick] of passes) {
     mkdirSync(dirname(join(stage, f.rel)), { recursive: true });
     copyFileSync(f.path, join(stage, f.rel), constants.COPYFILE_FICLONE);
   }
-  console.log(`web_sync: uploading ${fs.length} ${name} file(s) (${mb(fs.reduce((s, f) => s + f.size, 0))})`);
+  console.log(`web_sync: uploading ${fs.length} ${name} file(s) (${size(fs)})`);
   const gz = fs[0].gz ? ["-Z"] : [];
-  run("gcloud", ["storage", "cp", "-r", ...gz, ...readdirSync(stage).map((e) => join(stage, e)), `${BUCKET}/${FOLDER}/`]);
+  run("gcloud", ["storage", "cp", "-r", ...gz, ...readdirSync(stage).map((e) => join(stage, e)), into]);
 }
 rmSync(stageRoot, { recursive: true, force: true });
 setUploading(false);
-if (stale.length && flags.has("--prune")) {
-  console.log(`web_sync: deleting ${stale.length} file(s) the build no longer has`);
-  run("gcloud", ["storage", "rm", "-I"], { input: stale.map((rel) => `${BUCKET}/${FOLDER}/${rel}`).join("\n"), stdio: ["pipe", "inherit", "inherit"] });
-}
 
-const after = bucketObjects();
+const after = listBucket();
 const v = version(after);
-const left = compare(files, after, false);
+const left = compare(files, folderObjects(after, p.target), p.target, false);
 if (left.changed.length) {
-  console.error(`web_sync: ${left.changed.length} file(s) still differ after the upload, the first ${left.changed[0].rel}`);
+  console.error(`web_sync: ${left.changed.length} file(s) still differ in ${p.target}/ after the upload, the first ${left.changed[0].rel}`);
   process.exit(1);
 }
+if (left.stale.length) console.warn(`web_sync: ${left.stale.length} file(s) in ${p.target}/ the build doesn't have (the player reads only what files.json lists), the first ${left.stale[0]}`);
 const state = readJson(statePath, {});
-writeFileSync(statePath, JSON.stringify({ ...state, uploaded: { buildId: plan.buildId, commit: plan.commit, version: v, at: new Date().toISOString() } }, null, 2));
-const uploaded = `Uploaded ${changed.length} file(s) (${mb(changed.reduce((s, f) => s + f.size, 0))})` +
-  (stale.length ? (flags.has("--prune") ? `, deleted ${stale.length}` : `; ${stale.length} the build no longer has are still there`) : "") +
-  `: the folder went from ${version(before)} to ${v}.`;
+writeFileSync(statePath, JSON.stringify({ ...state, uploaded: { buildId: plan.buildId, commit: plan.commit, folder: p.target, version: v, at: new Date().toISOString() } }, null, 2));
+const uploaded = p.complete ? `\`${into}\` was up already, all of it.`
+  : `Into a new folder, \`${into}\`: ${files.length - changed.length} file(s) copied inside the bucket` +
+    `${p.seed ? ` from \`${p.seed}/\`` : ""}, ${changed.length} uploaded (${size(changed)}); campus-web/ went from ${version(before)} to ${v}.`;
 console.log(`web_sync: ${uploaded}`);
 
-// the bucket's copy through the CDN, under the version the beta will get (a version the CDN hasn't seen: every file fresh)
-const cdnCheck = walkCheck(v);
+// the new folder through the CDN, under the version the beta will get
+const cdnCheck = walkCheck(v, p.target);
 const said = cdnCheck.pass ? `passed, ready in ${cdnCheck.readySeconds} s (out/web-walk-cdn.mp4)` : `FAILED: ${cdnCheck.failures.join("; ")}`;
-console.log(`\n${handoff({ v, beta: betaVersion(), uploaded, cdnCheck: said })}`);
+console.log(`\n${handoff({ all: after, target: p.target, live, v, beta, uploaded, cdnCheck: said })}`);
 process.exit(cdnCheck.pass ? 0 : 1);
