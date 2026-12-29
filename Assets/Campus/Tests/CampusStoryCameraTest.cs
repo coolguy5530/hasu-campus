@@ -3,6 +3,7 @@ using System.Linq;
 using HasuCampus;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -124,6 +125,7 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         Assert.AreEqual(300, storyGinko.yaw, 1e-3f, "not the talk this test was written for");
         Assert.AreEqual(10, s1.fov);
         float followFov = cam.fieldOfView;
+        int volumesBefore = cam.GetUniversalAdditionalCameraData().volumeLayerMask.value;
 
         var clip = ClipRecorder.Begin(Before ? "talk-camera-ginko-before" : "talk-camera-ginko", cam, ui);
         yield return Frames(15);
@@ -170,6 +172,7 @@ public class CampusStoryCameraTest : CampusPlayModeTest
             Assert.Less(YawOff(ginko, storyGinko.yaw + tc.Turn), 2f, "Ginko doesn't face as the story has her");
             Assert.AreEqual(1, tc.DofWeight, 1e-3f, "the depth of field isn't up");
             Assert.IsNotNull(hud.TalkWindowCamera, "the message window isn't on a camera of its own (the depth of field would blur it)");
+            Assert.AreEqual(1 << TalkCamera.VolumeLayer, cam.GetUniversalAdditionalCameraData().volumeLayerMask.value, "the places' own volumes apply during the talk");
             Assert.IsTrue(tc.StoryCamera.DofOn);
             Assert.AreEqual(s1.dof.Value, tc.StoryCamera.Dof);
             Shot(cam, "unity_talk_camera_line1");
@@ -218,6 +221,8 @@ public class CampusStoryCameraTest : CampusPlayModeTest
             Assert.AreEqual(followFov, cam.fieldOfView, 1e-3f);
             Assert.AreEqual(0, tc.DofWeight);
             Assert.IsNull(hud.TalkWindowCamera, "the message window's camera stayed after the talk");
+            Assert.AreEqual(volumesBefore, cam.GetUniversalAdditionalCameraData().volumeLayerMask.value, "the camera's volume mask wasn't put back");
+            Assert.IsFalse(cam.GetUniversalAdditionalCameraData().renderPostProcessing, "post-processing stayed on after the talk");
             var head = kaho.Animator.GetBoneTransform(HumanBodyBones.Head).position;
             float look = Vector3.Angle(cam.transform.forward, head - cam.transform.position);
             Log($"after: the camera {Vector3.Distance(cam.transform.position, head):F2} m from Kaho's head, looking {look:F1}° off it");
