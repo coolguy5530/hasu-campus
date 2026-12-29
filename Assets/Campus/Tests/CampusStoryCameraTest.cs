@@ -18,15 +18,16 @@ using UnityEngine.TestTools;
 /// follow camera behind Kaho, FOV 45°, the depth of field gone. Clip out/clips/talk-camera-ginko/ (with
 /// CAMPUS_CAMERA_BEFORE=1, the same talk in the walk's own talk view: talk-camera-ginko-before).
 ///
-/// IzumiTalkPlaysItsCommands: Izumi's talk 15 (105-ep12-part10, line 32), whose first line cuts 2.8 s in (camera to
-/// (1.47, 0.07, −4.26), turned to (1.86, 230.48, 0), the depth of field to 1.6 m / 31 mm, Kaho turning to 59.89°) and
-/// rises 0.1 m over 2 s from 4.8 s (OutQuad): each where the line's clock puts it. Clip talk-camera-izumi.
+/// TalksPlayTheirCommands: Kosuzu's talk 0 (105-ep1-part91, line 5), whose first line cuts 5 s in (camera to (−0.35,
+/// 0.29, −4.1), turned to 355°) as Kaho turns to 210°; then Ceras's talk 0 (the same part, line 123), whose first line opens
+/// 8 s into a 10 s camera rise (OutQuad) that the game's skip seeks into: each where the line's clock puts it. Both at
+/// the members' own spots (the living campus off). Clip talk-camera-commands.
 ///   [CAMPUS_CAMERA_BEFORE=1] node tools/run_unity.mjs -runTests -testPlatform PlayMode \
 ///     -testFilter CampusStoryCameraTest -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
 /// </summary>
 public class CampusStoryCameraTest : CampusPlayModeTest
 {
-    const int Kaho = 1031, Ginko = 1041, Izumi = 1051;
+    const int Kaho = 1031, Ginko = 1041, Kosuzu = 1042, Ceras = 1052;
 
     static void Log(string s) => Debug.Log("CAMPUS " + s);
 
@@ -54,7 +55,14 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state, "the campus didn't load");
         Assert.AreEqual(Kaho, boot.PlayerCid);
         Assert.AreEqual($"npcs-{Kaho}.json", boot.Talks.source);
-        var slot = boot.Slots.First(s => s.data.cid == her);
+        yield return Approach(boot, her);
+        done(boot);
+    }
+
+    /// <summary>Kaho in front of `her` (1.6 m from her, on level floor), near enough to talk to.</summary>
+    IEnumerator Approach(CampusBootstrap boot, int her)
+    {
+        var slot = boot.Slots.First(x => x.data.cid == her);
         var kaho = boot.Player;
         kaho.PlaceAt(slot.spot + Vector3.forward * 3, 180);
         yield return Until(() => slot.member != null, 3600, $"{slot.data.name} wasn't built");
@@ -71,7 +79,6 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         boot.Follow.yaw = kaho.transform.eulerAngles.y;
         yield return Frames(30);
         Assert.AreSame(slot, boot.Near, $"{slot.data.name} isn't near enough to talk to");
-        done(boot);
     }
 
     static float YawOff(CampusMember m, float yaw) => Mathf.Abs(Mathf.DeltaAngle(m.transform.eulerAngles.y, yaw));
@@ -198,60 +205,78 @@ public class CampusStoryCameraTest : CampusPlayModeTest
     }
 
     [UnityTest, Timeout(1800000)]
-    public IEnumerator IzumiTalkPlaysItsCommands()
+    public IEnumerator TalksPlayTheirCommands()
     {
         if (Before) Assert.Ignore("the commands are M13's: nothing to check before it");
-        PlayerPrefs.SetInt($"campus.talk.{Kaho}.{Izumi}", 15);
+        PlayerPrefs.SetInt($"campus.talk.{Kaho}.{Kosuzu}", 0);
+        PlayerPrefs.SetInt($"campus.talk.{Kaho}.{Ceras}", 0);
         CampusBootstrap boot = null;
-        yield return Up(Izumi, false, b => boot = b);
+        yield return Up(Kosuzu, false, b => boot = b);
         var ui = HudShots(boot);
         var cam = Camera.main;
-        var slot = boot.Near;
-        var izumi = slot.member;
         var kaho = boot.Player;
-        var talk = boot.Talks.Of(Izumi).talks[15];
-        var s = talk.lines[0].shot;
-        var cut = s.events.FirstOrDefault(e => e.kind == 't' && e.cid == Kaho);
-        var rise = s.events.FirstOrDefault(e => e.kind == 'm' && e.sec > 1);
-        Assert.IsNotNull(cut, "not the talk this test was written for (no turn of Kaho's on its first line)");
-        Assert.IsNotNull(rise);
-        Assert.AreEqual(2.8f, cut.at, 1e-3f);
-        var storyAnchor = s.poses.ContainsKey(Izumi) ? s.poses[Izumi].at : talk.lines.Select(l => l.shot.poses).First(p => p.ContainsKey(Izumi))[Izumi].at;
-
-        var clip = ClipRecorder.Begin("talk-camera-izumi", cam, ui);
-        yield return Frames(15);
-        var izumiAt = izumi.transform.position;
-        boot.StartTalk();
         var tc = boot.TalkCam;
-        Assert.IsTrue(tc.Holds, "the story's cameras didn't take the talk");
-        Log($"turn {tc.Turn:F1}° (turned: {tc.Turned}), {tc.ClearLines} of {tc.Lines} lines clear");
+        var clip = ClipRecorder.Begin("talk-camera-commands", cam, ui);
 
-        // 2.8 s in: the cut, the depth of field, Kaho turning
-        yield return Until(() => tc.StoryCamera.Clock >= 3.0f, 300, "the line's clock didn't reach 3 s");
-        OnTheShot(boot, storyAnchor, izumiAt, "3 s in");
-        Assert.Less(Vector3.Distance(new Vector3(1.47f, 0.07f, -4.26f), tc.StoryCamera.Position), 1e-3f, "the cut at 2.8 s didn't run");
-        Assert.Less(Quaternion.Angle(Quaternion.Euler(1.86f, 230.48f, 0), tc.StoryCamera.Rotation), 0.01f);
-        Assert.AreEqual(new Vector3(1.6f, 31, 1), tc.StoryCamera.Dof);
-        Log($"Kaho faces {YawOff(kaho, cut.value + tc.Turn):F1}° off her story turn");
-        Assert.Less(YawOff(kaho, cut.value + tc.Turn), 2f, "Kaho didn't turn at 2.8 s");
-        Shot(cam, "unity_talk_camera_izumi_cut");
+        // Kosuzu's talk 0: 5 s into its first line the camera cuts, turned, and Kaho turns
+        var talk = boot.Talks.Of(Kosuzu).talks[0];
+        var s = talk.lines[0].shot;
+        var turn = s.events.FirstOrDefault(e => e.kind == 't' && e.cid == Kaho);
+        var cutTo = s.events.FirstOrDefault(e => e.kind == 'm');
+        var cutRot = s.events.FirstOrDefault(e => e.kind == 'r');
+        Assert.IsNotNull(turn, "not the talk this test was written for (no turn of Kaho's on its first line)");
+        Assert.AreEqual(5f, turn.at, 1e-3f);
+        // (Kosuzu isn't shown on the first line: the talk is placed on her first showing, the second line)
+        var storyAnchor = talk.lines.Select(l => l.shot.poses).First(p => p.ContainsKey(Kosuzu))[Kosuzu].at;
+        var kosuzuAt = boot.Near.member.transform.position;
+        yield return Frames(15);
+        boot.StartTalk();
+        Assert.IsTrue(tc.Holds, "the story's cameras didn't take Kosuzu's talk");
+        Log($"Kosuzu: turn {tc.Turn:F1}° (turned: {tc.Turned}), {tc.ClearLines} of {tc.Lines} lines clear");
+        yield return Until(() => tc.StoryCamera.Clock >= 4.5f, 300, "the line's clock didn't reach 4.5 s");
+        Assert.Less(Vector3.Distance(s.position, tc.StoryCamera.Position), 1e-4f, "the camera moved before its cut");
+        yield return Until(() => tc.StoryCamera.Clock >= 5.2f, 300, "the line's clock didn't reach 5.2 s");
+        OnTheShot(boot, storyAnchor, kosuzuAt, "Kosuzu 5.2 s in");
+        Assert.Less(Vector3.Distance(cutTo.to, tc.StoryCamera.Position), 1e-4f, "the cut at 5 s didn't run");
+        Assert.Less(Quaternion.Angle(Quaternion.Euler(cutRot.to), tc.StoryCamera.Rotation), 0.01f, "the turn at 5 s didn't run");
+        Log($"Kaho faces {YawOff(kaho, turn.value + tc.Turn):F1}° off her story turn");
+        Assert.Less(YawOff(kaho, turn.value + tc.Turn), 2f, "Kaho didn't turn at 5 s");
+        Shot(cam, "unity_talk_camera_cut");
+        boot.Hud.Next();
+        yield return Frames(45);
+        boot.EndTalk();
+        yield return Frames(45);
+        Assert.IsFalse(tc.Active);
 
-        // 5.8 s in: half way up the 2 s rise (OutQuad: three quarters of it)
-        yield return Until(() => tc.StoryCamera.Clock >= 5.8f, 300, "the line's clock didn't reach 5.8 s");
-        float k = TalkCamera.Ease(Mathf.Clamp01((tc.StoryCamera.Clock - rise.at) / rise.sec), false);
-        var want = Vector3.Lerp(new Vector3(1.47f, 0.07f, -4.26f), rise.to, k);
-        Log($"5.8 s in: story camera {tc.StoryCamera.Position:F4}, want {want:F4} (k {k:F3})");
-        Assert.Less(Vector3.Distance(want, tc.StoryCamera.Position), 1e-3f, "the rise isn't where its ease puts it");
-        OnTheShot(boot, storyAnchor, izumiAt, "5.8 s in");
-        yield return Until(() => tc.StoryCamera.Clock >= 7.2f, 300, "the line's clock didn't reach 7.2 s");
+        // Ceras's talk 0: its first line opens 8 s into a 10 s rise (OutQuad), where the game's skip seeks it
+        yield return Approach(boot, Ceras);
+        talk = boot.Talks.Of(Ceras).talks[0];
+        s = talk.lines[0].shot;
+        var rise = s.events.FirstOrDefault(e => e.kind == 'm' && e.elapsed > 0);
+        Assert.IsNotNull(rise, "not the talk this test was written for (no move under way at its first line)");
+        Assert.AreEqual(8f, rise.elapsed, 1e-3f);
+        storyAnchor = talk.lines.Select(l => l.shot.poses).First(p => p.ContainsKey(Ceras))[Ceras].at;
+        var cerasAt = boot.Near.member.transform.position;
+        boot.StartTalk();
+        Assert.IsTrue(tc.Holds, "the story's cameras didn't take Ceras's talk");
+        Log($"Ceras: turn {tc.Turn:F1}° (turned: {tc.Turned}), {tc.ClearLines} of {tc.Lines} lines clear, Kaho to {tc.YouAt}");
+        yield return Until(() => tc.StoryCamera.Clock >= 1.0f, 300, "the line's clock didn't reach 1 s");
+        float k = TalkCamera.Ease(Mathf.Clamp01((rise.elapsed + tc.StoryCamera.Clock - rise.at) / rise.sec), false);
+        var want = Vector3.Lerp(rise.from.Value, rise.to, k);
+        Log($"Ceras 1 s in: story camera {tc.StoryCamera.Position:F4}, want {want:F4} (k {k:F3})");
+        Assert.Less(Vector3.Distance(want, tc.StoryCamera.Position), 1e-3f, "the rise isn't where the game's seek and ease put it");
+        yield return Until(() => tc.StoryCamera.Clock >= 2.5f, 300, "the line's clock didn't reach 2.5 s");
         Assert.Less(Vector3.Distance(rise.to, tc.StoryCamera.Position), 1e-4f, "the rise didn't end where it goes");
-
-        while (boot.Hud.LineIndex < talk.lines.Count - 1) { boot.Hud.Next(); yield return Frames(60); }
+        OnTheShot(boot, storyAnchor, cerasAt, "Ceras 2.5 s in");
+        Shot(cam, "unity_talk_camera_ceras");
+        boot.Hud.Next();
+        yield return Frames(45);
         boot.EndTalk();
         yield return Frames(45);
         Assert.IsFalse(tc.Active);
         clip.End();
-        PlayerPrefs.DeleteKey($"campus.talk.{Kaho}.{Izumi}");
+        PlayerPrefs.DeleteKey($"campus.talk.{Kaho}.{Kosuzu}");
+        PlayerPrefs.DeleteKey($"campus.talk.{Kaho}.{Ceras}");
         CampusBootstrap.VirtualStick = null;
     }
 
