@@ -97,7 +97,6 @@ public class CampusTalkTearsTest : CampusPlayModeTest
         Assert.AreEqual(0, talk.lines[2].cues[Kaho].tearsStore, "Kaho still cries on the third line");
 
         var faceCam = FaceCamera(out var aim);
-        bool aiming = true;
         aim(kaho);
         string suffix = before ? "-before" : "";
         var clip = ClipRecorder.Begin($"talk-tears-sayaka{suffix}", Camera.main, ui);
@@ -122,7 +121,8 @@ public class CampusTalkTearsTest : CampusPlayModeTest
         IEnumerator Frame()
         {
             yield return null;
-            if (aiming) aim(kaho);
+            // (on her face through the end too: she's the player and stays where she is, rising into her standing loop)
+            aim(kaho);
             Heard();
         }
         for (int f = 0; f < 15; f++) yield return Frame();
@@ -198,7 +198,6 @@ public class CampusTalkTearsTest : CampusPlayModeTest
 
         // Bye: the tears go once nothing of them shows
         boot.EndTalk();
-        aiming = false;
         Heard();
         for (int f = 0; f < 45; f++) yield return Frame();
         clip.End();
