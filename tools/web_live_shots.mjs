@@ -10,7 +10,10 @@
 // Each run writes into a folder of its own, out/web-live/<time>/ (nothing earlier is overwritten): while each song plays
 // it saves the screen a few times a second (frames/<venue>/), and joins them into <venue>.mp4 and all.mp4 with ffmpeg;
 // the page's console goes to console.txt; the download sizes (the browser's resource timing: the start's, and each
-// show's from its start to its end, the recording's files, its audio, its bundles) to sizes.json and the terminal.
+// show's from its start to its end, the recording's files, its audio, its bundles) to sizes.json and the terminal, with
+// the page's frame rate over each show (fps). The page counts as focused from the start (DevTools' focus emulation):
+// headless, the click that lets the audio play would otherwise turn the page hidden, and Chrome may throttle a hidden
+// page (#150 measured 3–4 frames a second).
 //   node tools/web_live_shots.mjs            (HASU_ASSET_SIGNER: the signer, else hasu-web-reader's .env.local's)
 import { execFileSync, spawnSync } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -57,10 +60,12 @@ const chrome = await launchChrome({ width: 1280, height: 720 });
 const frameRoot = join(out, "frames");
 mkdirSync(frameRoot, { recursive: true });
 console.log(`writing to ${out}`);
-const report = { startup: null, shows: {}, sync: {}, census: {}, magenta: {}, timings: {} };
+const report = { startup: null, shows: {}, sync: {}, census: {}, magenta: {}, timings: {}, fps: {} };
 try {
-  await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__log = []; window.__logAt = [];
+  await chrome.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__log = []; window.__logAt = []; window.__frames = 0;
     for (const k of ["log", "warn", "error"]) { const was = console[k]; console[k] = (...a) => { window.__log.push(k + ": " + a.join(" ")); window.__logAt.push(performance.now()); was(...a); }; }
+    const tick = () => { window.__frames++; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
     performance.setResourceTimingBufferSize(1000000);
     // as the site's assetUrl builds a bucket file's direct link: <cdn>/<path>?v=<its directory's version>&<prefix signature>
     const sigs = ${JSON.stringify(sigs)}, versions = ${JSON.stringify(versions)};
@@ -94,7 +99,9 @@ try {
     return sum;
   };
 
-  let log = [], logAt = [], shown = 0, capturing = null, frameNo = 0, startedAt = {};
+  let log = [], logAt = [], shown = 0, capturing = null, frameNo = 0, startedAt = {}, playingFrom = null;
+  // the page's animation frames so far, its time and its visibility
+  const page = () => chrome.evaluate("({ frames: window.__frames, at: performance.now(), visibility: document.visibilityState })", 30000);
   // the page's time of each venue's start and leaving, and of the walk's being ready
   const marks = {};
   const shot = async (file) => writeFileSync(file, Buffer.from((await chrome.send("Page.captureScreenshot", { format: "jpeg", quality: 70 })).data, "base64"));
@@ -125,12 +132,16 @@ try {
       } else if ((m = /livecheck (\w+) playing after/.exec(l))) {
         capturing = m[1];
         frameNo = 0;
+        playingFrom = await page().catch(() => null);
         mkdirSync(join(frameRoot, capturing), { recursive: true });
         report.timings[`${m[1]} prepared`] = +(+at() - (startedAt[m[1]] ?? 0)).toFixed(1);
       } else if ((m = /livecheck (\w+) census at [\d.]+ s: (.*)/.exec(l))) report.census[m[1]] = m[2];
       else if ((m = /livecheck (\w+) magenta ([\d.]+)%/.exec(l))) report.magenta[m[1]] = +m[2];
       else if ((m = /livecheck (\w+) played/.exec(l))) {
         await shot(join(out, `${m[1]}.jpg`));
+        const now = await page().catch(() => null);
+        if (playingFrom && now)
+          report.fps[m[1]] = `${((now.frames - playingFrom.frames) / ((now.at - playingFrom.at) / 1000)).toFixed(1)} (${now.visibility})`;
         capturing = null;
         report.timings[`${m[1]} frames`] = frameNo;
         report.timings[`${m[1]} seconds`] = +(+at() - (startedAt[m[1]] ?? 0)).toFixed(1);

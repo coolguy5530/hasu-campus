@@ -501,7 +501,12 @@ start and end pictures:
 - how much the ground's brightness varies on either side of the member (fails below 4: a flat colour is no ground);
 - the sky's brightness.
 
-It also fails on a crash, a stall or an exception.
+It also fails on a crash, a stall or an exception, and when the page ran throttled during the walk (below 20 animation
+frames a second, or hidden). Headless Chrome turns the page hidden once it has taken the keyboard's focus (the old check's
+click, then its key presses), and a hidden page may be throttled: #150 measured 3–4 frames a second, though a walk with
+its screenshots running kept about 60. So both checks turn on DevTools' focus emulation before the page opens, which
+keeps it visible, and the walk focuses the canvas rather than clicking it. `web_live_shots.mjs` still clicks, for the audio, and
+writes each show's frame rate into `sizes.json`.
 
 `--upload` sends only the files that differ:
 - the bundles and the player compared by MD5;

@@ -11,8 +11,11 @@
 // does: from the CDN on the signer's prefix signature, under v=<version>. The CDN keys on path + v, so a version it hasn't
 // seen yet fetches every file from the bucket afresh (tools/web_sync.mjs checks an upload so).
 // The numbers go to out/web-walk-check.json, read from the start and end pictures: the share of Unity's error magenta,
-// how much the ground below the horizon varies (a flat colour is the ground missing) and the sky's brightness. It exits 1
-// when the walk crashes, stalls, throws, or a picture has magenta or no ground.
+// how much the ground below the horizon varies (a flat colour is the ground missing) and the sky's brightness; and the
+// page's frame rate during the walk. It exits 1 when the walk crashes, stalls, throws, runs throttled, or a picture has
+// magenta or no ground.
+// The page counts as focused from the start (DevTools' focus emulation): headless, a page that has taken the keyboard's
+// focus turns hidden without it, and Chrome may throttle a hidden page (#150 measured 3–4 frames a second).
 import { spawnSync } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -33,6 +36,8 @@ const signer = process.env.HASU_SIGNER ?? "https://hasu-asset-signer-39621958518
 // (the bounds: magenta as CampusSmoke counts it, but a smaller share, so a part as small as the eyes' highlight (#123)
 // fails; the start's ground at the gate varies by about 41, a missing one by nothing, 2026-12-28)
 const MAX_MAGENTA = 1e-4, MIN_GROUND = 4;
+// (a throttled page ran at 3–4 frames a second in #150, an unthrottled one at about 60 here, 2026-12-28)
+const MIN_FPS = 20;
 if (!cdn && !existsSync(join(root, "StreamingAssets", "files.json"))) {
   console.error("no Build/CampusWeb/StreamingAssets/files.json: build (WebGLBuild.Walk) and package (tools/package_web.py) first");
   process.exit(2);
@@ -88,8 +93,12 @@ try {
     await chrome.send("Network.enable");
     await chrome.send("Network.emulateNetworkConditions", { offline: false, latency: Number(process.env.WALK_LATENCY), downloadThroughput: -1, uploadThroughput: -1 });
   }
-  await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__log = [];
-    for (const k of ["log", "warn", "error"]) { const was = console[k]; console[k] = (...a) => { window.__log.push(k + ": " + a.join(" ")); was(...a); }; }` });
+  await chrome.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  // (and the page's animation frames, counted, for its frame rate)
+  await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__log = []; window.__frames = 0;
+    for (const k of ["log", "warn", "error"]) { const was = console[k]; console[k] = (...a) => { window.__log.push(k + ": " + a.join(" ")); was(...a); }; }
+    const tick = () => { window.__frames++; requestAnimationFrame(tick); }; requestAnimationFrame(tick);` });
+  const page = () => chrome.evaluate("({ frames: window.__frames, at: performance.now(), visibility: document.visibilityState, focused: document.hasFocus() })", 15000);
   const t0 = Date.now();
   await chrome.send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/index.html${process.env.WALK_QUERY ? "?" + process.env.WALK_QUERY : ""}` });
   let log = [], shown = 0;
@@ -140,20 +149,24 @@ try {
     check.readySeconds = Math.round((Date.now() - t0) / 1000);
     await sleep(2000);
     await judge("start", await shot(join(out, `web-walk${tag}-start.png`)));
-    // focus the canvas, then hold W
-    await chrome.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 640, y: 360, button: "left", clickCount: 1 });
-    await chrome.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 640, y: 360, button: "left", clickCount: 1 });
+    // focus the canvas (not a click, #150), then hold W
+    await chrome.evaluate(`document.getElementById("unity-canvas").focus()`, 15000);
     rmSync(frames, { recursive: true, force: true });
     mkdirSync(frames, { recursive: true });
     const key = { key: "w", code: "KeyW", windowsVirtualKeyCode: 87, nativeVirtualKeyCode: 87 };
     await chrome.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
-    const start = Date.now();
+    const start = Date.now(), before = await page();
     let n = 0;
     while (Date.now() - start < seconds * 1000) {
       await shot(join(frames, `${String(n++).padStart(4, "0")}.png`));
       if (n % 10 === 0) await chrome.send("Input.dispatchKeyEvent", { type: "keyDown", ...key, autoRepeat: true });
     }
     await chrome.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+    // the page's frame rate over the walk, and whether it stayed visible and focused
+    const after = await page();
+    check.walk = { fps: +((after.frames - before.frames) / ((after.at - before.at) / 1000)).toFixed(1), visibility: after.visibility, focused: after.focused };
+    if (check.walk.fps < MIN_FPS || after.visibility !== "visible")
+      check.failures.push(`the page ran throttled (${check.walk.fps} frames a second, ${after.visibility})`);
     await judge("end", await shot(join(out, `web-walk${tag}-end.png`)));
     const fps = n / seconds;
     const r = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-framerate", fps.toFixed(2), "-i", join(frames, "%04d.png"),
@@ -175,6 +188,7 @@ try {
 check.pass = check.failures.length === 0;
 writeFileSync(join(out, `web-walk${tag}-check.json`), JSON.stringify(check, null, 2));
 console.log(`web check (${check.source}): ${check.pass ? "passed" : "FAILED: " + check.failures.join("; ")}`);
+if (check.walk) console.log(`  walk: ${check.walk.fps} frames a second, ${check.walk.visibility}${check.walk.focused ? ", focused" : ""}`);
 for (const [name, m] of Object.entries(check.shots))
   console.log(`  ${name}: magenta ${(m.magenta * 100).toFixed(3)}%, ground varies by ${m.groundSd}, sky ${m.skyMean}`);
 if (check.errors.length) console.log(`  ${check.errors.length} console error(s): out/web-walk${tag}-console.txt`);
