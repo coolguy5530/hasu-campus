@@ -29,6 +29,7 @@ public class CampusHall2LightingTest : CampusPlayModeTest
         for (float t0 = Time.realtimeSinceStartup; boot.state == CampusBootstrap.State.Loading && Time.realtimeSinceStartup - t0 < 900;) yield return null;
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state);
         boot.SetSeason(season);
+        yield return Settled(boot, "the campus in the season's story ground"); // (#159: the campus reloads for it)
         yield return boot.GoTo(HallConcerts.Second.Place);
         Assert.AreEqual(version, boot.Place);
         done(boot, cam);

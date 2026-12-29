@@ -441,6 +441,7 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
         try
         {
             boot.SetSeason(CampusSeason.Season.Autumn);
+            yield return Settled(boot, "the campus in October's story ground"); // (#159: the campus reloads for it)
             yield return IntoTheHall(boot, "37");
             var stand = Floor();
             boot.Player.PlaceAt(stand, 180);
