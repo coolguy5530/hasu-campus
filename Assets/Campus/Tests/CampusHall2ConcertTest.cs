@@ -71,11 +71,11 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
     {
         var boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
         boot.spawnMembers = false;
+        // (the hall by month: Bloom Garden Party, on at the start, would keep it on 39)
+        boot.bloomGardenPartyAtStart = false;
         CampusBootstrap.VirtualStick = Vector2.zero;
         for (float t0 = Time.realtimeSinceStartup; boot.state == CampusBootstrap.State.Loading && Time.realtimeSinceStartup - t0 < 900;) yield return null;
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state);
-        // (the hall by month: Bloom Garden Party, on at the start, would keep it on 39)
-        yield return SetBloomGardenParty(boot, false);
         done(boot);
     }
 

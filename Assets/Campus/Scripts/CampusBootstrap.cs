@@ -43,6 +43,8 @@ namespace HasuCampus
         public Vector3 start = new Vector3(-4f, -1.22f, 30f);
         public float startYaw = 180f;
         public bool spawnMembers = true;
+        /// <summary>Bloom Garden Party at the start (CampusSeason; a test of the halls by month sets it off before the walk loads).</summary>
+        public bool bloomGardenPartyAtStart = CampusSeason.BloomGardenPartyDefault;
         /// <summary>
         /// For testing: a place to go straight to as soon as the walk is free (a minigame's, "tea", "boxes", "fishing",
         /// "rafting", or any place's id): once it's up, instead of the gate road (before any member is built), or once a
@@ -161,7 +163,7 @@ namespace HasuCampus
         public CampusSeason.Season Season { get; private set; } = CampusSeason.Default;
 
         /// <summary>Bloom Garden Party (CampusSeason): its 2nd hall in every month and the field stage, or neither; on at the start.</summary>
-        public bool BloomGardenParty { get; private set; } = CampusSeason.BloomGardenPartyDefault;
+        public bool BloomGardenParty { get; private set; }
         /// <summary>The story's courtyard and gate laid on the campus in the season's versions, or null (stage 38 whole).</summary>
         public CampusStoryGround Ground { get; private set; }
         /// <summary>Where she is as a place ("38", "school", "ongakudou", "dorm_lounge", a room's id): Place's version-free name.</summary>
@@ -302,12 +304,16 @@ namespace HasuCampus
         string campusColliderId, navFor;
         // (whether the NavMesh was built with the field stage: Bloom Garden Party turned on or off changes it)
         bool navWithStage;
+        // (the campus reloaded for Bloom Garden Party: she's put on the floor under where she stood, the field stage's deck
+        // come or gone under her)
+        bool reground;
         Vector3 returnAt;
         float returnYaw;
         JObject catalog;
 
         IEnumerator Start()
         {
+            BloomGardenParty = bloomGardenPartyAtStart;
             Hud = gameObject.AddComponent<CampusHud>();
             Hud.boot = this;
             Staging = gameObject.AddComponent<TalkStaging>();
@@ -740,7 +746,7 @@ namespace HasuCampus
                 Follow.yaw = threshold.yaw;
                 Follow.pitch = 6;
             }
-            else if (Place == Campus) { Player.PlaceAt(returnAt, returnYaw); Follow.yaw = returnYaw; }
+            else if (Place == Campus) { Player.PlaceAt(reground ? Floor(returnAt) : returnAt, returnYaw); Follow.yaw = returnYaw; }
             else if (Game != null) { } // (the minigame puts her where it plays: its Begin)
             else if (story != null)
             {
@@ -760,6 +766,7 @@ namespace HasuCampus
                 Follow.yaw = currentPlaceDef.spawnYaw;
                 Follow.pitch = 10;
             }
+            reground = false;
             FindWardrobe();
             Player.held = Game != null;
             state = State.Ready;
@@ -796,7 +803,11 @@ namespace HasuCampus
             string resolved = CampusSeason.Resolve(LogicalPlace, Season, on);
             Debug.Log($"[campus] Bloom Garden Party {(on ? "on" : "off")} ({LogicalPlace} → {resolved})");
             if (resolved != Place && CampusPlaces.Of(resolved) != null) StartCoroutine(Go(LogicalPlace, false, true));
-            else if (Place == Campus) StartCoroutine(Go(Campus, false, true));
+            else if (Place == Campus)
+            {
+                reground = true;
+                StartCoroutine(Go(Campus, false, true));
+            }
             else if (Menu != null && Menu.Open) ShowSeasons();
         }
 

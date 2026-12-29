@@ -58,8 +58,14 @@ namespace HasuCampus
             }
 
             yield return Hall("hall1", HallConcerts.First, null, 0, 14);
+            // (Bloom Garden Party off from the 1st hall, which it doesn't change: the 2nd hall in December's 26, so its
+            // concert reloads the hall in 39 and puts 26 back after, D7; on again from the dome)
+            boot.SetBloomGardenParty(false);
+            yield return Settle();
             yield return Hall("hall2", HallConcerts.Second, "fes-20260330", 0, 30);
             yield return Hall("dome", HallConcerts.Dome, "fes-20250126", 0, 14);
+            boot.SetBloomGardenParty(true);
+            yield return Settle();
 
             yield return boot.GoTo(CampusBootstrap.Campus);
             yield return Settle();

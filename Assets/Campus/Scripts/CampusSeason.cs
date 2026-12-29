@@ -74,17 +74,17 @@ namespace HasuCampus
 
         /// <summary>Whether a logical place's version depends on the season.</summary>
         public static bool IsSeasonal(string placeId) =>
-            All.SelectMany(s => new[] { Resolve(placeId, s.season), Resolve(placeId, s.season, true) }).Distinct().Count() > 1;
+            All.SelectMany(s => new[] { Resolve(placeId, s.season, false), Resolve(placeId, s.season, true) }).Distinct().Count() > 1;
 
         /// <summary>Every version of a logical place: each month's, with Bloom Garden Party on and off.</summary>
         public static bool IsVersionOf(string placeId, string assetId) =>
-            All.Any(s => Resolve(placeId, s.season) == assetId || Resolve(placeId, s.season, true) == assetId);
+            All.Any(s => Resolve(placeId, s.season, false) == assetId || Resolve(placeId, s.season, true) == assetId);
 
         /// <summary>
         /// The concrete asset (a stage number or a ppadv id) a logical place loads in a season, and with Bloom Garden Party
         /// on or off (only the 2nd hall's version depends on it).
         /// </summary>
-        public static string Resolve(string placeId, Season season, bool bloomGardenParty = false)
+        public static string Resolve(string placeId, Season season, bool bloomGardenParty)
         {
             switch (placeId)
             {
