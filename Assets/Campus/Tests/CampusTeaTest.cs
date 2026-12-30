@@ -92,8 +92,22 @@ public class CampusTeaTest : CampusPlayModeTest
         Assert.IsNull(boot.Talking);
         Assert.AreEqual("03", boot.Place, "still in the club room");
         for (int i = 0; i < 15; i++) yield return null;
-        yield return TalkToHost(boot, TeaParty.PlaceId, 1);
-        boot.Hud.Accept();
+        // by the keys this time: E opens her invitation (and doesn't take it on the same frame), Space doesn't, Enter does
+        boot.KeyDown = boot.Hud.KeyDown = k => k == KeyCode.E;
+        yield return null;
+        boot.KeyDown = boot.Hud.KeyDown = Input.GetKeyDown;
+        Assert.IsNotNull(boot.Talking, "E talks to her");
+        Assert.IsTrue(boot.Hud.Offering, "her one-line invitation, offering the tea");
+        for (int i = 0; i < 45; i++) yield return null;
+        Assert.AreEqual("03", boot.Place, "the E that opened it didn't start the tea");
+        boot.Hud.KeyDown = k => k == KeyCode.Space;
+        yield return null;
+        boot.Hud.KeyDown = Input.GetKeyDown;
+        Assert.IsNotNull(boot.Talking, "Space doesn't start it");
+        Assert.IsFalse(boot.Busy);
+        boot.Hud.KeyDown = k => k == KeyCode.Return;
+        yield return null;
+        boot.Hud.KeyDown = Input.GetKeyDown;
         yield return Until(() => boot.Place == TeaParty.PlaceId && !boot.Busy, 27000, "at the tea");
         tea = boot.Tea;
         Assert.IsNotNull(tea);

@@ -134,6 +134,8 @@ namespace HasuCampus
         /// <summary>The host's offer of the talk on screen (null: a story talk), and whether it's up now (her last line).</summary>
         public Offer TalkOffer => Talking ? offer : null;
         public bool Offering => Talking && offer != null && lineIndex == talk.lines.Count - 1;
+        /// <summary>The keys this HUD reads (a test's instead of the keyboard, as CampusBootstrap.KeyDown).</summary>
+        public System.Func<KeyCode, bool> KeyDown = Input.GetKeyDown;
 
         public bool Talking => talk != null;
         /// <summary>A line of the talk on screen is shown (its index): the first as the talk opens, then each Next.</summary>
@@ -492,16 +494,16 @@ namespace HasuCampus
                 ShowPrompt(null); UpdateCrowdButton(false); ShowClockChip(null); ShowAmbient(null); UpdateMap();
                 return;
             }
-            if (Input.GetKeyDown(KeyCode.C)) ToggleMenu();
-            else if (Input.GetKeyDown(KeyCode.Escape))
+            if (KeyDown(KeyCode.C)) ToggleMenu();
+            else if (KeyDown(KeyCode.Escape))
             {
                 if (MenuOpen) ToggleMenu();
                 else if (fullMap) ToggleMap();
                 else if (Talking) boot.EndTalk();
             }
-            else if (Offering && Time.frameCount > shownFrame && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.E))) Accept();
-            else if (Talking && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) Next();
-            else if (!MenuOpen && OnCampus && Input.GetKeyDown(KeyCode.M)) ToggleMap();
+            else if (Offering && Time.frameCount > shownFrame && (KeyDown(KeyCode.Return) || KeyDown(KeyCode.KeypadEnter) || KeyDown(KeyCode.E))) Accept();
+            else if (Talking && (KeyDown(KeyCode.Space) || KeyDown(KeyCode.Return) || KeyDown(KeyCode.KeypadEnter))) Next();
+            else if (!MenuOpen && OnCampus && KeyDown(KeyCode.M)) ToggleMap();
 
             // (a minigame has its clock and its way out in that corner: MinigameHud)
             var corner = boot.Game != null ? DisplayStyle.None : DisplayStyle.Flex;

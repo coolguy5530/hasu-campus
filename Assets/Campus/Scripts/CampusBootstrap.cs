@@ -174,6 +174,8 @@ namespace HasuCampus
         public IReadOnlyList<HostSlot> Hosts => hosts;
         /// <summary>The hosts talked to in this walk: the next talk with one is her invitation.</summary>
         readonly MinigameHosts.Visits hostsMet = new MinigameHosts.Visits();
+        /// <summary>The host talk's watch for her last line (TalkToHost), till it's shown or another talk begins.</summary>
+        System.Action<int> metOnLast;
         /// <summary>How far in front of her host she comes back out of a minigame (m).</summary>
         const float HostFront = 1.4f;
         /// <summary>Loading, changing who you walk as, going to another place or changing clothes.</summary>
@@ -600,7 +602,8 @@ namespace HasuCampus
             {
                 if (!CampusPlaces.CanVisit(host.place)) continue;
                 var at = host.leaf != null ? CampusDoors.LeafStep(hall ? hall.transform : null, host.leaf, host.at) : host.at;
-                var spot = OpenSpot(at);
+                // (the campus's kept, as its discs' are, till its floor changes: CampusDoors.ForgetCampus)
+                var spot = logicalId == Campus && MinigameHosts.Resolved.TryGetValue(host.place, out var kept) ? kept : OpenSpot(at);
                 var toward = spawnAt - spot;
                 float yaw = new Vector2(toward.x, toward.z).sqrMagnitude > 0.01f ? Quaternion.LookRotation(new Vector3(toward.x, 0, toward.z)).eulerAngles.y : currentPlaceDef.spawnYaw;
                 if (logicalId == Campus) MinigameHosts.Resolved[host.place] = spot;
@@ -687,8 +690,6 @@ namespace HasuCampus
             Performances?.Venues.RemovePlace(Place);
             ClearDoors();
             ClearHosts();
-            // (a host's build under way lets her costume go first: the next place's bundles count without it)
-            while (hostBuilds > 0) yield return null;
             hall = null;
             if (resident != null) Members.Remove(resident.member);
             resident = null;
@@ -1400,7 +1401,11 @@ namespace HasuCampus
                     StartCoroutine(BuildHost(next, next.slot));
         }
 
-        /// <summary>Hosts' builds under way, to the release of what a build for a place that's gone loaded.</summary>
+        /// <summary>
+        /// Hosts' builds under way, to the release of what a build for a place that's gone loaded (a test counting the
+        /// bundles waits for them).
+        /// </summary>
+        public int HostBuilds => hostBuilds;
         int hostBuilds;
 
         IEnumerator BuildHost(HostSlot h, Slot s)
@@ -1610,7 +1615,17 @@ namespace HasuCampus
         {
             var s = h.slot;
             var talk = MinigameHosts.Talk(h.cast, hostsMet.Met(h.host, h.cast));
-            hostsMet.Meet(h.host, h.cast);
+            // (met once her last line is shown: a talk left on its first line has her first lines again next time)
+            int last = talk.lines.Count - 1;
+            void Shown(int line)
+            {
+                if (line != last || Talking != s) return;
+                hostsMet.Meet(h.host, h.cast);
+                Hud.LineShown -= Shown;
+            }
+            Hud.LineShown -= metOnLast;
+            metOnLast = Shown;
+            Hud.LineShown += Shown;
             Talking = s;
             beforeTalk ??= (Follow.pitch, Follow.distance, Follow.yaw);
             Follow.pitch = TalkView.pitch;
@@ -1867,14 +1882,16 @@ namespace HasuCampus
                 }
                 if (resident?.member != null && Flat(resident.spot, Player.transform.position) < best)
                     Near = resident;
-                // a minigame's host, unless a door's nearer (she stands by the club room's discs)
+                // a minigame's host, unless a door's nearer (she stands by the club room's discs) or she's at a hallway's
+                // way out (both on the flat, as the doors measure)
                 NearestDoor(out var door);
-                foreach (var h in hosts)
-                {
-                    if (h.slot.member == null) continue;
-                    float d = Vector3.Distance(h.slot.member.transform.position, Player.transform.position);
-                    if (d < best && d < door) (Near, best) = (h.slot, d);
-                }
+                if (!AtDoor)
+                    foreach (var h in hosts)
+                    {
+                        if (h.slot.member == null) continue;
+                        float d = Flat(h.slot.member.transform.position, Player.transform.position);
+                        if (d < best && d < door) (Near, best) = (h.slot, d);
+                    }
             }
             if (enableLivingCampus && Place == Campus && Living != null)
             {

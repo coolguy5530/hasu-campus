@@ -323,6 +323,9 @@ public class CampusPlacesTest : CampusPlayModeTest
         // 6. Back on stage 38 with nothing left over.
         Assert.AreEqual(0, CountStoryScenes(), "a story set's scene left loaded");
         Assert.IsTrue(boot.PlaceScene.IsValid() && boot.PlaceScene.isLoaded);
+        // (a host's build under way when she left her place lets its costume go when it's in)
+        yield return Until(() => boot.HostBuilds == 0, 27000, "the hosts' builds over");
+        for (int i = 0; i < 3; i++) yield return null;
         Log($"back on stage 38: {BundleStore.LoadedCount} bundles loaded (baseline {baselineBundles})");
         Assert.LessOrEqual(BundleStore.LoadedCount, baselineBundles + 2, "bundles left loaded across the places");
     }
