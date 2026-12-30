@@ -1112,7 +1112,7 @@ record `walk-run` (CampusWalkTest), `talk-ginko` and `minimap-places` (CampusPar
 their `-before` (CampusChatStagingTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
 `council` and `dorm` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest),
 `hanasakeba` (CampusHanaSakebaTest),
-`performance-framework` (CampusPerformanceSessionTest),
+`performance-framework` and `performance-flow` (CampusPerformanceSessionTest),
 `crowd-off` and `crowd` (CampusCrowdTest), `buds-otome` and `buds-songs` (CampusBudsTest), `hall1-<live>` and `hall1-gap` (CampusHallConcertTest), `hall2-montage`,
 `hall2-rindou` and `hall2-bloom` (CampusHall2ConcertTest), `venues-montage` and `venues-walk` (CampusVenuesTest), `m6-living` (CampusLivingTest), `m4-places` (CampusPlacesTest), `story-ground` and `story-ground-before` (CampusStoryGroundTest),
 `tea` (CampusTeaTest), `boxes` (CampusBoxesTest), `fishing` (CampusFishingTest) and `rafting` (CampusRaftingTest).
