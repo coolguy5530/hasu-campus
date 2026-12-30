@@ -87,7 +87,8 @@ namespace HasuCampus
                 new Spec { to = "dorm_lounge", prompt = "To the lounge", kind = DoorKind.Dorm, at = new Vector3(-6.4f, 0, 0) * 1.2f },
                 new Spec { to = "dorm_bath", prompt = "To the bath", kind = DoorKind.Dorm, leaf = "door09" },
             },
-            // the club room (With×MEETS 03, the members' rooms' shell: the stream's camera at +z)
+            // the club room (With×MEETS 03, the story's club room's shell: the stream's camera at +z, where the walk adds the
+            // story's back piece, CampusPlaces)
             ["03"] = new[]
             {
                 new Spec { to = "07", prompt = "To the lesson room", kind = DoorKind.Club, at = new Vector3(-1.5f, 0, 1.2f) },

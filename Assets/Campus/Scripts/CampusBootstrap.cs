@@ -526,7 +526,14 @@ namespace HasuCampus
                 if (def.hide != null && def.hide.Length > 0)
                     foreach (var t in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true)).Where(t => def.hide.Contains(t.name)).ToList())
                         t.gameObject.SetActive(false);
+                // a piece the scene leaves out and a story set has where it stands (the club room's back: PlaceDef.borrow)
                 PlaceScene = scene;
+                // (without it the place isn't as its collider has it, the piece's walls in: so back to the campus, as any place
+                // that didn't load)
+                GameObject borrowed = null;
+                if (def.borrow != null) yield return CampusPlaces.Borrow(scene, def, g => borrowed = g);
+                if (def.borrow != null && borrowed == null)
+                    failed = $"{def.borrow.Value.set}'s {def.borrow.Value.piece} didn't load (run tools/make_manifest.py?)";
                 string report = null;
                 if (assetId == Campus)
                 {

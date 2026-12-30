@@ -996,6 +996,18 @@ uncompiled crashed Metal. With it, the talk's picture is taken again without the
 (`out/unity_talk_no_text.png`), and the Japanese line's box must differ by white glyphs and a black outline: a
 TextMeshPro shader Metal couldn't compile (a cold cache: `tools/warm_metal.mjs`, below) draws nothing there and fails.
 Without it the message window isn't drawn, and its check takes the window's laid-out height.
+`CampusPlacesTest.EveryPlaceLoads` also checks that no place is open to the void where she can walk: a wall the game
+leaves out because its own camera never looks that way (With×MEETS 03, the club room, had no back, where the stream's
+camera films from, until the walk stood the story club room's back piece in it, 2026-12-29). In the hallways, every
+version of every place, the members' rooms and the venues, it floods her floor from where she arrives (0.5 m steps, up
+0.45 m at most, nothing at knee or chest height in the way: the hallways' landings stop it as they stop her) and casts
+rays round her eyes from each point (level and 20° up and down, every 5°, out to 200 m) through the place's collider and
+its occluders, which between them hold all that's drawn but the lights, effects, sky and crowd. A point sees the void
+where 6 of its 216 rays or more get out (fewer are seams between meshes); a place with nothing over her where she
+arrives (outdoors) is skipped. Its picture from the point that sees most is `out/unity_void_<place>.png`. Two are known
+and waiting on a decision (`KnownOpen`): the dorm corridor's far end (#200) and a gap behind the library venue's stands
+(#201). `ClubRoomBack` turns round in the club room and walks at its back
+(clip `club-back`; with `CAMPUS_CLUB_BEFORE=1` and the collision mesh of before, the room without it: `club-back-before`).
 `CampusRoomsTest.cs` plays Izumi into every room and back (a wide view, a view from straight above and her in each),
 then in her own room to her clothes, the wardrobe's list, another outfit, walking and running in it. Run Unity
 through `tools/run_unity.mjs`: it waits for the Mac's heavy lock (`scripts/heavy_lock.mjs`: Unity and headless Chrome
@@ -1200,7 +1212,7 @@ their `-before` (CampusChatStagingTest), `wardrobe` and `dorm-door` (CampusRooms
 `hanasakeba` (CampusHanaSakebaTest),
 `performance-framework` and `performance-flow` (CampusPerformanceSessionTest),
 `crowd-off` and `crowd` (CampusCrowdTest), `buds-otome` and `buds-songs` (CampusBudsTest), `hall1-<live>` and `hall1-gap` (CampusHallConcertTest), `hall2-montage`,
-`hall2-rindou` and `hall2-bloom` (CampusHall2ConcertTest), `venues-montage` and `venues-walk` (CampusVenuesTest), `m6-living` (CampusLivingTest), `m4-places` (CampusPlacesTest), `story-ground` and `story-ground-before` (CampusStoryGroundTest),
+`hall2-rindou` and `hall2-bloom` (CampusHall2ConcertTest), `venues-montage` and `venues-walk` (CampusVenuesTest), `m6-living` (CampusLivingTest), `m4-places`, `club-back` and `club-back-before` (CampusPlacesTest), `story-ground` and `story-ground-before` (CampusStoryGroundTest),
 `tea` (CampusTeaTest), `boxes` (CampusBoxesTest), `fishing` (CampusFishingTest) and `rafting` (CampusRaftingTest).
 A new visible change records its own. Upload the MP4 to the docs bucket and link it in the PR, like the pictures.
 
