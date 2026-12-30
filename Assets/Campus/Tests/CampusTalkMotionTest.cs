@@ -218,9 +218,13 @@ public class CampusTalkMotionTest : CampusPlayModeTest
         boot.Follow.yaw = kaho.transform.eulerAngles.y;
         yield return Frames(30);
         Assert.AreSame(slot, boot.Near, "Rurino isn't near enough to talk to");
-        var talk = boot.Talks.Of(Rurino).talks[16];
-        var cue = talk.lines[1].cues[Kaho];
-        Assert.AreEqual("mot_00_30081", cue.motion, "the talk isn't 105-ep3-part6's (run tools/make_campus_npcs.py?)");
+        var talks = boot.Talks.Of(Rurino).talks;
+        const string NotThatTalk = "the talk isn't 105-ep3-part6's (run tools/make_campus_npcs.py?)";
+        Assert.Greater(talks.Count, 16, NotThatTalk);
+        var talk = talks[16];
+        Assert.Greater(talk.lines.Count, 1, NotThatTalk);
+        Assert.IsTrue(talk.lines[1].cues.TryGetValue(Kaho, out var cue), NotThatTalk);
+        Assert.AreEqual("mot_00_30081", cue.motion, NotThatTalk);
         Assert.IsTrue(TalkStaging.Standing("mot_00_41020") != before, before ? "the old words aren't back" : "a step doesn't count as standing");
 
         var clip = ClipRecorder.Begin(before ? "talk-step-rurino-before" : "talk-step-rurino", cam, ui);
@@ -245,7 +249,6 @@ public class CampusTalkMotionTest : CampusPlayModeTest
         boot.EndTalk();
         yield return Frames(30);
         clip.End();
-        PlayerPrefs.DeleteKey($"campus.talk.{Kaho}.{Rurino}");
         CampusBootstrap.VirtualStick = null;
     }
 
@@ -517,6 +520,9 @@ public class CampusTalkMotionTest : CampusPlayModeTest
 
     protected override IEnumerator TearDownMore()
     {
+        // (StepGesturePlays starts Kaho's talks with Rurino at the 17th: back to the first whatever happened, so the next
+        // fixture doesn't begin partway)
+        PlayerPrefs.DeleteKey("campus.talk.1031.1033");
         for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
         {
             var scene = SceneManager.GetSceneAt(i);

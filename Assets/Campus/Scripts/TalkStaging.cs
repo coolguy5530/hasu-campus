@@ -68,7 +68,7 @@ namespace HasuCampus
 
         static HashSet<string> notStanding;
         // (seated, but not where someone else sits; walking, but not a step or two; running; lying: as the site's
-        // src/campus/standingWords.ts, hasu-web-reader #780, and make_campus_npcs.py's NOT_STANDING)
+        // src/campus/standingWords.ts on its beta-slice/campus-walk, hasu-web-reader #780, and make_campus_npcs.py's NOT_STANDING)
         static readonly System.Text.RegularExpressions.Regex NotStandingWords =
             new System.Text.RegularExpressions.Regex("着座|座る|座り|座ったまま|に座って(?!いる人|る人)|(?:^|[^一二])歩|走|駆け|寝|仰向け|うつ伏せ|うつぶせ");
 
