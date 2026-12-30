@@ -605,6 +605,12 @@ namespace HasuCampus
         }
 
         /// <summary>
+        /// Called each frame once her pose is final, before her helper bones, face bones and SpringBones follow it: for a
+        /// change to her pose that they should follow (the boxes' hands on her box: BoxParty).
+        /// </summary>
+        public event System.Action<CampusMember> AfterPose;
+
+        /// <summary>
         /// After the pose: the costume set back by the strides' travel at their times, so she stays over her feet; then
         /// the helper bones, the face bones and her face, then her SpringBones.
         /// </summary>
@@ -615,6 +621,7 @@ namespace HasuCampus
             // (a story motion stays where she stands: its travel, if any, is in its pose as the story has it)
             if (topWeight > 0) animator.transform.localPosition = animatorRest;
             else if (walkP.IsValid() && !held) KeepOverFeet();
+            AfterPose?.Invoke(this);
             // (the face rig is a sibling put on the body by world position: copied every frame, or her face stays behind
             // as she walks; only the helpers and the face's shapes are thinned out far away)
             faceBones?.Copy();

@@ -85,12 +85,17 @@ public class CampusBoxesTest : CampusPlayModeTest
         boot.Follow.enabled = true;
     }
 
-    /// <summary>Her spine to her head, nearest the box in her hands over the round (m), and which (WatchTheBox).</summary>
+    /// <summary>Her spine to her head, nearest the box in her hands over the round (m), and which (SampleTheBox).</summary>
     float nearestBox = float.MaxValue;
     string nearestBone;
     int boxFrames;
     /// <summary>Hands checked while she holds it, how many weren't at the box's sides, and the last that wasn't.</summary>
     int holdFrames, handOff;
+    /// <summary>Her forearms and fingers, deepest into the box in her hands over the round (m; below 0 inside), and where.</summary>
+    float nearestArm = float.MaxValue;
+    int armInside;
+    readonly System.Collections.Generic.Dictionary<BoxRound.Phase, int> insideBy = new System.Collections.Generic.Dictionary<BoxRound.Phase, int>();
+    string nearestArmAt;
     /// <summary>A hand bone is her wrist: her fingers reach this far on (m), so a wrist just off the box's face still holds it.</summary>
     const float Reach = 0.06f;
     string handOffAt;
@@ -99,46 +104,87 @@ public class CampusBoxesTest : CampusPlayModeTest
     /// Every frame a box is in her hands: how near her body comes to it (she held them through her chest before), and while
     /// she holds it, whether her hands are at its sides.
     /// </summary>
-    IEnumerator WatchTheBox()
+    void SampleTheBox()
     {
-        while (game != null && boot != null)
+        if (game == null || boot == null || game.InHand == null) return;
+        var box = game.InHand;
+        var bounds = InBoxSpace(box);
+        var a = boot.Player.Animator;
+        boxFrames++;
+        foreach (var hb in BoxParty.HoldClearOf)
+            if (a.GetBoneTransform(hb) is Transform bone && Signed(box, bounds, bone.position) is float d && d < nearestBox)
+                (nearestBox, nearestBone) = (d, hb.ToString());
+        // her forearms and fingers outside it (they went into a double's sides before)
+        foreach (var arm in Arms)
         {
-            if (game.InHand != null)
-            {
-                boxFrames++;
-                foreach (var rend in game.InHand.GetComponentsInChildren<Renderer>())
-                {
-                    var lb = rend.localBounds;
-                    var s = rend.transform.lossyScale;
-                    foreach (var hb in BoxParty.HoldClearOf)
-                    {
-                        var bone = boot.Player.Animator.GetBoneTransform(hb);
-                        if (bone == null) continue;
-                        // the bone's signed distance to the box's own bounds (below 0 inside), in metres
-                        var p = rend.transform.InverseTransformPoint(bone.position) - lb.center;
-                        var q = new Vector3((Mathf.Abs(p.x) - lb.extents.x) * Mathf.Abs(s.x), (Mathf.Abs(p.y) - lb.extents.y) * Mathf.Abs(s.y),
-                            (Mathf.Abs(p.z) - lb.extents.z) * Mathf.Abs(s.z));
-                        float d = q.x <= 0 && q.y <= 0 && q.z <= 0 ? Mathf.Max(q.x, Mathf.Max(q.y, q.z)) : Vector3.Max(q, Vector3.zero).magnitude;
-                        if (d < nearestBox) { nearestBox = d; nearestBone = hb.ToString(); }
-                    }
-                }
-            }
-            // while she holds it: her hands at its sides, within its depth and its height (not inside it, not off its faces)
-            if (game.InHand != null && game.Round.phase == BoxRound.Phase.Aiming && game.Round.phaseTime > 0.6f)
-                foreach (var hb in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand })
-                {
-                    var rend = game.InHand.GetComponentInChildren<Renderer>();
-                    var lb = rend.localBounds;
-                    var s = rend.transform.lossyScale;
-                    var p = rend.transform.InverseTransformPoint(boot.Player.Animator.GetBoneTransform(hb).position) - lb.center;
-                    holdFrames++;
-                    float side = Mathf.Abs(p.x) * Mathf.Abs(s.x) - lb.extents.x * Mathf.Abs(s.x);
-                    bool atSide = side > -0.05f && side < 0.06f
-                        && Mathf.Abs(p.z) * Mathf.Abs(s.z) < lb.extents.z * Mathf.Abs(s.z) + Reach && Mathf.Abs(p.y) < lb.extents.y;
-                    if (!atSide) { handOff++; handOffAt = $"{hb} at {Vector3.Scale(p, s):F3} of a box ±{Vector3.Scale(lb.extents, s):F3}"; }
-                }
-            yield return null;
+            Vector3 e = a.GetBoneTransform(arm[0]).position, w = a.GetBoneTransform(arm[1]).position;
+            for (int i = 1; i <= 4; i++) Arm(box, bounds, Vector3.Lerp(e, w, i / 4f), arm[0], i / 4f, e);
+            for (int i = 2; i < arm.Length; i++)
+                if (a.GetBoneTransform(arm[i]) is Transform finger) Arm(box, bounds, finger.position, arm[i], -1, e);
         }
+        // while she holds it: her hands at its sides, within its depth and its height (not inside it, not off its faces)
+        if (game.Round.phase == BoxRound.Phase.Aiming && game.Round.phaseTime > 0.6f)
+            foreach (var hb in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand })
+            {
+                var p = Vector3.Scale(box.transform.InverseTransformPoint(a.GetBoneTransform(hb).position) - bounds.center, box.transform.lossyScale);
+                var half = Vector3.Scale(bounds.extents, box.transform.lossyScale);
+                holdFrames++;
+                float side = Mathf.Abs(p.x) - half.x;
+                bool atSide = side > -0.05f && side < 0.06f && Mathf.Abs(p.z) < half.z + Reach && Mathf.Abs(p.y) < half.y;
+                if (!atSide) { handOff++; handOffAt = $"{hb} at {p:F3} of a box ±{half:F3}"; }
+            }
+    }
+
+    /// <summary>Each arm: its forearm (elbow, wrist), then the fingers checked: middle knuckle, middle and index tips, thumb tip.</summary>
+    static readonly HumanBodyBones[][] Arms =
+    {
+        new[] { HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal, HumanBodyBones.LeftMiddleDistal,
+            HumanBodyBones.LeftIndexDistal, HumanBodyBones.LeftThumbDistal },
+        new[] { HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal, HumanBodyBones.RightMiddleDistal,
+            HumanBodyBones.RightIndexDistal, HumanBodyBones.RightThumbDistal },
+    };
+
+    /// <summary>One point of her arm or hand against the box (`along` how far from elbow to wrist, or −1 for a finger).</summary>
+    void Arm(GameObject box, Bounds bounds, Vector3 point, HumanBodyBones bone, float along, Vector3 elbow)
+    {
+        float d = Signed(box, bounds, point);
+        if (d < 0) { armInside++; insideBy[game.Round.phase] = insideBy.TryGetValue(game.Round.phase, out var n) ? n + 1 : 1; }
+        if (d >= nearestArm) return;
+        nearestArm = d;
+        var scale = box.transform.lossyScale;
+        var wrist = boot.Player.Animator.GetBoneTransform(bone.ToString().StartsWith("Left") ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand).position;
+        nearestArmAt = $"{bone}{(along >= 0 ? $" {along:F2} to the wrist" : "")} at {Vector3.Scale(box.transform.InverseTransformPoint(point) - bounds.center, scale):F3}, " +
+            $"wrist {Vector3.Scale(box.transform.InverseTransformPoint(wrist) - bounds.center, scale):F3}, {game.Round.phase} {game.Round.phaseTime:F2} s, elbow " +
+            $"{Vector3.Scale(box.transform.InverseTransformPoint(elbow) - bounds.center, scale):F3} of ±{Vector3.Scale(bounds.extents, scale):F3}";
+    }
+
+    /// <summary>The box's renderers together, in its own frame (before its scale).</summary>
+    static Bounds InBoxSpace(GameObject box)
+    {
+        var root = box.transform;
+        Bounds? all = null;
+        foreach (var r in box.GetComponentsInChildren<Renderer>())
+        {
+            var lb = r.localBounds;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = lb.center + Vector3.Scale(lb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                var p = root.InverseTransformPoint(r.transform.TransformPoint(corner));
+                if (all is Bounds b) { b.Encapsulate(p); all = b; }
+                else all = new Bounds(p, Vector3.zero);
+            }
+        }
+        return all ?? new Bounds();
+    }
+
+    /// <summary>A point's signed distance to the box (its renderers together: InBoxSpace), in metres (below 0 inside).</summary>
+    static float Signed(GameObject box, Bounds bounds, Vector3 point)
+    {
+        var s = box.transform.lossyScale;
+        var p = box.transform.InverseTransformPoint(point) - bounds.center;
+        var q = new Vector3((Mathf.Abs(p.x) - bounds.extents.x) * Mathf.Abs(s.x), (Mathf.Abs(p.y) - bounds.extents.y) * Mathf.Abs(s.y),
+            (Mathf.Abs(p.z) - bounds.extents.z) * Mathf.Abs(s.z));
+        return q.x <= 0 && q.y <= 0 && q.z <= 0 ? Mathf.Max(q.x, Mathf.Max(q.y, q.z)) : Vector3.Max(q, Vector3.zero).magnitude;
     }
 
     /// <summary>What a piece of furniture or a member takes up (not a shadow, flat on the floor).</summary>
@@ -180,7 +226,7 @@ public class CampusBoxesTest : CampusPlayModeTest
         game = boot.Boxes;
         Assert.IsNotNull(game);
         game.KeyDown = k => down.Contains(k);
-        boot.StartCoroutine(WatchTheBox());
+        boot.gameObject.AddComponent<LateProbe>().Late = SampleTheBox;
         var hips = boot.Player.Animator.GetBoneTransform(HumanBodyBones.Hips).position;
         Assert.Less(Vector2.Distance(new Vector2(hips.x, hips.z), new Vector2(boot.Player.transform.position.x, boot.Player.transform.position.z)), 0.3f, "her body over her");
         // she, the stacks and where a full one is carried to stand clear of her desk, chair and bed, and of Sayaka and Rurino
@@ -241,6 +287,8 @@ public class CampusBoxesTest : CampusPlayModeTest
         Debug.Log($"CAMPUS boxes: her hands off the box's sides in {handOff} of {holdFrames} checks{(handOffAt != null ? $" (last: {handOffAt})" : "")}");
         Assert.Greater(holdFrames, 0, "her hands checked while she held a box");
         Assert.AreEqual(0, handOff, $"her hands at the box's sides ({handOffAt})");
+        Debug.Log($"CAMPUS boxes: her forearms and fingers came within {nearestArm:F3} m of the box ({nearestArmAt}); {armInside} points inside over the round ({string.Join(", ", insideBy.Select(kv => $"{kv.Key} {kv.Value}"))})");
+        Assert.Greater(nearestArm, 0f, $"her forearms and fingers outside the box ({nearestArmAt})");
         Debug.Log($"CAMPUS boxes: {game.Round.score} points, rank {BoxRules.Rank(game.Round.score)}, stacks {game.Round.height[0]} and {game.Round.height[1]}, {game.Round.carried} carried in");
 
         // Esc: back to the corridor, in front of Sayaka; her invitation next, Not now
@@ -263,4 +311,12 @@ public class CampusBoxesTest : CampusPlayModeTest
         Picture("host_kaho");
         boot.EndTalk();
     }
+}
+
+/// <summary>Calls back each frame after the members' LateUpdate (their pose, and what AfterPose moves on it), as it's drawn.</summary>
+[DefaultExecutionOrder(10000)]
+public class LateProbe : MonoBehaviour
+{
+    public System.Action Late;
+    void LateUpdate() => Late?.Invoke();
 }
