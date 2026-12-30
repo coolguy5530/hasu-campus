@@ -796,8 +796,8 @@ night 154, snow 157), the dorm's lounge (171, night 180).
   - in the 2F hallway: the hall (`ppadv141`) by the east stairs, the rooftop at night (`ppadv169`) by the west stairs,
     the classroom (`ppadv161`) before the south wall;
   - in the dorm corridor: the bath (`ppadv111`) at door09 and the lounge at the end of the side passage;
-  - in the club room: the lesson room (07), the studio (24), the story's club room (`ppadv101`) and lesson room
-    (`ppadv131`);
+  - in the club room: the lesson room (07), the studio (24), the story's club room (`ppadv101`)
+    (the story's lesson room, `ppadv131`, is the same room as 07, so it has no door of its own);
   - in each M4 place, a white disc back where it came from.
 
 **Places as a map (2026-12-28, #143; the user: "like MMO games").** P opens a map instead of the list of cards

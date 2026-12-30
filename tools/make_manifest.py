@@ -114,7 +114,7 @@ VENUE_STAGES = ["30", "21", "23", "04", "02", "36"]
 # M4: story 3D sets (prefab bundles) behind the hubs' doors (CampusPlaces.cs, CampusDoors.cs)
 STORY_SETS = [
     "ppadv141_hall", "ppadv161_classroom", "ppadv169_rooftop_night",
-    "ppadv101_clubroom", "ppadv131_lessonroom",
+    "ppadv101_clubroom",
     "ppadv171_lounge", "ppadv180_lounge_night", "ppadv111_bath",
 ]
 # and the story's courtyard and gate sets laid on the campus by season (CampusStoryGround.cs; their colliders are

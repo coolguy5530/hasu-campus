@@ -14,7 +14,7 @@ namespace HasuCampus
     ///     story's gate and courtyard are the campus itself now (CampusStoryGround), not places behind discs;
     ///   - in the school's 2F hallway: the hall (ppadv141), the classroom (ppadv161), the rooftop (ppadv169);
     ///   - in the dorm corridor: the lounge (ppadv171 / 180, by season) and the bath (ppadv111);
-    ///   - in the club room: the lesson room (07), the studio (24), the story's club room (ppadv101) and lesson room (ppadv131);
+    ///   - in the club room: the lesson room (07), the studio (24), the story's club room (ppadv101);
     ///   - in each of those places, a white disc back where it came from (PlaceDef.parent); at the off-campus Fes×LIVE
     ///     venues (M17e) one back to the campus, behind where she arrives (PlaceDef.exitAt).
     /// The minigames (M10a–d) have no disc: their hosts stand there (M10e, MinigameHosts), and Places lists them with the doors (In).
@@ -93,7 +93,6 @@ namespace HasuCampus
                 new Spec { to = "07", prompt = "To the lesson room", kind = DoorKind.Club, at = new Vector3(-1.5f, 0, 1.2f) },
                 new Spec { to = "24", prompt = "To the studio", kind = DoorKind.Club, at = new Vector3(-1.5f, 0, -0.8f) },
                 new Spec { to = "story_clubroom", prompt = "To the club room (story)", kind = DoorKind.Club, at = new Vector3(0.6f, 0, -1.1f) },
-                new Spec { to = "story_lessonroom", prompt = "To the lesson room (story)", kind = DoorKind.Club, at = new Vector3(0.4f, 0, 1.5f) },
             },
         };
 

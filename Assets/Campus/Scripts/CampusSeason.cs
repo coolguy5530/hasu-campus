@@ -115,7 +115,6 @@ namespace HasuCampus
                 case "classroom": return "ppadv161_classroom";
                 case "rooftop": return "ppadv169_rooftop_night";
                 case "story_clubroom": return "ppadv101_clubroom";
-                case "story_lessonroom": return "ppadv131_lessonroom";
                 case "dorm_bath": return "ppadv111_bath";
                 default: return placeId;
             }
