@@ -98,9 +98,9 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 
 **Controls**: WASD or the arrow keys (keys run, Shift walks), drag with a mouse button to turn the view, the wheel zooms.
 Near a member, **E** (or the Talk button) talks to her; Space, Enter or a click for her next line, Esc or Bye to close.
-**M** (or a click on the minimap) opens the whole map; **C** (or Characters) picks who you walk as; **B** (or the
-Crowd pill on the campus) toggles The Buds' crowd on the gate road. **P**: Places, a map of the campus from above with a
-node at each door (the halls' in the season's version); click one to go there. The school hall, the dorm hall and the
+**C** (or Characters) picks who you walk as; **B** (or the Crowd pill on the campus) toggles The Buds' crowd on the
+gate road. **P** (or **M**, or a click on the minimap): Places, a map of the campus from above with a node at each door
+(the halls' in the season's version) and the members' faces where they walk; click a node to go there. The school hall, the dorm hall and the
 club room open their own floor plans (drawn from their collision meshes), with a node at each door, the members' rooms
 by their faces. Beside the map: the place under the pointer, and every place on the map in a list, with the off-campus
 Fes×LIVE venues under it; W/S and A/D move, Enter goes, Esc backs out to the campus and closes, T or its button the
@@ -133,7 +133,7 @@ ppadv139/153/154) and gate (ppadv164/165/166) laid on it in the season's version
 [fit stage 38's geometry](docs/data-not-from-the-dump.md); at Halloween and in December the gate is stage 38's own. A day
 or evening courtyard brings its sky; the campus's shows play on stage 38 as it was.
 
-**Bloom Garden Party** is on the running track opposite the gym, on the left of the full map (while its switch, under the
+**Bloom Garden Party** is on the running track opposite the gym, on the left of Places' map (while its switch, under the
 season / date's months, is on). Walk up to a runway
 or onto the red deck. Press **E** to close the curtain, again to reveal the gold staircase, and
 once more to restore the floral opening. The short steps beside each round end lead onto the deck. Come back in
@@ -900,7 +900,7 @@ binds, its flows fire and its tears show on her face. She's dry from the third, 
 `_SecondaryColor.a` follows the line, and the face draws the same at 0 and at 1. `StoryTearsTest` (EditMode) checks
 `TearsHandler` on Kaho's own tears controller, the story face's hook, the `bl` and `tr` cues, and every crying member's
 tears in the manifest.
-`CampusParityTest.cs` checks the minimap, a talk with Ginko (the prompt, her turning, the window, the camera back),
+`CampusParityTest.cs` checks the minimap (its click opens Places on the campus's map, the members' faces on it), a talk with Ginko (the prompt, her turning, the window, the camera back),
 the character menu and walking as Sayaka, and members freed far away. With `CAMPUS_HUD_SHOTS=1` its pictures include
 the HUD (its panel drawn into a texture, and the message window's TextMeshPro canvas drawn by the camera): run that
 from Terminal.app, as the HUD's shaders (UI Toolkit's, the SDF text) can't compile in a Claude session, and drawing them
@@ -1102,7 +1102,7 @@ over them when `CAMPUS_HUD_SHOTS=1`. It leaves out frames the camera drew elsewh
 place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg, with
 the sounds a test said were heard (`ClipRecorder.Sound`: a file's part from a frame on, at a gain, listed in the
 folder's `sound.txt`) mixed in. The tests
-record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motion-ginko`, `talk-voice-ginko`,
+record `walk-run` (CampusWalkTest), `talk-ginko` and `minimap-places` (CampusParityTest), `talk-motion-ginko`, `talk-voice-ginko`,
 `talk-voice-ginko-faces`, `talk-voice-sayaka` and `talk-voice-sayaka-faces` and, with `CAMPUS_TALK_BEFORE=1`, their
 `-before`, and `talk-walk-off` (CampusTalkMotionTest), `talk-tears-sayaka` and `talk-tears-sayaka-faces` (and their
 `-before`, CampusTalkTearsTest), `chat-rurino-hime` and `chat-rurino-hime-faces` and, with `CAMPUS_CHAT_BEFORE=1`,

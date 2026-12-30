@@ -101,15 +101,30 @@ public class CampusParityTest : CampusPlayModeTest
         Log($"ready after {Time.realtimeSinceStartup:F0} s; font {StoryFont.Source}; message window {StoryFont.TmpSource ?? "no TextMeshPro font"}; talks from {boot.Talks.source}; slots " +
             string.Join(", ", boot.Slots.Select(s => $"{s.data.name} {s.spot:F1}")));
 
-        // the minimap, and the whole map
+        // the minimap, and its click: Places on the campus's map, the members' faces on it
         yield return Until(() => boot.Members.Count >= 2, 120);
         yield return Frames(20);
         Shot(cam, "unity_minimap");
+        var mapClip = ClipRecorder.Begin("minimap-places", cam, ui);
+        yield return Frames(30);
         hud.ToggleMap();
         yield return Frames(3);
-        OnScreen(hud, hud.MapBounds, 600, 600, "the whole map");
-        Shot(cam, "unity_map_full");
+        Assert.IsTrue(hud.MapOpen && boot.Menu.Atlas.Open, "the minimap's click didn't open Places");
+        Assert.AreEqual(CampusBootstrap.Campus, boot.Menu.Atlas.SheetId, "Places opened on another map");
+        Assert.GreaterOrEqual(boot.Menu.Atlas.MembersShown, 2, "the members' faces aren't on the campus's map");
+        Log($"the minimap's click: Places on {boot.Menu.Atlas.SheetId}, {boot.Menu.Atlas.MembersShown} faces");
+        Shot(cam, "unity_minimap_places");
+        // (the living campus goes on under it: how far the members walked on the map in three seconds)
+        var spots = boot.Slots.ToDictionary(s => s.data.cid, s => s.spot);
+        yield return Frames(90);
+        float walked = boot.Slots.Select(s => spots.TryGetValue(s.data.cid, out var was) ? Vector3.Distance(s.spot, was) : 0).DefaultIfEmpty().Max();
+        Log($"under Places: the members walked up to {walked:F2} m in 90 frames (living campus {boot.enableLivingCampus})");
+        if (boot.enableLivingCampus) Assert.Greater(walked, 0.05f, "the members stood still under Places (the living campus stopped)");
+        // (Places covers the minimap: in play its Close, P, M or Esc closes it, and ToggleMap does here)
         hud.ToggleMap();
+        Assert.IsFalse(hud.MapOpen, "ToggleMap didn't close Places");
+        yield return Frames(20);
+        mapClip.End();
 
         // up to Ginko, from her side: the prompt; then the talk
         var ginko = boot.Slots.First(s => s.data.name == "Ginko");
