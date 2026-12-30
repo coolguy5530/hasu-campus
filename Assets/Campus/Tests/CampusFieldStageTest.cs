@@ -169,6 +169,11 @@ public class CampusFieldStageTest : CampusPlayModeTest
         boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
         boot.spawnMembers = false;
         yield return Settled(boot);
+        // (the field's red counted on the game's night: by day CampusDaylight tints the running track red too)
+        boot.Schedule.SetPinned(CampusSchedule.DaySlot.Night);
+        for (int i = 0; i < 600 && boot.GroundStale; i++) yield return null;
+        yield return null;
+        yield return Settled(boot);
         Assert.IsTrue(boot.BloomGardenParty, "on at the start");
         stage = boot.Stage;
         Assert.IsNotNull(stage, "Rebuild campus_manifest.json for the curtain and gerberas");

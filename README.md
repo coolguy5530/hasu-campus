@@ -98,19 +98,20 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 
 **Controls**: WASD or the arrow keys (keys run, Shift walks), drag with a mouse button to turn the view, the wheel zooms.
 Near a member, **E** (or the Talk button) talks to her; Space, Enter or a click for her next line, Esc or Bye to close.
-**M** (or a click on the minimap) opens the whole map; **C** (or Characters) picks who you walk as; **B** (or the
-Crowd pill on the campus) toggles The Buds' crowd on the gate road. **P**: Places, a map of the campus from above with a
-node at each door (the halls' in the season's version); click one to go there. The school hall, the dorm hall and the
+**C** (or Characters) picks who you walk as; **B** (or the Crowd pill on the campus) toggles The Buds' crowd on the
+gate road. **P** (or **M**, or a click on the minimap): Places, a map of the campus from above with a node at each door
+(the halls' in the season's version) and the members' faces where they walk; click a node to go there. The school hall, the dorm hall and the
 club room open their own floor plans (drawn from their collision meshes), with a node at each door, the members' rooms
 by their faces. Beside the map: the place under the pointer, and every place on the map in a list, with the off-campus
 Fes×LIVE venues under it; W/S and A/D move, Enter goes, Esc backs out to the campus and closes, T or its button the
 season / date. It opens on the building she's in, her arrow where she is. **T**: the season / date (which versions of
-the music halls and the story's sets load, and the story's courtyard and gate on the campus: by day in April, June and
-March, at evening in October, at night at Halloween, December and February; stage 38 itself stays December). At the
+the music halls and the story's sets load, and the story's courtyard and gate on the campus; December and February keep
+stage 38's snow, the other months green it, March and April with cherry blossom). At the
 foot of its list, **Bloom Garden Party** turns that event's dressing on or off: on (as it starts), the 2nd music hall is
 八重咲ステージ2603 (39) in every month and the field stage stands on the sports field; off, the 2nd hall follows the
 month (March's is the undecorated hall) and there's no field stage, nor Hana Sakeba on it. **K** (or a click on the clock chip below the minimap): the time of day (the 64-minute
-auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume). In her own room, E by her wardrobe (or F
+auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume): the campus is lit as morning, day, dusk or
+the game's own night, and the story's courtyard and gate take that hour's versions (the campus reloads where she stands). In her own room, E by her wardrobe (or F
 anywhere in it, for now): her outfits. In a list, the arrow keys and Enter, or a click; Esc closes it.
 
 **Walking indoors**. From the main gate, follow the road and go around the right side of the concert stage.
@@ -132,7 +133,7 @@ ppadv139/153/154) and gate (ppadv164/165/166) laid on it in the season's version
 [fit stage 38's geometry](docs/data-not-from-the-dump.md); at Halloween and in December the gate is stage 38's own. A day
 or evening courtyard brings its sky; the campus's shows play on stage 38 as it was.
 
-**Bloom Garden Party** is on the running track opposite the gym, on the left of the full map (while its switch, under the
+**Bloom Garden Party** is on the running track opposite the gym, on the left of Places' map (while its switch, under the
 season / date's months, is on). Walk up to a runway
 or onto the red deck. Press **E** to close the curtain, again to reveal the gold staircase, and
 once more to restore the floral opening. The short steps beside each round end lead onto the deck. Come back in
@@ -412,6 +413,7 @@ above. With the sandbox off:
     uv run --with UnityPy==1.25.4 --with lz4 python -I tools/package_web.py
     node tools/web_walk_shots.mjs
     node tools/web_live_shots.mjs     # the concerts, from the archive's real bucket (below)
+    node tools/web_fail_shots.mjs stage|member   # a bundle that doesn't load (below)
 
 On the site (hasu-web-reader's beta, `campus-full.html`) it's served from a folder of the bucket's `campus-web/`, the
 same layout, through the signer's prefix signature for `campus-web/`: each build in its own `campus-web/<build id>/`
@@ -472,6 +474,15 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
 - **The members near her** are built three at a time, nearest first (one at a time on the Mac, from files). A campus
   costume is 74–214 bundles, so one member after another left those nearby missing for a minute or more, though the
   minimap showed them all along. A member whose costume didn't load is tried again 20 s later, up to three times in all.
+- **A bundle that still fails leaves its whole group unloaded** (`[campus] <group>: N of its M bundles didn't load`).
+  Opened with pieces missing, the campus drew with its ground and buildings gone, and a member whose costume half loaded
+  was never built while her pin stayed on the map (2026-12-28). Now a place that doesn't load isn't opened: the campus
+  stops with "Couldn't load the campus. Reload the page to try again." (its start says `[campus] start failed: …` on the
+  console, for the page around the player), and another place goes back to the campus, a member's room too (on the Mac
+  that ends the walk, as a missing file would every time). A member whose costume didn't load has no pin on the minimap
+  till she's built. `tools/web_fail_shots.mjs` checks both in headless Chrome by blocking a bundle: `stage` one of stage
+  38's own (the start should stop with the message), `member [s]` Ginko's costume, unblocked after s seconds (default
+  30, between the 20 s retries; she should be built at the next try), into `out/web-fail-<mode>/`.
 - `WebShaders` switches the URP asset to per-pixel additional lights with shadows. Every GLES3 variant of the members'
   toon shader was built for those, and the game's live asset's per-vertex setting left the members in shade colour with
   their face layers solid (#123).
@@ -894,7 +905,7 @@ binds, its flows fire and its tears show on her face. She's dry from the third, 
 `_SecondaryColor.a` follows the line, and the face draws the same at 0 and at 1. `StoryTearsTest` (EditMode) checks
 `TearsHandler` on Kaho's own tears controller, the story face's hook, the `bl` and `tr` cues, and every crying member's
 tears in the manifest.
-`CampusParityTest.cs` checks the minimap, a talk with Ginko (the prompt, her turning, the window, the camera back),
+`CampusParityTest.cs` checks the minimap (its click opens Places on the campus's map, the members' faces on it), a talk with Ginko (the prompt, her turning, the window, the camera back),
 the character menu and walking as Sayaka, and members freed far away. With `CAMPUS_HUD_SHOTS=1` its pictures include
 the HUD (its panel drawn into a texture, and the message window's TextMeshPro canvas drawn by the camera): run that
 from Terminal.app, as the HUD's shaders (UI Toolkit's, the SDF text) can't compile in a Claude session, and drawing them
@@ -964,6 +975,10 @@ curtain's reach, then plays the song on a fixed clock for the silent `hanasakeba
 the middle runway, the views out to the field, the curtain closing and parting on the staircase, the day sky, and Leave
 giving the walk its set and sky back. With `HANASAKEBA_FILM=1` its `FilmFrames` draws every film frame of the song into
 `out/clips/hanasakeba-film/`, to set beside the movie privately.
+`CampusDaylightTest` checks the campus by day and through the year (`CampusDaylight`): December's night untouched, the
+K clock's Morning, Lunch and After school lighting stage 38 under the yard's dome, April without snow and with its blossom
+and petals, June green, a show putting the game's night back and its end the day, and December's night given back
+renderer for renderer. Its pictures are `out/unity_day_<month>_<hour>_<view>.png` and its clip `campus-day`.
 `CampusPerformanceSessionTest` (M17.0) drives `PerformanceSession` with a fake show and a fake walk, without game
 data: out of reach, a menu or the map open, the show and song pickers, cancel while loading, failures giving everything
 back, Esc, Replay, Next song, the members hidden and shown, the crowd hook, and `PerformanceAudio`'s segments and
@@ -1093,7 +1108,7 @@ over them when `CAMPUS_HUD_SHOTS=1`. It leaves out frames the camera drew elsewh
 place loading). `python3 tools/make_clip.py [name ...]` joins each into `out/clips/<name>.mp4` with ffmpeg, with
 the sounds a test said were heard (`ClipRecorder.Sound`: a file's part from a frame on, at a gain, listed in the
 folder's `sound.txt`) mixed in. The tests
-record `walk-run` (CampusWalkTest), `talk-ginko` (CampusParityTest), `talk-motion-ginko`, `talk-voice-ginko`,
+record `walk-run` (CampusWalkTest), `talk-ginko` and `minimap-places` (CampusParityTest), `talk-motion-ginko`, `talk-voice-ginko`,
 `talk-voice-ginko-faces`, `talk-voice-sayaka` and `talk-voice-sayaka-faces` and, with `CAMPUS_TALK_BEFORE=1`, their
 `-before`, and `talk-walk-off` (CampusTalkMotionTest), `talk-tears-sayaka` and `talk-tears-sayaka-faces` (and their
 `-before`, CampusTalkTearsTest), `chat-rurino-hime` and `chat-rurino-hime-faces` and, with `CAMPUS_CHAT_BEFORE=1`,

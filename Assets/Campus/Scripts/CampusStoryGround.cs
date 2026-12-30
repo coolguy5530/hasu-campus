@@ -20,7 +20,7 @@ namespace HasuCampus
     /// Each laid set stands in for stage 38's pieces under it (UnderCourtyard, UnderGate, hidden) and hides its own pieces
     /// that are the other's (a set's `hide`: the gate set models the courtyard side coarsely and rings it with far trees, the
     /// courtyard set has a row of the avenue's trees). The game's meshes can't be cut (Unity keeps them on the GPU only), so the split is by whole
-    /// pieces. The versions follow the season (CampusSeason, matched by time of day). A day or evening courtyard brings its
+    /// pieces. The versions follow the season and the K clock's hour (VersionsOf). A day or evening courtyard brings its
     /// sky: the set's dome, scaled to take in the whole walk, and stage 38's night sky, its far scenery, snow and fog off;
     /// a night one keeps stage 38's sky. Stage 38's colliders come cut the same way (make_collision.py: collision_38_base,
     /// collision_38_gate, and each set's collision_&lt;id&gt;_campus without its hidden pieces).
@@ -86,17 +86,33 @@ namespace HasuCampus
         /// <summary>Which versions are laid ("ppadv139_courtyard/ppadv164_schoolgate_spring", the gate "38" when it's stage 38's).</summary>
         public string Key => $"{CourtyardId}/{GateId ?? CampusSeason.Campus38}";
 
-        /// <summary>The versions a season lays: the courtyard's, the gate's (null: stage 38's own).</summary>
-        public static (string courtyard, string gate) VersionsOf(CampusSeason.Season season)
+        /// <summary>
+        /// The versions a season lays at an hour of the school day (the user, 2026-12-29: the K clock picks day, evening or
+        /// night, CampusDaylight.MoodOf; the month the season's sets): the courtyard's by the hour (day for Morning and Lunch,
+        /// evening for After school, night for Night); the gate's (null: stage 38's own) by day or evening the spring gate in
+        /// April and March, stage 38's own snowy gate in December and February, the normal gate otherwise, and at night the
+        /// snow-night gate in February, stage 38's own otherwise (the story's 105期12月 gate, 167, is stage 38's geometry).
+        /// </summary>
+        public static (string courtyard, string gate) VersionsOf(CampusSeason.Season season, CampusSchedule.DaySlot slot)
         {
-            var gate = CampusSeason.Resolve(Gate, season, bloomGardenParty: false);
-            return (CampusSeason.Resolve(Courtyard, season, bloomGardenParty: false), gate == CampusSeason.Campus38 ? null : gate);
+            var hour = CampusDaylight.MoodOf(slot);
+            string courtyard = hour == CampusDaylight.Mood.Night ? "ppadv154_courtyard_night"
+                : hour == CampusDaylight.Mood.Dusk ? "ppadv153_courtyard_evening" : "ppadv139_courtyard";
+            string gate = hour == CampusDaylight.Mood.Night
+                ? (season == CampusSeason.Season.WinterFeb ? "ppadv166_schoolgate_snow_night" : null)
+                : season switch
+                {
+                    CampusSeason.Season.Spring or CampusSeason.Season.SpringMar => "ppadv164_schoolgate_spring",
+                    CampusSeason.Season.WinterDec or CampusSeason.Season.WinterFeb => null,
+                    _ => "ppadv165_schoolgate_normal",
+                };
+            return (courtyard, gate);
         }
 
-        /// <summary>Which versions a season lays, as Key has them.</summary>
-        public static string KeyOf(CampusSeason.Season season)
+        /// <summary>Which versions a season lays at an hour, as Key has them.</summary>
+        public static string KeyOf(CampusSeason.Season season, CampusSchedule.DaySlot slot)
         {
-            var (courtyard, gate) = VersionsOf(season);
+            var (courtyard, gate) = VersionsOf(season, slot);
             return $"{courtyard}/{gate ?? CampusSeason.Campus38}";
         }
 
@@ -104,9 +120,9 @@ namespace HasuCampus
         /// Whether the story ground can be laid here: stage 38's cut collider (make_collision.py) and the season's sets in the
         /// manifest with theirs. Without it the campus is stage 38 alone, as before.
         /// </summary>
-        public static bool Available(CampusSeason.Season season)
+        public static bool Available(CampusSeason.Season season, CampusSchedule.DaySlot slot)
         {
-            var (courtyard, gate) = VersionsOf(season);
+            var (courtyard, gate) = VersionsOf(season, slot);
             // (the web player has the sets' colliders only once fetched, in Lay: WebFiles lists them lazy)
             bool Here(string id) => HasuPaths.Web || System.IO.File.Exists(CampusColliders.FilePath(id));
             return System.IO.File.Exists(CampusColliders.FilePath("38_base")) && Here("38_under")
@@ -122,10 +138,10 @@ namespace HasuCampus
         /// Lay the season's sets in the campus scene (their bundles go with it) and their colliders under `collisionParent`
         /// (the campus's, kept between visits); null through `done` if a set didn't load, the campus left as stage 38.
         /// </summary>
-        public static IEnumerator Lay(Scene campus, CampusSeason.Season season, Transform collisionParent, Action<CampusStoryGround> done)
+        public static IEnumerator Lay(Scene campus, CampusSeason.Season season, CampusSchedule.DaySlot slot, Transform collisionParent, Action<CampusStoryGround> done)
         {
-            var (courtyardId, gateId) = VersionsOf(season);
-            var ground = new CampusStoryGround { CourtyardId = courtyardId, GateId = gateId, DaySky = !CampusSeason.Night(season) };
+            var (courtyardId, gateId) = VersionsOf(season, slot);
+            var ground = new CampusStoryGround { CourtyardId = courtyardId, GateId = gateId, DaySky = CampusDaylight.MoodOf(slot) != CampusDaylight.Mood.Night };
             GameObject courtyard = null, gate = null;
             yield return Instance(courtyardId, campus, g => courtyard = g);
             if (gateId != null) yield return Instance(gateId, campus, g => gate = g);
