@@ -401,8 +401,10 @@ namespace HasuCampus
                 float yawB = Mathf.Atan2(posA.x - posB.x, posA.z - posB.z) * Mathf.Rad2Deg;
                 a.yaw = yawA;
                 b.yaw = yawB;
-                if (a.member != null) { a.member.wantSpeed = 0f; a.member.wantYaw = yawA; a.spot = a.member.transform.position; }
-                if (b.member != null) { b.member.wantSpeed = 0f; b.member.wantYaw = yawB; b.spot = b.member.transform.position; }
+                // (unless you watch it through the story's cameras: its turns are theirs, TalkCamera)
+                bool watched = boot.TalkCam != null && boot.TalkCam.Holds && boot.TalkCam.Chat == a;
+                if (a.member != null) { a.member.wantSpeed = 0f; if (!watched) a.member.wantYaw = yawA; a.spot = a.member.transform.position; }
+                if (b.member != null) { b.member.wantSpeed = 0f; if (!watched) b.member.wantYaw = yawB; b.spot = b.member.transform.position; }
 
                 // (a staged chat's clock waits for its line's voice and motions to load, as the reader waits for its stage)
                 var staging = boot.stageChats ? boot.Staging : null;
@@ -553,14 +555,16 @@ namespace HasuCampus
 
             var playerPos = boot.Player.transform.position;
             AmbientBubble? best = null;
-            float bestDist = AmbientRange;
+            // (the chat you watch through the story's cameras is the one overheard, wherever the others are)
+            var watched = Watched;
+            float bestDist = watched != null ? float.MaxValue : AmbientRange;
 
             for (int i = 0; i < boot.Slots.Count; i++)
             {
                 var a = boot.Slots[i];
                 if (a.agentState != AgentState.Chatting || a.chatPartner == null || a.chatTalk == null) continue;
                 var b = a.chatPartner;
-                if (a.data.cid > b.data.cid) continue;
+                if (a.data.cid > b.data.cid || (watched != null && a != watched)) continue;
                 if (a.chatLineIndex < 0 || a.chatLineIndex >= a.chatTalk.lines.Count) continue;
 
                 var mid = (CurrentPosition(a) + CurrentPosition(b)) * 0.5f;
@@ -618,12 +622,18 @@ namespace HasuCampus
                     continue;
                 }
                 float d = Vector3.Distance(playerPos, (a.member.transform.position + b.member.transform.position) * 0.5f);
-                if (!staged && d <= near) staging.BeginChat(a, b, a.chatTalk, a.chatLineIndex, a.chatTimer);
-                else if (staged && d > near + LodBand) staging.EndChat(a);
+                // (the one you watch stays staged however far aside you stepped)
+                bool watched = a == Watched;
+                if (!staged && (d <= near || watched)) staging.BeginChat(a, b, a.chatTalk, a.chatLineIndex, a.chatTimer);
+                else if (staged && d > near + LodBand && !watched) staging.EndChat(a);
                 if (ActiveAmbient is AmbientBubble ab && ab.cidA == a.data.cid) heard = a;
             }
-            staging.HearChat(heard, ActiveAmbient is AmbientBubble on ? 1 - on.distance / AmbientRange : 0);
+            // (watched through the story's cameras, heard as the story plays it: at full loudness)
+            staging.HearChat(heard, heard != null && heard == Watched ? 1 : ActiveAmbient is AmbientBubble on ? 1 - on.distance / AmbientRange : 0);
         }
+
+        /// <summary>The chat you watch through the story's cameras (#164, its lower id's slot), or null.</summary>
+        CampusBootstrap.Slot Watched => boot.TalkCam != null && boot.TalkCam.Watching ? boot.TalkCam.Chat : null;
 
         readonly System.Collections.Generic.List<CampusBootstrap.Slot> stale = new System.Collections.Generic.List<CampusBootstrap.Slot>();
 

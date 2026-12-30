@@ -29,10 +29,10 @@ Each line keeps its English where the reader has one (the reader's order: curate
 line number for the reader's `?line=` link, the motion the story gives the speaker on it (a char_motion in the line,
 else the one she's in), her characterId, and 5th, where the story has any, its cues (line_cues): the story motion,
 expression, blush and tears of each walk character in the talk on that line (in npcs.json the speaker's, in npcs-<cid>.json both of the
-pair's), which the Unity walk plays (docs/campus-roadmap.md M5), 6th its voice (line_voice: M5b), and 7th in talks
-with you its shot (line_shot: the story's camera, where the two of you stand and face, the depth of field and their
-commands during the line: M13). So a line is [ja, en, motion, cid, cues, voice, shot], cues {} where a voiced line has
-none, the voice null where a shot follows and it has none; the members' own meetings ("meet") leave the shot off.
+pair's), which the Unity walk plays (docs/campus-roadmap.md M5), 6th its voice (line_voice: M5b), and 7th in npcs-<cid>.json
+its shot (line_shot: the story's camera, where the two of the pair stand and face, the depth of field and their commands
+during the line: M13 for talks with you, #164 for the members' own meetings watched). So a line is [ja, en, motion,
+cid, cues, voice, shot], cues {} where a voiced line has none, the voice null where a shot follows and it has none.
 
 Where in a zone she stands is the campus walk's own (SPOTS, picked on the walkable floor of stage 38: a row in
 hasu-web-reader's docs/data-not-from-the-dump.md); she stands in her most common standing motion at that zone's places (not seated,
@@ -129,8 +129,8 @@ SCHOOL_SET_GROUPS = ("School", "Club")
 NOT_SCHOOL_SET = re.compile(r"lounge|dorm|emptyroom")
 MAX_LINES = 3
 # talks kept per member (the first, by term): enough to come back to, small enough for a phone (npcs.json about 96 kB;
-# each per-player npcs-<cid>.json, the file a phone downloads, about 180 kB with the meetings' exchanges and the lines'
-# cues, voices and shots, 37 kB gzipped; 2026-12-28)
+# each per-player npcs-<cid>.json, the file a phone downloads, about 190 kB with the meetings' exchanges and the lines'
+# cues, voices and shots, 42 kB gzipped; 2026-12-29)
 MAX_TALKS = 20
 # a talk shorter than this in all (Japanese characters, less dots and marks) says too little alone ("……え？")
 MIN_CHARS = 12
@@ -340,16 +340,6 @@ def with_cues(line: list, keep: tuple[int, ...], shot: bool = True) -> list:
     return line[:4] + [cues, voice] if voice else line[:4] + [cues] if cues else line[:4]
 
 
-def without_shot(line: list) -> list:
-    """A line with its shot left off, cut short as with_cues cuts it."""
-    line = line[:6]
-    if len(line) == 6 and line[5] is None:
-        line = line[:5]
-    if len(line) == 5 and not line[4]:
-        line = line[:4]
-    return line
-
-
 def term_rank(slug: str) -> int:
     """105th term first (The Buds' term), then 104th, 103rd; anything else last."""
     m = re.match(r"(\d{3})-", slug)
@@ -533,11 +523,10 @@ def main():
             return None
         return next((pid for pid, n, _ in PLACES if n.search(note)), None)
 
-    def talk_out(t: dict, used: dict[int, int], shots: bool = True) -> dict:
-        """A talk as the file has it; the members' own meetings (shots False) leave the lines' shots out (M13 plays
-        talks with you only)."""
+    def talk_out(t: dict, used: dict[int, int]) -> dict:
+        """A talk as the file has it."""
         p = used.setdefault(t["part"], len(used))
-        out = {"p": p, "l": t["line"], "lines": t["lines"] if shots else [without_shot(l) for l in t["lines"]]}
+        out = {"p": p, "l": t["line"], "lines": t["lines"]}
         at = campus_place(t["place"])
         if at:
             out["at"] = at
@@ -581,7 +570,7 @@ def main():
                 at = campus_place(t["place"])
                 if at and len(by_place[at]) < MEET_PER_PLACE:
                     by_place[at].append(t)
-            meet = [talk_out(t, p_used_parts, shots=False) for pid, _, _ in PLACES for t in by_place[pid]]
+            meet = [talk_out(t, p_used_parts) for pid, _, _ in PLACES for t in by_place[pid]]
             meet_counts[(min(pcid, ncid), max(pcid, ncid))] = {pid: len(by_place[pid]) for pid, _, _ in PLACES if by_place[pid]}
             p_npcs.append({**base, "talks": out_talks, "meet": meet})
         p_part_list = [None] * len(p_used_parts)

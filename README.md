@@ -731,7 +731,12 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   chip is heard, from the speaker, quieter the further you are (silent at 10 m), and her mouth flaps. Its lines move on
   as the reader's auto mode does: once the voice is over, 0.8 s more (none where the next line goes on in the same
   recording), and not before the line's last command (`CampusLiving.LineSeconds`; 3.2 s where a voice's file is
-  missing). Composed, rows in `docs/data-not-from-the-dump.md`. The day waits while a show plays (members stop where they are; a show's performers
+  missing). While the chip shows, **Q** (named on the chip) or a click on it watches the chat through the story's
+  cameras (#164, `TalkCamera.Watch`), from the line it's on: the one of the two nearer you holds her place, the other
+  steps to her story place, and you stay out of every shot (the turn keeps you out, or you step aside up to 4 m). Its
+  lines go on with its own clock, its voice at full loudness. **Q** again, Esc or the chat's end blends back to the
+  follow camera, you back where you stood; moving blends back at once. Composed, rows in
+  `docs/data-not-from-the-dump.md`. The day waits while a show plays (members stop where they are; a show's performers
   can be hidden until it's over; Hikari hides none).
 - Far members cost less: past 18 m (12 m on phones) their MagicaCloth is off and their helper bones and face shapes
   update every 2nd frame, every 4th past 35 m (each threshold with 1.5 m either way before it switches back; the face

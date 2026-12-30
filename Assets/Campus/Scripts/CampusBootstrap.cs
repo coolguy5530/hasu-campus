@@ -1613,6 +1613,29 @@ namespace HasuCampus
 
         // ------------------------------------------------------------------ talking
 
+        /// <summary>The overheard chat (its chip showing) that Q or a click on the chip watches through the story's cameras (#164), or null.</summary>
+        public Slot WatchableChat
+        {
+            get
+            {
+                if (!storyCameras || Talking != null || TalkCam.Watching || !(Living?.ActiveAmbient is CampusLiving.AmbientBubble b)) return null;
+                var a = Slots.FirstOrDefault(s => s.data.cid == b.cidA);
+                return TalkCamera.CanWatch(a) ? a : null;
+            }
+        }
+
+        /// <summary>Q or a click on the chip (#164): the overheard chat through the story's cameras, or, watching, back to the follow camera.</summary>
+        public bool ToggleWatch()
+        {
+            if (TalkCam.Watching)
+            {
+                TalkCam.End();
+                return true;
+            }
+            var a = WatchableChat;
+            return a != null && !Busy && TalkCam.Watch(a);
+        }
+
         /// <summary>Talk to the member near you: the story's cameras play it (M13), else she turns to you and the camera looks at her over your shoulder.</summary>
         public void StartTalk()
         {
@@ -1891,7 +1914,10 @@ namespace HasuCampus
             }
             var room = CampusRooms.Of(Place);
             bool mine = room != null && room.OwnedBy(PlayerCid);
-            bool free = Talking == null && !Hud.MenuOpen && !Hud.MapOpen;
+            // (watching a chat through the story's cameras ends with a menu or the map, or away from the campus: #164)
+            if (TalkCam.Watching && (Menu.Open || Hud.MenuOpen || Hud.MapOpen || Place != Campus || Busy)) TalkCam.End();
+            bool watching = TalkCam.Watching;
+            bool free = Talking == null && !watching && !Hud.MenuOpen && !Hud.MapOpen;
             if (Menu.Open)
             {
                 Menu.Keys();
@@ -1906,6 +1932,7 @@ namespace HasuCampus
             if ((KeyDown(KeyCode.P) || KeyDown(KeyCode.M)) && TryShowPlaces()) return;
             // (in a minigame, it takes the keys)
             if (Game != null) { Player.wantSpeed = 0; return; }
+            if ((free || watching) && Place == Campus && KeyDown(KeyCode.Q) && ToggleWatch()) return;
             if (free && KeyDown(KeyCode.T)) { ShowSeasons(); return; }
             if (free && Place == Campus && enableLivingCampus && KeyDown(KeyCode.K)) { ShowClock(); return; }
             if (free && KeyDown(KeyCode.E) && Interact()) return;
@@ -1973,24 +2000,33 @@ namespace HasuCampus
                 var d = Player.transform.position - m.transform.position;
                 m.wantYaw = h.slot == Talking ? Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg : h.slot.yaw;
             }
-            Steer(Talking == null && !Hud.MenuOpen);
+            // (moving while you watch a chat blends back to the follow camera, and you walk on from where you are: #164)
+            if (watching && Push(out _).sqrMagnitude > PushDead) TalkCam.End(stepBack: false);
+            Steer(Talking == null && !Hud.MenuOpen && !TalkCam.Watching);
+        }
+
+        const float PushDead = 0.0025f;
+
+        /// <summary>The keys' (or a test's stick's) push, and whether she runs.</summary>
+        static Vector2 Push(out bool runs)
+        {
+            if (VirtualStick is Vector2 v)
+            {
+                runs = VirtualRun;
+                return v;
+            }
+            runs = !(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+            return new Vector2(
+                (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0),
+                (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0));
         }
 
         /// <summary>Her steps from the keys (or a test's stick), relative to the camera; standing still unless she may move.</summary>
         void Steer(bool free)
         {
-            Vector2 push;
-            bool runs;
-            if (VirtualStick is Vector2 v) { push = v; runs = VirtualRun; }
-            else
-            {
-                push = new Vector2(
-                    (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0),
-                    (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0));
-                runs = !(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
-            }
+            var push = Push(out bool runs);
             // (standing still while talking or choosing who to walk as)
-            if (push.sqrMagnitude > 0.0025f && free)
+            if (push.sqrMagnitude > PushDead && free)
             {
                 push = Vector2.ClampMagnitude(push, 1);
                 Player.wantYaw = Follow.yaw + Mathf.Atan2(push.x, push.y) * Mathf.Rad2Deg;
