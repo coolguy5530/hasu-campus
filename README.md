@@ -570,8 +570,9 @@ Why batched and on the Mac, not on every PR:
 Merges come in bursts (7 between 14:21 and 20:15 PT on 2026-12-29), so only the newest main is built.
 
 The upload leaves the beta as it is: **pointing it at the new build waits for the user's OK** (`--point <build id>`;
-the user, 2026-12-29). A main whose run failed isn't tried again; the next main is. A run stopped partway (the Mac
-restarting) goes again at the next pass. `~/.cache/hasu-campus/web-sync-auto/` holds `status.json`, a log per run
+the user, 2026-12-29). A main whose run failed goes again after the 3 hours, and one stopped partway (the Mac restarting) at the next pass,
+up to 3 tries in all. The run holds the worktree's lock from its checkout to its last step, so no session's run can
+slip in between its steps. `~/.cache/hasu-campus/web-sync-auto/` holds `status.json`, a log per run
 (`runs/`, the last 30) and the agent's log. A notification says when a run fails, and when a build is up waiting for
 the OK.
 
@@ -581,7 +582,7 @@ exits 3 and says whose run has the worktree; with `WEB_SYNC_WAIT_MIN=<minutes>` 
 process is gone (or whose pid another process has now) is cleared. The heavy lock covers only the Unity build. Checking
 out, packaging and the Chrome check all ran outside it, and on 2026-12-29 a session checked out `origin/main` in the
 worktree while another's run there was packaging `1434714`. So `--at <commit>` does the checkout under the lock and
-then runs that commit's own `web_sync.mjs`, which holds the lock on (with its own pid in it). A run that waited for the
+then runs that commit's own `web_sync.mjs`, which holds the lock on (adding itself to it as its child). A run that waited for the
 lock checks out the ref as it is once it has it. Don't check out there by hand. The plan records the commit the run
 started at (`head`). A run whose checkout moved meanwhile writes no plan, the plain run removes the last run's plan when
 it starts, and `--upload` refuses a plan whose `head` isn't the checkout's. `--upload` takes the plan's build id and
@@ -681,7 +682,8 @@ keeps the last few"). Each costs its size in storage, about 3 GB for a copy of e
 - It keeps the newest 3 folders (`WEB_SYNC_KEEP`), by when their `files.json` went up (an upload puts it last).
 - It also keeps the folder the beta plays and the pointer's rollback. That's the folder it named before, `previous` in
   `current.json`, which `--upload` and `--point` write from 2026-12-29.
-- A folder without a `files.json` (an upload going on, or one that stopped) stays, and so does `campus-web/`'s top.
+- Only folders that hold their whole build count (the test `--point` makes). One that doesn't is an upload going on or one
+  that stopped, whose `files.json` may be the seed's, copied in first: it stays, and so does `campus-web/`'s top.
 
 Nothing else here deletes from the bucket.
 

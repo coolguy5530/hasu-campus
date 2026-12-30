@@ -22,7 +22,7 @@
 //   node tools/web_sync.mjs --point <build id>   check a folder that's up through the CDN, then point the beta at it
 //       (rolling back is pointing at an older one)
 //   node tools/web_sync.mjs --remove-old   remove the build folders but the newest WEB_SYNC_KEEP (3), the beta's and the
-//       one the pointer named before it (its rollback); a folder without a files.json (an upload going on) stays
+//       one the pointer named before it (its rollback); a folder not holding its whole build (an upload going on) stays
 //   --dry-run (alone or with --upload)   build, package and check nothing, write nothing: compare the build already in
 //       Build/CampusWeb with the bucket and print what --upload would do and the handoff it would write
 // Uploading into the folder the beta plays broke the beta (2026-12-28): until hasu-web-reader regenerated the folder's
@@ -446,8 +446,8 @@ The beta's page reads \`${ROOT}/${POINTER}\`. ${pointedNow ? `It now names \`${t
       ? ` \`${live}/\`, which it named before, stays as the rollback (\`node tools/web_sync.mjs --point ${live.slice(ROOT.length + 1)}\`).` : ""}`
       : `It still names \`${live ?? "(couldn't read it)"}/\`: the beta plays that.`}
 ${pointedNow && others.length ? `
-Older folders in the bucket: ${others.map((f) => `\`${f}/\``).join(", ")}. One can go (\`gcloud storage rm -r ${BUCKET}/<folder>/\`) once it's
-older than \`${named}/\`, the pointer doesn't name it and it isn't the rollback you want to keep.
+Older folders in the bucket: ${others.map((f) => `\`${f}/\``).join(", ")}. hasu-campus removes the old ones itself
+(\`node tools/web_sync.mjs --remove-old\`, after each automatic upload: it keeps the newest 3, the beta's and its rollback).
 ` : ""}`;
   } else if (!named) {
     text = `${head}
@@ -483,7 +483,7 @@ For a hasu-web-reader session (docs/asset-server.md, "The campus walk's web buil
 4. Update main.ts's header comment and docs/asset-server.md's "The campus walk's web build" (the pointer, the signer
    path, no deploy per release), commit to \`beta\` and deploy the beta. From then on \`web_sync.mjs --upload\` repoints the
    beta after its CDN check, and \`--point <build id>\` points it at an older folder to roll back.
-${live && live !== named ? `5. Once the deployed beta plays \`${named}/\`, the folder it played can go (hasu-campus doesn't delete from the bucket):
+${live && live !== named ? `5. Once the deployed beta plays \`${named}/\`, the folder it played can go (or hasu-campus's \`--remove-old\` takes it later):
 
        ${removal(all, live)}
 ` : ""}`;
@@ -576,8 +576,10 @@ if (pointAt !== null) {
 }
 
 // --remove-old: the build folders but the newest WEB_SYNC_KEEP, the beta's and the pointer's rollback (the user,
-// 2026-12-29: the automatic run keeps the last few). Newest by when their files.json went up, which an upload puts last;
-// a folder without one is an upload going on (or one that stopped), and stays. campus-web's top isn't a build folder.
+// 2026-12-29: the automatic run keeps the last few). Only folders that hold their whole build count (folderBuildId, as
+// --point checks), newest by when their files.json went up, which an upload puts last. One that doesn't is an upload
+// going on or one that stopped: its files.json may be the seed's, copied in first, so its time says nothing, and it stays.
+// campus-web's top isn't a build folder.
 if (flags.has("--remove-old")) {
   const keepN = Number(process.env.WEB_SYNC_KEEP || 3);
   if (!(keepN >= 1)) {
@@ -591,19 +593,21 @@ if (flags.has("--remove-old")) {
   }
   const r = spawnSync("gcloud", ["storage", "objects", "list", `${BUCKET}/${ROOT}/*/StreamingAssets/files.json`,
     "--format=value(name,creation_time)"], { maxBuffer: 1 << 26 });
-  if (r.status !== 0) {
+  if (r.status !== 0 && !String(r.stderr).includes("matched no objects")) {
     console.error(`web_sync: listing the folders' files.json failed: ${String(r.stderr).trim().slice(-300)}`);
     process.exit(1);
   }
   const upAt = new Map(String(r.stdout).split("\n").map((l) => l.split("\t"))
-    .filter(([name, at]) => at && name.endsWith("/StreamingAssets/files.json"))
-    .map(([name, at]) => [name.split("/").slice(0, 2).join("/"), Date.parse(at.replace(/([+-]\d\d)(\d\d)$/, "$1:$2"))]));
-  const done = buildFolders(all).filter((f) => upAt.has(f)).sort((a, b) => upAt.get(b) - upAt.get(a));
+    .map(([name, at]) => [name?.split("/").slice(0, 2).join("/"), Date.parse(String(at).replace(/([+-]\d\d)(\d\d)$/, "$1:$2"))])
+    .filter(([folder, t]) => folder && Number.isFinite(t)));
+  const whole = (f) => upAt.has(f) && folderBuildId(all, f) === f.slice(ROOT.length + 1);
+  const done = buildFolders(all).filter(whole).sort((a, b) => upAt.get(b) - upAt.get(a));
   const rollback = playable(pointer?.previous?.replace(/\/+$/, ""));
   const keep = new Set([live, pointerFolder(pointer), rollback, ...done.slice(0, keepN)].filter(Boolean));
   const gone = done.filter((f) => !keep.has(f));
+  const partial = buildFolders(all).filter((f) => !done.includes(f));
   console.log(`web_sync: keeping ${[...keep].map((f) => `${f}/${f === live ? " (the beta's)" : f === rollback ? " (its rollback)" : ""}`).join(", ")}` +
-    (buildFolders(all).length > done.length ? `; ${buildFolders(all).length - done.length} without a files.json left` : ""));
+    (partial.length ? `; left, not holding a whole build (an upload going on or stopped): ${partial.map((f) => `${f}/`).join(", ")}` : ""));
   if (!gone.length) {
     console.log("  nothing to remove");
     process.exit(0);

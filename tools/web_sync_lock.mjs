@@ -5,9 +5,9 @@
 // The lock is out/web-sync.lock: {pid, started (ps's lstart for that pid), token, commit, args, session, at}, linked in
 // whole as run_unity.mjs links its run.lock. It's a leftover, and cleared, when that pid is gone or is another process now
 // (its lstart differs), as hasu-web-reader's heavy lock tells, or when it can't be read and is older than 10 s. A run
-// started by one that holds the lock (--at runs the checked-out commit's own web_sync.mjs) gets its token in
-// WEB_SYNC_LOCK_TOKEN: it puts its own pid in the lock, so the lock stays held while it runs even if its starter is
-// killed, and leaves releasing it to its starter.
+// started by one that holds the lock (--at runs the checked-out commit's own web_sync.mjs; web_sync_auto.mjs runs each
+// step) gets its token in WEB_SYNC_LOCK_TOKEN: it adds itself to the lock as its child, so the lock stays held while it
+// runs even if its starter is killed, and leaves releasing it to its starter.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { linkSync, mkdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -53,11 +53,15 @@ function alive(rec) {
   return !rec.started || t === rec.started; // else another process has its pid now
 }
 
-/** Who holds the checkout's lock ({pid, started, commit, args, session, at}), or null: nobody, or a leftover. */
+/**
+ * Who holds the checkout's lock ({pid, started, commit, args, session, at, child}), or null: nobody, or a leftover. It's
+ * held while its taker or the run it started last (child) is there.
+ */
 export function lockHolder(project) {
   const rec = read(lockPath(project));
-  return rec?.pid && alive(rec) ? rec : null;
+  return rec?.pid && held(rec) ? rec : null;
 }
+const held = (rec) => alive(rec) || (!!rec.child?.pid && alive(rec.child));
 
 /** "pid 123 (web_sync.mjs --at origin/main, 41f21b1, session b2877e0d, since 20:15:02Z)" */
 export const describeHolder = (h) =>
@@ -83,7 +87,7 @@ export async function takeLock(project, { commit, args, waitMin = 0, log = conso
   if (inherited) {
     const rec = read(file);
     if (rec?.token === inherited) {
-      writeWhole(file, `${JSON.stringify({ ...rec, pid: process.pid, started }, null, 2)}\n`);
+      writeWhole(file, `${JSON.stringify({ ...rec, child: { pid: process.pid, started } }, null, 2)}\n`);
       return inherited;
     }
     log("web_sync: WEB_SYNC_LOCK_TOKEN names a lock that isn't this checkout's: taking the lock as a run of its own");
@@ -150,7 +154,7 @@ async function clearLeftover(file) {
   try {
     const rec = read(file);
     // (one that can't be read is a leftover once it's old: it's linked in whole, so only a disk that filled leaves one)
-    if (rec?.pid ? !alive(rec) : ageMs(file) > 10000) rmSync(file, { force: true });
+    if (rec?.pid ? !held(rec) : ageMs(file) > 10000) rmSync(file, { force: true });
     else if (!rec?.pid) await sleep(200);
   } finally {
     try { rmdirSync(guard); } catch {}
