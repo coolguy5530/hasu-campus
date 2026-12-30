@@ -96,9 +96,13 @@ public class CampusPlacesTest : CampusPlayModeTest
             }
             yield return Frames(10);
         }
-        // (on until E goes through it: in reach isn't enough where a host stands nearer, as Kozue by the club room's way out)
+        // (on until E goes through it for 10 frames running: in reach isn't enough where a host stands nearer, as Kozue by
+        // the club room's way out, and who's near is looked at only every 0.15 s)
         bool reached = false;
-        yield return WalkTo(boot, door.at, false, 150, () => boot.Destination == destination && boot.Here == CampusBootstrap.Act.IntoRoom, r => reached = r);
+        int through = 0;
+        yield return WalkTo(boot, door.at, false, 150,
+            () => (through = boot.Destination == destination && boot.Here == CampusBootstrap.Act.IntoRoom ? through + 1 : 0) >= 10,
+            r => reached = r);
         if (!reached)
         {
             Log($"walk to the door to {destination} stopped at {boot.Player.transform.position:F2}; put by it at {door.at:F2}");
@@ -317,6 +321,9 @@ public class CampusPlacesTest : CampusPlayModeTest
         // 5. The club room and through it to the lesson room and the story's club room.
         yield return ThroughDoor(boot, CampusDoors.ClubDoor, "Into the club room");
         Assert.AreEqual("03", boot.Place);
+        // (the lesson room, the studio, the story's club room and the way back: the story's lesson room is 07, no door of its own)
+        Assert.AreEqual(4, boot.Doors.Count, "the club room's doors");
+        Assert.IsNull(CampusPlaces.Of("ppadv131_lessonroom"), "the story's lesson room is 07");
         yield return Frames(15);
         CampusPictures.Shot(cam, "unity_m4_club", 1280, 720, ui);
         yield return ThroughDoor(boot, "07", "To the lesson room");

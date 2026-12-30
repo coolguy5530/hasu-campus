@@ -853,7 +853,7 @@ playback (camera, motions, expressions, voices, already exact), the walk being w
 Chapter 1's places, in order: the bus, the gate (`story_bg_image_002`), the dorm entrance, the classroom; the storeroom,
 the club building's corridor, the hall (`ppadv141`), Kaho's room (`ppadv201`); the gate again, the dorm bath
 (`ppadv111`), the skating rink in town; the club room (`story_bg_image_016`), the corridor, the lesson room
-(`ppadv131`), Kaho's room; the classroom corridor, the club room (`ppadv101`), the rooftop, the music hall's stage wing.
+(`ppadv131`, which the walk has as With×MEETS 07, the same room), Kaho's room; the classroom corridor, the club room (`ppadv101`), the rooftop, the music hall's stage wing.
 About half are 3D sets the walk can take you into (M3/M4); the bus, the classroom, the rooftop and town are 2D
 backgrounds only, so those steps show the story's own picture (as the reader does), with no walking. Two mismatches to
 settle **(ask)**: chapter 1 is a spring day in the 103rd term (Kozue, Tsuzuri, Megumi, Sachi), the campus is The Buds'
