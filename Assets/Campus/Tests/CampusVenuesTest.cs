@@ -316,6 +316,9 @@ public class CampusVenuesTest : CampusPlayModeTest
                     yield return Pick(boot, venue, showIndex, songIndex, listed.Songs.Count);
                     for (int i = 0; i < 9000 && !boot.Performing; i++) yield return null;
                     Assert.IsTrue(boot.Performing, $"{live}: started");
+                    // (walking in the crowd from the start, the user, 2026-12-29: the show's cameras checked from its view)
+                    Assert.IsTrue(boot.Performances.Walking, $"{live}: walking from the start");
+                    Assert.IsTrue(boot.Performances.SetWalking(false));
                     Assert.AreEqual(venue.Place, boot.Place, $"{live}: at its venue");
                     var show = current = boot.Concert(live);
                     Assert.AreSame(show, boot.Performances.Show);
@@ -377,7 +380,13 @@ public class CampusVenuesTest : CampusPlayModeTest
                     }
 
                     // Leave (Esc for the first, the bar's button for the others): the walk back, in the venue.
-                    if (live == Concerts.First().live) yield return Key(boot, KeyCode.Escape);
+                    if (live == Concerts.First().live)
+                    {
+                        // (Esc asks first, Enter leaves)
+                        yield return Key(boot, KeyCode.Escape);
+                        Assert.IsTrue(boot.Performances.ConfirmingLeave, $"{live}: Esc asks");
+                        yield return Key(boot, KeyCode.Return);
+                    }
                     else boot.Performances.Leave();
                     Assert.IsTrue(clock.disposed, $"{live}: the clock closed");
                     current = null;
@@ -476,6 +485,7 @@ public class CampusVenuesTest : CampusPlayModeTest
                     yield return Pick(boot, venue, showIndex, songIndex, listed.Songs.Count);
                     for (int i = 0; i < 9000 && !boot.Performing; i++) yield return null;
                     Assert.IsTrue(boot.Performing, $"{live}: started");
+                    Assert.IsTrue(boot.Performances.SetWalking(false), $"{live}: the show's view");
                     var show = boot.Concert(live);
                     var song = show.Songs[songIndex];
                     yield return WaitPrepared(show, live);

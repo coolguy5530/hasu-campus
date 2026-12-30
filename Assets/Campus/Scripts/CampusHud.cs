@@ -54,9 +54,9 @@ namespace HasuCampus
 
         VisualElement root, prompt, topRight, menu, menuGrid, mapLayer, mapBox, mapImage, arrow, loading, crowdButton, clockChip, ambientLayer;
         Label promptLabel, loadingLabel, crowdLabel, clockLabel, ambientJaLabel, ambientEnLabel;
-        VisualElement who, concert, progress, concertNote, replay, nextSong, viewButton, walkButton;
+        VisualElement who, concert, progress, concertNote, replay, nextSong, viewButton, walkButton, confirmLeave;
         Label elapsed, concertTitle, concertSubtitle, concertNoteLabel, viewLabel, walkLabel;
-        int lastSecond = -1;
+        int lastSecond = int.MinValue; // (none yet: the first show's bar is written)
         /// <summary>The concert bar's title, subtitle and note chip as last shown (null where the song has none).</summary>
         public string ConcertTitle { get; private set; }
         public string ConcertSubtitle { get; private set; }
@@ -66,11 +66,13 @@ namespace HasuCampus
         /// <summary>The bar's view and walk buttons' words as shown (null where the show has none).</summary>
         public string ConcertView => viewButton.style.display == DisplayStyle.Flex ? viewLabel.text : null;
         public string ConcertWalk => walkButton.style.display == DisplayStyle.Flex ? walkLabel.text : null;
+        /// <summary>Whether Leave's confirmation is up (Esc or the bar's Leave during a show).</summary>
+        public bool ConfirmLeaveShown => confirmLeave.style.display == DisplayStyle.Flex;
         /// <summary>Whether the bar offers Replay and Next song (a show with several songs).</summary>
         public bool ConcertOffersSongs => replay.style.display == DisplayStyle.Flex;
         /// <summary>The prompt button's words now (CampusBootstrap.Prompt), or null while it's hidden.</summary>
         public string PromptText { get; private set; }
-        /// <summary>The loading chip's words while it shows (loading, a failure, a show's error), else null.</summary>
+        /// <summary>The loading chip's words while it shows (loading, a show getting ready, a failure, a show's error), else null.</summary>
         public string LoadingText => loading.style.display == DisplayStyle.Flex ? loadingLabel.text : null;
         /// <summary>The crowd toggle button's words now, or null while it's hidden.</summary>
         public string CrowdButtonText => crowdButton != null && crowdButton.style.display == DisplayStyle.Flex ? crowdLabel?.text : null;
@@ -412,10 +414,46 @@ namespace HasuCampus
             replay.style.marginRight = nextSong.style.marginRight = viewButton.style.marginRight = walkButton.style.marginRight = 14;
             replay.style.display = nextSong.style.display = viewButton.style.display = walkButton.style.display = DisplayStyle.None;
             foreach (var pill in actions.Children()) pill.style.marginBottom = 12;
-            AddAction("Esc", "Leave", () => boot.Performances?.Leave()).style.marginBottom = 12;
+            AddAction("Esc", "Leave", () => boot.Performances?.AskLeave()).style.marginBottom = 12;
             concert.Add(actions);
             concert.style.display = DisplayStyle.None;
             root.Add(concert);
+
+            // Leave asks first (PerformanceSession.AskLeave): Enter or Leave goes, Esc, Stay or a click round it plays on
+            confirmLeave = new VisualElement();
+            confirmLeave.style.position = Position.Absolute;
+            confirmLeave.style.left = confirmLeave.style.right = confirmLeave.style.top = confirmLeave.style.bottom = 0;
+            confirmLeave.style.backgroundColor = new Color(0, 0, 0, 0.5f);
+            confirmLeave.style.alignItems = Align.Center;
+            confirmLeave.style.justifyContent = Justify.Center;
+            confirmLeave.RegisterCallback<ClickEvent>(e => boot.Performances?.StayOn());
+            var box = new VisualElement();
+            box.style.backgroundColor = song.style.backgroundColor;
+            box.style.paddingLeft = box.style.paddingRight = 48;
+            box.style.paddingTop = 36;
+            box.style.paddingBottom = 40;
+            box.style.alignItems = Align.Center;
+            Radius(box, 28);
+            box.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+            Text("Leave the performance?", 36, box).style.marginBottom = 28;
+            var choices = new VisualElement { pickingMode = PickingMode.Ignore };
+            choices.style.flexDirection = FlexDirection.Row;
+            var stay = Pill(null, Ink);
+            stay.style.backgroundColor = Color.white;
+            stay.style.marginRight = 20;
+            KeyFirst(stay, "Esc", 44);
+            Text("Stay", 28, stay);
+            stay.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); boot.Performances?.StayOn(); });
+            choices.Add(stay);
+            var leave = Pill(gradient, Color.white);
+            KeyFirst(leave, "Enter", 44);
+            Text("Leave", 28, leave);
+            leave.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); boot.Performances?.Leave(); });
+            choices.Add(leave);
+            box.Add(choices);
+            confirmLeave.Add(box);
+            confirmLeave.style.display = DisplayStyle.None;
+            root.Add(confirmLeave);
 
             loading = new VisualElement { pickingMode = PickingMode.Ignore };
             loading.style.position = Position.Absolute;
@@ -438,21 +476,28 @@ namespace HasuCampus
             bool playing = boot.Performing;
             concert.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None;
             who.style.display = playing ? DisplayStyle.None : DisplayStyle.Flex;
+            var asking = playing && boot.Performances.ConfirmingLeave ? DisplayStyle.Flex : DisplayStyle.None;
+            if (confirmLeave.style.display != asking) confirmLeave.style.display = asking;
             if (playing)
             {
                 UpdateCrowdButton(false);
-                loading.style.display = mapLayer.style.display = DisplayStyle.None;
+                mapLayer.style.display = DisplayStyle.None;
                 ShowPrompt(null);
                 ShowClockChip(null);
                 ShowAmbient(null);
                 var session = boot.Performances;
                 ShowConcert(session);
                 int second = session.Duration > 0 ? (int)session.Seconds : -1;
-                if (second != lastSecond || second < 0)
+                // (getting ready, in the middle of the screen as the campus's own loading is, not in the bar's corner;
+                // under Leave's question, not over it)
+                string waiting = second < 0 && !session.ConfirmingLeave ? session.PrepareStatus ?? "Getting ready…" : null;
+                loading.style.display = waiting != null ? DisplayStyle.Flex : DisplayStyle.None;
+                if (waiting != null && loadingLabel.text != waiting) loadingLabel.text = waiting;
+                if (second != lastSecond)
                 {
                     lastSecond = second;
-                    elapsed.text = second < 0 ? session.PrepareStatus ?? "Getting ready…" :
-                        $"{second / 60}:{second % 60:00}  /  {(int)session.Duration / 60}:{(int)session.Duration % 60:00}";
+                    elapsed.style.display = second < 0 ? DisplayStyle.None : DisplayStyle.Flex;
+                    if (second >= 0) elapsed.text = $"{second / 60}:{second % 60:00}  /  {(int)session.Duration / 60}:{(int)session.Duration % 60:00}";
                     progress.style.width = Length.Percent(second < 0 ? 0 : 100f * second / session.Duration);
                 }
                 return;

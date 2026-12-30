@@ -1662,8 +1662,8 @@ namespace HasuCampus
                 // (Esc, and R and N where a show has several songs, are the session's: PerformanceSession.Update)
                 // (the living campus waits for the show: members walking stop where they are, as with a menu open)
                 foreach (var s in Slots) if (s.member != null) s.member.wantSpeed = 0;
-                // (walking in the show's crowd: her steps, nothing else of the walk's)
-                if (Performances.Walking) Steer(true);
+                // (walking in the show's crowd: her steps, nothing else of the walk's; held while Leave asks)
+                if (Performances.Walking && !Performances.ConfirmingLeave) Steer(true);
                 else Player.wantSpeed = 0;
                 return;
             }

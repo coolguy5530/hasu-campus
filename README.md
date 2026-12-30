@@ -230,9 +230,12 @@ song her recorded self sings (playing as Kaho, there are two Kahos: one on stage
 on the gate road shows and plays the show's own penlight colours and moves. Each song plays its own timeline from the
 game's bundles on the stage (M17b, #65): the lighting of the venue and of the members, the moving lights with their
 beams, floor pools and gobos, the follow spots on the singers, the snow, and the projection on the school building.
-The view is the song's own cameras, as the game cut them, then (**V**) the game's Arena and Stand cameras, which a
-drag turns and the wheel zooms, within the game's limits, and which stay where you leave them. **G** (or the bar's button) leaves the camera to walk among the crowd, and **G** again goes back;
-the end of the song or **Esc** puts her back where she stood. **N** and **R** play the next song or this one again.
+While the members load, "Getting ready…" shows in the middle of the screen. The song starts with you walking among
+the crowd (the user, 2026-12-29). **G** (or the bar's button) goes to the show's view: the song's own cameras, as the
+game cut them, then (**V**) the game's Arena and Stand cameras, which a drag turns and the wheel zooms, within the
+game's limits, and which stay where you leave them. **G** again goes back to walking. **Esc** (or **Leave**) asks first:
+**Enter** or **Leave** leaves, **Esc** or **Stay** plays on. The end of the song or leaving puts her back where she
+stood. **N** and **R** play the next song or this one again.
 Run `tools/make_manifest.py` again for the concert's costumes, props and timelines, `tools/make_live_audio.py` for its
 songs and `tools/make_dmx_forms.py` for its lights' waveforms.
 
