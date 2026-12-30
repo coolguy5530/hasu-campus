@@ -15,7 +15,7 @@
 // With WALK_MBPS the small files (StreamingAssets but its bundles) go gzipped, as the bucket holds them (web_sync's -Z).
 // WALK_BUILD=<folder> plays another build than Build/CampusWeb (one kept from before a change, to time both alike).
 // WALK_START_CLIP=1 also films the start: a picture a second from the page's opening to the walk being up, joined into
-// out/web-walk<tag>-start.mp4 at four times speed, each picture stamped with its second.
+// out/web-walk<tag>-start.mp4 at four times speed, stamped with the page's second.
 // WALK_LATER=1 stays after the clip until the walk says the files for later are in (WebFiles.FetchLater), within WALK_WAIT.
 // The page's own start clock (StartUp's "[campus] start: … at N s") goes into the check's numbers as `startUp`.
 // WALK_TURN=<px> first drags the camera round by that many pixels (+ is to the right, turning the view right; FollowCamera),
@@ -150,12 +150,17 @@ try {
   await chrome.send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/index.html${process.env.WALK_QUERY ? "?" + process.env.WALK_QUERY : ""}` });
   let log = [], shown = 0;
   const startFrames = join(out, `web-walk${tag}-start-frames`);
+  const filmed = []; // (each picture and its second since the page was asked for: a picture takes a while, so not one a second exactly)
   if (process.env.WALK_START_CLIP === "1") { rmSync(startFrames, { recursive: true, force: true }); mkdirSync(startFrames, { recursive: true }); }
   for (let i = 0; i < wait && !log.some((l) => l.includes("[campus] ready") || crashed(l)); i++) {
     await sleep(1000);
     if (process.env.WALK_START_CLIP === "1") {
       const data = (await chrome.send("Page.captureScreenshot", { format: "jpeg", quality: 70 }).catch(() => null))?.data;
-      if (data) writeFileSync(join(startFrames, `${String(i).padStart(4, "0")}.jpg`), Buffer.from(data, "base64"));
+      if (data) {
+        const file = join(startFrames, `${String(i).padStart(4, "0")}.jpg`);
+        writeFileSync(file, Buffer.from(data, "base64"));
+        filmed.push({ file, at: (Date.now() - t0) / 1000 });
+      }
     }
     log = await chrome.evaluate("window.__log || []", 15000).catch(() => log);
     // (as they come: what the walk says, and errors)
@@ -163,10 +168,14 @@ try {
       if (log[shown].includes("[campus]") || log[shown].startsWith("error")) console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s ${log[shown].slice(0, 240)}`);
   }
   console.log(`after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-  if (process.env.WALK_START_CLIP === "1") {
-    const stamp = "drawtext=fontfile=/System/Library/Fonts/Supplemental/Arial.ttf:text='%{eif\\:n\\:d} s':x=24:y=24:fontsize=44:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=10";
-    const r = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-framerate", "4", "-pattern_type", "glob", "-i", join(startFrames, "*.jpg"),
-      "-vf", `${stamp},scale=1280:-2`, "-c:v", "libx264", "-pix_fmt", "yuv420p", join(out, `web-walk${tag}-start.mp4`)], { stdio: "inherit" });
+  if (process.env.WALK_START_CLIP === "1" && filmed.length) {
+    // each picture held until the next, at four times speed, stamped with the page's second (the first's plus 4 × the clip's)
+    const list = join(startFrames, "list.txt");
+    writeFileSync(list, filmed.map((f, k) => `file '${f.file}'\nduration ${(((filmed[k + 1]?.at ?? f.at + 1) - f.at) / 4).toFixed(4)}\n`).join("") +
+      `file '${filmed.at(-1).file}'\n`);
+    const stamp = `drawtext=fontfile=/System/Library/Fonts/Supplemental/Arial.ttf:text='%{eif\\:${filmed[0].at.toFixed(2)}+t*4\\:d} s':x=24:y=24:fontsize=44:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=10`;
+    const r = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", list,
+      "-vf", `fps=8,${stamp},scale=1280:-2`, "-c:v", "libx264", "-pix_fmt", "yuv420p", join(out, `web-walk${tag}-start.mp4`)], { stdio: "inherit" });
     console.log(r.status === 0 ? `the start filmed → out/web-walk${tag}-start.mp4` : "the start's film: ffmpeg failed");
   }
   writeFileSync(join(out, `web-walk${tag}-console.txt`), log.join("\n"));
