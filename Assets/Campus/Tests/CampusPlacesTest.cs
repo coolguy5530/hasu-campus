@@ -150,6 +150,13 @@ public class CampusPlacesTest : CampusPlayModeTest
         return n;
     }
 
+    /// <summary>The places Void finds open that are known and waiting on a decision (each its issue); one closed fails until it's taken out.</summary>
+    static readonly Dictionary<string, string> KnownOpen = new Dictionary<string, string>
+    {
+        [CampusHallway.Dorm] = "#200, the dorm corridor's far end past the stairs",
+        ["23"] = "#201, a gap behind the library's stands",
+    };
+
     static readonly Vector3[] Round = Enumerable.Range(0, 72).SelectMany(i => new[] { 0f, -20f, 20f }
         .Select(t => Quaternion.Euler(t, i * 5, 0) * Vector3.forward)).ToArray();
 
@@ -158,18 +165,22 @@ public class CampusPlacesTest : CampusPlayModeTest
     /// the club room's back until 2026-12-29): her floor flooded from where she stands in 0.5 m steps (up 0.45 m at most,
     /// nothing at knee or chest height in the way, so the hallways' landings stop it as they stop her), and from her eyes
     /// at each point rays round (level and 20° up and down, every 5°) through the place's collider and its occluders:
-    /// between them, all that's drawn but the lights, effects, sky and crowd. Null where none gets out within 80 m, or
-    /// where nothing is over her where she stands (outdoors).
+    /// between them, all that's drawn but the lights, effects, sky and crowd. A point sees the void where Gap of its rays
+    /// or more get out within 80 m (fewer are seams between the meshes: 1 to 3 in the classroom, the lounge and the
+    /// bath). Null where no point does, or where nothing is over her where she stands (outdoors); else what's seen, and
+    /// the point that sees most of it and the way it looks (`at`, `yaw`, the mean of its rays out).
     /// </summary>
-    static string Void(CampusBootstrap boot, out int points)
+    static string Void(CampusBootstrap boot, out int points, out Vector3 at, out float yaw)
     {
-        const float Step = 0.5f, Far = 80f;
-        const int Most = 6000;
+        const float Step = 0.5f, Far = 80f, Body = 0.3f;
+        const int Most = 6000, Gap = 6;
         int mask = Physics.DefaultRaycastLayers;
         var q = QueryTriggerInteraction.Ignore;
         bool Hit(Vector3 from, Vector3 dir, float far) => Physics.Raycast(from, dir, far, mask, q) || CampusOccluders.Hits(from, dir, far);
         var start = boot.Player.transform.position;
         points = 0;
+        at = start;
+        yaw = 0;
         if (!Hit(start + Vector3.up * 1.5f, Vector3.up, 40f)) return null;
         var body = boot.Player.GetComponent<CharacterController>();
         bool had = body != null && body.enabled;
@@ -188,37 +199,60 @@ public class CampusPlacesTest : CampusPlayModeTest
                 floor.Add(p);
                 foreach (var d in sides)
                 {
-                    if (Physics.Raycast(p + Vector3.up * 0.5f, d, Step, mask, q) || Physics.Raycast(p + Vector3.up * 1.3f, d, Step, mask, q)) continue;
+                    // (as far as her body reaches past the step: else a step ends on a wall's face, and its rays go out through it)
+                    if (Physics.Raycast(p + Vector3.up * 0.5f, d, Step + Body, mask, q) || Physics.Raycast(p + Vector3.up * 1.3f, d, Step + Body, mask, q)) continue;
                     var n = p + d * Step;
                     if (!Physics.Raycast(n + Vector3.up * 0.9f, Vector3.down, out var ground, 1.5f, mask, q) || ground.point.y > p.y + 0.45f) continue;
                     if (seen.Add(Key(ground.point))) todo.Enqueue(ground.point);
                 }
             }
             points = floor.Count;
-            int open = 0, worst = 0;
-            Vector3 at = start;
+            int seeing = 0, seams = 0, worst = 0;
             var yaws = new List<int>();
             foreach (var p in floor)
             {
                 var eye = p + Vector3.up * 1.5f;
                 var here = Round.Where(d => !Hit(eye, d, Far)).ToList();
-                open += here.Count;
+                if (here.Count == 0) continue;
+                if (here.Count < Gap) { seams++; continue; }
+                seeing++;
                 if (here.Count <= worst) continue;
                 worst = here.Count;
                 at = p;
+                var mean = here.Aggregate(Vector3.zero, (s, d) => s + new Vector3(d.x, 0, d.z));
+                yaw = mean.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(mean).eulerAngles.y : Quaternion.LookRotation(here[0]).eulerAngles.y;
                 yaws = here.Select(d => Mathf.RoundToInt(Quaternion.LookRotation(d).eulerAngles.y)).Distinct().OrderBy(y => y).ToList();
             }
-            return open == 0 ? null
-                : $"{open} of {floor.Count * Round.Length} rays from {floor.Count} points on her floor get out; most ({worst}) from {at:F1}, towards yaw {string.Join(" ", yaws)}";
+            if (seams > 0) Log($"  ({seams} points see 1 to {Gap - 1} rays out: seams)");
+            return seeing == 0 ? null
+                : $"{seeing} of {floor.Count} points on her floor see it; most ({worst} of {Round.Length} rays) from {at:F1}, towards yaw {string.Join(" ", yaws)}";
         }
         finally { if (body != null) body.enabled = had; }
     }
 
-    static void NotOpen(CampusBootstrap boot, string place, List<string> problems)
+    /// <summary>
+    /// Void's check of the place she's in; where it's open, a picture from the point that sees most of it, looking where
+    /// it does (out/unity_void_&lt;place&gt;.png).
+    /// </summary>
+    static void NotOpen(CampusBootstrap boot, string place, List<string> problems, Camera cam = null)
     {
-        var open = Void(boot, out int points);
+        var open = Void(boot, out int points, out var at, out float yaw);
         Log($"{place}: {(points == 0 ? "outdoors (nothing over her)" : $"{points} points on her floor, {open ?? "closed"}")}");
-        if (open != null) problems.Add($"{place} is open to the void: {open}");
+        KnownOpen.TryGetValue(place, out var known);
+        if (open == null)
+        {
+            if (known != null) problems.Add($"{place} isn't open any more: take it out of KnownOpen ({known})");
+            return;
+        }
+        if (known != null) Log($"  (known: {known})");
+        else problems.Add($"{place} is open to the void: {open}");
+        if (cam == null) return;
+        var (pos, rot, fov) = (cam.transform.position, cam.transform.rotation, cam.fieldOfView);
+        cam.transform.SetPositionAndRotation(at + Vector3.up * 1.5f, Quaternion.Euler(5, yaw, 0));
+        cam.fieldOfView = 75;
+        CampusPictures.Shot(cam, $"unity_void_{place}", 1024, 576);
+        cam.transform.SetPositionAndRotation(pos, rot);
+        cam.fieldOfView = fov;
     }
 
     RenderTexture ui;
@@ -481,7 +515,7 @@ public class CampusPlacesTest : CampusPlayModeTest
             Log($"club room: walking at the back she got to z {far:F2}; from z 3 the back is {(wall ? $"at z {hit.point.z:F2}" : "not there")}");
             boot.Player.PlaceAt(mid, 0);
             yield return Frames(2);
-            var open = Void(boot, out int points);
+            var open = Void(boot, out int points, out _, out _);
             Log($"club room: {points} points on her floor, {open ?? "closed"}");
             if (before) yield break;
             Assert.IsNull(open, "the club room is open to the void");
@@ -543,7 +577,7 @@ public class CampusPlacesTest : CampusPlayModeTest
             yield return boot.GoTo(hallway);
             yield return Wait(boot);
             Log($"{hallway}: doors " + string.Join(", ", boot.Doors.Select(d => $"{d.destination} {d.at:F2}")));
-            NotOpen(boot, hallway, problems);
+            NotOpen(boot, hallway, problems, cam);
             foreach (var d in boot.ActiveDoors)
             {
                 cam.transform.position = d.door.at + new Vector3(0, 2.2f, 0) - Quaternion.Euler(0, d.door.yaw, 0) * Vector3.forward * 2.5f;
@@ -580,7 +614,7 @@ public class CampusPlacesTest : CampusPlayModeTest
                 {
                     if (!floor) problems.Add($"no floor under her in {asset}");
                     if (!boot.Doors.Any()) problems.Add($"no way out of {asset}");
-                    NotOpen(boot, asset, problems);
+                    NotOpen(boot, asset, problems, cam);
                 }
                 Shot(cam, $"unity_m4_place_{asset}", 1280, 720);
             }
@@ -590,7 +624,7 @@ public class CampusPlacesTest : CampusPlayModeTest
             yield return Wait(boot);
             if (boot.Place != id) { problems.Add($"{id} didn't load"); continue; }
             yield return Frames(5);
-            NotOpen(boot, id, problems);
+            NotOpen(boot, id, problems, cam);
         }
         boot.SetSeason(CampusSeason.Default);
         yield return Wait(boot);

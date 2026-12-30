@@ -978,8 +978,11 @@ camera films from, until the walk stood the story club room's back piece in it, 
 version of every place, the members' rooms and the venues, it floods her floor from where she arrives (0.5 m steps, up
 0.45 m at most, nothing at knee or chest height in the way: the hallways' landings stop it as they stop her) and casts
 rays round her eyes from each point (level and 20° up and down, every 5°, out to 80 m) through the place's collider and
-its occluders, which between them hold all that's drawn but the lights, effects, sky and crowd; a place with nothing
-over her where she arrives (outdoors) is skipped. `ClubRoomBack` turns round in the club room and walks at its back
+its occluders, which between them hold all that's drawn but the lights, effects, sky and crowd. A point sees the void
+where 6 of its 216 rays or more get out (fewer are seams between meshes); a place with nothing over her where she
+arrives (outdoors) is skipped. Its picture from the point that sees most is `out/unity_void_<place>.png`. Two are known
+and waiting on a decision (`KnownOpen`): the dorm corridor's far end (#200) and a gap behind the library venue's stands
+(#201). `ClubRoomBack` turns round in the club room and walks at its back
 (clip `club-back`; with `CAMPUS_CLUB_BEFORE=1` and the collision mesh of before, the room without it: `club-back-before`).
 `CampusRoomsTest.cs` plays Izumi into every room and back (a wide view, a view from straight above and her in each),
 then in her own room to her clothes, the wardrobe's list, another outfit, walking and running in it. Run Unity
