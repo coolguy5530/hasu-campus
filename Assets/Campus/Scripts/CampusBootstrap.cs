@@ -1618,9 +1618,12 @@ namespace HasuCampus
         {
             get
             {
-                if (!storyCameras || Talking != null || TalkCam.Watching || !(Living?.ActiveAmbient is CampusLiving.AmbientBubble b)) return null;
-                var a = Slots.FirstOrDefault(s => s.data.cid == b.cidA);
-                return TalkCamera.CanWatch(a) ? a : null;
+                // (as Q's own way in: on the campus, nothing else open or loading; asked each frame the chip shows, so no allocations)
+                if (!storyCameras || Talking != null || TalkCam.Watching || Busy || Place != Campus || Game != null || Performing
+                    || Menu.Open || Hud.MenuOpen || Hud.MapOpen || !(Living?.ActiveAmbient is CampusLiving.AmbientBubble b)) return null;
+                foreach (var a in Slots)
+                    if (a.data.cid == b.cidA) return TalkCamera.CanWatch(a) ? a : null;
+                return null;
             }
         }
 
@@ -1633,7 +1636,7 @@ namespace HasuCampus
                 return true;
             }
             var a = WatchableChat;
-            return a != null && !Busy && TalkCam.Watch(a);
+            return a != null && TalkCam.Watch(a);
         }
 
         /// <summary>Talk to the member near you: the story's cameras play it (M13), else she turns to you and the camera looks at her over your shoulder.</summary>
@@ -1914,8 +1917,8 @@ namespace HasuCampus
             }
             var room = CampusRooms.Of(Place);
             bool mine = room != null && room.OwnedBy(PlayerCid);
-            // (watching a chat through the story's cameras ends with a menu or the map, or away from the campus: #164)
-            if (TalkCam.Watching && (Menu.Open || Hud.MenuOpen || Hud.MapOpen || Place != Campus || Busy)) TalkCam.End();
+            // (watching a chat through the story's cameras ends with a menu, the map or a minigame, or away from the campus: #164)
+            if (TalkCam.Watching && (Menu.Open || Hud.MenuOpen || Hud.MapOpen || Place != Campus || Busy || Game != null)) TalkCam.End();
             bool watching = TalkCam.Watching;
             bool free = Talking == null && !watching && !Hud.MenuOpen && !Hud.MapOpen;
             if (Menu.Open)

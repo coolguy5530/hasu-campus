@@ -319,13 +319,13 @@ def line_shot(turn: dict, cids: set[int]) -> dict:
     return shot
 
 
-def with_cues(line: list, keep: tuple[int, ...], shot: bool = True) -> list:
+def with_cues(line: list, keep: tuple[int, ...]) -> list:
     """A line [ja, en, motion, cid, cues, voice, shot] with only `keep`'s cues (and poses and turns in its shot), cut
-    short after what it has: [ja, en, motion, cid] where it has neither cues of theirs nor a voice nor (with `shot`) a
-    shot; the voice is null where a shot follows it."""
+    short after what it has: [ja, en, motion, cid] where it has neither cues of theirs nor a voice nor a shot; the voice
+    is null where a shot follows it."""
     cues = {k: v for k, v in (line[4] if len(line) > 4 else {}).items() if int(k) in keep and v}
     voice = line[5] if len(line) > 5 else None
-    s = line[6] if shot and len(line) > 6 else None
+    s = line[6] if len(line) > 6 else None
     if s:
         s = dict(s)
         if "p" in s:
