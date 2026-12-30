@@ -81,6 +81,8 @@ namespace HasuCampus
         public TalkCamera TalkCam { get; private set; }
         public FieldStage Stage { get; private set; }
         public HikariStage Hikari { get; private set; }
+        /// <summary>The campus by day and through the year (CampusDaylight), while she's on it.</summary>
+        public CampusDaylight Daylight { get; private set; }
         /// <summary>The minigame of the place she's in (M10: CampusMinigame), and each by its kind.</summary>
         public CampusMinigame Game { get; private set; }
         public TeaParty Tea => Game as TeaParty;
@@ -502,10 +504,11 @@ namespace HasuCampus
                     // 38's collider cut under them; without them stage 38 whole, as before
                     Ground?.Destroy();
                     Ground = null;
-                    if (!UseCampusCollider(enableStoryGround && CampusStoryGround.Available(Season) ? "38_base" : Campus, out report)) { Fail(report); yield break; }
+                    groundTried = GroundWanted();
+                    if (!UseCampusCollider(groundTried != null ? "38_base" : Campus, out report)) { Fail(report); yield break; }
                     if (campusColliderId != Campus)
                     {
-                        yield return CampusStoryGround.Lay(scene, Season, campusCollider.transform, g => Ground = g);
+                        yield return CampusStoryGround.Lay(scene, Season, GroundSlot, campusCollider.transform, g => Ground = g);
                         if (Ground == null && !UseCampusCollider(Campus, out report)) { Fail(report); yield break; }
                     }
                     StartUp.Step("the campus's collision mesh in");
@@ -541,6 +544,10 @@ namespace HasuCampus
                         Performances.Venues.Add("buds", Campus, BudsShow.Venue, buds.InReach, buds, buds);
                     }
                     StartUp.Step("the crowd and The Buds' stage made");
+                    // the day and the months (the clock's hour, the season's dressing), over all of the above
+                    Daylight = CampusDaylight.Attach(scene, this);
+                    yield return Daylight.LoadPieces();
+                    StartUp.Step("the day's sky, blossom and petals loaded");
                 }
                 else if ((roomCollider = Keep(CampusColliders.Load(assetId, def.forCamera, out report))) == null)
                 {
@@ -597,8 +604,17 @@ namespace HasuCampus
             return campusCollider != null;
         }
 
-        /// <summary>The story ground the campus should have in this season (CampusStoryGround.Key), or null: stage 38 whole.</summary>
-        string GroundWanted() => enableStoryGround && CampusStoryGround.Available(Season) ? CampusStoryGround.KeyOf(Season) : null;
+        /// <summary>The story ground the campus should have in this season at this hour (CampusStoryGround.Key), or null: stage 38 whole.</summary>
+        string GroundWanted() => enableStoryGround && CampusStoryGround.Available(Season, GroundSlot) ? CampusStoryGround.KeyOf(Season, GroundSlot) : null;
+
+        /// <summary>The clock's hour for the story ground (Morning, where the clock starts, before the clock is made).</summary>
+        CampusSchedule.DaySlot GroundSlot => Schedule?.Slot ?? CampusSchedule.DaySlot.Morning;
+
+        /// <summary>The story ground the campus last tried to lay (GroundWanted then): a laying that failed isn't tried again.</summary>
+        string groundTried;
+
+        /// <summary>Whether the campus should be laid again for the season and the hour (its story ground's versions changed).</summary>
+        public bool GroundStale => Place == Campus && GroundWanted() != groundTried;
 
         /// <summary>The colliders the NavMesh takes besides the campus's: the outdoor stages' and the story ground's.</summary>
         Transform[] NavExtras() => new[] { Stage?.transform, Hikari?.transform, Ground?.Collision?.transform };
@@ -629,6 +645,7 @@ namespace HasuCampus
             resident = null;
             bool minigame = currentPlaceDef != null && currentPlaceDef.kind == CampusPlaces.PlaceKind.Minigame;
             if (Game != null) Game.Cleanup();
+            Daylight = null; // (it goes with the campus's scene)
             bool releaseStage = Stage != null;
             bool releaseHikari = Hikari != null;
             if (releaseStage) savedSet = Stage.Current;
@@ -789,9 +806,10 @@ namespace HasuCampus
         }
 
         /// <summary>
-        /// Change the season / date (T, or the button on Places' map). Stage 38 stays December night (the user, 2026-12-25: option
-        /// A), the story ground on it takes the season's versions (CampusStoryGround: the campus reloads where she stands);
-        /// in a place whose version changes she's taken to the new version. Not while she's moving.
+        /// Change the season / date (T, or the button on Places' map). On the campus the story ground takes the versions of
+        /// the season and the clock's hour (CampusStoryGround: the campus reloads where she stands) and CampusDaylight dresses
+        /// stage 38 for the month (the user, 2026-12-28 and 2026-12-29); in a place whose version changes she's taken to the
+        /// new version. Not while she's moving.
         /// </summary>
         public void SetSeason(CampusSeason.Season season)
         {
@@ -800,7 +818,7 @@ namespace HasuCampus
             string resolved = CampusSeason.Resolve(LogicalPlace, Season, BloomGardenParty);
             Debug.Log($"[campus] season set to {CampusSeason.Label(season)} ({LogicalPlace} → {resolved})");
             if (resolved != Place && CampusPlaces.Of(resolved) != null) StartCoroutine(Go(LogicalPlace, false, true));
-            else if (Place == Campus && Ground?.Key != GroundWanted()) StartCoroutine(Go(Campus, false, true));
+            else if (GroundStale) StartCoroutine(Go(Campus, false, true));
             else if (Menu != null && Menu.Open) ShowSeasons();
         }
 
@@ -1675,6 +1693,13 @@ namespace HasuCampus
                 }
                 if (resident?.member != null && Flat(resident.spot, Player.transform.position) < best)
                     Near = resident;
+            }
+            // the clock's hour wants the story ground's other versions (day, evening, night): laid again where she stands
+            if (free && GroundStale && !Busy)
+            {
+                reground = true;
+                StartCoroutine(Go(Campus, false, true));
+                return;
             }
             if (enableLivingCampus && Place == Campus && Living != null)
             {

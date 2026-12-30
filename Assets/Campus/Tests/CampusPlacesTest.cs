@@ -135,6 +135,13 @@ public class CampusPlacesTest : CampusPlayModeTest
             .Count(r => r.name.IndexOf("snow", System.StringComparison.OrdinalIgnoreCase) >= 0
                 && (r.gameObject.activeInHierarchy && r.enabled || boot.Ground != null && boot.Ground.Hides(r)));
 
+    /// <summary>Stage 38's snow drawn now (not the story ground's).</summary>
+    static int CountDrawnSnow(CampusBootstrap boot) =>
+        boot.PlaceScene.GetRootGameObjects()
+            .Where(g => g.name != "Story ground")
+            .SelectMany(g => g.GetComponentsInChildren<Renderer>(true))
+            .Count(r => r.name.IndexOf("snow", System.StringComparison.OrdinalIgnoreCase) >= 0 && r.gameObject.activeInHierarchy && r.enabled);
+
     static int CountStoryScenes()
     {
         int n = 0;
@@ -170,6 +177,8 @@ public class CampusPlacesTest : CampusPlayModeTest
         var cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
         var boot = Boot();
         yield return Wait(boot);
+        // (the clock's hour held, so the story ground's versions change only with the month: CampusStoryGround.VersionsOf)
+        boot.Schedule.SetPinned(boot.Schedule.Slot);
         int baselineBundles = BundleStore.LoadedCount;
         int snowBefore = CountStageSnow(boot);
         Log($"ready on stage 38: {baselineBundles} bundles, doors {string.Join(", ", boot.Doors.Select(d => $"{d.destination} {d.at:F2}"))}, {snowBefore} snow renderers");
@@ -177,7 +186,8 @@ public class CampusPlacesTest : CampusPlayModeTest
         int lake = CampusPlaces.CanVisit(FishParty.PlaceId) ? 2 : 0; // (the lake's discs only with Local/lake.bin)
         Assert.AreEqual(3 + lake, boot.ActiveDoors.Count, "the campus's M4 discs (and the lake's, M10c and M10d)");
 
-        // 1. The season / date: stage 38 stays December night (its snow too); the halls' versions follow their concerts.
+        // 1. The season / date: the story ground takes the month's versions, CampusDaylight takes stage 38's snow away
+        // outside December and February; the halls' versions follow their concerts.
         Assert.AreEqual(CampusSeason.Season.WinterDec, boot.Season);
         Assert.AreEqual("22", CampusSeason.Resolve("ongakudou", CampusSeason.Season.WinterDec, false)); // 103期12月度 (2023-12-28)
         Assert.AreEqual("25", CampusSeason.Resolve("ongakudou", CampusSeason.Season.WinterFeb, false)); // 103期2月度 (2024-02-29)
@@ -197,7 +207,9 @@ public class CampusPlacesTest : CampusPlayModeTest
             yield return null;
             yield return Wait(boot); // (the campus reloads for the season's story ground)
             Assert.AreEqual(CampusBootstrap.Campus, boot.Place, "not on stage 38 after a season change");
-            Assert.AreEqual(snowBefore, CountStageSnow(boot), "stage 38's own snow changed");
+            // (stage 38's own snow in December and February; CampusDaylight puts it away in the other months)
+            if (CampusDaylight.DressingOf(s) == CampusDaylight.Dressing.Winter) Assert.AreEqual(snowBefore, CountStageSnow(boot), "stage 38's own snow changed");
+            else Assert.AreEqual(0, CountDrawnSnow(boot), "stage 38's snow put away");
         }
         if (CampusPictures.HudShots) boot.Hud.Panel.targetTexture = ui = new RenderTexture(1280, 720, 24);
         boot.KeyDown = k => k == KeyCode.T;
@@ -319,7 +331,11 @@ public class CampusPlacesTest : CampusPlayModeTest
         string clipDir = clip.End();
         Assert.Greater(Directory.GetFiles(clipDir, "*.jpg").Length, 0, "m4-places clip has no frames");
 
-        // 6. Back on stage 38 with nothing left over.
+        // 6. Back on stage 38 with nothing left over (in December again, the story ground as at the start: April's spring gate
+        // is a set of its own)
+        boot.SetSeason(CampusSeason.Season.WinterDec);
+        yield return null;
+        yield return Wait(boot);
         Assert.AreEqual(0, CountStoryScenes(), "a story set's scene left loaded");
         Assert.IsTrue(boot.PlaceScene.IsValid() && boot.PlaceScene.isLoaded);
         Log($"back on stage 38: {BundleStore.LoadedCount} bundles loaded (baseline {baselineBundles})");

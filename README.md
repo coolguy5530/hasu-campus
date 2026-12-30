@@ -105,12 +105,13 @@ club room open their own floor plans (drawn from their collision meshes), with a
 by their faces. Beside the map: the place under the pointer, and every place on the map in a list, with the off-campus
 Fes×LIVE venues under it; W/S and A/D move, Enter goes, Esc backs out to the campus and closes, T or its button the
 season / date. It opens on the building she's in, her arrow where she is. **T**: the season / date (which versions of
-the music halls and the story's sets load, and the story's courtyard and gate on the campus: by day in April, June and
-March, at evening in October, at night at Halloween, December and February; stage 38 itself stays December). At the
+the music halls and the story's sets load, and the story's courtyard and gate on the campus; December and February keep
+stage 38's snow, the other months green it, March and April with cherry blossom). At the
 foot of its list, **Bloom Garden Party** turns that event's dressing on or off: on (as it starts), the 2nd music hall is
 八重咲ステージ2603 (39) in every month and the field stage stands on the sports field; off, the 2nd hall follows the
 month (March's is the undecorated hall) and there's no field stage, nor Hana Sakeba on it. **K** (or a click on the clock chip below the minimap): the time of day (the 64-minute
-auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume). In her own room, E by her wardrobe (or F
+auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume): the campus is lit as morning, day, dusk or
+the game's own night, and the story's courtyard and gate take that hour's versions (the campus reloads where she stands). In her own room, E by her wardrobe (or F
 anywhere in it, for now): her outfits. In a list, the arrow keys and Enter, or a click; Esc closes it.
 
 **Walking indoors**. From the main gate, follow the road and go around the right side of the concert stage.
@@ -969,6 +970,10 @@ curtain's reach, then plays the song on a fixed clock for the silent `hanasakeba
 the middle runway, the views out to the field, the curtain closing and parting on the staircase, the day sky, and Leave
 giving the walk its set and sky back. With `HANASAKEBA_FILM=1` its `FilmFrames` draws every film frame of the song into
 `out/clips/hanasakeba-film/`, to set beside the movie privately.
+`CampusDaylightTest` checks the campus by day and through the year (`CampusDaylight`): December's night untouched, the
+K clock's Morning, Lunch and After school lighting stage 38 under the yard's dome, April without snow and with its blossom
+and petals, June green, a show putting the game's night back and its end the day, and December's night given back
+renderer for renderer. Its pictures are `out/unity_day_<month>_<hour>_<view>.png` and its clip `campus-day`.
 `CampusPerformanceSessionTest` (M17.0) drives `PerformanceSession` with a fake show and a fake walk, without game
 data: out of reach, a menu or the map open, the show and song pickers, cancel while loading, failures giving everything
 back, Esc, Replay, Next song, the members hidden and shown, the crowd hook, and `PerformanceAudio`'s segments and

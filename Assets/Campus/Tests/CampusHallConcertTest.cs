@@ -68,6 +68,8 @@ public class CampusHallConcertTest : CampusPlayModeTest
     /// <summary>Into the 1st music hall (its version for the season), the hall's venue there.</summary>
     static IEnumerator IntoTheHall(CampusBootstrap boot, string version)
     {
+        // (a month that lays the campus's story ground again reloads the campus first: CampusStoryGround)
+        for (int i = 0; i < 27000 && boot.Busy; i++) yield return null;
         yield return boot.GoTo(HallConcerts.First.Place);
         Assert.AreEqual(version, boot.Place, "the season's version of the hall");
         Assert.AreEqual(HallConcerts.First.Place, boot.LogicalPlace);

@@ -4,9 +4,11 @@ namespace HasuCampus
 {
     /// <summary>
     /// The season / date setting (M4, docs/campus-roadmap.md; the T key and the button on Places' map): which version of a place
-    /// that comes in several loads. Stage 38 is the game's December night (学校前2512, The Buds after Snowmelt); the story's
-    /// courtyard and gate sets laid on it change with the season (CampusStoryGround), stage 38 itself doesn't. Ids that
-    /// don't vary (the campus, the rooms, the hubs, concrete stage and ppadv ids) pass through.
+    /// that comes in several loads. Stage 38 is the game's December night (学校前2512, The Buds after Snowmelt): it loads
+    /// the same in every month; the story's courtyard and gate sets laid on it change with the season and the clock's hour
+    /// (CampusStoryGround), and CampusDaylight dresses the rest of it for the month (its snow, its trees and lawns, spring's
+    /// blossom) and lights it for the hour. Ids that don't vary (the campus, the rooms, the hubs, concrete stage and ppadv
+    /// ids) pass through.
     ///
     /// The music halls are dated by the concerts the game held on them (the masterdata's livelocations names; each Fes×LIVE
     /// archive's stage, hasu-web-reader's public/data/live_index.json): 18 秋装飾Ver for 103期10月度 第2部 (2023-10-30),
@@ -39,13 +41,13 @@ namespace HasuCampus
 
         public static readonly SeasonInfo[] All =
         {
-            new SeasonInfo { season = Season.Spring, label = "April", shortLabel = "Apr", ja = "4月", hall2 = "八重咲ステージ2504", note = "day · gate in spring" },
-            new SeasonInfo { season = Season.EarlySummer, label = "June", shortLabel = "Jun", ja = "6月", hall2 = "八重咲ステージ2506", note = "day" },
-            new SeasonInfo { season = Season.Autumn, label = "October", shortLabel = "Oct", ja = "10月", hall1 = "秋装飾Ver", hall2 = "八重咲ステージ2510", note = "evening" },
-            new SeasonInfo { season = Season.Halloween, label = "Halloween", shortLabel = "Halloween", ja = "ハロウィン", hall1 = "ハロウィン", hall2 = "八重咲ステージ2510", note = "night" },
-            new SeasonInfo { season = Season.WinterDec, label = "December", shortLabel = "Dec", ja = "12月", hall1 = "プロジェクションマッピング", note = "night · gate on 105期12月's event · snow" },
-            new SeasonInfo { season = Season.WinterFeb, label = "February", shortLabel = "Feb", ja = "2月", hall1 = "冬装飾Ver", note = "night · gate on a snowy night" },
-            new SeasonInfo { season = Season.SpringMar, label = "March", shortLabel = "Mar", ja = "3月", note = "day · gate in spring" },
+            new SeasonInfo { season = Season.Spring, label = "April", shortLabel = "Apr", ja = "4月", hall2 = "八重咲ステージ2504", note = "cherry blossom · the spring gate" },
+            new SeasonInfo { season = Season.EarlySummer, label = "June", shortLabel = "Jun", ja = "6月", hall2 = "八重咲ステージ2506", note = "green" },
+            new SeasonInfo { season = Season.Autumn, label = "October", shortLabel = "Oct", ja = "10月", hall1 = "秋装飾Ver", hall2 = "八重咲ステージ2510", note = "green" },
+            new SeasonInfo { season = Season.Halloween, label = "Halloween", shortLabel = "Halloween", ja = "ハロウィン", hall1 = "ハロウィン", hall2 = "八重咲ステージ2510", note = "green" },
+            new SeasonInfo { season = Season.WinterDec, label = "December", shortLabel = "Dec", ja = "12月", hall1 = "プロジェクションマッピング", note = "snow · 105期12月's illumination at night" },
+            new SeasonInfo { season = Season.WinterFeb, label = "February", shortLabel = "Feb", ja = "2月", hall1 = "冬装飾Ver", note = "snow · the snowy-night gate at night" },
+            new SeasonInfo { season = Season.SpringMar, label = "March", shortLabel = "Mar", ja = "3月", note = "cherry blossom · the spring gate" },
         };
 
         public static SeasonInfo InfoOf(Season season) => All.First(s => s.season == season);
@@ -63,7 +65,7 @@ namespace HasuCampus
             return string.Join(" · ", new[] { s.hall1, bloomGardenParty ? null : s.hall2, s.note }.Where(p => !string.IsNullOrEmpty(p)));
         }
 
-        /// <summary>Whether a season's versions are at night (the dorm's lounge, the story's courtyard on the campus).</summary>
+        /// <summary>Whether a season's versions are at night (the dorm's lounge; the campus's story ground follows the clock).</summary>
         public static bool Night(Season s) => s == Season.Halloween || s == Season.WinterDec || s == Season.WinterFeb;
 
         /// <summary>The 2nd hall dressed for Bloom Garden Party (八重咲ステージ2603).</summary>
@@ -108,28 +110,6 @@ namespace HasuCampus
                         default: return "26";
                     }
                 case "dorm_lounge": return Night(season) ? "ppadv180_lounge_night" : "ppadv171_lounge";
-                // the story's gate and courtyard sets laid on the campus (CampusStoryGround), matched by their time of day
-                // (the user, 2026-12-28): the night courtyard with stage 38's own gate at Halloween and in December (the
-                // story's 105期12月 gate, 167, is stage 38's geometry) and with the snow-night gate in February
-                case CampusStoryGround.Gate:
-                    switch (season)
-                    {
-                        case Season.Spring:
-                        case Season.SpringMar: return "ppadv164_schoolgate_spring";
-                        case Season.Halloween:
-                        case Season.WinterDec: return Campus38;
-                        case Season.WinterFeb: return "ppadv166_schoolgate_snow_night";
-                        default: return "ppadv165_schoolgate_normal";
-                    }
-                case CampusStoryGround.Courtyard:
-                    switch (season)
-                    {
-                        case Season.Autumn: return "ppadv153_courtyard_evening";
-                        case Season.Halloween:
-                        case Season.WinterDec:
-                        case Season.WinterFeb: return "ppadv154_courtyard_night";
-                        default: return "ppadv139_courtyard";
-                    }
                 // the hubs and rooms with one version
                 case "school_hall": return "ppadv141_hall";
                 case "classroom": return "ppadv161_classroom";

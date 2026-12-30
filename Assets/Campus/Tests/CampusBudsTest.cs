@@ -143,6 +143,9 @@ public class CampusBudsTest : CampusPlayModeTest
             venueBefore.DropUnsteady(VenueState.Capture(boot.PlaceScene));
             CampusPictures.Shot(cam, "unity_buds_walk_before", 1280, 720, ui);
 
+            // the song's own camera's view (after On air where the recording has a switcher, camera.json), else the first; the
+            // Arena after it
+            int SongView() => System.Math.Max(0, ((IPerformanceShow)buds).Views.ToList().IndexOf(LiveShow.SongCameraView));
             var clock = new Clock { length = otome.Length };
             // (each song's own length, as its Ogg gives it)
             buds.OpenTrack = (c, s) => { clock.length = s.Length; return clock; };
@@ -176,6 +179,13 @@ public class CampusBudsTest : CampusPlayModeTest
             {
                 // the song's own camera on air (M17b), then V to the game's Arena camera
                 Assert.IsNotNull(buds.SongLighting, "Otome Anthology's own timeline on the venue");
+                // (the recording's On-air switcher first where the local store has its camera.json, then the song's own camera)
+                if (buds.Broadcast != null)
+                {
+                    Assert.AreEqual(LiveShow.OnAirView, boot.Hud.ConcertView);
+                    boot.Performances.NextView();
+                    yield return Frames(2);
+                }
                 Assert.AreEqual("Song camera", boot.Hud.ConcertView);
                 clock.seconds = 30;
                 yield return Frames(2);
@@ -224,7 +234,7 @@ public class CampusBudsTest : CampusPlayModeTest
             {
                 // M17b: the song's camera at the five fixed times (with its lights, the members' key light, the gobos, the
                 // projection and the snow), each played up to from a second before
-                while (boot.Performances.ViewIndex != 0) boot.Performances.NextView();
+                while (boot.Performances.ViewIndex != SongView()) boot.Performances.NextView();
                 foreach (var t in reference["fixed"].Select(x => (float)x - otome.Start))
                 {
                     for (int i = 30; i >= 0; i--) { clock.seconds = t - i / 30f; yield return null; }
@@ -253,7 +263,7 @@ public class CampusBudsTest : CampusPlayModeTest
                 float off = Vector3.Angle(beamDir, aimAt - setter.transform.position);
                 Debug.Log($"CAMPUS buds follow spot Spot_13 {off:F2}° off Kaho and Ginko");
                 Assert.Less(off, 3, "the follow spot on Kaho and Ginko");
-                while (boot.Performances.ViewIndex != 1) boot.Performances.NextView();
+                while (boot.Performances.ViewIndex != SongView() + 1) boot.Performances.NextView();
             }
 
             // Play from 24 s: faces and lips move, microphones in hand, feet on the stage, the crowd's tracks.
@@ -383,7 +393,7 @@ public class CampusBudsTest : CampusPlayModeTest
                 for (float waited = 0; buds.Preparing && waited < 120; waited += Time.unscaledDeltaTime) yield return null;
                 Assert.AreEqual(title, boot.Performances.Title);
                 // each song in its own camera (M17b)
-                while (boot.Performances.ViewIndex != 0) boot.Performances.NextView();
+                while (boot.Performances.ViewIndex != SongView()) boot.Performances.NextView();
                 float began = Time.realtimeSinceStartup;
                 for (int i = 0; i < 75; i++) { clock.seconds = at0 + i / 30f; yield return null; }
                 Debug.Log($"CAMPUS buds frame {(Time.realtimeSinceStartup - began) * 1000 / 75:F1} ms with {buds.Performers.Count(p => p.Shown)} " +

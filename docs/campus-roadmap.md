@@ -15,6 +15,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M2 | Play as anyone: a character menu; talks become real exchanges between you and her | in progress (pair talks done 2026-12-22; Unity character menu done 2026-12-23; the browser's menu left) | #9 |
 | M3 | Rooms and wardrobe: each member's room to walk into; her wardrobe opens the costume changer | done in Unity (2026-12-23): rooms, the way in and out, a wardrobe in all 11; the browser's rooms not started | #10 |
 | M4 | More places and seasons: doors into the story's interiors and the two music halls in their dated versions | Unity walk (2026-12-25, `m4-places-seasons`): doors from #54's halls, the campus and the club room; the halls and story sets by season / date; Places (P) as a map of the campus with the halls' floor plans (2026-12-28, #143); the browser's not started | #4 |
+| M4 | The campus by day and through the year: the K clock's morning, day and dusk; December's snow, the other months green, spring's blossom | Unity walk (2026-12-28, `campus-day`): stage 38 relit with its own shaders, 蓮を散歩's lights, the yard's sky, stage 33's blossom and stage 04's petals; in review (#167) | PR #167 |
 | M4 | Student council room (生徒会室) at warm dusk | Unity walk (2026-12-24) | #33 |
 | M4 | One campus: the story's courtyard and gate laid on stage 38 by season, no separate story gate and courtyard | Unity walk, merged (2026-12-29, PR #159); the browser's not started | #144 |
 | M3/M4 | Walk through the school entrances and along the corridors to all twelve rooms | Unity walk (2026-12-24) | #52 |
@@ -724,7 +725,8 @@ for that door in the story.
 
 **Student council room (#33).** Enter at the 生徒会室 plaque or choose **Council room** in Places.
 The sliding doors opposite the windows lead back to the school hall.
-The [approved reconstruction](data-not-from-the-dump.md) keeps the campus at December night.
+The [approved reconstruction](data-not-from-the-dump.md) kept the campus at December night (by day and through the
+year since 2026-12-28: M4's `CampusDaylight`).
 
 The iOS index (49,007 bundles checked 2026-12-24) has the council furniture and story pictures, with no
 matching room scene or prop set. The wall junction, ceiling grid and cabinets in 043 and the furnished view
@@ -810,6 +812,13 @@ list only. `CampusAtlasTest` checks every place is on a map and goes somewhere f
 - **Story sets** (`CampusPlaces`): each in a scene of its own, its root at the origin, with her where the story's
   characters stand while it's shown (the character viewer's `storySets.ts`), on the floor below, facing as its camera
   looks. The sets bring no light, so each gets a neutral one. Each has a collider from our export of it.
+- **The campus by day and through the year** (`CampusDaylight`; the user, 2026-12-28, replacing option A for stage 38).
+  The game has no campus by day, so stage 38 is relit with its own shaders: the K clock's Morning, Lunch and After school
+  are 蓮を散歩's morning, day and dusk; Night stays the game's own. Each lightbake renderer gets an evened-out copy of its
+  baked map and the hour's tint; the lamps' glow, the moon, the stars and the clouds go by day, and the story's school
+  yard dome is the sky. December and February keep the snow; the other months hide it and green the trees and lawns,
+  March and April planting stage 33's blossom where 蓮を散歩 had its cherry trees, with stage 04's petals falling. Shows
+  play on the game's night. The rules are in [data-not-from-the-dump.md](data-not-from-the-dump.md).
 - Left out: the other versions of the classroom (162, 163), the story's club room (124, 134, 144, 155, …) and lesson
   room (138), whose names don't say when they're from; dating them from the episodes that show them is #56.
 
@@ -820,9 +829,11 @@ of separate "Courtyard (story)" and "School gate (story)" places behind discs, `
 versions on the campus where they [fit stage 38](data-not-from-the-dump.md) (by ICP on our exports; the gate within
 0.4 m RMS), hides stage 38's pieces under them and each set's pieces that are the other's (the gate sets' ground drawn from cut
 copies of our exports, as it lies over the courtyard's banks and steps), and swaps them when the season
-changes (the campus reloads where she stands; the NavMesh, discs and minimap follow). The months are matched by time of
+changes (the campus reloads where she stands; the NavMesh, discs and minimap follow). The months were matched by time of
 day: by day in April, June and March, at evening in October, at night at Halloween, December and February (with stage
-38's own gate at Halloween and in December). A day or evening courtyard brings its sky (scaled to take in the whole walk)
+38's own gate at Halloween and in December). Since #167 (the user, 2026-12-29) the K clock's hour picks the versions
+(day at Morning and Lunch, evening after school, night at Night) and the month the season's gate; the campus is laid
+again where she stands when the hour changes them, once she's free (not in a show, a talk or a menu). A day or evening courtyard brings its sky (scaled to take in the whole walk)
 and puts stage 38's night sky, snow, fog and far scenery away; the halls, gym, track and roads beyond stay stage 38's
 night-baked models. The campus's shows (Hikari, The Buds) play on stage 38 as it was; Hana Sakeba hides the campus itself.
 Stage 38's collider comes cut the same way (`make_collision.py`'s `CUTS`). Where the courtyard set's ground ends it can
