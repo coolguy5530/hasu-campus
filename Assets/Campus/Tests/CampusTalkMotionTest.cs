@@ -195,6 +195,8 @@ public class CampusTalkMotionTest : CampusPlayModeTest
         var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
         camGo.AddComponent<Camera>();
         var boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
+        // (the walk's talk view, over her shoulder: the story's cameras frame whoever speaks, and Rurino speaks this line)
+        boot.storyCameras = false;
         CampusBootstrap.VirtualStick = Vector2.zero;
         yield return null;
         var ui = HudShots(boot);
