@@ -33,12 +33,10 @@ These block the items that name them. Phase 1 doesn't wait on any of them.
 - **D3: teleport doors first**; seamless later (item 26).
 - **D4: yes**, the day comes to the site's campus (item 29), reversing the site's "night of The Buds".
 - **D5: the mirror's lake on the beta only**, so it can be shared privately; not on the public site.
-- **D6: open.** The rhythm game's HUD sprites are game art and can be served like the rest (an export script in
-  hasu-web-reader). FOT-RODIN is Fontworks' commercial typeface, not the game's: serving the font file redistributes
-  it, which needs a web-font licence; the site stands Noto Sans JP in for it. The user to choose: the stand-in, the beta
-  only, or a licence.
-- **D7: open.** Proposed: the port's rows go in hasu-web-reader's list, in the PR that adds each piece; this repo's
-  list stays the Unity walk's record.
+- **D6: Noto Sans JP stands in for FOT-RODIN**, as the site already does (a row); the rhythm game's HUD sprites are
+  game art and get served (an export script in hasu-web-reader).
+- **D7: the port's rows go in hasu-web-reader's list**, in the PR that adds each piece; this repo's list stays the
+  Unity walk's record.
 - **D8: yes**, both stay: the field stage (its mirror pieces on the beta only, as D5) and the council room (its door
   placed in the reference's school: a composed pick, with its row).
 
@@ -138,7 +136,7 @@ These block the items that name them. Phase 1 doesn't wait on any of them.
 28b. **The field stage** (D8: kept): `FieldStage` and `BloomGardenPartyMirror` under the Bloom Garden Party switch, its
     mirror pieces on the beta only (D5). M.
 
-## Phase 3: D4, D5 and D8 answered; D6 for the HUD's look (about 23 PRs)
+## Phase 3 (about 23 PRs)
 
 29. **The day** (D4): `CampusDaylight` on `stageLighting.ts` (per-material overrides, the recolouring in a shader, the
     venue's night track paused by day, the yard's dome, stage 33's cherry trees, petals); the months' dressing. L + S.
