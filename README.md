@@ -533,14 +533,27 @@ build (2026-12-27): `python3`, `wasm-ld`, `llvm-ar`, `llvm-nm`, `wasm-opt`, `was
 build with embedded symbols (`WEBGL_DEV=1`).
 
 **Keeping the site's copy in step** (#138). After a change merges to main, run `tools/web_sync.mjs` with the sandbox
-off, in a worktree kept for the web build and detached at that main. A build leaves the Library on WebGL, and a play-mode
-run on the Mac then reimports everything. The editor is the WebGL one above (`WEBGL_EDITOR` names another).
+off, in a worktree kept for the web build (`.claude/worktrees/web-sync`), with `--at origin/main`. A build leaves the
+Library on WebGL, and a play-mode run on the Mac then reimports everything. The editor is the WebGL one above
+(`WEBGL_EDITOR` names another).
 
+    node tools/web_sync.mjs --at origin/main   # check the worktree out there, then the plain run below
     node tools/web_sync.mjs              # build if needed, package, check in Chrome, compare with the beta's folder
-    node tools/web_sync.mjs --upload     # only once the user has seen the plan and said yes: into a new folder
+    node tools/web_sync.mjs --upload <build id>   # only once the user has seen the plan and said yes: into a new folder
     node tools/web_sync.mjs --status     # the folder the beta plays, the bucket's folders, the pointer, the versions
     node tools/web_sync.mjs --point <build id>   # check a folder that's up through the CDN, point the beta at it (roll back)
     node tools/web_sync.mjs [--upload] --dry-run   # the build as it is: what the plan or the upload would do, nothing written
+
+**One run at a time in the worktree** (#187). Every form but `--status` takes the worktree's lock, `out/web-sync.lock`
+(`tools/web_sync_lock.mjs`): the run's pid, its start time as `ps` gives it, the commit and the session. A second run
+exits 3 and says whose run has the worktree; with `WEB_SYNC_WAIT_MIN=<minutes>` it waits for it instead. A lock whose
+process is gone (or whose pid another process has now) is cleared. The heavy lock covers only the Unity build. Checking
+out, packaging and the Chrome check all ran outside it, and on 2026-12-29 a session checked out `origin/main` in the
+worktree while another's run there was packaging `1434714`. So `--at <commit>` does the checkout under the lock and
+then runs that commit's own `web_sync.mjs`, which holds the lock on. Don't check out there by hand. The plan records the
+commit the run started at (`head`). A run whose checkout moved meanwhile writes no plan, and the plain run removes the
+last run's plan when it starts. `--upload <build id>` refuses a plan for another build: one written by a later run,
+not the one the user saw.
 
 The first form:
 - rebuilds the player only when its sources changed since its last build (`out/web-sync.json`; `--rebuild` forces it):
@@ -589,6 +602,7 @@ It fills the new folder in two steps:
 
 An interrupted run goes on where it stopped (if it stopped before `files.json`, every small file goes again).
 `--upload` refuses:
+- a plan for another build than the id it's given;
 - a plan from anything but a commit on origin/main with nothing uncommitted (a PR's plan is for its check);
 - a build that changed since its check;
 - when it can't read which folder the beta plays.
