@@ -229,8 +229,7 @@ namespace HasuCampus
 
             AssetBundle bundle = null;
             yield return BundleStore.LoadGroup(assetId, b => bundle = b, scene);
-            var prefab = bundle == null ? null : bundle.LoadAsset<GameObject>(assetId)
-                ?? bundle.GetAllAssetNames().Select(n => bundle.LoadAsset<GameObject>(n)).FirstOrDefault(g => g != null);
+            var prefab = SetPrefab(bundle, assetId);
             if (prefab == null)
             {
                 done(new StorySetResult { scene = scene, error = $"story set {assetId} didn't load (run tools/make_manifest.py?)" });
@@ -258,6 +257,10 @@ namespace HasuCampus
             done(new StorySetResult { ok = true, report = report, scene = scene, collider = col });
         }
 
+        /// <summary>A story set's prefab in its bundle (by its name, else the bundle's first), or null.</summary>
+        static GameObject SetPrefab(AssetBundle bundle, string set) => bundle == null ? null : bundle.LoadAsset<GameObject>(set)
+            ?? bundle.GetAllAssetNames().Select(n => bundle.LoadAsset<GameObject>(n)).FirstOrDefault(g => g != null);
+
         /// <summary>
         /// A place's borrowed piece (PlaceDef.borrow) in its scene, where its story set has it about the set's root (the
         /// set's root at the origin, as SpawnStorySet puts it). Its bundles go when the scene does. Null if it didn't load.
@@ -267,18 +270,17 @@ namespace HasuCampus
             var (set, piece) = def.borrow.Value;
             AssetBundle bundle = null;
             yield return BundleStore.LoadGroup(set, b => bundle = b, scene);
-            var prefab = bundle == null ? null : bundle.LoadAsset<GameObject>(set)
-                ?? bundle.GetAllAssetNames().Select(n => bundle.LoadAsset<GameObject>(n)).FirstOrDefault(g => g != null);
+            var prefab = SetPrefab(bundle, set);
             var part = prefab == null ? null : prefab.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == piece);
             if (part == null)
             {
-                Debug.LogWarning($"[campus] {def.en}: {set}'s {piece} didn't load (run tools/make_manifest.py?)");
                 done(null);
                 yield break;
             }
-            var root = prefab.transform;
-            var go = UnityEngine.Object.Instantiate(part.gameObject,
-                Quaternion.Inverse(root.rotation) * (part.position - root.position), Quaternion.Inverse(root.rotation) * part.rotation);
+            // (all below the set's root, scale too, as make_collision.py places it in collision_NN.bin)
+            var m = prefab.transform.worldToLocalMatrix * part.localToWorldMatrix;
+            var go = UnityEngine.Object.Instantiate(part.gameObject, (Vector3)m.GetColumn(3), m.rotation);
+            go.transform.localScale = m.lossyScale;
             go.name = piece;
             SceneManager.MoveGameObjectToScene(go, scene);
             foreach (var c in go.GetComponentsInChildren<Camera>(true)) c.gameObject.SetActive(false);

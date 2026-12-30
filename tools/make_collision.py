@@ -422,12 +422,19 @@ def write(name: str):
         walk(root, np.eye(4), "", is_root=True)
     # a story set's piece the walk adds to the scene (CampusPlaces' PlaceDef.borrow): where the set has it, its root at
     # the origin (the helpers above read the set's file once j and acc are rebound to it)
-    if name in BORROW:
-        story, wanted = BORROW[name]
-        j, acc = load_glb(PPADV / story / f"{story}.glb")
+    story, wanted = BORROW.get(name, (None, None))
+    borrowed = PPADV / story / f"{story}.glb" if story else None
+    if borrowed and not borrowed.exists():
+        print(f"WARNING: {name}: {borrowed} not found in local store: written without {wanted}, which the walk draws", file=sys.stderr)
+        borrowed = None
+    if borrowed:
+        j, acc = load_glb(borrowed)
         is_story = True
         parents = {c: i for i, nd in enumerate(j["nodes"]) for c in nd.get("children", [])}
-        at = next(i for i, nd in enumerate(j["nodes"]) if nd.get("name") == wanted)
+        at = next((i for i, nd in enumerate(j["nodes"]) if nd.get("name") == wanted), None)
+        if at is None:
+            print(f"WARNING: {name}: no {wanted} in {borrowed}: written without it, which the walk draws", file=sys.stderr)
+    if borrowed and at is not None:
         chain = [at]
         while chain[-1] in parents:
             chain.append(parents[chain[-1]])

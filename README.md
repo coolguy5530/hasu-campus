@@ -977,7 +977,7 @@ leaves out because its own camera never looks that way (With×MEETS 03, the club
 camera films from, until the walk stood the story club room's back piece in it, 2026-12-29). In the hallways, every
 version of every place, the members' rooms and the venues, it floods her floor from where she arrives (0.5 m steps, up
 0.45 m at most, nothing at knee or chest height in the way: the hallways' landings stop it as they stop her) and casts
-rays round her eyes from each point (level and 20° up and down, every 5°, out to 80 m) through the place's collider and
+rays round her eyes from each point (level and 20° up and down, every 5°, out to 200 m) through the place's collider and
 its occluders, which between them hold all that's drawn but the lights, effects, sky and crowd. A point sees the void
 where 6 of its 216 rays or more get out (fewer are seams between meshes); a place with nothing over her where she
 arrives (outdoors) is skipped. Its picture from the point that sees most is `out/unity_void_<place>.png`. Two are known

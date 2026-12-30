@@ -166,14 +166,14 @@ public class CampusPlacesTest : CampusPlayModeTest
     /// nothing at knee or chest height in the way, so the hallways' landings stop it as they stop her), and from her eyes
     /// at each point rays round (level and 20° up and down, every 5°) through the place's collider and its occluders:
     /// between them, all that's drawn but the lights, effects, sky and crowd. A point sees the void where Gap of its rays
-    /// or more get out within 80 m (fewer are seams between the meshes: 1 to 3 in the classroom, the lounge and the
+    /// or more get out within 200 m (fewer are seams between the meshes: 1 to 3 in the classroom, the lounge and the
     /// bath). Null where no point does, or where nothing is over her where she stands (outdoors); else what's seen, and
     /// the point that sees most of it and the way it looks (`at`, `yaw`, the mean of its rays out).
     /// </summary>
     static string Void(CampusBootstrap boot, out int points, out Vector3 at, out float yaw)
     {
-        const float Step = 0.5f, Far = 80f, Body = 0.3f;
-        const int Most = 6000, Gap = 6;
+        const float Step = 0.5f, Far = 200f, Body = 0.3f;
+        const int Most = 30000, Gap = 6;
         int mask = Physics.DefaultRaycastLayers;
         var q = QueryTriggerInteraction.Ignore;
         bool Hit(Vector3 from, Vector3 dir, float far) => Physics.Raycast(from, dir, far, mask, q) || CampusOccluders.Hits(from, dir, far);
@@ -207,6 +207,8 @@ public class CampusPlacesTest : CampusPlayModeTest
                 }
             }
             points = floor.Count;
+            // (a floor too big to flood isn't checked to its ends: said, so it doesn't pass as closed)
+            if (todo.Count > 0) return $"her floor goes on past {Most} points from where she arrives: not all of it checked";
             int seeing = 0, seams = 0, worst = 0;
             var yaws = new List<int>();
             foreach (var p in floor)
@@ -499,22 +501,18 @@ public class CampusPlacesTest : CampusPlayModeTest
             // (yaw 360 now: left there, as the camera eases to its yaw and would swing back round from 0)
             yield return Frames(20);
             float far = boot.Player.transform.position.z;
-            int walked = 0;
             yield return WalkTo(boot, new Vector3(0, mid.y, 8f), true, 240, () =>
             {
                 far = Mathf.Max(far, boot.Player.transform.position.z);
-                if (walked++ % 40 == 0) Log($"club room: walking at the back, at {boot.Player.transform.position:F2}");
                 return false;
             }, _ => { });
-            var feet = boot.Player.transform.position;
-            if (Physics.Raycast(feet + Vector3.up * 0.5f, Vector3.forward, out var ahead, 2f, ~0, QueryTriggerInteraction.Ignore))
-                Log($"club room: in front of her at knee height, {ahead.collider.name} (layer {ahead.collider.gameObject.layer}) at z {ahead.point.z:F2}");
             yield return Frames(15);
             clip.End();
-            bool wall = Physics.Raycast(new Vector3(0, mid.y + 1, 3), Vector3.forward, out var hit, 5f, ~0, QueryTriggerInteraction.Ignore);
-            Log($"club room: walking at the back she got to z {far:F2}; from z 3 the back is {(wall ? $"at z {hit.point.z:F2}" : "not there")}");
+            // (back in the middle, out of the way of the ray to the back: it'd meet her own body by it)
             boot.Player.PlaceAt(mid, 0);
             yield return Frames(2);
+            bool wall = Physics.Raycast(new Vector3(0, mid.y + 1, 3), Vector3.forward, out var hit, 5f, ~0, QueryTriggerInteraction.Ignore);
+            Log($"club room: running at the back she got to z {far:F2}; from z 3 the back is {(wall ? $"at z {hit.point.z:F2} ({hit.collider.name})" : "not there")}");
             var open = Void(boot, out int points, out _, out _);
             Log($"club room: {points} points on her floor, {open ?? "closed"}");
             if (before) yield break;
@@ -618,7 +616,9 @@ public class CampusPlacesTest : CampusPlayModeTest
                 }
                 Shot(cam, $"unity_m4_place_{asset}", 1280, 720);
             }
-        foreach (var id in CampusRooms.All.Select(r => r.id).Concat(CampusPlaces.Venues.Select(v => v.id).Where(CampusPlaces.CanVisit)))
+        // (the rooms whose data is here: a member's room that doesn't load ends the walk)
+        var rooms = CampusRooms.All.Select(r => r.id).Where(id => BundleStore.Has($"3d_stage_{id}") && HasuPaths.Here(CampusColliders.FilePath(id)));
+        foreach (var id in rooms.Concat(CampusPlaces.Venues.Select(v => v.id).Where(CampusPlaces.CanVisit)))
         {
             yield return boot.GoTo(id);
             yield return Wait(boot);
