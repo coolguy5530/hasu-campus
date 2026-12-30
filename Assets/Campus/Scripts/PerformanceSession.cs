@@ -12,11 +12,11 @@ namespace HasuCampus
     /// walk is locked (the follow camera off, her held, and hidden where the show asks, the living campus frozen by CampusBootstrap and the
     /// show's performers hidden on it, the crowd on if the show asks), the song's track is the clock, the show draws, and
     /// the audience may drag or scroll the view, which eases back onto the show's camera 1.5 s after they let go. The
-    /// song's end, Leave, Esc or a failure give the walk back as it was: the camera's pose and lens, her, her outfit and
-    /// the members. Replay and Next song keep the walk locked. A show with views (the game's Arena and Stand cameras)
-    /// cycles them with V; a walkable one lets the audience leave its camera and walk in the crowd with G (the follow
-    /// camera and her steps back, her shown), and G again, or V, back to the
-    /// show's camera. Leaving puts her back where she stood when it started.
+    /// song's end or a failure give the walk back as it was: the camera's pose and lens, her, her outfit and the members;
+    /// Leave and Esc ask first (Enter or the HUD's Leave to go, Esc or Stay to play on). Replay and Next song keep the
+    /// walk locked. A show with views (the game's Arena and Stand cameras) cycles them with V; a walkable one starts with
+    /// the audience walking in the crowd (the follow camera and her steps, her shown: the user, 2026-12-29), and G, or V,
+    /// takes them to the show's camera and G back. Leaving puts her back where she stood when it started.
     /// </summary>
     public sealed class PerformanceSession : MonoBehaviour
     {
@@ -32,7 +32,7 @@ namespace HasuCampus
         public string Title => Song?.Title ?? Show?.Title;
         public string Subtitle => Song?.Subtitle;
         public string Note => Song?.NoteAt(Seconds);
-        /// <summary>The concert bar's words while the show prepares, where it says (IPerformanceProgress), else null.</summary>
+        /// <summary>The HUD's loading words while the show prepares, where it says (IPerformanceProgress), else null.</summary>
         public string PrepareStatus => Active ? (Show as IPerformanceProgress)?.Progress : null;
         public bool HasNextSong => Active && SongIndex + 1 < Show.Songs.Count;
         /// <summary>Replay and Next song are offered (the bar's buttons, R and N) where the show has more than one song.</summary>
@@ -44,6 +44,8 @@ namespace HasuCampus
         /// <summary>Whether the audience walks in the crowd now (the walk's camera and steps), and whether the show allows it.</summary>
         public bool Walking { get; private set; }
         public bool CanWalk => Active && Show.Walkable;
+        /// <summary>Leave asked for (Esc, the bar's Leave): the HUD asks first, and the show's keys wait meanwhile.</summary>
+        public bool ConfirmingLeave { get; private set; }
         public float Seconds { get; private set; }
         public float Duration { get; private set; }
         public string Error => Time.unscaledTime < errorUntil ? message : null;
@@ -152,14 +154,18 @@ namespace HasuCampus
                 Venue = venue;
                 SongIndex = song;
                 ViewIndex = 0;
-                Walking = walked = false;
-                Host.FollowEnabled = false;
-                Host.StandStill();
-                Host.Held = true;
-                if (show.HidesPlayer && Host.Player) HideRenderers(Host.Player, hidden);
+                // a walkable show starts with her walking in the crowd (the user, 2026-12-29), so the walk isn't locked and
+                // the show's first Draw already leaves the camera to the follow camera
+                Walking = walked = show.Walkable;
+                Host.FollowEnabled = Walking;
+                if (!Walking) Host.StandStill();
+                Host.Held = !Walking;
+                if (!Walking && show.HidesPlayer && Host.Player) HideRenderers(Host.Player, hidden);
                 crowd = show.Crowd;
                 if (crowd) Host.SetCrowd(true);
                 StartSong();
+                // (the walk's own lens over any the show's Begin set: the show's goes back on in its Draw)
+                if (Walking) cam.fieldOfView = walkLens;
                 return true;
             }
             catch (Exception e) { Fail(show, e); return false; }
@@ -205,11 +211,31 @@ namespace HasuCampus
         void Update()
         {
             if (!Active || Host == null) return;
-            if (Host.KeyDown(KeyCode.Escape)) Leave();
+            if (ConfirmingLeave)
+            {
+                if (Host.KeyDown(KeyCode.Return) || Host.KeyDown(KeyCode.KeypadEnter)) Leave();
+                else if (Host.KeyDown(KeyCode.Escape)) StayOn();
+            }
+            else if (Host.KeyDown(KeyCode.Escape)) AskLeave();
             else if (OffersSongs && Host.KeyDown(KeyCode.R)) Replay();
             else if (OffersSongs && Host.KeyDown(KeyCode.N)) NextSong();
             else if (OffersViews && Host.KeyDown(KeyCode.V)) NextView();
             else if (CanWalk && Host.KeyDown(KeyCode.G)) SetWalking(!Walking);
+        }
+
+        /// <summary>Ask before leaving (Esc, the bar's Leave): Leave goes, StayOn plays on. Walking, her steps are held meanwhile.</summary>
+        public void AskLeave()
+        {
+            if (!Active || ConfirmingLeave) return;
+            ConfirmingLeave = true;
+            if (Walking) { Host.StandStill(); Host.Held = true; }
+        }
+
+        public void StayOn()
+        {
+            if (!ConfirmingLeave) return;
+            ConfirmingLeave = false;
+            if (Walking) Host.Held = false;
         }
 
         /// <summary>The show's next view; walking in the crowd, back to the view she left.</summary>
@@ -332,7 +358,7 @@ namespace HasuCampus
             if (!Active) return;
             track.Dispose();
             track = null;
-            Walking = false;
+            Walking = ConfirmingLeave = false;
             var show = Show;
             Show = null;
             Venue = null;

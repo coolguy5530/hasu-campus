@@ -290,11 +290,28 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         Assert.AreEqual(4, show.begun.Count, "N after the last song");
         Assert.AreEqual(0, show.unloaded, "unloaded before leaving");
 
-        // Esc: back to the walk, the show taken down and unloaded.
+        // Esc asks first: Esc again plays on (the show's keys waiting meanwhile), Enter leaves.
         host.key = KeyCode.Escape;
         yield return null;
+        Assert.IsTrue(session.ConfirmingLeave, "Esc asks");
+        Assert.IsTrue(session.Active, "still playing while it asks");
+        host.key = KeyCode.R;
+        yield return null;
+        Assert.AreEqual(4, show.begun.Count, "R waits while it asks");
+        host.key = KeyCode.Escape;
+        yield return null;
+        Assert.IsFalse(session.ConfirmingLeave, "Esc again: stay");
+        Assert.IsTrue(session.Active);
         host.key = null;
-        AssertWalkBack("Esc");
+        yield return null;
+        session.AskLeave();
+        Assert.IsTrue(session.ConfirmingLeave, "the bar's Leave asks");
+        host.key = KeyCode.Return;
+        yield return null;
+        host.key = null;
+        // Back to the walk, the show taken down and unloaded.
+        AssertWalkBack("Esc, Enter");
+        Assert.IsFalse(session.ConfirmingLeave);
         Assert.AreEqual(4, show.ended);
         Assert.AreEqual(1, show.unloaded);
         Assert.IsTrue(show.tracks.All(t => t.disposed));
@@ -313,6 +330,17 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         Assert.IsTrue(session.Interact());
         host.picker[0].pick();
         Assert.IsTrue(session.Active);
+        // A walkable show starts with her walking in the crowd (the user, 2026-12-29); G to the show's camera.
+        Assert.IsTrue(session.Walking, "walking in the crowd from the start");
+        Assert.IsTrue(host.FollowEnabled);
+        Assert.IsFalse(host.Held);
+        Assert.IsFalse(body.forceRenderingOff, "she walks as herself");
+        Assert.AreEqual(WalkLens, host.Camera.fieldOfView, 1e-4f, "the walk's lens, not the show's Begin's");
+        host.key = KeyCode.G;
+        yield return null;
+        host.key = null;
+        Assert.IsFalse(session.Walking);
+        Assert.IsTrue(host.Held);
 
         // The show's views: the first, V to the next (and round), the drag cleared on a switch and held where it's left.
         Assert.IsTrue(session.OffersViews);
@@ -332,7 +360,7 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
         Assert.IsTrue(session.NextView());
         Assert.AreEqual(0, session.ViewIndex, "round to the first");
 
-        // G: walking in the crowd (the follow camera and her steps, her shown: she isn't performing), G again back.
+        // G: walking in the crowd again (the follow camera and her steps, her shown: she isn't performing), G again back.
         Assert.IsTrue(session.CanWalk);
         host.key = KeyCode.G;
         yield return null;
@@ -725,11 +753,22 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
             Assert.AreEqual("Second song", boot.Hud.ConcertTitle);
             Assert.IsNull(boot.Hud.ConcertNote);
 
-            // Esc: back to the walk, Ginko shown again, the crowd's hook off.
+            // Esc asks first (the HUD's question over the show, out/performance_leave_confirm.png), Enter leaves.
             boot.KeyDown = k => k == KeyCode.Escape;
             yield return null;
             boot.KeyDown = _ => false;
+            Assert.IsTrue(boot.Performing, "Esc asks first");
+            yield return null; // (the HUD writes it in its Update)
+            Assert.IsTrue(boot.Hud.ConfirmLeaveShown, "Leave's question");
+            for (int i = 0; i < 45; i++) { fake.Last.seconds = 8 + i / 30f; yield return null; }
+            CampusPictures.Shot(cam, "performance_leave_confirm", 1280, 720, ui);
+            boot.KeyDown = k => k == KeyCode.Return;
+            yield return null;
+            boot.KeyDown = _ => false;
+            // Back to the walk, Ginko shown again, the crowd's hook off.
             Assert.IsFalse(boot.Performing);
+            yield return null;
+            Assert.IsFalse(boot.Hud.ConfirmLeaveShown);
             Assert.IsTrue(shown.All(r => !r.forceRenderingOff), "Ginko shown again");
             Assert.IsEmpty(boot.HiddenMembers);
             if (boot.Crowd != null) Assert.IsFalse(boot.Crowd.PerformanceActive);
@@ -740,6 +779,65 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
             Assert.AreEqual(1, fake.unloaded);
             yield return Frames(30);
             clip.End();
+
+            // A walkable show (The Buds', the halls'): "Getting ready…" in the middle of the screen while it prepares, and it
+            // starts with her walking in the crowd (the user, 2026-12-29); Leave asks, Esc plays on, the bar's Leave and Enter
+            // leave (the `performance-flow` clip and out/performance_getting_ready.png).
+            var walkable = new Show("Walk-in song") { Title = "Fake crowd show", members = new[] { 1041 }, Crowd = true, centre = her,
+                Walkable = true, HidesPlayer = false, Preparing = true };
+            walkable.songs[0].Subtitle = "Fake crowd show · 2026-12-29";
+            var walkVenue = boot.Performances.Venues.Add("fake-walk", CampusBootstrap.Campus, "Fake crowd venue", p => false, null, walkable);
+            var flow = ClipRecorder.Begin("performance-flow", cam, ui);
+            yield return Frames(15);
+            Assert.IsTrue(boot.Performances.Begin(walkVenue, walkable, 0));
+            yield return Frames(2);
+            Assert.AreEqual("Getting ready…", boot.Hud.LoadingText, "the show's loading in the middle of the screen");
+            Assert.IsTrue(boot.Performances.Walking, "walking in the crowd from the start");
+            Assert.IsTrue(boot.Follow.enabled);
+            Assert.IsFalse(boot.Player.held);
+            Assert.AreEqual("Back to the view", boot.Hud.ConcertWalk);
+            Assert.AreEqual(lens, cam.fieldOfView, 0.01f, "the walk's lens");
+            yield return Frames(40);
+            CampusPictures.Shot(cam, "performance_getting_ready", 1280, 720, ui);
+            walkable.Preparing = false;
+            // her steps in the crowd while it plays
+            CampusBootstrap.VirtualStick = new Vector2(0.3f, 1);
+            CampusBootstrap.VirtualRun = false;
+            for (int i = 0; i < 45; i++) { walkable.Last.seconds = i / 30f; yield return null; }
+            CampusBootstrap.VirtualStick = Vector2.zero;
+            // (stopped before Leave asks: the stride she had runs out over a few frames)
+            for (int i = 0; i < 20; i++) { walkable.Last.seconds = 1.5f + i / 30f; yield return null; }
+            Assert.IsNull(boot.Hud.LoadingText, "ready: the middle's clear");
+            Assert.Greater(Vector3.Distance(stand, boot.Player.transform.position), 0.3f, "she walked");
+            Assert.IsTrue(boot.Follow.enabled);
+            boot.KeyDown = k => k == KeyCode.Escape;
+            yield return null;
+            boot.KeyDown = _ => false;
+            Assert.IsTrue(boot.Performances.ConfirmingLeave);
+            var asked = boot.Player.transform.position;
+            CampusBootstrap.VirtualStick = new Vector2(0, 1);
+            for (int i = 0; i < 30; i++) { walkable.Last.seconds = 2.2f + i / 30f; yield return null; }
+            CampusBootstrap.VirtualStick = Vector2.zero;
+            Assert.Less(Vector3.Distance(asked, boot.Player.transform.position), 0.05f, "held while Leave asks");
+            Assert.IsTrue(boot.Hud.ConfirmLeaveShown);
+            boot.KeyDown = k => k == KeyCode.Escape;
+            yield return null;
+            boot.KeyDown = _ => false;
+            Assert.IsTrue(boot.Performing, "Esc again: stay");
+            Assert.IsFalse(boot.Performances.ConfirmingLeave);
+            for (int i = 0; i < 30; i++) { walkable.Last.seconds = 3.2f + i / 30f; yield return null; }
+            Assert.IsFalse(boot.Hud.ConfirmLeaveShown);
+            boot.Performances.AskLeave();
+            for (int i = 0; i < 30; i++) { walkable.Last.seconds = 4.2f + i / 30f; yield return null; }
+            boot.KeyDown = k => k == KeyCode.Return;
+            yield return null;
+            boot.KeyDown = _ => false;
+            Assert.IsFalse(boot.Performing);
+            Assert.Less(Vector3.Distance(stand, boot.Player.transform.position), 0.3f, "back where she stood");
+            Assert.IsTrue(boot.Follow.enabled);
+            Assert.IsFalse(boot.Player.held);
+            yield return Frames(20);
+            flow.End();
         }
         finally
         {

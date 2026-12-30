@@ -191,7 +191,8 @@ greyed out and the app stays on the gate road (`CampusBootstrap.StartAt`, `Jump`
 terraces towards the round deck. On the first terrace, front steps or deck, press **E** or click
 **Start performance**. The camera follows the song from the terraces to overhead shots, pulls back through
 the blue flowers and moves up among the floating pictures. Drag to turn or scroll to zoom. After you let go,
-your adjustment eases away and the camera continues on cue. **Esc** or **Leave** restores the walk and its lens.
+your adjustment eases away and the camera continues on cue. **Esc** or **Leave** asks first: **Enter** or **Leave** restores
+the walk and its lens, **Esc** or **Stay** plays on.
 The stage is empty: the game has no Hikari dance recording, and the dance reconstructed from the film lives on the
 `film-dance` branch, not main (the user, 2026-12-28).
 The camera follows [cuts and background motion](docs/campus-roadmap.md#m16--hikari-no-naka-de-hana-saite-music-and-lights-35-53)
@@ -217,7 +218,7 @@ follows the song's 110 takes in the supplied movie (10:50.8 to 14:15.5): over th
 end, up over the middle runway, behind the stage out to the grandstand. The curtain closes over the floral panel and
 parts on the staircase at the film's cue, 12:45, and the walk's set comes back afterwards. The sky is the day dome of the
 story's school yard set (`ppadv159_schoolyard`) while it plays. Drag and scroll as at Hikari; **Esc** or **Leave**
-returns to the walk. The game has no music, motion or MV for the song. The film's backup dancers and crowd are left out
+asks, then returns to the walk. The game has no music, motion or MV for the song. The film's backup dancers and crowd are left out
 ([approved](docs/data-not-from-the-dump.md)), and the stage is empty: the eleven's dance reconstructed from the film
 lives on the `film-dance` branch, not main (the user, 2026-12-28).
 Put the song in `Local/hanasakeba.ogg` or `~/.cache/hasu-campus/hanasakeba.ogg`, and rerun
@@ -235,9 +236,12 @@ song her recorded self sings (playing as Kaho, there are two Kahos: one on stage
 on the gate road shows and plays the show's own penlight colours and moves. Each song plays its own timeline from the
 game's bundles on the stage (M17b, #65): the lighting of the venue and of the members, the moving lights with their
 beams, floor pools and gobos, the follow spots on the singers, the snow, and the projection on the school building.
-The view is the song's own cameras, as the game cut them, then (**V**) the game's Arena and Stand cameras, which a
-drag turns and the wheel zooms, within the game's limits, and which stay where you leave them. **G** (or the bar's button) leaves the camera to walk among the crowd, and **G** again goes back;
-the end of the song or **Esc** puts her back where she stood. **N** and **R** play the next song or this one again.
+While the members load, "Getting ready…" shows in the middle of the screen. The song starts with you walking among
+the crowd (the user, 2026-12-29). **G** (or the bar's button) goes to the show's view: the song's own cameras, as the
+game cut them, then (**V**) the game's Arena and Stand cameras, which a drag turns and the wheel zooms, within the
+game's limits, and which stay where you leave them. **G** again goes back to walking. **Esc** (or **Leave**) asks first:
+**Enter** or **Leave** leaves, **Esc** or **Stay** plays on. The end of the song or leaving puts her back where she
+stood. **N** and **R** play the next song or this one again.
 Run `tools/make_manifest.py` again for the concert's costumes, props and timelines, `tools/make_live_audio.py` for its
 songs and `tools/make_dmx_forms.py` for its lights' waveforms.
 
@@ -310,17 +314,18 @@ too: both take her back to where she left the campus. Run `tools/make_manifest.p
 concerts plug into. A place registers its venues as it loads (`PerformanceVenues`: a place, a volume to stand in and
 its shows; the campus registers Hikari's at the amphitheater) and drops them when it's unloaded. In reach of one, E
 hands the walk to `PerformanceSession`: it locks the walk (the follow camera off, her held and hidden, the living
-campus frozen), hides the show's performers among the members walking about and turns the crowd on where the show asks
+campus frozen; a show she may walk in starts with her walking among its crowd instead, the user, 2026-12-29), hides the show's performers among the members walking about and turns the crowd on where the show asks
 (`CampusCrowd.SetPerformanceActive`), runs the song's track as the clock, lets the audience drag and scroll with the
-ease back, and on the song's end, Leave, Esc or a failure gives back the camera's pose and lens, her, her outfit and
+ease back, and on the song's end, a failure, or Leave or Esc once its question is answered ("Leave the performance?":
+Enter or Leave; Esc or Stay plays on) gives back the camera's pose and lens, her, her outfit and
 the members, after the show has taken down its song and unloaded what it loaded (`IPerformanceShow.End` and `Unload`).
 A show (`IPerformanceShow`) brings its songs, its camera and what it draws, any views to switch (V) and whether the
 audience may walk in its crowd (G; the session gives her the walk back and puts her where she stood on leaving). Where a venue has several shows or a show
 several songs, the walk's menu picks first; such a show's bar gets **Replay** (R) and **Next song** (N). The bar's
 title, subtitle and note chip ("No song lighting in the data") are the song's. `PerformanceAudio` plays a segment of a
 file (from a start, for a length) and streams files over 8 MB (a concert's recording) instead of decoding them
-whole. A show that loads as it starts says so (`Preparing`): the clock waits for it (up to two minutes, then it
-fails). Hikari has one song and no crowd, so there's no picker and no Replay, and nothing to prepare: its `End` takes
+whole. A show that loads as it starts says so (`Preparing`): the clock waits for it, "Getting ready…" in the middle of the
+screen (up to two minutes, then it fails). Hikari has one song and no crowd, so there's no picker and no Replay, and nothing to prepare: its `End` takes
 down the set's show look and then the field. It hides no members, and hiding them (M17's D8) waits for the user.
 
 ## Building the Mac app
@@ -1169,7 +1174,7 @@ record `walk-run` (CampusWalkTest), `talk-ginko` and `minimap-places` (CampusPar
 their `-before` (CampusChatStagingTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
 `council` and `dorm` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest),
 `hanasakeba` (CampusHanaSakebaTest),
-`performance-framework` (CampusPerformanceSessionTest),
+`performance-framework` and `performance-flow` (CampusPerformanceSessionTest),
 `crowd-off` and `crowd` (CampusCrowdTest), `buds-otome` and `buds-songs` (CampusBudsTest), `hall1-<live>` and `hall1-gap` (CampusHallConcertTest), `hall2-montage`,
 `hall2-rindou` and `hall2-bloom` (CampusHall2ConcertTest), `venues-montage` and `venues-walk` (CampusVenuesTest), `m6-living` (CampusLivingTest), `m4-places` (CampusPlacesTest), `story-ground` and `story-ground-before` (CampusStoryGroundTest),
 `tea` (CampusTeaTest), `boxes` (CampusBoxesTest), `fishing` (CampusFishingTest) and `rafting` (CampusRaftingTest).
