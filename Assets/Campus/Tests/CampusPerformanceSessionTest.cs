@@ -805,6 +805,8 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
             CampusBootstrap.VirtualRun = false;
             for (int i = 0; i < 45; i++) { walkable.Last.seconds = i / 30f; yield return null; }
             CampusBootstrap.VirtualStick = Vector2.zero;
+            // (stopped before Leave asks: the stride she had runs out over a few frames)
+            for (int i = 0; i < 20; i++) { walkable.Last.seconds = 1.5f + i / 30f; yield return null; }
             Assert.IsNull(boot.Hud.LoadingText, "ready: the middle's clear");
             Assert.Greater(Vector3.Distance(stand, boot.Player.transform.position), 0.3f, "she walked");
             Assert.IsTrue(boot.Follow.enabled);
@@ -814,7 +816,7 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
             Assert.IsTrue(boot.Performances.ConfirmingLeave);
             var asked = boot.Player.transform.position;
             CampusBootstrap.VirtualStick = new Vector2(0, 1);
-            for (int i = 0; i < 30; i++) { walkable.Last.seconds = 1.5f + i / 30f; yield return null; }
+            for (int i = 0; i < 30; i++) { walkable.Last.seconds = 2.2f + i / 30f; yield return null; }
             CampusBootstrap.VirtualStick = Vector2.zero;
             Assert.Less(Vector3.Distance(asked, boot.Player.transform.position), 0.05f, "held while Leave asks");
             Assert.IsTrue(boot.Hud.ConfirmLeaveShown);
@@ -823,10 +825,10 @@ public class CampusPerformanceSessionTest : CampusPlayModeTest
             boot.KeyDown = _ => false;
             Assert.IsTrue(boot.Performing, "Esc again: stay");
             Assert.IsFalse(boot.Performances.ConfirmingLeave);
-            for (int i = 0; i < 30; i++) { walkable.Last.seconds = 2.5f + i / 30f; yield return null; }
+            for (int i = 0; i < 30; i++) { walkable.Last.seconds = 3.2f + i / 30f; yield return null; }
             Assert.IsFalse(boot.Hud.ConfirmLeaveShown);
             boot.Performances.AskLeave();
-            for (int i = 0; i < 30; i++) { walkable.Last.seconds = 3.5f + i / 30f; yield return null; }
+            for (int i = 0; i < 30; i++) { walkable.Last.seconds = 4.2f + i / 30f; yield return null; }
             boot.KeyDown = k => k == KeyCode.Return;
             yield return null;
             boot.KeyDown = _ => false;
