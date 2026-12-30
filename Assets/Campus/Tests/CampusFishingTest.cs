@@ -7,9 +7,9 @@ using UnityEngine;
 using UnityEngine.TestTools;
 
 /// <summary>
-/// Fishing at 蓮ノ湖 (M10c): the campus's "Go fishing" disc, the lake from the 蓮を散歩 mirror's backup, a fish
-/// caught (struck at the bite, the line kept in the green), the rest of the session played out, the result, and back to
-/// the campus by the disc. Records the PR's clip.
+/// Fishing at 蓮ノ湖 (M10c): Rurino by the lake asking you along (M10e, her three lines and "Go fishing"), the lake from
+/// the 蓮を散歩 mirror's backup, a fish caught (struck at the bite, the line kept in the green), the rest of the session
+/// played out, the result, and back to the campus in front of her. Records the PR's clip.
 /// </summary>
 public class CampusFishingTest : CampusPlayModeTest
 {
@@ -70,31 +70,16 @@ public class CampusFishingTest : CampusPlayModeTest
         for (int i = 0; i < 27000 && boot.state == CampusBootstrap.State.Loading; i++) yield return null;
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state);
 
-        // up to the campus's disc for the lake, and E
+        // no disc for the lake: Rurino hosts it (M10e), Kosuzu beside her
+        Assert.IsFalse(boot.Doors.Any(d => d.destination == FishParty.PlaceId || d.destination == RaftParty.PlaceId), "no disc to the lake");
         var cam = Camera.main;
-        var door = boot.Doors.FirstOrDefault(d => d.destination == FishParty.PlaceId);
-        Assert.IsNotNull(door, "a disc to the fishing on the campus");
-        cam.transform.position = door.at + new Vector3(0, 6, -6);
-        cam.transform.LookAt(door.at);
-        boot.Follow.enabled = false;
-        Shot(cam, "unity_fishing_disc", 1280, 720);
-        boot.Follow.enabled = true;
         var clip = ClipRecorder.Begin("fishing", cam, HudShots(boot), () => boot.Busy || !recording);
-        boot.Player.PlaceAt(door.outside, door.yaw + 180);
-        boot.Follow.yaw = door.yaw + 180;
-        for (int i = 0; i < 300 && boot.Destination != FishParty.PlaceId; i++)
-        {
-            var to = door.at - boot.Player.transform.position;
-            var stick = Quaternion.Euler(0, -boot.Follow.yaw, 0) * new Vector3(to.x, 0, to.z).normalized;
-            CampusBootstrap.VirtualStick = new Vector2(stick.x, stick.z);
-            CampusBootstrap.VirtualRun = false;
-            yield return null;
-        }
-        CampusBootstrap.VirtualStick = Vector2.zero;
-        for (int i = 0; i < 20; i++) yield return null;
-        Assert.AreEqual(CampusBootstrap.Act.IntoRoom, boot.Here, "E by the fishing's disc");
-        Assert.AreEqual("Go fishing", boot.Prompt);
-        Assert.IsTrue(boot.Interact());
+        yield return UpToHost(boot, FishParty.PlaceId, "Rurino");
+        Assert.AreEqual(0, boot.Slots.Count(s => s.member != null), "she isn't one of the members (spawnMembers off)");
+        yield return TalkToHost(boot, FishParty.PlaceId, 3);
+        // (the outfield at night: dark by the game's own lights, so not Drawn's check)
+        CampusPictures.Shot(cam, "unity_fishing_host_offer", 1280, 720, HudShots(boot));
+        boot.Hud.Accept();
         yield return Until(() => boot.Place == FishParty.PlaceId && !boot.Busy, 27000, "at the lake");
         game = boot.Game as FishParty;
         Assert.IsNotNull(game);
@@ -130,12 +115,11 @@ public class CampusFishingTest : CampusPlayModeTest
         Picture("result");
         Debug.Log($"CAMPUS fishing: {game.Round.score} points, rank {FishRules.Rank(game.Round.score)}, {game.Round.caught} caught");
 
-        // Esc: back to the campus, by the disc
+        // Esc: back to the campus, in front of Rurino
         yield return Press(KeyCode.Escape);
         yield return Until(() => boot.Place == CampusBootstrap.Campus && !boot.Busy, 27000, "back on the campus");
         Assert.IsNull(boot.Game);
-        door = boot.Doors.FirstOrDefault(d => d.destination == FishParty.PlaceId);
-        Assert.Less(Vector3.Distance(boot.Player.transform.position, door.outside), 0.5f, "back by the fishing's disc");
+        InFrontOfHost(boot, FishParty.PlaceId);
         for (int i = 0; i < 30; i++) yield return null;
         clip.End();
     }

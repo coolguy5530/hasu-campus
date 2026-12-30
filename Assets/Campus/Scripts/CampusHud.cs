@@ -16,7 +16,8 @@ namespace HasuCampus
     /// - Talk (TextMeshPro on a uGUI ScreenSpaceCamera Canvas, #16): near a member, "Talk to her" (E, or the button);
     ///   then the story's message window (StoryUIWindow: no box, [name] over the line, white Klee One with line spacing
     ///   −26 and an outside black SDF outline, the reader's English under it), Space, Enter or a click for her next line,
-    ///   after the last "Read this scene" and "Bye"; Esc closes it (Dialogue.tsx).
+    ///   after the last "Read this scene" and "Bye"; Esc closes it (Dialogue.tsx). A minigame's host (M10e) offers it on her
+    ///   last line instead: its Start pill (or Enter or E) and "Not now" (or Esc); Space only reads on, so it never starts one.
     /// - The minimap (UI Toolkit, Minimap.tsx): the campus round her from above, her arrow, the members as the story's
     ///   face icons in their colours; a click (or M) opens Places on the campus's map (CampusAtlas).
     /// - The character menu (UI Toolkit, C): who you walk as, The Buds' eight.
@@ -106,13 +107,32 @@ namespace HasuCampus
         RectTransform talkCanvasRect, talkWindow;
         TextMeshProUGUI nameText, jaText, enText, footText;
         TMP_FontAsset storyTmp, uiTmp;
-        Sprite readPillSprite, byePillSprite;
-        Texture2D readPillTex, byePillTex;
+        Sprite readPillSprite, byePillSprite, startPillSprite, notNowPillSprite;
+        Texture2D readPillTex, byePillTex, startPillTex, notNowPillTex;
+        /// <summary>The story talk's pills (Read this scene, Bye) and a host's (her minigame's Start, Not now).</summary>
+        GameObject storyButtons, offerButtons;
+        TextMeshProUGUI startLabel;
 
         // the talk on screen
         CampusTalks.Member her;
         CampusTalks.Talk talk;
         int lineIndex;
+
+        /// <summary>What a minigame's host offers on her last line (M10e): the Start pill's words and what it does.</summary>
+        public sealed class Offer
+        {
+            public readonly string label;
+            public readonly System.Action accept;
+            public Offer(string label, System.Action accept) { this.label = label; this.accept = accept; }
+        }
+        Offer offer;
+        /// <summary>The frame the talk opened: the E that opened a one-line invitation isn't also its Start.</summary>
+        int shownFrame;
+        /// <summary>The host's offer of the talk on screen (null: a story talk), and whether it's up now (her last line).</summary>
+        public Offer TalkOffer => Talking ? offer : null;
+        public bool Offering => Talking && offer != null && lineIndex == talk.lines.Count - 1;
+        /// <summary>The keys this HUD reads (a test's instead of the keyboard, as CampusBootstrap.KeyDown).</summary>
+        public System.Func<KeyCode, bool> KeyDown = Input.GetKeyDown;
 
         public bool Talking => talk != null;
         /// <summary>A line of the talk on screen is shown (its index): the first as the talk opens, then each Next.</summary>
@@ -476,13 +496,14 @@ namespace HasuCampus
                 ShowPrompt(null); UpdateCrowdButton(false); ShowClockChip(null); ShowAmbient(null); UpdateMap();
                 return;
             }
-            if (Input.GetKeyDown(KeyCode.C)) ToggleMenu();
-            else if (Input.GetKeyDown(KeyCode.Escape))
+            if (KeyDown(KeyCode.C)) ToggleMenu();
+            else if (KeyDown(KeyCode.Escape))
             {
                 if (MenuOpen) ToggleMenu();
                 else if (Talking) boot.EndTalk();
             }
-            else if (Talking && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) Next();
+            else if (Offering && Time.frameCount > shownFrame && (KeyDown(KeyCode.Return) || KeyDown(KeyCode.KeypadEnter) || KeyDown(KeyCode.E))) Accept();
+            else if (Talking && (KeyDown(KeyCode.Space) || KeyDown(KeyCode.Return) || KeyDown(KeyCode.KeypadEnter))) Next();
 
             // (a minigame has its clock and its way out in that corner: MinigameHud)
             var corner = boot.Game != null ? DisplayStyle.None : DisplayStyle.Flex;
@@ -569,13 +590,19 @@ namespace HasuCampus
                 boot.Menu != null && !boot.Menu.Open ? boot.Doors : null;
             if (!walkCamera && doors != null) walkCamera = Camera.main;
             var exits = boot.StairSigns;
-            int count = doors == null || !walkCamera ? 0 : doors.Count + (exits?.Count ?? 0);
-            // One pass over the doors and stair signs: the nearest in view on each half of the screen.
+            int signs = exits?.Count ?? 0, hosts = boot.Hosts.Count;
+            int count = doors == null || !walkCamera ? 0 : doors.Count + signs + hosts;
+            // One pass over the doors, stair signs and minigames' hosts (M10e, her minigame's name over her once she's
+            // there): the nearest in view on each half of the screen.
             float range = OnCampus ? 100 : 64;
             for (int side = 0; side < 2; side++) { nearestDoor[side] = -1; nearestDoorDistance[side] = range; }
             for (int i = 0; i < count; i++)
             {
-                var at = i < doors.Count ? doors[i].at : exits[i - doors.Count];
+                Vector3 at;
+                if (i < doors.Count) at = doors[i].at;
+                else if (i < doors.Count + signs) at = exits[i - doors.Count];
+                else if (boot.Hosts[i - doors.Count - signs].slot.member is CampusMember host) at = host.transform.position;
+                else continue;
                 float distance = (at - boot.Player.transform.position).sqrMagnitude;
                 if (distance >= Mathf.Max(nearestDoorDistance[0], nearestDoorDistance[1])) continue;
                 var p = walkCamera.WorldToViewportPoint(at + Vector3.up * 2.03f);
@@ -594,7 +621,8 @@ namespace HasuCampus
                 var display = nearest >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 if (label.style.display != display) label.style.display = display;
                 if (nearest < 0) continue;
-                var text = nearest < doors.Count ? boot.DoorName(doors[nearest].destination) : "Exit to campus";
+                var text = nearest < doors.Count ? boot.DoorName(doors[nearest].destination)
+                    : nearest < doors.Count + signs ? "Exit to campus" : CampusPlaces.NameOf(boot.Hosts[nearest - doors.Count - signs].host.place);
                 if (label.text != text) label.text = text;
                 var at = new Vector2(nearestDoorAt[side].x, 1 - nearestDoorAt[side].y) * 100;
                 if ((at - doorNameAt[side]).sqrMagnitude < 0.0025f) continue; // (under 0.05% of the screen)
@@ -752,10 +780,33 @@ namespace HasuCampus
 
             readPillSprite = PillSprite(300, 66, GradFrom, GradTo, out readPillTex);
             byePillSprite = PillSprite(126, 66, Color.white, Color.white, out byePillTex);
-            TmpPill("Read", buttonsRect, 300, 66, readPillSprite, tmpReady ? "Read this scene" : null, Color.white, ReadScene);
-            TmpPill("Bye", buttonsRect, 126, 66, byePillSprite, tmpReady ? "Bye" : null, Ink, () => boot.EndTalk());
+            storyButtons = Row("Story", buttonsRect);
+            TmpPill("Read", (RectTransform)storyButtons.transform, 300, 66, readPillSprite, tmpReady ? "Read this scene" : null, Color.white, ReadScene);
+            TmpPill("Bye", (RectTransform)storyButtons.transform, 126, 66, byePillSprite, tmpReady ? "Bye" : null, Ink, () => boot.EndTalk());
+            // (a host's: as wide as "Raft across the lake" needs)
+            startPillSprite = PillSprite(340, 66, GradFrom, GradTo, out startPillTex);
+            notNowPillSprite = PillSprite(160, 66, Color.white, Color.white, out notNowPillTex);
+            offerButtons = Row("Offer", buttonsRect);
+            var start = TmpPill("Start", (RectTransform)offerButtons.transform, 340, 66, startPillSprite, tmpReady ? "" : null, Color.white, Accept);
+            startLabel = start.GetComponentInChildren<TextMeshProUGUI>();
+            TmpPill("NotNow", (RectTransform)offerButtons.transform, 160, 66, notNowPillSprite, tmpReady ? "Not now" : null, Ink, () => boot.EndTalk());
 
             talkWindowGo.SetActive(false);
+        }
+
+        /// <summary>A row of pills under the last line.</summary>
+        static GameObject Row(string objName, RectTransform parent)
+        {
+            var row = new GameObject(objName, typeof(RectTransform));
+            ((RectTransform)row.transform).SetParent(parent, false);
+            var layout = row.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 18;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = layout.childControlHeight = false;
+            layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+            var fit = row.AddComponent<ContentSizeFitter>();
+            fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            return row;
         }
 
         /// <summary>
@@ -803,12 +854,17 @@ namespace HasuCampus
             talkCanvas.enabled = Talking;
         }
 
-        /// <summary>Show a talk from its first line.</summary>
-        public void ShowTalk(CampusTalks.Member member, CampusTalks.Talk t)
+        /// <summary>Show a talk from its first line; a minigame's host's with what she offers on her last.</summary>
+        public void ShowTalk(CampusTalks.Member member, CampusTalks.Talk t, Offer offered = null)
         {
             her = member;
             talk = t;
+            offer = offered;
+            shownFrame = Time.frameCount;
             lineIndex = 0;
+            if (storyButtons != null) storyButtons.SetActive(offer == null);
+            if (offerButtons != null) offerButtons.SetActive(offer != null);
+            if (startLabel != null && offer != null) startLabel.text = offer.label;
             if (talkWindowGo != null) talkWindowGo.SetActive(true);
             BindTalkCamera();
             ShowLine();
@@ -818,6 +874,7 @@ namespace HasuCampus
         {
             talk = null;
             her = null;
+            offer = null;
             if (talkWindowGo != null) talkWindowGo.SetActive(false);
             if (talkCanvas != null) talkCanvas.enabled = false;
         }
@@ -850,6 +907,12 @@ namespace HasuCampus
             LineShown?.Invoke(lineIndex);
         }
 
+        /// <summary>Take the host's offer (her Start pill, Enter or E on her last line): into her minigame.</summary>
+        public void Accept()
+        {
+            if (Offering) offer.accept();
+        }
+
         /// <summary>The reader at the talk's first line, in the browser.</summary>
         public string ReaderLink => talk == null ? null : CampusTalks.ReaderLink(her, talk);
 
@@ -865,6 +928,7 @@ namespace HasuCampus
             if (readPillTex != null) Destroy(readPillTex);
             if (byePillSprite != null) Destroy(byePillSprite);
             if (byePillTex != null) Destroy(byePillTex);
+            foreach (var o in new Object[] { startPillSprite, startPillTex, notNowPillSprite, notNowPillTex }) if (o != null) Destroy(o);
             if (gradient != null) Destroy(gradient);
             if (shade != null) Destroy(shade);
             foreach (var tex in icons.Values) if (tex != null) Destroy(tex);

@@ -30,6 +30,7 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M7 | Performances on the campus; The Buds' crowd | in progress: The Buds' crowd (#7, Unity `CampusCrowd`: off while roaming, `B`/HUD opt-in, walk-through, off by default on phones; user's decisions 2026-12-25); performances (#6 / #34): The Buds after Snowmelt's show calls its performance hook and plays its penlights and triggers (M17a, in review) | #6, #7 |
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
 | M10 | Minigames from the story: brewing tea, fishing, carrying boxes, rafting, where the story has them | done in Unity (2026-12-25): tea (#61), boxes (#74), fishing (#80), rafting (#40), on one minigame interface (#36); rules borrowed, rows approved; their HUDs redone in UI Toolkit in the game's rhythm-game look, with the text guide's words and key caps first across the campus (#70) | #12 (#36–#40) |
+| M10e | The minigames' hosts: a member by each minigame's way in who asks you along, in place of its disc | in review (2026-12-29, PR #184): Rurino and Kosuzu by the lake, Kozue in the club room, Kaho at her door (Hime, Sayaka and Sayaka while you walk as them), composed lines in Japanese and English with their expressions, unvoiced, the minigame offered on the last; plan, hosts and lines approved (the user, 2026-12-29) | #176 |
 | M11 | The rhythm game on a stage, the live behind the notes (flagship) | idea **(ask)**; charts to decode first | #13 |
 | M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | done in Unity (2026-12-28, PR #155): talks with you blend into each line's story camera (its cuts, pans and depth of field), placed on the campus by one transform per talk, and back (`TalkCamera`); the browser's needs the new `data/campus/` copied over from a hasu-web-reader session | #15 |
 | M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23); a local Mac app: **done**, #115 (2026-12-27: `tools/build_mac.mjs`, the bundles re-marked for macOS, the private pieces left out; hosting it later, #114) | #14 |
@@ -987,6 +988,19 @@ Animal Crossing (at most 4 nibbles, then the bite):
 - **The finish**: the lunge `04322`.
 - **Open question**: its 265 m slalom is longer than the lake. Either a shorter crossing with gates, which are
   composed unless the game has a buoy prop, or a race to the far shore.
+
+**M10e, the minigames' hosts (#176, PR #184).** The four discs that led into the minigames give way to a member by each who asks
+you along (`MinigameHosts`; the user's plan, 2026-12-29, its hosts and lines approved):
+- **Who**: Rurino by the lake for the fishing, Kosuzu 5.7 m beside her for the rafting (where M10c's and M10d's discs
+  stood), Kozue in the club room for the tea, Kaho a step out from door10 in the dorm corridor for the boxes. Walking as
+  the host, Hime, Sayaka and Sayaka take their places; Kozue isn't one you walk as.
+- **How**: each stands in her standing motion facing where you come in, built near you as the members are but none of
+  them (the living campus and the minimap leave her alone). Her name's minigame floats over her; the prompt names both
+  ("Talk to Rurino · Go fishing"). Talking to her, the walk's talk view (no story cameras: there's no story) and her
+  composed lines, Japanese and English, with her own expressions, unvoiced: two or three the first time in a walk, then
+  a one-line invitation. Her last line offers the minigame (its Start pill, Enter or E) or Not now (Esc); Space only
+  reads on.
+- **After**: Esc out of the minigame puts you in front of her, facing her, with no talk. Places (P) still goes straight in.
 
 **After M10** (noted only): the batting center (`03030`–`03032`), cleaning (`05480`–`05484` loops), skating (the rink
 is 2D only), the pillow fight (`03210`/`03211`, villa `ppadv222`).
