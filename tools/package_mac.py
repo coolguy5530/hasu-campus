@@ -50,7 +50,7 @@ TEMPLATE = (EDITOR.parent.parent / "PlaybackEngines" / "MacStandaloneSupport" / 
             / "macos_x64arm64_player_nondevelopment_mono" / "UnityPlayer.app" / "Contents" / "MacOS" / "UnityPlayer")
 
 # never in the app, anywhere in it (matched against each file's name, lower case)
-PRIVATE = ["lake.bin", "hikari*", "hanasakeba*", "*rodin*", "*.mkv"]
+PRIVATE = ["lake.bin", "bgp.bin", "hikari*", "hanasakeba*", "*rodin*", "*.mkv"]
 # Local/ folders that are working files, not read by the walk
 LOCAL_SKIP = ["unity-refs", "handoffs"]
 # of the recording's folder, what LiveRecording, LiveChunks and LiveAudience read (not the browser's audio.m4a, DMX,

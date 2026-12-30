@@ -105,7 +105,7 @@ namespace HasuCampus
         FieldStage.Set savedSet;
         bool savedCrowdToggle;
         public System.Func<KeyCode, bool> KeyDown = Input.GetKeyDown;
-        bool AtStage => Stage != null && !Stage.Moving && Near == null && Stage.InReach(Player.transform.position);
+        bool AtStage => Stage != null && Near == null && Stage.InReach(Player.transform.position);
         public CampusTalks Talks { get; private set; }
         public CampusMap Map { get; private set; }
         /// <summary>The campus from above for Places' map (CampusAtlas.CampusArea), drawn with the minimap's.</summary>
@@ -736,11 +736,7 @@ namespace HasuCampus
             }
             var op = PlaceScene.IsValid() ? SceneManager.UnloadSceneAsync(PlaceScene) : null;
             while (op != null && !op.isDone) yield return null;
-            if (releaseStage)
-            {
-                Stage = null;
-                FieldStage.Release();
-            }
+            if (releaseStage) Stage = null;
             if (releaseHikari)
             {
                 Hikari = null;
@@ -855,7 +851,7 @@ namespace HasuCampus
                 Follow.yaw = threshold.yaw;
                 Follow.pitch = 6;
             }
-            else if (Place == Campus) { Player.PlaceAt(reground ? Floor(returnAt) : returnAt, returnYaw); Follow.yaw = returnYaw; }
+            else if (Place == Campus) { Player.PlaceAt(reground ? Reground(returnAt) : returnAt, returnYaw); Follow.yaw = returnYaw; }
             else if (Game != null) { } // (the minigame puts her where it plays: its Begin)
             else if (story != null)
             {
@@ -1872,6 +1868,14 @@ namespace HasuCampus
         static Vector3 Floor(Vector3 p) =>
             Physics.Raycast(p + Vector3.up * 1.5f, Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore) ? hit.point : p;
 
+        /// <summary>
+        /// The floor under where she stood when the Bloom Garden Party switch reloaded the campus, as the switch brings the
+        /// field stage or takes it away: from above its open staircase (5.6 m over the field) and under its trusses (9.4 m),
+        /// down past it all to the field.
+        /// </summary>
+        static Vector3 Reground(Vector3 p) =>
+            Physics.Raycast(p + Vector3.up * 6, Vector3.down, out var hit, 13, ~0, QueryTriggerInteraction.Ignore) ? hit.point : p;
+
         void Update()
         {
             if (state != State.Ready || Player == null) return;
@@ -1889,6 +1893,8 @@ namespace HasuCampus
                 else Player.wantSpeed = 0;
                 return;
             }
+            // (the festival's night pieces by the walk's clock, as the mirror shows them only at night; not while a show has the campus hidden)
+            if (Stage != null) Stage.Night = Schedule != null && Schedule.Slot == CampusSchedule.DaySlot.Night;
             var room = CampusRooms.Of(Place);
             bool mine = room != null && room.OwnedBy(PlayerCid);
             bool free = Talking == null && !Hud.MenuOpen && !Hud.MapOpen;

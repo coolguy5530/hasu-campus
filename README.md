@@ -62,6 +62,8 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
      `Local/voice/` (ffmpeg, about 25 s, 107 MB; the store's are WebM). Run it again after `make_campus_npcs.py`.
    - `python3 -I tools/make_lake.py`: the lake for the fishing, from the private backup of the 蓮を散歩 mirror
      (`~/.cache/hasu-campus/site-mirror-backup/`) → `Local/lake.bin` (never committed: not the game's, and not ours)
+   - `python3 -I tools/make_bgp.py`: the Bloom Garden Party's field stage and festival, from the same backup →
+     `Local/bgp.bin` (never committed; without it the switch has no field stage)
    - `uv run --with UnityPy==1.25.4 python -I tools/make_game_fonts.py`: the game's own fonts, whole, from the client
      APK (hasu-web-reader's `.inspect-tmp/llll-alfa/dl/*.apk`, or `--apk`) → `Local/fonts/`: Klee One SemiBold (the
      message window), Poppins Medium, Regular and Light and Noto Sans JP Medium (the HUD's UI faces); with `--rodin`
@@ -109,7 +111,7 @@ the music halls and the story's sets load, and the story's courtyard and gate on
 stage 38's snow, the other months green it, March and April with cherry blossom). At the
 foot of its list, **Bloom Garden Party** turns that event's dressing on or off: on (as it starts), the 2nd music hall is
 八重咲ステージ2603 (39) in every month and the field stage stands on the sports field; off, the 2nd hall follows the
-month (March's is the undecorated hall) and there's no field stage, nor Hana Sakeba on it. **K** (or a click on the clock chip below the minimap): the time of day (the 64-minute
+month (March's is the undecorated hall) and there's no field stage, festival, nor Hana Sakeba on it. **K** (or a click on the clock chip below the minimap): the time of day (the 64-minute
 auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume): the campus is lit as morning, day, dusk or
 the game's own night, and the story's courtyard and gate take that hour's versions (the campus reloads where she stands). In her own room, E by her wardrobe (or F
 anywhere in it, for now): her outfits. In a list, the arrow keys and Enter, or a click; Esc closes it.
@@ -134,10 +136,12 @@ ppadv139/153/154) and gate (ppadv164/165/166) laid on it in the season's version
 or evening courtyard brings its sky; the campus's shows play on stage 38 as it was.
 
 **Bloom Garden Party** is on the running track opposite the gym, on the left of Places' map (while its switch, under the
-season / date's months, is on). Walk up to a runway
-or onto the red deck. Press **E** to close the curtain, again to reveal the gold staircase, and
-once more to restore the floral opening. The short steps beside each round end lead onto the deck. Come back in
-front of the curtain to change sets. This stage is [an approved addition from the film](docs/data-not-from-the-dump.md).
+season / date's months, is on), with its festival across the campus: stalls along the courtyard, flower arches,
+bunting and banners down the avenue from the gate, and fairy lights at night (**K**, Night). Both are the 蓮を散歩
+mirror's, from its private backup (`python3 -I tools/make_bgp.py`; [outside the game](docs/data-not-from-the-dump.md));
+the Mac app and the web build leave them out for now. The short steps beside the middle runway lead up onto it; walk it
+to the deck in front of the stage and press **E** to close the curtain, again to open the gold staircase, and once more
+to put the opening set back, each at once as the mirror changes them. Come back in front of the stage to change sets.
 
 **The minigames' HUD** is in the game's rhythm-game look (`HudKit`, `MinigameHud`; the user's pick): the plum score pill
 with the game's digits and COMBO, the clock pill with [Esc] Leave, its judgement words, its ring gauges and bars, its
@@ -212,11 +216,11 @@ each framed view if those files are absent. The old `hikari-screens` movie clips
 
 Keep the movie and the soundtrack out of Git and public clips.
 
-**Hana Sakeba Yume Kakeru** (M18, #86) is the movie's song on the field stage (M14). Stand on the field in front of the
-runways' round ends and press **E** or **Start performance** (on the decks E still works the curtain). The camera
+**Hana Sakeba Yume Kakeru** (M18, #86) is the movie's song on the field stage (the mirror's, #177). Stand on the field
+past the middle runway's round end and press **E** or **Start performance** (on the deck E still changes the sets). The camera
 follows the song's 110 takes in the supplied movie (10:50.8 to 14:15.5): over the crowd, onto each unit at a runway's round
-end, up over the middle runway, behind the stage out to the grandstand. The curtain closes over the floral panel and
-parts on the staircase at the film's cue, 12:45, and the walk's set comes back afterwards. The sky is the day dome of the
+end, up over the middle runway, behind the stage out to the grandstand. The curtain closes over the opening set and
+opens on the staircase at the film's cue, 12:45, and the walk's set comes back afterwards. The sky is the day dome of the
 story's school yard set (`ppadv159_schoolyard`) while it plays. Drag and scroll as at Hikari; **Esc** or **Leave**
 asks, then returns to the walk. The game has no music, motion or MV for the song. The film's backup dancers and crowd are left out
 ([approved](docs/data-not-from-the-dump.md)), and the stage is empty: the eleven's dance reconstructed from the film
@@ -331,7 +335,7 @@ down the set's show look and then the field. It hides no members, and hiding the
 ## Building the Mac app
 
 A macOS app to run and test locally, without Unity open (the user, 2026-12-26; hosting and sharing it come later).
-After the setup above (all of it but `make_lake.py`, `--rodin` and the Hikari / Hana Sakeba files, which the app leaves
+After the setup above (all of it but `make_lake.py`, `make_bgp.py`, `--rodin` and the Hikari / Hana Sakeba files, which the app leaves
 out), with the sandbox off as for any Unity run:
 
     node tools/build_mac.mjs
