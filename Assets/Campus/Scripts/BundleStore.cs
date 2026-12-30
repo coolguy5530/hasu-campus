@@ -128,7 +128,15 @@ namespace HasuCampus
                 if (req.assetBundle == null) Debug.LogWarning($"[campus] bundle failed: {f}");
                 else Loaded[f] = req.assetBundle;
             }
-            if (scoped && !Array.TrueForAll(g.files, Loaded.ContainsKey)) { done(null); yield break; }
+            // (in the web player too, wherever it goes: a bundle still failing after Fetch's tries leaves what it holds
+            // missing for good, which drew as a campus with its ground and buildings gone, or a member never built while
+            // her pin stayed on the map; the caller releases the group, as for any null)
+            if ((scoped || HasuPaths.Web) && !Array.TrueForAll(g.files, Loaded.ContainsKey))
+            {
+                if (HasuPaths.Web) Debug.LogWarning($"[campus] {name}: {Array.FindAll(g.files, f => !Loaded.ContainsKey(f)).Length} of its {g.files.Length} bundles didn't load");
+                done(null);
+                yield break;
+            }
             WebProgress.Report(1f);
             Loaded.TryGetValue(g.main, out var b);
             if (HasuPaths.Web)

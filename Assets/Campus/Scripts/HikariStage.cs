@@ -164,7 +164,8 @@ namespace HasuCampus
             {
                 AssetBundle campus = null;
                 yield return BundleStore.LoadGroup(Scenery, b => campus = b);
-                sceneryHeld = campus;
+                // (held even when it came back null: a group in the manifest is counted whole, its failed downloads too)
+                sceneryHeld = true;
                 if (!set) yield break;
                 var model = campus ? campus.LoadAsset<GameObject>(Scenery) : null;
                 if (model) set.Treeline(model);

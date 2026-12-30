@@ -407,6 +407,7 @@ above. With the sandbox off:
     uv run --with UnityPy==1.25.4 --with lz4 python -I tools/package_web.py
     node tools/web_walk_shots.mjs
     node tools/web_live_shots.mjs     # the concerts, from the archive's real bucket (below)
+    node tools/web_fail_shots.mjs stage|member   # a bundle that doesn't load (below)
 
 On the site (hasu-web-reader's beta, `campus-full.html`) it's served from a folder of the bucket's `campus-web/`, the
 same layout, through the signer's prefix signature for `campus-web/`: each build in its own `campus-web/<build id>/`
@@ -467,6 +468,15 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
 - **The members near her** are built three at a time, nearest first (one at a time on the Mac, from files). A campus
   costume is 74–214 bundles, so one member after another left those nearby missing for a minute or more, though the
   minimap showed them all along. A member whose costume didn't load is tried again 20 s later, up to three times in all.
+- **A bundle that still fails leaves its whole group unloaded** (`[campus] <group>: N of its M bundles didn't load`).
+  Opened with pieces missing, the campus drew with its ground and buildings gone, and a member whose costume half loaded
+  was never built while her pin stayed on the map (2026-12-28). Now a place that doesn't load isn't opened: the campus
+  stops with "Couldn't load the campus. Reload the page to try again." (its start says `[campus] start failed: …` on the
+  console, for the page around the player), and another place goes back to the campus, a member's room too (on the Mac
+  that ends the walk, as a missing file would every time). A member whose costume didn't load has no pin on the minimap
+  till she's built. `tools/web_fail_shots.mjs` checks both in headless Chrome by blocking a bundle: `stage` one of stage
+  38's own (the start should stop with the message), `member [s]` Ginko's costume, unblocked after s seconds (default
+  30, between the 20 s retries; she should be built at the next try), into `out/web-fail-<mode>/`.
 - `WebShaders` switches the URP asset to per-pixel additional lights with shadows. Every GLES3 variant of the members'
   toon shader was built for those, and the game's live asset's per-vertex setting left the members in shade colour with
   their face layers solid (#123).

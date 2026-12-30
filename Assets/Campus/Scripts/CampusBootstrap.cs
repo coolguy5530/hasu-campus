@@ -68,6 +68,8 @@ namespace HasuCampus
 
         public enum State { Loading, Ready, Failed }
         public State state = State.Loading;
+        /// <summary>The walk has been up once (a place's load sets state back to Loading; Fail's start is only the first).</summary>
+        bool started;
         public CampusMember Player { get; private set; }
         /// <summary>The members built now (those near you).</summary>
         public readonly List<CampusMember> Members = new List<CampusMember>();
@@ -127,6 +129,8 @@ namespace HasuCampus
             /// <summary>The web player's failed loads of her costume, and when she may be tried again (Time.time).</summary>
             public int tries;
             public float retryAt;
+            /// <summary>Whether she's off the map: her costume didn't load or set up, and she isn't built (no pin till she is).</summary>
+            public bool Unbuildable => member == null && (failed || retryAt > 0);
 
             // M6 living campus state
             public CampusSchedule.DaySlot assignedSlot;
@@ -346,6 +350,11 @@ namespace HasuCampus
             breathing = CampusMember.Clip(standing, "m_breathing@l");
             var walkClip = CampusMember.Clip(walkB, CampusMember.Walk.clip);
             var runClip = CampusMember.Clip(runB, CampusMember.Run.clip);
+            if (runB == null)
+            {
+                BundleStore.Release(CampusMember.Run.motion); // (what of the group did load)
+                Debug.LogWarning("[campus] the run didn't load: she only walks");
+            }
             if (idles[Standing] == null || walkClip == null) { Fail("the standing motion or the walk didn't load (run tools/make_manifest.py again?)"); yield break; }
             walkStride = CampusMember.StrideOf(walkClip, CampusMember.Walk);
             runStride = runClip ? CampusMember.StrideOf(runClip, CampusMember.Run) : (CampusMember.Stride?)null;
@@ -397,6 +406,7 @@ namespace HasuCampus
                 StartUp.Step("the living campus made (NavMesh)");
             }
             state = State.Ready;
+            started = true;
             WebProgress.Done();
             // (before the members: she's on her way, so none is built on the campus she's leaving)
             if (StartAt != null) GoToStartAt();
@@ -464,7 +474,9 @@ namespace HasuCampus
                 if (stage == null)
                 {
                     BundleStore.Release($"3d_stage_{assetId}"); // (what of the group did load)
-                    if (assetId == Campus || def.isMemberRoom) { Fail($"stage {assetId} didn't load"); yield break; }
+                    // (on the web a download that failed for good is the usual cause: a member's room goes back to the
+                    // campus like any other place, rather than ending the walk)
+                    if (assetId == Campus || (def.isMemberRoom && !HasuPaths.Web)) { Fail($"stage {assetId} didn't load"); yield break; }
                     Debug.LogWarning($"[campus] stage {assetId} didn't load (run tools/make_manifest.py?). Back to the campus.");
                     yield return LoadPlace(Campus, Campus);
                     yield break;
@@ -532,7 +544,7 @@ namespace HasuCampus
                 }
                 else if ((roomCollider = Keep(CampusColliders.Load(assetId, def.forCamera, out report))) == null)
                 {
-                    if (def.isMemberRoom) { Fail(report); yield break; }
+                    if (def.isMemberRoom && !HasuPaths.Web) { Fail(report); yield break; }
                     failed = report;
                 }
                 // the music halls' concerts, in each of their versions (M17d: the 1st's four; M17c: the 2nd's eight, its crowd
@@ -1226,8 +1238,8 @@ namespace HasuCampus
                 AssetBundle motion = null;
                 yield return BundleStore.LoadGroup(idle, b => motion = b);
                 // (a web fetch that failed, its bundle missing, is let go and tried again by the next member who stands so;
-                // she stands as usual meanwhile. A bundle without the clip is kept as it is)
-                if (motion == null && HasuPaths.Web) BundleStore.Release(idle);
+                // she stands as usual meanwhile. A bundle without the clip, or a motion the manifest lacks, is kept as it is)
+                if (motion == null && HasuPaths.Web && BundleStore.Has(idle)) BundleStore.Release(idle);
                 else idles[idle] = CampusMember.Clip(motion, idle.Replace("mot_", "m_") + "@l");
                 idlesLoading.Remove(idle);
             }
@@ -1260,6 +1272,8 @@ namespace HasuCampus
                 s.failed = true;
                 yield break;
             }
+            s.retryAt = 0;
+            s.tries = 0;
             if (!Slots.Contains(s))
             {
                 // (she's who you walk as now)
@@ -1471,6 +1485,7 @@ namespace HasuCampus
             if (me == null)
             {
                 Debug.LogWarning($"[campus] {playerCostume} didn't load: back to {old}");
+                BundleStore.Release(playerCostume); // (what of the group did load)
                 playerCostume = old;
                 yield return Spawn(old, g => me = g);
             }
@@ -1735,8 +1750,11 @@ namespace HasuCampus
 
         void Fail(string why)
         {
+            // (in the web player a start that fails says so in a line of its own, for the page around the player, whose
+            // overlay stays up till "[campus] ready": hasu-web-reader's campus-full)
+            bool start = HasuPaths.Web && !started;
             state = State.Failed;
-            Debug.LogError("[campus] " + why);
+            Debug.LogError(start ? "[campus] start failed: " + why : "[campus] " + why);
             StartUp.Over("the start failed");
         }
 
