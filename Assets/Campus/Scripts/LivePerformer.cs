@@ -156,12 +156,15 @@ namespace HasuCampus
             return avatar;
         }
 
+        /// <summary>A costume's avatar JSON in the local store (live/costume/&lt;costume&gt;/&lt;costume&gt;_avatar.json).</summary>
+        public static string AvatarPath(string costume) => Path.Combine(AssetStore.Root, "live", "costume", costume, costume + "_avatar.json");
+
         /// <summary>The helper bones the stream carries, by the costume's avatar JSON (subBones, packet order).</summary>
         static (Transform[] move, Transform[] rotate) HelperBones(string costume, GameObject model)
         {
             var move = new Transform[LiveChunks.SubMove];
             var rotate = new Transform[LiveChunks.SubRotate];
-            var file = Path.Combine(AssetStore.Root, "live", "costume", costume, costume + "_avatar.json");
+            var file = AvatarPath(costume);
             if (!File.Exists(file))
             {
                 Debug.LogWarning($"[campus] {costume}: no avatar JSON at {file}; the game's helper-bone rules stand in");

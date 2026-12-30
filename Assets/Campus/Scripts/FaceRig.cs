@@ -66,10 +66,13 @@ namespace HasuCampus
         public int Found { get; private set; }
         public int Named { get; private set; }
 
+        /// <summary>A costume's face JSON in the local store (live/face/&lt;costume&gt;_face.json).</summary>
+        public static string FacePath(string costume) => Path.Combine(AssetStore.Root, "live", "face", costume + "_face.json");
+
         /// <summary>The costume's face JSON from the local store, or null (logged) without one or if it can't be read.</summary>
         public static FaceRig Load(string costume, GameObject model)
         {
-            var file = Path.Combine(AssetStore.Root, "live", "face", costume + "_face.json");
+            var file = FacePath(costume);
             if (!File.Exists(file))
             {
                 Debug.LogWarning($"[campus] {costume}: no face data at {file}");

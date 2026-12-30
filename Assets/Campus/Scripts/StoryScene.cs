@@ -43,9 +43,12 @@ namespace HasuCampus
             this.turns = turns;
         }
 
+        /// <summary>hasu-web-reader's compiled scenarios (public/data/scenarios/).</summary>
+        public static string Folder => Path.Combine(HasuPaths.Checkout, "public", "data", "scenarios");
+
         public static StoryScene Load(string slug)
         {
-            var file = Path.Combine(HasuPaths.Checkout, "public", "data", "scenarios", slug + ".json");
+            var file = Path.Combine(Folder, slug + ".json");
             if (!File.Exists(file)) { Debug.LogWarning($"[campus] no scenario {file}"); return null; }
             return new StoryScene(slug, (JArray)JObject.Parse(File.ReadAllText(file))["turns"]);
         }

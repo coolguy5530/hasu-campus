@@ -9,7 +9,8 @@ namespace HasuCampus
 {
     /// <summary>
     /// The web player's first scene (M12w, README "The web build"): it copies the small files the walk reads before its
-    /// first place (WebFiles: all of files.json but the lazy ones) into the player's in-memory file system, so the walk reads
+    /// first place (WebFiles: all of files.json but the lazy ones and those for later, which the walk fetches once it's
+    /// up) into the player's in-memory file system, so the walk reads
     /// them as files as the Mac app does, then opens the walk (the build's second scene). The bundles stay behind their URLs
     /// (BundleStore). It logs "[campus] loading N% of M MB" every 5% for the page around it (hasu-web-reader's
     /// campus-full), and doesn't open the walk with a file missing. Then the Fes×LIVE concerts' indexes, from the archive's
@@ -35,7 +36,7 @@ namespace HasuCampus
                 yield break;
             }
             StartUp.Step("files.json read");
-            var boot = WebFiles.All.Where(e => !e.lazy).ToArray();
+            var boot = WebFiles.All.Where(e => !e.lazy && !e.later).ToArray();
             total = boot.Sum(e => e.size);
             // every file once, then once more for those that failed
             var failed = new List<WebFiles.Entry>();
@@ -53,7 +54,9 @@ namespace HasuCampus
                 StartUp.Over("the start's files failed");
                 yield break;
             }
-            Debug.Log($"[campus] web files: {boot.Length} of {WebFiles.All.Count()} ({total / 1e6:F0} MB; the rest when their places are entered)");
+            var later = WebFiles.All.Where(e => e.later).ToArray();
+            Debug.Log($"[campus] web files: {boot.Length} of {WebFiles.All.Count()} ({total / 1e6:F0} MB; {later.Length}, " +
+                $"{later.Sum(e => e.size) / 1e6:F0} MB, once the walk is up; the rest when their places are entered)");
             StartUp.Step("the start's files in");
             // the concerts' indexes from the archive's bucket, where the page signs its files (#139): the places list their
             // concerts from them, and the rest of a song's recording comes when it starts (WebLive)
