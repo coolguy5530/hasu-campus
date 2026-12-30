@@ -64,7 +64,10 @@ WRITTEN: list[Path] = []
 LIVE = "fes-20251228"
 EN_ORDER = ["en_curated", "en_riimuda", "en_idolst", "en_hasuko"]
 SET = re.compile(r"ppadv(1[0-9]{2}|2[0-9]{2})_")
-NOT_STANDING = re.compile(r"着座|歩|走|座る|寝")
+# the words a motion's description (3d/metadata/motions.json) leaves it out of standing by, as the site's
+# src/campus/standingWords.ts (hasu-web-reader #780, on its beta-slice/campus-walk): seated, but not where someone else sits (に座っている人); walking,
+# but not a step or two (一歩, 二歩: she stays standing); running; lying
+NOT_STANDING = re.compile(r"着座|座る|座り|座ったまま|に座って(?!いる人|る人)|(?:^|[^一二])歩|走|駆け|寝|仰向け|うつ伏せ|うつぶせ")
 DEFAULT_IDLE = "mot_00_00010"  # 通常立ち, the story's most used motion
 LIP_INTERVAL = 0.125  # CharaLipCommand.DEFAULT_LIP_INTERVAL, where a [キャラ口パク開始] gives none
 
@@ -349,7 +352,7 @@ def term_rank(slug: str) -> int:
 def main():
     live = json.loads((STORE / "live" / LIVE / "index.json").read_text(encoding="utf-8"))
     roster = [(m["characterId"], m["name"]) for m in live["members"]]
-    motions = {m["id"]: m.get("description", "") for m in json.loads((STORE / "3d" / "metadata" / "motions.json").read_text(encoding="utf-8"))}
+    motions = {m["id"]: m.get("description") or "" for m in json.loads((STORE / "3d" / "metadata" / "motions.json").read_text(encoding="utf-8"))}
     zone_of_place = {}
     for z in ZONES:
         for p in z["bgs"] + z["sets"]:

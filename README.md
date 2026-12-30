@@ -747,7 +747,8 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   walks on. A chat within 18 m of you (12 m on phones, the near LOD) plays as a talk does (#127, `TalkStaging.BeginChat`):
   each line's story motion, expression and commands on both, from where the line is if it comes into range partway, and
   back to standing and their live faces at its end or as it leaves the range; further off they stand. A motion the game
-  describes as seated, walking or lying (着座, 歩, 走) isn't played, in talks with you too: she stays as she is. The one in the
+  describes as seated, walking, running or lying isn't played, in talks with you too: she stays as she is (the site's
+  words, `make_campus_npcs.py`'s `NOT_STANDING`: a step or two, 一歩 or 二歩, and someone else seated still play). The one in the
   chip is heard, from the speaker, quieter the further you are (silent at 10 m), and her mouth flaps. Its lines move on
   as the reader's auto mode does: once the voice is over, 0.8 s more (none where the next line goes on in the same
   recording), and not before the line's last command (`CampusLiving.LineSeconds`; 3.2 s where a voice's file is

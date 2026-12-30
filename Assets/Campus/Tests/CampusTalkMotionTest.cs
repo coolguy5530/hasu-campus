@@ -178,6 +178,81 @@ public class CampusTalkMotionTest : CampusPlayModeTest
     }
 
     /// <summary>
+    /// A step plays (hasu-web-reader #780's words, #781): walking as Kaho, her 17th talk with Rurino in the courtyard
+    /// (npcs-1031.json: 105-ep3-part6). On its second line Kaho's commands step her right 1.0 s in (mot_00_41020,
+    /// 一歩右に待機) and back 2.5 s in (mot_00_41021, 一歩右から原点に戻る), which the old words (歩 anywhere) left out:
+    /// she stood in mot_00_30081 instead. A clip in out/clips/talk-step-rurino/ (with CAMPUS_TALK_BEFORE=1 and the old
+    /// words put back by hand, no checks: talk-step-rurino-before).
+    /// </summary>
+    [UnityTest, Timeout(1800000)]
+    public IEnumerator StepGesturePlays()
+    {
+        const int Rurino = 1033;
+        LogAssert.ignoreFailingMessages = true;
+        Time.captureFramerate = 30;
+        bool before = System.Environment.GetEnvironmentVariable("CAMPUS_TALK_BEFORE") == "1";
+        PlayerPrefs.SetInt($"campus.talk.{Kaho}.{Rurino}", 16);
+        var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
+        camGo.AddComponent<Camera>();
+        var boot = new GameObject("Campus").AddComponent<CampusBootstrap>();
+        // (the walk's talk view, over her shoulder: the story's cameras frame whoever speaks, and Rurino speaks this line)
+        boot.storyCameras = false;
+        CampusBootstrap.VirtualStick = Vector2.zero;
+        yield return null;
+        var ui = HudShots(boot);
+        float waited = 0;
+        while (boot.state == CampusBootstrap.State.Loading && waited < 900) { yield return null; waited += Time.unscaledDeltaTime; }
+        Assert.AreEqual(CampusBootstrap.State.Ready, boot.state, "the campus didn't load");
+        Assert.AreEqual(Kaho, boot.PlayerCid);
+        var hud = boot.Hud;
+        var cam = Camera.main;
+
+        // to the courtyard, then up to Rurino, in front of her
+        var slot = boot.Slots.First(s => s.data.cid == Rurino);
+        var kaho = boot.Player;
+        kaho.PlaceAt(slot.spot + Vector3.forward * 3f, 180f);
+        yield return Until(() => slot.member != null, 3600, "Rurino wasn't built in the courtyard");
+        var rurino = slot.member;
+        var spot = rurino.transform.position + rurino.transform.forward * 1.8f;
+        kaho.PlaceAt(spot, Quaternion.LookRotation(rurino.transform.position - spot).eulerAngles.y);
+        boot.Follow.yaw = kaho.transform.eulerAngles.y;
+        yield return Frames(30);
+        Assert.AreSame(slot, boot.Near, "Rurino isn't near enough to talk to");
+        var talks = boot.Talks.Of(Rurino).talks;
+        const string NotThatTalk = "the talk isn't 105-ep3-part6's (run tools/make_campus_npcs.py?)";
+        Assert.Greater(talks.Count, 16, NotThatTalk);
+        var talk = talks[16];
+        Assert.Greater(talk.lines.Count, 1, NotThatTalk);
+        Assert.IsTrue(talk.lines[1].cues.TryGetValue(Kaho, out var cue), NotThatTalk);
+        Assert.AreEqual("mot_00_30081", cue.motion, NotThatTalk);
+        Assert.IsTrue(TalkStaging.Standing("mot_00_41020") != before, before ? "the old words aren't back" : "a step doesn't count as standing");
+
+        var clip = ClipRecorder.Begin(before ? "talk-step-rurino-before" : "talk-step-rurino", cam, ui);
+        yield return Frames(15);
+        boot.StartTalk();
+        Assert.AreSame(slot, boot.Talking, "the talk didn't start");
+        Assert.AreEqual(talk, boot.Talks.Of(Rurino).talks[16]);
+        int frames = 0;
+        while (boot.Staging.Loading && frames < 600) { frames++; yield return null; }
+        yield return Frames(45);
+
+        // line 2: the step right 1.0 s in, back 2.5 s in (0.5 s crossfades)
+        hud.Next();
+        Assert.AreEqual(1, hud.LineIndex);
+        yield return Frames(48);
+        Log($"line 2, 1.6 s in: Kaho {kaho.ActClip} ({kaho.ActWeight:F2})");
+        if (!before) StringAssert.StartsWith("m_00_41020@", kaho.ActClip, "Kaho didn't step right");
+        yield return Frames(45);
+        Log($"line 2, 3.1 s in: Kaho {kaho.ActClip} ({kaho.ActWeight:F2})");
+        if (!before) StringAssert.StartsWith("m_00_41021@", kaho.ActClip, "Kaho didn't step back");
+        yield return Frames(60);
+        boot.EndTalk();
+        yield return Frames(30);
+        clip.End();
+        CampusBootstrap.VirtualStick = null;
+    }
+
+    /// <summary>
     /// A walking member talked to and left to walk on (the warp of 2026-12-28): a story motion and a stride never show
     /// together (CampusMember), so her hips stay over where she stands all along, as she stops for the talk, goes into
     /// its motions and, after Bye, crossfades back to standing and walks on. Blended with a stride, the walk's loop
@@ -445,6 +520,9 @@ public class CampusTalkMotionTest : CampusPlayModeTest
 
     protected override IEnumerator TearDownMore()
     {
+        // (StepGesturePlays starts Kaho's talks with Rurino at the 17th: back to the first whatever happened, so the next
+        // fixture doesn't begin partway)
+        PlayerPrefs.DeleteKey("campus.talk.1031.1033");
         for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
         {
             var scene = SceneManager.GetSceneAt(i);

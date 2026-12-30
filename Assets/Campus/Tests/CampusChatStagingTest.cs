@@ -107,6 +107,13 @@ public class CampusChatStagingTest : CampusPlayModeTest
         Assert.IsFalse(TalkStaging.Standing("mot_00_20210"), "a seated motion counts as standing");
         Assert.IsFalse(TalkStaging.Standing("mot_00_40040"), "a walking motion counts as standing");
         Assert.IsTrue(TalkStaging.Standing("mot_00_00270"), "a standing motion doesn't count as standing");
+        // and as the site's words (#780): a step forward (一歩踏み出す) and a hand on someone seated (座っている人の頭を撫でる) are
+        // standing; sitting on the floor (体育座り…), running up (駆け寄る) and lying on her back (仰向け) aren't
+        Assert.IsTrue(TalkStaging.Standing("mot_00_20400"), "a step forward doesn't count as standing");
+        Assert.IsTrue(TalkStaging.Standing("mot_00_06030"), "stroking a seated one's head doesn't count as standing");
+        Assert.IsFalse(TalkStaging.Standing("mot_00_50151"), "sitting on the floor counts as standing");
+        Assert.IsFalse(TalkStaging.Standing("mot_00_01860"), "running up counts as standing");
+        Assert.IsFalse(TalkStaging.Standing("mot_00_50071"), "lying on her back counts as standing");
 
         // morning: Rurino and Hime's spots are 2.3 m apart at the school front, you watching from beside it
         boot.Schedule.SetPinned(CampusSchedule.DaySlot.Morning);
