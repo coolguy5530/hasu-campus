@@ -53,6 +53,20 @@ namespace HasuCampus
         static readonly Vector3 NextAt = new Vector3(-1.27f, -1.25f, -1.15f);
         /// <summary>The walk's camera behind her, high enough to see the stacks' tops and near enough to stay in the room.</summary>
         const float CameraPitch = 28, CameraDistance = 1.7f;
+        /// <summary>
+        /// Her box in her hands (HoldInHands): her hands this far above its bottom (m), and her body this far in front of
+        /// the bones it keeps clear of (her spine to her head: her clothes and chest, with a little air).
+        /// </summary>
+        const float HandsAboveBottom = 0.06f, BodyDepth = 0.15f;
+        /// <summary>The bones her box keeps clear of: her body from her knees to her head (she squats to lift and set down).</summary>
+        public static readonly IReadOnlyList<HumanBodyBones> HoldClearOf = new[]
+        {
+            HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg,
+            HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest, HumanBodyBones.Neck,
+            HumanBodyBones.Head,
+        };
+        /// <summary>How fast her box moves out or back from her body as her pose changes (m/s), so it doesn't jump.</summary>
+        const float PushRate = 1.2f;
         /// <summary>How high a stack may go in her room before it's carried further in (m: its ceiling is about 2.3 m).</summary>
         const float MaxStack = 2.25f;
         /// <summary>
@@ -79,6 +93,14 @@ namespace HasuCampus
 
         StoryScene scene;
         Light sun;
+        /// <summary>
+        /// The scene's light (its rotation, as the story sets it on the world facing its cameras: (0, 0, 0) is "from the
+        /// camera side", story-reader.md), turned with the walk's camera, which looks from behind her: kept in the world,
+        /// it lit her back, and her face, turned to the camera, was in shadow. LateUpdate.
+        /// </summary>
+        Quaternion storyLight = Quaternion.identity;
+        /// <summary>How far in front of her hands her box is held (m; HoldInHands), or null to place it at once.</summary>
+        float? push;
         BoxHud hud;
         readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
         readonly Dictionary<string, (AnimationClip a, AnimationClip l)> motions = new Dictionary<string, (AnimationClip, AnimationClip)>();
@@ -87,7 +109,7 @@ namespace HasuCampus
         readonly List<GameObject>[] stacks = { new List<GameObject>(), new List<GameObject>() };
         readonly Transform[] stackRoots = new Transform[2];
         /// <summary>Each kind's size at the scene's scale (across, up, deep) and how far below its pivot its bottom is.</summary>
-        readonly Dictionary<string, (Vector3 size, float bottom)> sizes = new Dictionary<string, (Vector3, float)>();
+        readonly Dictionary<string, (Vector3 size, float bottom, Vector3 middle)> sizes = new Dictionary<string, (Vector3, float, Vector3)>();
         readonly List<CampusMember> helpers = new List<CampusMember>();
         readonly List<GameObject> falling = new List<GameObject>();
         readonly List<(Transform group, int stack, float t)> carrying = new List<(Transform, int, float)>();
@@ -151,7 +173,7 @@ namespace HasuCampus
             var light = scene.LightAt(0, 999);
             sun = StoryLight();
             sun.color = light?.colour ?? Color.white;
-            sun.transform.rotation = Quaternion.Euler(light?.rotation ?? new Vector3(20, 0, 0));
+            storyLight = Quaternion.Euler(light?.rotation ?? new Vector3(20, 0, 0));
             foreach (var kind in new[] { Single, Double }) sizes[kind] = SizeOf(kind);
             for (int i = 0; i < 2; i++)
             {
@@ -185,20 +207,21 @@ namespace HasuCampus
         }
 
         /// <summary>
-        /// A box kind at the scene's scale: its size across (x), up (y) and deep (z), and its bottom below its pivot, from
-        /// its renderers' bounds (the scene's first box stands 0.2 m up: the pivot isn't the bottom).
+        /// A box kind at the scene's scale: its size across (x), up (y) and deep (z), its bottom below its pivot and its
+        /// middle from its pivot, from its renderers' bounds (the scene's first box stands 0.2 m up: the pivot isn't the
+        /// bottom).
         /// </summary>
-        (Vector3 size, float bottom) SizeOf(string kind)
+        (Vector3 size, float bottom, Vector3 middle) SizeOf(string kind)
         {
             var go = Instantiate(prefabs[kind], Vector3.zero, Quaternion.identity);
             go.transform.localScale = carried.pose.scale;
             var rs = go.GetComponentsInChildren<Renderer>();
-            (Vector3, float) result = (new Vector3(0.4f, 0.3f, 0.4f), 0);
+            (Vector3, float, Vector3) result = (new Vector3(0.4f, 0.3f, 0.4f), 0, new Vector3(0, 0.15f, 0));
             if (rs.Length > 0)
             {
                 var b = rs[0].bounds;
                 foreach (var r in rs.Skip(1)) b.Encapsulate(r.bounds);
-                result = (b.size, -b.min.y);
+                result = (b.size, -b.min.y, b.center);
             }
             Destroy(go);
             Debug.Log($"[campus] {kind}: {result.Item1:F2} m, bottom {result.Item2:F2} m below its pivot");
@@ -240,6 +263,12 @@ namespace HasuCampus
             gradedWas = 0;
             boxWas = -1;
             OnReady();
+        }
+
+        void LateUpdate()
+        {
+            if (inHand != null) HoldInHands();
+            if (boot != null && boot.Follow != null) TurnLight(boot.Follow.transform.eulerAngles.y);
         }
 
         void Update()
@@ -334,8 +363,44 @@ namespace HasuCampus
             lifted = true;
             nextBox.SetActive(false);
             carriedKind = Kind;
-            inHand = StoryScene.Attach(boot.Player, prefabs[carriedKind], carried);
+            inHand = Instantiate(prefabs[carriedKind], transform);
+            inHand.transform.localScale = carried.pose.scale;
+            inHand.name = carriedKind;
+            push = null; // (where it starts, at once; LateUpdate holds it)
             CampusSound.Play(this, LiftSound);
+        }
+
+        /// <summary>
+        /// The box in her hands, held between them each frame as her motion has them (ours, composed: the scene's carry is
+        /// Sayaka's, on her right hand at a single's offsets, which put a double through her chest and swung a single into
+        /// her as she set it down): upright and square to her, between her hands a little above its bottom, and pushed out
+        /// until its near face is in front of her body where it's as high as the box (easing out and back, PushRate).
+        /// </summary>
+        void HoldInHands()
+        {
+            var a = boot.Player.Animator;
+            Transform left = a.GetBoneTransform(HumanBodyBones.LeftHand), right = a.GetBoneTransform(HumanBodyBones.RightHand);
+            if (left == null || right == null) return;
+            var forward = boot.Player.transform.forward;
+            var mid = (left.position + right.position) / 2;
+            var (size, _, middle) = sizes[carriedKind];
+            float bottom = mid.y - HandsAboveBottom, top = bottom + size.y;
+            // her front where it's as high as the box (bent over it, her chest above its top doesn't push it on)
+            float? front = null;
+            foreach (var b in HoldClearOf)
+                if (a.GetBoneTransform(b) is Transform t && t.position.y > bottom - BodyDepth && t.position.y < top + BodyDepth)
+                    front = Mathf.Max(front ?? float.MinValue, Vector3.Dot(t.position - mid, forward) + BodyDepth);
+            float want = front is float f ? Mathf.Max(0, f + size.z / 2) : 0;
+            push = push is float p ? Mathf.MoveTowards(p, want, PushRate * Time.deltaTime) : want;
+            var rotation = Quaternion.LookRotation(forward, Vector3.up);
+            var centre = mid + forward * push.Value + Vector3.up * (size.y / 2 - HandsAboveBottom);
+            inHand.transform.SetPositionAndRotation(centre - rotation * middle, rotation);
+        }
+
+        /// <summary>The scene's light for a camera turned to `yaw` (degrees): the story's rotation, from that camera's side.</summary>
+        public void TurnLight(float yaw)
+        {
+            if (sun != null) sun.transform.rotation = Quaternion.Euler(0, yaw, 0) * storyLight;
         }
 
         void OnAim()

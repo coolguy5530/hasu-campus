@@ -720,8 +720,8 @@ namespace HasuCampus
                 if (to == CampusDoors.DainiDoor && CampusPlaces.CanVisit("31")) campus.nodes.Add(Place("31", CampusPlaces.NameOf("31"), kind, null));
             }
             Me(campus, Campus);
-            // (the members where they walk, as the minimap has them: while she's on the campus)
-            if (boot.Place == Campus) campus.members = () => boot.Slots.Select(s => (s.data.cid, s.spot));
+            // (the members where they walk, as the minimap has them: while she's on the campus, and not one whose model didn't load)
+            if (boot.Place == Campus) campus.members = () => boot.Slots.Where(s => !s.Unbuildable).Select(s => (s.data.cid, s.spot));
             string section = "Off campus · Fes×LIVE venues";
             foreach (var v in CampusPlaces.Venues.Where(v => CampusPlaces.CanVisit(v.id)))
             {

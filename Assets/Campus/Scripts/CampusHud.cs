@@ -460,8 +460,14 @@ namespace HasuCampus
             bool failed = boot.state == CampusBootstrap.State.Failed;
             var error = boot.Performances != null ? boot.Performances.Error : null;
             loading.style.display = boot.Busy || failed || error != null ? DisplayStyle.Flex : DisplayStyle.None;
-            loadingLabel.text = failed ? "Couldn't load the campus." : error ?? "Loading…";
-            if (boot.state != CampusBootstrap.State.Ready) { ShowPrompt(null); UpdateCrowdButton(false); ShowClockChip(null); ShowAmbient(null); return; }
+            // (in the web player a download that failed for good is the usual cause, and a reload tries it again)
+            loadingLabel.text = failed ? (HasuPaths.Web ? "Couldn't load the campus. Reload the page to try again." : "Couldn't load the campus.") : error ?? "Loading…";
+            if (boot.state != CampusBootstrap.State.Ready)
+            {
+                // (Characters too: before the walk is up, or after it failed, there's no one to list)
+                topRight.style.display = DisplayStyle.None;
+                ShowPrompt(null); UpdateCrowdButton(false); ShowClockChip(null); ShowAmbient(null); return;
+            }
             if (boot.Map != null && map != boot.Map) SetMap(boot.Map); // (drawn again for another season's story ground)
             if (Talking) BindTalkCamera();
             // (the places and the wardrobe, CampusMenu, take the keys while open)
@@ -931,7 +937,8 @@ namespace HasuCampus
             mapImage.style.left = ox;
             mapImage.style.top = oy;
             mapImage.style.width = mapImage.style.height = scale;
-            PlacePins(pins, boot.Slots.Select(s =>
+            // (not one whose model didn't load: the pin would mark someone who isn't there)
+            PlacePins(pins, boot.Slots.Where(s => !s.Unbuildable).Select(s =>
             {
                 var u = map.ToMap(s.spot);
                 return (s.data.cid, new Vector2(ox + u.x * scale, oy + (1 - u.y) * scale));
