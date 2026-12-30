@@ -11,7 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { linkSync, mkdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ageMs = (path) => {
@@ -92,6 +92,7 @@ export async function takeLock(project, { commit, args, waitMin = 0, log = conso
   const text = `${JSON.stringify({ pid: process.pid, started, token, commit, args,
     session: process.env.AH_SESSION_ID ?? null, at: new Date().toISOString() }, null, 2)}\n`;
   const part = `${file}.${process.pid}.part`;
+  mkdirSync(dirname(file), { recursive: true });
   writeFileSync(part, text);
   const deadline = Date.now() + waitMin * 60000;
   let said = null;

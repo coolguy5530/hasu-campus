@@ -532,17 +532,48 @@ build (2026-12-27): `python3`, `wasm-ld`, `llvm-ar`, `llvm-nm`, `wasm-opt`, `was
 `brotli` and the editor's `il2cpp`. A development build also needs `llvm-objcopy`, so the stack diagnostics use a release
 build with embedded symbols (`WEBGL_DEV=1`).
 
-**Keeping the site's copy in step** (#138). After a change merges to main, run `tools/web_sync.mjs` with the sandbox
-off, in a worktree kept for the web build (`.claude/worktrees/web-sync`), with `--at origin/main`. A build leaves the
-Library on WebGL, and a play-mode run on the Mac then reimports everything. The editor is the WebGL one above
-(`WEBGL_EDITOR` names another).
+**Keeping the site's copy in step** (#138). `tools/web_sync.mjs` runs with the sandbox off, in a worktree kept for
+the web build (`.claude/worktrees/web-sync`), with `--at origin/main`. A build leaves the Library on WebGL, and a
+play-mode run on the Mac then reimports everything. The editor is the WebGL one above (`WEBGL_EDITOR` names another).
+After a change merges, the Mac's automatic run (below) does this. By hand it's for a PR's check, or when the user asks.
 
     node tools/web_sync.mjs --at origin/main   # check the worktree out there, then the plain run below
     node tools/web_sync.mjs              # build if needed, package, check in Chrome, compare with the beta's folder
-    node tools/web_sync.mjs --upload <build id>   # only once the user has seen the plan and said yes: into a new folder
+    node tools/web_sync.mjs --upload <build id> [--no-point]   # once the user has seen the plan and said yes: into a new folder
     node tools/web_sync.mjs --status     # the folder the beta plays, the bucket's folders, the pointer, the versions
     node tools/web_sync.mjs --point <build id>   # check a folder that's up through the CDN, point the beta at it (roll back)
-    node tools/web_sync.mjs [--upload] --dry-run   # the build as it is: what the plan or the upload would do, nothing written
+    node tools/web_sync.mjs --remove-old # remove the build folders but the newest 3, the beta's and its rollback
+    node tools/web_sync.mjs [--upload | --remove-old] --dry-run   # what the plan, the upload or the removal would do, nothing written
+
+**The automatic run** (#188, the user, 2026-12-29). `tools/web_sync_auto.mjs` is a launchd agent that makes a pass
+every 15 minutes:
+
+    node tools/web_sync_auto.mjs --install     # once, from Terminal.app, in the main checkout (whose copy it runs)
+    node tools/web_sync_auto.mjs --status      # the last run: its main, build, checks, upload, what it removed, its log
+    node tools/web_sync_auto.mjs --now         # a pass now, without waiting out the 3 hours
+    node tools/web_sync_auto.mjs --uninstall
+
+A pass starts a run when all of these hold:
+- `origin/main` has moved past the last main a run took;
+- the last run started 3 hours ago or more (`WEB_SYNC_EVERY_H`);
+- no Unity run waits in the heavy lock's line (it gives way for up to an hour, then joins the line: three were waiting
+  at 21:00 PT on 2026-12-29);
+- no other `web_sync` run has the worktree.
+
+The run does `--at <that main>`, then, if the check passed, `--upload <build id> --no-point` and `--remove-old`.
+
+Why batched and on the Mac, not on every PR:
+- the build needs the game's bundles (git-ignored, only on the Mac) and Unity with its license;
+- a self-hosted runner on this public repo would let fork PRs run code on the Mac;
+- each run holds a Unity place for its build and the Mac for its Chrome check (454 s to load).
+
+Merges come in bursts (7 between 14:21 and 20:15 PT on 2026-12-29), so only the newest main is built.
+
+The upload leaves the beta as it is: **pointing it at the new build waits for the user's OK** (`--point <build id>`;
+the user, 2026-12-29). A main whose run failed isn't tried again; the next main is. A run stopped partway (the Mac
+restarting) goes again at the next pass. `~/.cache/hasu-campus/web-sync-auto/` holds `status.json`, a log per run
+(`runs/`, the last 30) and the agent's log. A notification says when a run fails, and when a build is up waiting for
+the OK.
 
 **One run at a time in the worktree** (#187). Every form but `--status` takes the worktree's lock, `out/web-sync.lock`
 (`tools/web_sync_lock.mjs`): the run's pid, its start time as `ps` gives it, the commit and the session. A second run
@@ -614,7 +645,7 @@ whatever the URL ("The browser keeps a copy" above).
 
 It then plays the new folder through the CDN, versioned by its build id (`WALK_CDN=<build id> WALK_FOLDER=<build id>`):
 a new folder has nothing cached under any version. If that passes, it **points the beta at it**:
-`campus-web/current.json`, `{"folder": "campus-web/<build id>/", "build": …, "commit": …, "at": …}`, uploaded
+`campus-web/current.json`, `{"folder": "campus-web/<build id>/", "build": …, "commit": …, "previous": …, "at": …}` (`previous`: the folder it named before), uploaded
 `Cache-Control: no-store`.
 
 The pointer is written only if it hasn't changed since the run read it (`--if-generation-match`), so a newer upload or a
@@ -645,8 +676,14 @@ folder, `out/web-sync-handoff.md` asks a hasu-web-reader session for the switch,
 After the switch, the handoff names no deploy. The folder the pointer named before stays as the rollback, and tabs that
 loaded before still read from it. Older folders are only listed, as maybe removable.
 
-Nothing here deletes from the bucket: the old folders stay until that session removes them. Until then each costs its
-size in storage (about 3 GB for a copy of everything).
+**Old folders** go with `--remove-old`, which the automatic run does after each upload (the user, 2026-12-29: "the run
+keeps the last few"). Each costs its size in storage, about 3 GB for a copy of everything.
+- It keeps the newest 3 folders (`WEB_SYNC_KEEP`), by when their `files.json` went up (an upload puts it last).
+- It also keeps the folder the beta plays and the pointer's rollback. That's the folder it named before, `previous` in
+  `current.json`, which `--upload` and `--point` write from 2026-12-29.
+- A folder without a `files.json` (an upload going on, or one that stopped) stays, and so does `campus-web/`'s top.
+
+Nothing else here deletes from the bucket.
 
 ## What's in it (2026-12-22)
 
