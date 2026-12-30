@@ -12,6 +12,7 @@
 // WALK_LATENCY=<ms> delays every request that long (DevTools' network emulation), to time the start as from the CDN.
 // WALK_MBPS=<megabits/s> caps the page's downloads at that rate, all of them together (the same emulation), to time
 // the start on a slower line than this machine's own (a local run reads at 85-100 MB/s and hides what's downloaded).
+// With WALK_MBPS the small files (StreamingAssets but its bundles) go gzipped, as the bucket holds them (web_sync's -Z).
 // WALK_BUILD=<folder> plays another build than Build/CampusWeb (one kept from before a change, to time both alike).
 // WALK_LATER=1 stays after the clip until the walk says the files for later are in (WebFiles.FetchLater), within WALK_WAIT.
 // The page's own start clock (StartUp's "[campus] start: … at N s") goes into the check's numbers as `startUp`.
@@ -31,6 +32,7 @@ import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createGzip } from "node:zlib";
 
 const hasu = process.env.HASU_WEB_READER ?? resolve(homedir(), "github/hasu-web-reader");
 const { launchChrome, sleep } = await import(pathToFileURL(resolve(hasu, "scripts/headless_chrome.mjs")).href);
@@ -96,7 +98,14 @@ const server = createServer((req, res) => {
   }
   const path = join(root, pathname);
   if (!path.startsWith(root) || !existsSync(path) || !statSync(path).isFile()) { res.writeHead(404).end(); return; }
-  res.writeHead(200, { "Content-Type": types[extname(path)] ?? "application/octet-stream" });
+  const type = types[extname(path)] ?? "application/octet-stream";
+  const rel = relative(root, path).split(/[\\/]/);
+  if (process.env.WALK_MBPS && rel[0] === "StreamingAssets" && rel[1] !== "bundles") {
+    res.writeHead(200, { "Content-Type": type, "Content-Encoding": "gzip" });
+    createReadStream(path).pipe(createGzip()).pipe(res);
+    return;
+  }
+  res.writeHead(200, { "Content-Type": type });
   createReadStream(path).pipe(res);
 }).listen(0, "127.0.0.1");
 await new Promise((r) => server.once("listening", r));
