@@ -21,7 +21,9 @@
 // WALK_TURN=<px> first drags the camera round by that many pixels (+ is to the right, turning the view right; FollowCamera),
 // and WALK_KEY holds another letter than W (s walks her back towards the camera); give such a run its own WALK_TAG.
 // WALK_CDN=<version> plays the bucket's copy instead (gs://hasu-archive-assets/campus-web/), as the beta's campus-full.html
-// does: from the CDN on the signer's prefix signature, under v=<version>. The CDN keys on path + v, so a version it hasn't
+// does (its source()): from the CDN on the signer's prefix signature, under v=<version>, or each file through the
+// signer's redirect when there's none (since hasu-web-reader #753 the signer hands out an empty one and redirects to
+// Cloudflare R2, which has a new build once its mirror has copied it: web_sync.mjs's syncR2). The CDN keys on path + v, so a version it hasn't
 // seen yet fetches every file from the bucket afresh (tools/web_sync.mjs checks an upload so). WALK_FOLDER=<build id>
 // plays the build in campus-web/<build id>/ (web_sync's folders, under the same campus-web/ signature) instead of the
 // files at campus-web/'s top.
@@ -73,9 +75,12 @@ const cdnPage = `<!doctype html><html><body style="margin:0;background:#000;over
 <canvas id="unity-canvas" width="1280" height="720" style="width:100vw;height:100vh;display:block" tabindex="-1"></canvas>
 <script>
 (async () => {
-  const sigs = await (await fetch(${JSON.stringify(signer)} + "/sign-prefixes", { credentials: "omit" })).json();
-  if (!sigs.prefixes || !sigs.prefixes["campus-web/"]) throw new Error("the signer signs no campus-web/");
-  const base = sigs.base + "/campus-web/" + ${JSON.stringify(folder ? `${folder}/` : "")}, query = "v=" + ${JSON.stringify(cdn ?? "")} + "&" + sigs.prefixes["campus-web/"];
+  // (as the page's source() does: on the prefix signature straight from its base, else each file through the signer's
+  // redirect, which an empty signature also means: the signer's r2 mode, hasu-web-reader #753)
+  const sigs = await fetch(${JSON.stringify(signer)} + "/sign-prefixes", { credentials: "omit" }).then((r) => r.json()).catch(() => null);
+  const sig = sigs?.prefixes?.["campus-web/"], dir = "campus-web/" + ${JSON.stringify(folder ? `${folder}/` : "")}, v = "v=" + ${JSON.stringify(cdn ?? "")};
+  const base = sig ? sigs.base + "/" + dir : ${JSON.stringify(signer)} + "/" + dir, query = sig ? v + "&" + sig : v;
+  console.log("[web-source] files from " + base + (sig ? " (the prefix signature)" : " (through the signer)"));
   window.hasuAssetQuery = query;
   const url = (p) => base + p + "?" + query;
   const s = document.createElement("script");
