@@ -138,10 +138,13 @@ namespace HasuCampus
         /// <summary>The stage the crowd stands at ("3d_stage_38").</summary>
         public string Stage { get; private set; } = Campus;
 
+        /// <summary>The crowds' layouts and pictures in the local store (live/crowd/3d_stage_NN_…).</summary>
+        public static string Folder => Path.Combine(AssetStore.Root, "live", "crowd");
+
         /// <summary>A stage's crowd layout (3d_stage_NN_audience.json), or null without it (the venues' reach reads its seats too).</summary>
         internal static JObject Layout(string stage = Campus)
         {
-            string path = Path.Combine(AssetStore.Root, "live", "crowd", $"{stage}_audience.json");
+            string path = Path.Combine(Folder, $"{stage}_audience.json");
             try { return File.Exists(path) ? ReadJson(path) : null; }
             catch (Exception e) { Debug.LogWarning($"[campus] {path}: {e.Message}"); return null; }
         }
@@ -197,7 +200,7 @@ namespace HasuCampus
         {
             penlightMpb = new MaterialPropertyBlock();
 
-            string jsonPath = Path.Combine(AssetStore.Root, "live", "crowd", $"{Stage}_audience.json");
+            string jsonPath = Path.Combine(Folder, $"{Stage}_audience.json");
             if (!File.Exists(jsonPath))
             {
                 Debug.LogWarning($"[campus] Crowd data missing at {jsonPath}; staying dormant.");
@@ -936,7 +939,7 @@ namespace HasuCampus
             }
 
             // PNG fallback in AssetStore.Root/live/crowd/ (never pass .webp to Texture2D.LoadImage).
-            string crowdDir = Path.Combine(AssetStore.Root, "live", "crowd");
+            string crowdDir = Folder;
             foreach (string candidate in new[] { jsonTexName + ".png", nativeName + ".png" })
             {
                 string pngPath = Path.Combine(crowdDir, candidate);

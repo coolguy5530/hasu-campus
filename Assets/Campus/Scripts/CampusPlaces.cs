@@ -46,6 +46,8 @@ namespace HasuCampus
             public Vector3? exitAt;
             /// <summary>The scene's objects (by name) the walk hides when it loads: a set the songs never show.</summary>
             public string[] hide;
+            /// <summary>A piece of a story set the walk adds to the scene where that set has it (Borrow): (set, object's name).</summary>
+            public (string set, string piece)? borrow;
             /// <summary>An off-campus Fes×LIVE venue (M17e): Places lists it beside the campus map (no door leads there).</summary>
             public bool isVenue;
         }
@@ -83,6 +85,10 @@ namespace HasuCampus
             Stage("39", "八重咲ステージ2603", "2nd music hall, 2026-03", false, Campus);
             Stage("31", "八重咲ステージ_with用", "2nd music hall (With×MEETS)", false, Campus);
             Stage("03", "部室", "Club room", true, Campus);
+            // The club room's back (z 3.9 to 6.4): the stream's camera films from there, so 03 leaves it out, but the
+            // story's club room (ppadv101) stands the game's own back piece on the same room (Sc_bg004_Schoolroom, at the
+            // same place): the back wall, its curtains, the shelf, desk, mirror, boxes, bin and locker before it.
+            ById["03"].borrow = ("ppadv101_clubroom", "Art_pp019_BackFurnitureA");
             Stage("07", "レッスンルーム", "Lesson room", true, "03");
             Stage("24", "撮影スタジオ", "Studio", true, "03");
             // M17e: the off-campus Fes×LIVE venues (HallConcerts.Venues; names as livelocations has them), each its own stage
@@ -224,8 +230,7 @@ namespace HasuCampus
 
             AssetBundle bundle = null;
             yield return BundleStore.LoadGroup(assetId, b => bundle = b, scene);
-            var prefab = bundle == null ? null : bundle.LoadAsset<GameObject>(assetId)
-                ?? bundle.GetAllAssetNames().Select(n => bundle.LoadAsset<GameObject>(n)).FirstOrDefault(g => g != null);
+            var prefab = SetPrefab(bundle, assetId);
             if (prefab == null)
             {
                 done(new StorySetResult { scene = scene, error = $"story set {assetId} didn't load (run tools/make_manifest.py?)" });
@@ -251,6 +256,36 @@ namespace HasuCampus
             foreach (var c in root.GetComponentsInChildren<Camera>(true)) c.gameObject.SetActive(false);
 
             done(new StorySetResult { ok = true, report = report, scene = scene, collider = col });
+        }
+
+        /// <summary>A story set's prefab in its bundle (by its name, else the bundle's first), or null.</summary>
+        static GameObject SetPrefab(AssetBundle bundle, string set) => bundle == null ? null : bundle.LoadAsset<GameObject>(set)
+            ?? bundle.GetAllAssetNames().Select(n => bundle.LoadAsset<GameObject>(n)).FirstOrDefault(g => g != null);
+
+        /// <summary>
+        /// A place's borrowed piece (PlaceDef.borrow) in its scene, where its story set has it about the set's root (the
+        /// set's root at the origin, as SpawnStorySet puts it). Its bundles go when the scene does. Null if it didn't load.
+        /// </summary>
+        public static IEnumerator Borrow(Scene scene, PlaceDef def, Action<GameObject> done)
+        {
+            var (set, piece) = def.borrow.Value;
+            AssetBundle bundle = null;
+            yield return BundleStore.LoadGroup(set, b => bundle = b, scene);
+            var prefab = SetPrefab(bundle, set);
+            var part = prefab == null ? null : prefab.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == piece);
+            if (part == null)
+            {
+                done(null);
+                yield break;
+            }
+            // (all below the set's root, scale too, as make_collision.py places it in collision_NN.bin)
+            var m = prefab.transform.worldToLocalMatrix * part.localToWorldMatrix;
+            var go = UnityEngine.Object.Instantiate(part.gameObject, (Vector3)m.GetColumn(3), m.rotation);
+            go.transform.localScale = m.lossyScale;
+            go.name = piece;
+            SceneManager.MoveGameObjectToScene(go, scene);
+            foreach (var c in go.GetComponentsInChildren<Camera>(true)) c.gameObject.SetActive(false);
+            done(go);
         }
     }
 }

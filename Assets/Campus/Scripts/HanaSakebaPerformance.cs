@@ -9,8 +9,8 @@ namespace HasuCampus
 {
     /// <summary>
     /// Hana Sakeba Yume Kakeru on the field stage (M18): the movie's opening song, started from the field in front of
-    /// the runways. Its shots (HanaSakebaCamera) and the curtain's cues are the film's; the stage is M14's FieldStage,
-    /// given back to the walk as it was. The film's backup dancers and crowd are left out (the user, 2026-12-25), and so
+    /// the runways. Its shots (HanaSakebaCamera) and the sets' cues are the film's; the stage is the 蓮を散歩 mirror's
+    /// (FieldStage, #177), given back to the walk as it was. The film's backup dancers and crowd are left out (the user, 2026-12-25), and so
     /// are the eleven: their dance reconstructed from the film lives on the film-dance branch, not main (the user,
     /// 2026-12-28), so the song plays with the stage empty.
     /// </summary>
@@ -60,17 +60,17 @@ namespace HasuCampus
             if (Active) Session.Leave();
         }
 
-        /// <summary>The curtain as the film has it at this song time.</summary>
+        /// <summary>
+        /// The set as the film has it at this song time. The mirror's stage changes its sets at once, with no curtain
+        /// moving (its site's sceneStates), so each change comes half-way through the film's: the curtain closing over the
+        /// opening set, then drawn back from the staircase.
+        /// </summary>
         internal void Cue(float seconds)
         {
             double t = seconds + HanaSakebaCamera.SongStart;
-            if (t < HanaSakebaCamera.CloseFrom) Stage.Show(FieldStage.Set.Opening, 0);
-            else if (t < HanaSakebaCamera.OpenFrom)
-                Stage.Show(FieldStage.Set.Closed, Progress(t, HanaSakebaCamera.CloseFrom, HanaSakebaCamera.CloseTo));
-            else Stage.Show(FieldStage.Set.Open, Progress(t, HanaSakebaCamera.OpenFrom, HanaSakebaCamera.OpenTo));
+            Stage.Show(t < (HanaSakebaCamera.CloseFrom + HanaSakebaCamera.CloseTo) / 2 ? FieldStage.Set.Opening
+                : t < (HanaSakebaCamera.OpenFrom + HanaSakebaCamera.OpenTo) / 2 ? FieldStage.Set.Closed : FieldStage.Set.Open);
         }
-
-        static float Progress(double t, double from, double to) => (float)Math.Min(1, Math.Max(0, (t - from) / (to - from)));
 
         /// <summary>
         /// Load the school yard set and lay its track on the campus track: the yard's middle on the track's middle, its
@@ -180,8 +180,7 @@ namespace HasuCampus
             Stage.EndShow();
         }
 
-        // (the stage stays with the campus, FieldStage.Release freeing its bundles with the place, and the yard's bundles
-        // go with the campus's scene)
+        // (the stage stays with the campus, and the yard's bundles go with the campus's scene)
         void IPerformanceShow.Unload() => PutBackCampus();
 
         string IPerformanceShow.Describe(Exception error) =>

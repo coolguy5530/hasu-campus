@@ -62,6 +62,8 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
      `Local/voice/` (ffmpeg, about 25 s, 107 MB; the store's are WebM). Run it again after `make_campus_npcs.py`.
    - `python3 -I tools/make_lake.py`: the lake for the fishing, from the private backup of the 蓮を散歩 mirror
      (`~/.cache/hasu-campus/site-mirror-backup/`) → `Local/lake.bin` (never committed: not the game's, and not ours)
+   - `python3 -I tools/make_bgp.py`: the Bloom Garden Party's field stage and festival, from the same backup →
+     `Local/bgp.bin` (never committed; without it the switch has no field stage)
    - `uv run --with UnityPy==1.25.4 python -I tools/make_game_fonts.py`: the game's own fonts, whole, from the client
      APK (hasu-web-reader's `.inspect-tmp/llll-alfa/dl/*.apk`, or `--apk`) → `Local/fonts/`: Klee One SemiBold (the
      message window), Poppins Medium, Regular and Light and Noto Sans JP Medium (the HUD's UI faces); with `--rodin`
@@ -109,7 +111,7 @@ the music halls and the story's sets load, and the story's courtyard and gate on
 stage 38's snow, the other months green it, March and April with cherry blossom). At the
 foot of its list, **Bloom Garden Party** turns that event's dressing on or off: on (as it starts), the 2nd music hall is
 八重咲ステージ2603 (39) in every month and the field stage stands on the sports field; off, the 2nd hall follows the
-month (March's is the undecorated hall) and there's no field stage, nor Hana Sakeba on it. **K** (or a click on the clock chip below the minimap): the time of day (the 64-minute
+month (March's is the undecorated hall) and there's no field stage, festival, nor Hana Sakeba on it. **K** (or a click on the clock chip below the minimap): the time of day (the 64-minute
 auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume): the campus is lit as morning, day, dusk or
 the game's own night, and the story's courtyard and gate take that hour's versions (the campus reloads where she stands). In her own room, E by her wardrobe (or F
 anywhere in it, for now): her outfits. In a list, the arrow keys and Enter, or a click; Esc closes it.
@@ -134,10 +136,12 @@ ppadv139/153/154) and gate (ppadv164/165/166) laid on it in the season's version
 or evening courtyard brings its sky; the campus's shows play on stage 38 as it was.
 
 **Bloom Garden Party** is on the running track opposite the gym, on the left of Places' map (while its switch, under the
-season / date's months, is on). Walk up to a runway
-or onto the red deck. Press **E** to close the curtain, again to reveal the gold staircase, and
-once more to restore the floral opening. The short steps beside each round end lead onto the deck. Come back in
-front of the curtain to change sets. This stage is [an approved addition from the film](docs/data-not-from-the-dump.md).
+season / date's months, is on), with its festival across the campus: stalls along the courtyard, flower arches,
+bunting and banners down the avenue from the gate, and fairy lights at night (**K**, Night). Both are the 蓮を散歩
+mirror's, from its private backup (`python3 -I tools/make_bgp.py`; [outside the game](docs/data-not-from-the-dump.md));
+the Mac app and the web build leave them out for now. The short steps beside the middle runway lead up onto it; walk it
+to the deck in front of the stage and press **E** to close the curtain, again to open the gold staircase, and once more
+to put the opening set back, each at once as the mirror changes them. Come back in front of the stage to change sets.
 
 **The minigames' HUD** is in the game's rhythm-game look (`HudKit`, `MinigameHud`; the user's pick): the plum score pill
 with the game's digits and COMBO, the clock pill with [Esc] Leave, its judgement words, its ring gauges and bars, its
@@ -212,11 +216,11 @@ each framed view if those files are absent. The old `hikari-screens` movie clips
 
 Keep the movie and the soundtrack out of Git and public clips.
 
-**Hana Sakeba Yume Kakeru** (M18, #86) is the movie's song on the field stage (M14). Stand on the field in front of the
-runways' round ends and press **E** or **Start performance** (on the decks E still works the curtain). The camera
+**Hana Sakeba Yume Kakeru** (M18, #86) is the movie's song on the field stage (the mirror's, #177). Stand on the field
+past the middle runway's round end and press **E** or **Start performance** (on the deck E still changes the sets). The camera
 follows the song's 110 takes in the supplied movie (10:50.8 to 14:15.5): over the crowd, onto each unit at a runway's round
-end, up over the middle runway, behind the stage out to the grandstand. The curtain closes over the floral panel and
-parts on the staircase at the film's cue, 12:45, and the walk's set comes back afterwards. The sky is the day dome of the
+end, up over the middle runway, behind the stage out to the grandstand. The curtain closes over the opening set and
+opens on the staircase at the film's cue, 12:45, and the walk's set comes back afterwards. The sky is the day dome of the
 story's school yard set (`ppadv159_schoolyard`) while it plays. Drag and scroll as at Hikari; **Esc** or **Leave**
 asks, then returns to the walk. The game has no music, motion or MV for the song. The film's backup dancers and crowd are left out
 ([approved](docs/data-not-from-the-dump.md)), and the stage is empty: the eleven's dance reconstructed from the film
@@ -331,7 +335,7 @@ down the set's show look and then the field. It hides no members, and hiding the
 ## Building the Mac app
 
 A macOS app to run and test locally, without Unity open (the user, 2026-12-26; hosting and sharing it come later).
-After the setup above (all of it but `make_lake.py`, `--rodin` and the Hikari / Hana Sakeba files, which the app leaves
+After the setup above (all of it but `make_lake.py`, `make_bgp.py`, `--rodin` and the Hikari / Hana Sakeba files, which the app leaves
 out), with the sandbox off as for any Unity run:
 
     node tools/build_mac.mjs
@@ -455,8 +459,17 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
 **The player at run time** (`HasuPaths.Web`):
 - `WebBoot` copies the small files the walk reads before its first place into the player's in-memory file system at
   `/hasu`, so the walk reads them as files (`WebFiles`; `files.json` lists every small file with its size, a content hash
-  and whether it's lazy). That's about 99 MB before gzip, roughly 40 MB on the wire. The places' own collision meshes are
-  lazy: `BundleStore` fetches one when its place is first entered. Every request has a 300 s timeout (UnityWebRequest has
+  and whether it's lazy or for later). That's 46 MB before gzip (617 files). The places' own collision meshes are
+  lazy: `BundleStore` fetches one when its place is first entered.
+- **The rest comes once the walk is up** (`package_web.py`'s `LATER`): the talks' voices, the costumes' faces, avatars
+  and emotion data, the stages' crowds and the story's scenarios, 162 MB (3,125 files) that the start fetched before (it was 208 MB,
+  2026-12-29). `WebFiles.FetchLater` fetches them in the background, eight at once so the members' bundles keep part of
+  the line, the emotion data first and the voices last (they're fetched in `files.json`'s order), and logs `[campus] web files: the N for later in at … s`. Whatever needs one before that fetches it first
+  (`WebFiles.EnsureAll`, which never fetches a file twice): a costume's or a stage's bundle group brings its files with
+  it (`BundleStore`), a voice its line (`CampusVoice`), the council room and the minigames their scenarios. Stage 38's
+  crowd stays at the start. A talk in the first seconds can still miss a face its cue names (`StoryEmotion`, logged; the
+  live face goes on), and a members' chat paces a line without its voice by `ChatLineSeconds`.
+- Every request has a 300 s timeout (UnityWebRequest has
   none, and one stalled request froze the loading), 16 run at once, and a file that fails is tried again; the walk
   doesn't open with one missing. Progress goes to the console as `[campus] loading N% of M MB`, for the page around the
   player (hasu-web-reader's `campus-full.html`).
@@ -473,6 +486,12 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
   browser's resource timing) to the walk being ready. The small files say where they came from (already there, the
   browser's copy or fetched, with MB and seconds), each bundle group that took a while says how long and what it
   downloaded, and the tab going to the background and back is logged. Steps stop once the walk is ready.
+  `web_walk_shots.mjs` keeps them in its numbers (`startUp` in `out/web-walk-check.json`). A local run reads at
+  85–100 MB/s, which hides what the start downloads: `WALK_MBPS=50` caps the page at 50 Mbit/s (DevTools' emulation, all
+  downloads together, the small files gzipped as the bucket holds them), `WALK_BUILD=<folder>` plays another build (one
+  kept from before a change) and `WALK_LATER=1` waits for the files for later. The local server speaks HTTP/1.1, six
+  requests at a time, so `WALK_LATENCY` there costs the small files far more than the CDN's HTTP/2 does: time a start
+  by bandwidth.
 - `BundleStore` fetches the bundles from their URLs, trying each twice (a fetch now and then fails with "Unknown
   Error"). Before a scene opens, it loads the assets of the scene's other bundles: a scene from the game's bundles
   otherwise never finishes opening in the player, its objects waiting on data read in the background (#119).
@@ -731,7 +750,12 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   chip is heard, from the speaker, quieter the further you are (silent at 10 m), and her mouth flaps. Its lines move on
   as the reader's auto mode does: once the voice is over, 0.8 s more (none where the next line goes on in the same
   recording), and not before the line's last command (`CampusLiving.LineSeconds`; 3.2 s where a voice's file is
-  missing). Composed, rows in `docs/data-not-from-the-dump.md`. The day waits while a show plays (members stop where they are; a show's performers
+  missing). While the chip shows, **Q** (named on the chip) or a click on it watches the chat through the story's
+  cameras (#164, `TalkCamera.Watch`), from the line it's on: the one of the two nearer you holds her place, the other
+  steps to her story place, and you stay out of every shot (the turn keeps you out, or you step aside up to 4 m). Its
+  lines go on with its own clock, its voice at full loudness. **Q** again, Esc or the chat's end blends back to the
+  follow camera, you back where you stood; moving blends back at once. Composed, rows in
+  `docs/data-not-from-the-dump.md`. The day waits while a show plays (members stop where they are; a show's performers
   can be hidden until it's over; Hikari hides none).
 - Far members cost less: past 18 m (12 m on phones) their MagicaCloth is off and their helper bones and face shapes
   update every 2nd frame, every 4th past 35 m (each threshold with 1.5 m either way before it switches back; the face
@@ -972,6 +996,18 @@ uncompiled crashed Metal. With it, the talk's picture is taken again without the
 (`out/unity_talk_no_text.png`), and the Japanese line's box must differ by white glyphs and a black outline: a
 TextMeshPro shader Metal couldn't compile (a cold cache: `tools/warm_metal.mjs`, below) draws nothing there and fails.
 Without it the message window isn't drawn, and its check takes the window's laid-out height.
+`CampusPlacesTest.EveryPlaceLoads` also checks that no place is open to the void where she can walk: a wall the game
+leaves out because its own camera never looks that way (With×MEETS 03, the club room, had no back, where the stream's
+camera films from, until the walk stood the story club room's back piece in it, 2026-12-29). In the hallways, every
+version of every place, the members' rooms and the venues, it floods her floor from where she arrives (0.5 m steps, up
+0.45 m at most, nothing at knee or chest height in the way: the hallways' landings stop it as they stop her) and casts
+rays round her eyes from each point (level and 20° up and down, every 5°, out to 200 m) through the place's collider and
+its occluders, which between them hold all that's drawn but the lights, effects, sky and crowd. A point sees the void
+where 6 of its 216 rays or more get out (fewer are seams between meshes); a place with nothing over her where she
+arrives (outdoors) is skipped. Its picture from the point that sees most is `out/unity_void_<place>.png`. Two are known
+and waiting on a decision (`KnownOpen`): the dorm corridor's far end (#200) and a gap behind the library venue's stands
+(#201). `ClubRoomBack` turns round in the club room and walks at its back
+(clip `club-back`; with `CAMPUS_CLUB_BEFORE=1` and the collision mesh of before, the room without it: `club-back-before`).
 `CampusRoomsTest.cs` plays Izumi into every room and back (a wide view, a view from straight above and her in each),
 then in her own room to her clothes, the wardrobe's list, another outfit, walking and running in it. Run Unity
 through `tools/run_unity.mjs`: it waits for the Mac's heavy lock (`scripts/heavy_lock.mjs`: Unity and headless Chrome
@@ -1176,7 +1212,7 @@ their `-before` (CampusChatStagingTest), `wardrobe` and `dorm-door` (CampusRooms
 `hanasakeba` (CampusHanaSakebaTest),
 `performance-framework` and `performance-flow` (CampusPerformanceSessionTest),
 `crowd-off` and `crowd` (CampusCrowdTest), `buds-otome` and `buds-songs` (CampusBudsTest), `hall1-<live>` and `hall1-gap` (CampusHallConcertTest), `hall2-montage`,
-`hall2-rindou` and `hall2-bloom` (CampusHall2ConcertTest), `venues-montage` and `venues-walk` (CampusVenuesTest), `m6-living` (CampusLivingTest), `m4-places` (CampusPlacesTest), `story-ground` and `story-ground-before` (CampusStoryGroundTest),
+`hall2-rindou` and `hall2-bloom` (CampusHall2ConcertTest), `venues-montage` and `venues-walk` (CampusVenuesTest), `m6-living` (CampusLivingTest), `m4-places`, `club-back` and `club-back-before` (CampusPlacesTest), `story-ground` and `story-ground-before` (CampusStoryGroundTest),
 `tea` (CampusTeaTest), `boxes` (CampusBoxesTest), `fishing` (CampusFishingTest) and `rafting` (CampusRaftingTest).
 A new visible change records its own. Upload the MP4 to the docs bucket and link it in the PR, like the pictures.
 

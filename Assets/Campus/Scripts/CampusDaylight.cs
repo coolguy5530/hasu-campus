@@ -184,7 +184,8 @@ namespace HasuCampus
                     continue;
                 }
                 if (!m) continue;
-                // (the field stage's own baked sets, M14's, are relit with the campus)
+                // (the field stage's pieces with a baked map are relit with the campus; the 蓮を散歩 mirror's, #177, have none: its
+                // day colours stay as they are)
                 if (boot.Stage && r.transform.IsChildOf(boot.Stage.transform))
                 {
                     if (m.HasProperty(DLM)) lit.Add(r);

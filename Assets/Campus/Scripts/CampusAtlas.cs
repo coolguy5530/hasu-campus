@@ -666,7 +666,7 @@ namespace HasuCampus
 
         /// <summary>What each map shows (m, in its place's space), and its top: the campus as the minimap has it (the gate at
         /// the bottom); the school's hallway along its length, the stairs she comes up on the left; the dorm corridor along
-        /// its length, from the bath to the stairs she comes in by on the right; the club room from its open side.</summary>
+        /// its length, from the bath to the stairs she comes in by on the right; the club room from its back (+z, where the stream's camera stands).</summary>
         public static readonly Rect CampusArea = Rect.MinMaxRect(-75, -55, 185, 110);
         static readonly Rect SchoolArea = Rect.MinMaxRect(-6, -3.6f, 28, 2.3f), DormArea = Rect.MinMaxRect(-8, -5, 4, 29),
             ClubArea = Rect.MinMaxRect(-3.3f, -1.6f, 3.4f, 6.6f);

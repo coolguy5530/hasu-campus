@@ -105,7 +105,7 @@ namespace HasuCampus
         FieldStage.Set savedSet;
         bool savedCrowdToggle;
         public System.Func<KeyCode, bool> KeyDown = Input.GetKeyDown;
-        bool AtStage => Stage != null && !Stage.Moving && Near == null && Stage.InReach(Player.transform.position);
+        bool AtStage => Stage != null && Near == null && Stage.InReach(Player.transform.position);
         public CampusTalks Talks { get; private set; }
         public CampusMap Map { get; private set; }
         /// <summary>The campus from above for Places' map (CampusAtlas.CampusArea), drawn with the minimap's.</summary>
@@ -442,6 +442,9 @@ namespace HasuCampus
             StartCoroutine(KeepHosts());
             Debug.Log($"[campus] ready, walking as {Player.name}; talks from {Talks.source}");
             StartUp.Over("the walk up");
+            // the files the web player left for after the start (the voices, the costumes' faces, the crowds, the
+            // scenarios), while she walks; what asks for one first fetches it then (WebFiles)
+            if (HasuPaths.Web) StartCoroutine(WebFiles.FetchLater());
         }
 
         void MakePlayer(GameObject me, Vector3 at, float yaw)
@@ -523,7 +526,14 @@ namespace HasuCampus
                 if (def.hide != null && def.hide.Length > 0)
                     foreach (var t in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true)).Where(t => def.hide.Contains(t.name)).ToList())
                         t.gameObject.SetActive(false);
+                // a piece the scene leaves out and a story set has where it stands (the club room's back: PlaceDef.borrow)
                 PlaceScene = scene;
+                // (without it the place isn't as its collider has it, the piece's walls in: so back to the campus, as any place
+                // that didn't load)
+                GameObject borrowed = null;
+                if (def.borrow != null) yield return CampusPlaces.Borrow(scene, def, g => borrowed = g);
+                if (def.borrow != null && borrowed == null)
+                    failed = $"{def.borrow.Value.set}'s {def.borrow.Value.piece} didn't load (run tools/make_manifest.py?)";
                 string report = null;
                 if (assetId == Campus)
                 {
@@ -736,11 +746,7 @@ namespace HasuCampus
             }
             var op = PlaceScene.IsValid() ? SceneManager.UnloadSceneAsync(PlaceScene) : null;
             while (op != null && !op.isDone) yield return null;
-            if (releaseStage)
-            {
-                Stage = null;
-                FieldStage.Release();
-            }
+            if (releaseStage) Stage = null;
             if (releaseHikari)
             {
                 Hikari = null;
@@ -855,7 +861,7 @@ namespace HasuCampus
                 Follow.yaw = threshold.yaw;
                 Follow.pitch = 6;
             }
-            else if (Place == Campus) { Player.PlaceAt(reground ? Floor(returnAt) : returnAt, returnYaw); Follow.yaw = returnYaw; }
+            else if (Place == Campus) { Player.PlaceAt(reground ? Reground(returnAt) : returnAt, returnYaw); Follow.yaw = returnYaw; }
             else if (Game != null) { } // (the minigame puts her where it plays: its Begin)
             else if (story != null)
             {
@@ -1613,6 +1619,32 @@ namespace HasuCampus
 
         // ------------------------------------------------------------------ talking
 
+        /// <summary>The overheard chat (its chip showing) that Q or a click on the chip watches through the story's cameras (#164), or null.</summary>
+        public Slot WatchableChat
+        {
+            get
+            {
+                // (as Q's own way in: on the campus, nothing else open or loading; asked each frame the chip shows, so no allocations)
+                if (!storyCameras || Talking != null || TalkCam.Watching || Busy || Place != Campus || Game != null || Performing
+                    || Menu.Open || Hud.MenuOpen || Hud.MapOpen || !(Living?.ActiveAmbient is CampusLiving.AmbientBubble b)) return null;
+                foreach (var a in Slots)
+                    if (a.data.cid == b.cidA) return TalkCamera.CanWatch(a) ? a : null;
+                return null;
+            }
+        }
+
+        /// <summary>Q or a click on the chip (#164): the overheard chat through the story's cameras, or, watching, back to the follow camera.</summary>
+        public bool ToggleWatch()
+        {
+            if (TalkCam.Watching)
+            {
+                TalkCam.End();
+                return true;
+            }
+            var a = WatchableChat;
+            return a != null && TalkCam.Watch(a);
+        }
+
         /// <summary>Talk to the member near you: the story's cameras play it (M13), else she turns to you and the camera looks at her over your shoulder.</summary>
         public void StartTalk()
         {
@@ -1872,6 +1904,14 @@ namespace HasuCampus
         static Vector3 Floor(Vector3 p) =>
             Physics.Raycast(p + Vector3.up * 1.5f, Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore) ? hit.point : p;
 
+        /// <summary>
+        /// The floor under where she stood when the Bloom Garden Party switch reloaded the campus, as the switch brings the
+        /// field stage or takes it away: from above its open staircase (5.6 m over the field) and under its trusses (9.4 m),
+        /// down past it all to the field.
+        /// </summary>
+        static Vector3 Reground(Vector3 p) =>
+            Physics.Raycast(p + Vector3.up * 6, Vector3.down, out var hit, 13, ~0, QueryTriggerInteraction.Ignore) ? hit.point : p;
+
         void Update()
         {
             if (state != State.Ready || Player == null) return;
@@ -1889,9 +1929,14 @@ namespace HasuCampus
                 else Player.wantSpeed = 0;
                 return;
             }
+            // (the festival's night pieces by the walk's clock, as the mirror shows them only at night; not while a show has the campus hidden)
+            if (Stage != null) Stage.Night = Schedule != null && Schedule.Slot == CampusSchedule.DaySlot.Night;
             var room = CampusRooms.Of(Place);
             bool mine = room != null && room.OwnedBy(PlayerCid);
-            bool free = Talking == null && !Hud.MenuOpen && !Hud.MapOpen;
+            // (watching a chat through the story's cameras ends with a menu, the map or a minigame, or away from the campus: #164)
+            if (TalkCam.Watching && (Menu.Open || Hud.MenuOpen || Hud.MapOpen || Place != Campus || Busy || Game != null)) TalkCam.End();
+            bool watching = TalkCam.Watching;
+            bool free = Talking == null && !watching && !Hud.MenuOpen && !Hud.MapOpen;
             if (Menu.Open)
             {
                 Menu.Keys();
@@ -1906,6 +1951,7 @@ namespace HasuCampus
             if ((KeyDown(KeyCode.P) || KeyDown(KeyCode.M)) && TryShowPlaces()) return;
             // (in a minigame, it takes the keys)
             if (Game != null) { Player.wantSpeed = 0; return; }
+            if ((free || watching) && Place == Campus && KeyDown(KeyCode.Q) && ToggleWatch()) return;
             if (free && KeyDown(KeyCode.T)) { ShowSeasons(); return; }
             if (free && Place == Campus && enableLivingCampus && KeyDown(KeyCode.K)) { ShowClock(); return; }
             if (free && KeyDown(KeyCode.E) && Interact()) return;
@@ -1973,24 +2019,33 @@ namespace HasuCampus
                 var d = Player.transform.position - m.transform.position;
                 m.wantYaw = h.slot == Talking ? Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg : h.slot.yaw;
             }
-            Steer(Talking == null && !Hud.MenuOpen);
+            // (moving while you watch a chat blends back to the follow camera, and you walk on from where you are: #164)
+            if (watching && Push(out _).sqrMagnitude > PushDead) TalkCam.End(stepBack: false);
+            Steer(Talking == null && !Hud.MenuOpen && !TalkCam.Watching);
+        }
+
+        const float PushDead = 0.0025f;
+
+        /// <summary>The keys' (or a test's stick's) push, and whether she runs.</summary>
+        static Vector2 Push(out bool runs)
+        {
+            if (VirtualStick is Vector2 v)
+            {
+                runs = VirtualRun;
+                return v;
+            }
+            runs = !(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+            return new Vector2(
+                (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0),
+                (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0));
         }
 
         /// <summary>Her steps from the keys (or a test's stick), relative to the camera; standing still unless she may move.</summary>
         void Steer(bool free)
         {
-            Vector2 push;
-            bool runs;
-            if (VirtualStick is Vector2 v) { push = v; runs = VirtualRun; }
-            else
-            {
-                push = new Vector2(
-                    (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0),
-                    (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0));
-                runs = !(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
-            }
+            var push = Push(out bool runs);
             // (standing still while talking or choosing who to walk as)
-            if (push.sqrMagnitude > 0.0025f && free)
+            if (push.sqrMagnitude > PushDead && free)
             {
                 push = Vector2.ClampMagnitude(push, 1);
                 Player.wantYaw = Follow.yaw + Mathf.Atan2(push.x, push.y) * Mathf.Rad2Deg;

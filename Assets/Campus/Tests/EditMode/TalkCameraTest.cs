@@ -178,4 +178,31 @@ public class TalkCameraTest
         int placed = talks.members.Where(m => m.cid != 1031).Sum(m => m.talks.Count(t => t.lines.Any(l => l.shot.poses.ContainsKey(m.cid) || l.shot.poses.ContainsKey(1031))));
         Assert.LessOrEqual(all - placed, 1, "more talks than before show neither of you");
     }
+
+    [Test]
+    public void EveryMeetingHasItsShots()
+    {
+        // #164: the members' own meetings (npcs-<cid>.json's "meet") carry their shots too, so a chat can be watched
+        var files = System.IO.Directory.GetFiles(CampusTalks.DataDir, "npcs-*.json");
+        if (files.Length == 0) Assert.Inconclusive("no data/campus/npcs-<cid>.json");
+        int meetings = 0, lines = 0, shown = 0;
+        foreach (var file in files)
+        {
+            int you = int.Parse(System.IO.Path.GetFileNameWithoutExtension(file).Substring("npcs-".Length));
+            foreach (var n in JObject.Parse(System.IO.File.ReadAllText(file))["npcs"])
+                foreach (var t in n["meet"] ?? new JArray())
+                {
+                    var ls = t["lines"].Select(CampusTalks.ParseLine).ToList();
+                    meetings++;
+                    lines += ls.Count;
+                    Assert.IsTrue(ls.All(l => l.shot != null), $"a meeting in {file} has lines without shots: run tools/make_campus_npcs.py");
+                    int her = (int)n["cid"];
+                    if (ls.Any(l => l.shot.poses.ContainsKey(you) || l.shot.poses.ContainsKey(her))) shown++;
+                }
+        }
+        Debug.Log($"{meetings} meetings, {lines} lines, each with its shot; {shown} show one of the two at least");
+        Assert.Greater(meetings, 100);
+        // (one that shows neither can't be placed, and isn't offered: none of 2026-12-29's)
+        Assert.LessOrEqual(meetings - shown, 2, "more meetings than before show neither of the two");
+    }
 }

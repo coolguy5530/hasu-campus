@@ -29,6 +29,14 @@ namespace HasuCampus
     /// turn missed) is pulled in front of what's in the way along its line to her head, its FOV widened to keep her size.
     /// The blends: 1 s, smoothstep, swinging round the two of you (Arc: a straight line from behind you to a shot in front
     /// would pass through you), the rotation slerped and the FOV even in tan(FOV/2), the depth of field fading with them.
+    ///
+    /// The members' own chats (CampusLiving's, #127) the same way when you ask (#164, Watch: the user's pick 2026-12-29,
+    /// composed: rows in docs/data-not-from-the-dump.md): Q or a click on the overheard chip, from the line the chat is on.
+    /// The one of the two nearer you holds her place (as she does in a talk with you) and the other steps to her story
+    /// place; the lines follow the chat's own clock (the reader's auto mode, CampusLiving.LineSeconds), not Next. You aren't
+    /// in its story, so the turn is also the nearest that keeps you out of every shot; where none does, you step to the
+    /// nearest spot outside them all. Moving blends back at once, where you are; Q again, or the chat's end, blends back
+    /// with you stepping back to where you stood.
     /// </summary>
     [DefaultExecutionOrder(100)] // after FollowCamera's LateUpdate: the blend back starts from where it puts the camera
     public class TalkCamera : MonoBehaviour
@@ -41,6 +49,8 @@ namespace HasuCampus
         public const float FaceRadius = 0.12f;
         /// <summary>How far from her you may stand off-shot where the story doesn't show you (the story's median, m).</summary>
         public const float BesideM = 1.1f;
+        /// <summary>How far you step aside at most, watching a chat, to be out of every shot (m).</summary>
+        public const float AsideM = 4f;
 
         public CampusBootstrap boot;
 
@@ -63,6 +73,15 @@ namespace HasuCampus
         Quaternion fromRot;
         float fromFov, followFov;
         bool moveYou;
+
+        // a chat watched (#164): its key (the lower id's slot), its exchange and the line the camera has; and you, who
+        // watch it: where you stood, where you step aside to, whether you step back at the end
+        CampusTalks.Talk chatTalk;
+        int chatFrom, chatLine;
+        CampusMember watcher;
+        /// <summary>Where you stood before watching (kept through a watch begun while stepping back), where you step aside from and to.</summary>
+        Vector3 watcherHome, watcherFrom, watcherTo;
+        bool moveWatcher, stepBack, watcherSeen;
 
         /// <summary>What the blends swing round: between your heads; and the depth of field's weight at Bye.</summary>
         Vector3 pivot;
@@ -90,6 +109,13 @@ namespace HasuCampus
         public bool PulledIn { get; private set; }
         /// <summary>Where the talk puts you (campus space), or null where you stay.</summary>
         public Vector3? YouAt => moveYou ? youTo : (Vector3?)null;
+
+        /// <summary>The chat watched (its lower id's slot, CampusLiving's key), from the start until it blends back; else null.</summary>
+        public CampusBootstrap.Slot Chat { get; private set; }
+        public bool Watching => Chat != null && Holds;
+        /// <summary>Watching: the one of the two who holds her place, and where you step aside to (null where you stay).</summary>
+        public CampusMember Holder => Chat != null ? her : null;
+        public Vector3? WatcherAt => moveWatcher ? watcherTo : (Vector3?)null;
 
         /// <summary>The story camera now (story space, on the line's clock).</summary>
         public Story StoryCamera => story;
@@ -173,9 +199,62 @@ namespace HasuCampus
         public bool Begin(CampusBootstrap.Slot slot, CampusTalks.Talk t)
         {
             if (Holds) End();
-            if (slot?.member == null || boot.Player == null || t.lines.Count == 0 || t.lines.Any(l => l.shot == null)) return false;
-            herCid = slot.data.cid;
-            youCid = boot.PlayerCid;
+            // (a talk, whether or not the story's cameras take it, stops you stepping back from a chat you watched)
+            stepBack = false;
+            if (slot?.member == null || boot.Player == null) return false;
+            return Place(slot.member, slot.data.cid, boot.Player, boot.PlayerCid, t, null);
+        }
+
+        /// <summary>Whether a chat (its lower id's slot) can be watched from the line it's on: every line left has its shot, showing one of the two.</summary>
+        public static bool CanWatch(CampusBootstrap.Slot a)
+        {
+            var b = a?.chatPartner;
+            var t = a?.chatTalk;
+            if (a?.member == null || b?.member == null || t == null || a.chatLineIndex < 0 || a.chatLineIndex >= t.lines.Count) return false;
+            // (asked each frame the chip shows: no allocations)
+            bool shown = false;
+            for (int i = a.chatLineIndex; i < t.lines.Count; i++)
+            {
+                var s = t.lines[i].shot;
+                if (s == null) return false;
+                shown |= s.poses.ContainsKey(a.data.cid) || s.poses.ContainsKey(b.data.cid);
+            }
+            return shown;
+        }
+
+        /// <summary>
+        /// A chat watched through the story's cameras from the line it's on (#164): the one nearer you holds her place and
+        /// the other steps to her story place, you out of every shot. False where it can't be (CanWatch).
+        /// </summary>
+        public bool Watch(CampusBootstrap.Slot a)
+        {
+            if (Holds || boot.Player == null || a == null || !CanWatch(a)) return false;
+            var b = a.chatPartner;
+            var youNow = boot.Player.transform.position;
+            var (hold, other) = Flat(a.member.transform.position - youNow).magnitude <= Flat(b.member.transform.position - youNow).magnitude ? (a, b) : (b, a);
+            var rest = new CampusTalks.Talk { part = a.chatTalk.part, line = a.chatTalk.line, at = a.chatTalk.at, lines = a.chatTalk.lines.Skip(a.chatLineIndex).ToList() };
+            // (watching again while stepping back from the last: where you stood before that one)
+            var home = phase == Phase.Out && stepBack && watcher == boot.Player ? watcherHome : youNow;
+            (chatTalk, chatFrom, chatLine, Chat) = (a.chatTalk, a.chatLineIndex, a.chatLineIndex, a);
+            // (partway through the line, the story camera picks it up where the chat's clock is: LateUpdate)
+            if (Place(hold.member, hold.data.cid, other.member, other.data.cid, rest, boot.Player))
+            {
+                watcherHome = home;
+                return true;
+            }
+            (chatTalk, Chat) = (null, null);
+            return false;
+        }
+
+        /// <summary>
+        /// A talk placed on the campus, `holds` holding her place and `steps` (you, or the chat's other member) to step to her
+        /// story place; `watching` (you, watching a chat) out of every shot. The follow camera's blend in begun.
+        /// </summary>
+        bool Place(CampusMember holds, int holdsCid, CampusMember steps, int stepsCid, CampusTalks.Talk t, CampusMember watching)
+        {
+            if (t.lines.Count == 0 || t.lines.Any(l => l.shot == null)) return false;
+            herCid = holdsCid;
+            youCid = stepsCid;
             var first = new Dictionary<int, (Vector3 at, float yaw)>();
             foreach (var l in t.lines)
                 foreach (var p in l.shot.poses)
@@ -184,8 +263,10 @@ namespace HasuCampus
             if (!onHer && !first.ContainsKey(youCid)) return false;
 
             talk = t;
-            her = slot.member;
-            you = boot.Player;
+            her = holds;
+            you = steps;
+            watcher = watching;
+            moveWatcher = stepBack = watcherSeen = false;
             stage.Clear();
             foreach (var p in first) stage[p.Key] = p.Value;
             var herAt = her.transform.position;
@@ -206,6 +287,7 @@ namespace HasuCampus
             }
             Choose();
             PlaceYou(onHer);
+            if (watcher != null) PlaceWatcher();
 
             // the blend in, from where the follow camera is
             var cam = Camera.main;
@@ -217,14 +299,23 @@ namespace HasuCampus
             phase = Phase.In;
             boot.Follow.enabled = false;
             Cut(t.lines[0].shot);
-            boot.Hud.LineShown += OnLine;
-            Debug.Log($"[campus] the talk through the story's cameras: turn {Turn:F0}°{(Turned ? " (turned: you on your side was blocked)" : "")}, " +
-                      $"{ClearLines} of {t.lines.Count} lines see you both{(moveYou ? $", you {Vector3.Distance(youNow, youTo):F2} m to your place" : "")}");
+            // (a chat's lines follow its own clock: LateUpdate)
+            if (watcher == null) boot.Hud.LineShown += OnLine;
+            Debug.Log(watcher == null
+                ? $"[campus] the talk through the story's cameras: turn {Turn:F0}°{(Turned ? " (turned: you on your side was blocked)" : "")}, " +
+                  $"{ClearLines} of {t.lines.Count} lines see you both{(moveYou ? $", you {Vector3.Distance(youNow, youTo):F2} m to your place" : "")}"
+                : $"[campus] watching {her.name} and {you.name}'s chat through the story's cameras from its line {chatFrom + 1}: turn {Turn:F0}°" +
+                  $"{(Turned ? " (turned)" : "")}, {ClearLines} of {t.lines.Count} lines see them both, {her.name} holds her place" +
+                  $"{(moveYou ? $", {you.name} {Vector3.Distance(youNow, youTo):F2} m to her story place" : "")}" +
+                  $"{(moveWatcher ? $", you {Vector3.Distance(watcherFrom, watcherTo):F2} m aside out of every shot" : watcherSeen ? ", you in a shot or in their way (nowhere clear within reach)" : ", you out of every shot")}");
             return true;
         }
 
-        /// <summary>Bye: the blend back to the follow camera behind you, facing her.</summary>
-        public void End()
+        /// <summary>
+        /// Bye: the blend back to the follow camera behind you, facing her (watching a chat, facing the two of them; with
+        /// `stepBack`, you back to where you stood, unless you walk off).
+        /// </summary>
+        public void End(bool stepBack = true)
         {
             if (!Holds) return;
             boot.Hud.LineShown -= OnLine;
@@ -236,29 +327,46 @@ namespace HasuCampus
             // (the depth of field fades from where it is: none where the talk ended without one)
             dofFrom = DofWeight;
             if (moveYou && phase == Phase.In) Put(you, youTo, you.transform.eulerAngles.y);
-            boot.Follow.yaw = YawOf(Flat(her.transform.position - you.transform.position));
+            if (watcher != null)
+            {
+                watcherTo = watcher.transform.position;
+                this.stepBack = stepBack && Flat(watcherHome - watcherTo).magnitude > 0.01f;
+                var from = this.stepBack ? watcherHome : watcherTo;
+                boot.Follow.yaw = YawOf(Flat((her.transform.position + you.transform.position) / 2 - from));
+            }
+            else boot.Follow.yaw = YawOf(Flat(her.transform.position - you.transform.position));
             boot.Follow.enabled = true;
             blend = 0;
             phase = Phase.Out;
             talk = null;
+            (Chat, chatTalk) = (null, null);
         }
 
-        /// <summary>The turn: you on your side, else the nearest that clears every line (else the one that clears most).</summary>
+        /// <summary>
+        /// The turn: you on your side, else the nearest that clears every line (else the one that clears most). Watching a
+        /// chat, the nearest that clears every line and keeps you out of every shot, else the nearest that clears every line.
+        /// </summary>
         void Choose()
         {
             float firstTurn = Turn;
             (float turn, int clear, bool ok) best = (firstTurn, -1, false);
+            float? clears = null;
             foreach (var turn in TurnsFrom(firstTurn))
             {
                 int clear = talk.lines.Count(l => Sees(l.shot, turn));
                 bool ok = YourPlaceOk(turn);
                 if (clear == talk.lines.Count && ok)
                 {
-                    best = (turn, clear, true);
-                    break;
+                    if (clears == null) clears = turn;
+                    if (watcher == null || !SeenAt(watcher.transform.position, turn))
+                    {
+                        clears = turn;
+                        break;
+                    }
                 }
-                if (clear + (ok ? 0.5f : 0) > best.clear + (best.ok ? 0.5f : 0)) best = (turn, clear, ok);
+                else if (clear + (ok ? 0.5f : 0) > best.clear + (best.ok ? 0.5f : 0)) best = (turn, clear, ok);
             }
+            if (clears is float c) best = (c, talk.lines.Count, true);
             Turn = best.turn;
             Turned = !Mathf.Approximately(Turn, firstTurn);
             ClearLines = best.clear;
@@ -319,15 +427,76 @@ namespace HasuCampus
             {
                 var at = campusAnchor + Quaternion.Euler(0, a, 0) * Vector3.forward * BesideM;
                 if (!(Floor(at) is Vector3 f) || Blocked(campusAnchor + Vector3.up * Chest, f + Vector3.up * Chest, WalkMask)) continue;
-                bool seen = talk.lines.Any(l =>
-                {
-                    var c = ToCampus(l.shot.position, storyAnchor, campusAnchor, Turn);
-                    var r = Quaternion.Euler(0, Turn, 0) * Quaternion.Euler(l.shot.rotation);
-                    return InFrame(c, r, l.shot.fov, Aspect, f + Vector3.up * Head) || InFrame(c, r, l.shot.fov, Aspect, f + Vector3.up * Chest);
-                });
-                if (!seen && (best == null || Vector3.Distance(f, youNow) < Vector3.Distance(best.Value, youNow))) best = f;
+                if (!SeenAt(f, Turn) && (best == null || Vector3.Distance(f, youNow) < Vector3.Distance(best.Value, youNow))) best = f;
             }
             if (best is Vector3 b) (moveYou, youTo) = (true, b);
+        }
+
+        /// <summary>
+        /// Where you stand to watch a chat: where you are where no shot shows you and you're clear of the two of them,
+        /// else the nearest spot (in rings of 0.5 m out to AsideM) that's floor you can walk to, outside every shot, clear
+        /// of them and with neither on the way there; of a ring's, the one farthest from them. Where there's none, you stay.
+        /// </summary>
+        void PlaceWatcher()
+        {
+            var at = watcherFrom = watcher.transform.position;
+            // (she holds her place; the other at her story place)
+            var pair = new[] { her.transform.position, moveYou ? youTo : you.transform.position };
+            float clear = BesideM / 2;
+            watcherSeen = SeenAt(at, Turn) || pair.Any(p => Flat(p - at).magnitude < clear);
+            if (!watcherSeen) return;
+            var mid = (pair[0] + pair[1]) / 2;
+            for (float r = 0.5f; r <= AsideM + 1e-3f; r += 0.5f)
+            {
+                Vector3? best = null;
+                for (float a = 0; a < 360; a += TurnStep)
+                {
+                    var c = at + Quaternion.Euler(0, a, 0) * Vector3.forward * r;
+                    if (!(Floor(c) is Vector3 f) || Blocked(at + Vector3.up * Chest, f + Vector3.up * Chest, WalkMask)
+                        || pair.Any(p => FlatToSegment(p, at, f) < clear) || SeenAt(f, Turn)) continue;
+                    if (best == null || Flat(f - mid).magnitude > Flat(best.Value - mid).magnitude) best = f;
+                }
+                if (best is Vector3 b)
+                {
+                    (moveWatcher, watcherTo, watcherSeen) = (true, b, false);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>How far p is from the segment a–b, on the flat.</summary>
+        static float FlatToSegment(Vector3 p, Vector3 a, Vector3 b)
+        {
+            Vector3 ab = Flat(b - a), ap = Flat(p - a);
+            float k = ab.sqrMagnitude < 1e-6f ? 0 : Mathf.Clamp01(Vector3.Dot(ap, ab) / ab.sqrMagnitude);
+            return (ap - ab * k).magnitude;
+        }
+
+        /// <summary>
+        /// Whether one standing at `feet` shows in a line's shot at `turn`: her head or chest in its picture (where it
+        /// starts and where its moves take it, turned as it starts and as its turns leave it, at its widest zoom) with
+        /// nothing between, or she stands where it is.
+        /// </summary>
+        bool SeenAt(Vector3 feet, float turn)
+        {
+            var spin = Quaternion.Euler(0, turn, 0);
+            var points = new[] { feet + Vector3.up * Head, feet + Vector3.up * Chest };
+            foreach (var l in talk.lines)
+            {
+                var s = l.shot;
+                float fov = s.events.Where(e => e.kind == 'z').Select(e => e.value).Append(s.fov).Max();
+                var rot = spin * Quaternion.Euler(s.rotation);
+                var turned = s.events.LastOrDefault(e => e.kind == 'r');
+                var rots = turned != null ? new[] { rot, spin * Quaternion.Euler(turned.to) } : new[] { rot };
+                var cams = s.events.Where(e => e.kind == 'm').Select(e => ToCampus(e.to, storyAnchor, campusAnchor, turn))
+                    .Prepend(ToCampus(s.position, storyAnchor, campusAnchor, turn));
+                foreach (var c in cams)
+                {
+                    if (Flat(c - feet).magnitude < 2 * Near) return true;
+                    if (rots.Any(r => points.Any(p => InFrame(c, r, fov, Aspect, p) && !Blocked(c, p)))) return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>Whether a collider (not one of the cast) stands between a and b: by default what the camera meets (the follow camera's mask: in a room, its camera collider).</summary>
@@ -360,6 +529,22 @@ namespace HasuCampus
         {
             if (talk == null || index < 0 || index >= talk.lines.Count) return;
             Cut(talk.lines[index].shot);
+        }
+
+        /// <summary>The watched chat's line (CampusLiving's): a new one cuts to its shot; false, blending back, once the chat's over.</summary>
+        bool FollowChat()
+        {
+            if (Chat.agentState != CampusLiving.AgentState.Chatting || Chat.chatTalk != chatTalk)
+            {
+                End();
+                return false;
+            }
+            if (Chat.chatLineIndex != chatLine)
+            {
+                chatLine = Chat.chatLineIndex;
+                OnLine(chatLine - chatFrom);
+            }
+            return true;
         }
 
         /// <summary>A line's shot from its start: the camera, the faces' yaws and the depth of field as its message appears.</summary>
@@ -520,6 +705,13 @@ namespace HasuCampus
                 cam.transform.SetPositionAndRotation(Arc(fromPos, cam.transform.position, pivot, k), Quaternion.Slerp(fromRot, cam.transform.rotation, k));
                 cam.fieldOfView = FovBetween(fromFov, followFov, k);
                 Dof(cam, dofFrom * (1 - k));
+                // (you, who watched a chat, back to where you stood, unless you set off)
+                if (stepBack && watcher != null)
+                {
+                    // (nor once another place loads)
+                    if (watcher.wantSpeed > 0.01f || boot.Busy) stepBack = false;
+                    else Put(watcher, Vector3.Lerp(watcherTo, watcherHome, k), watcher.transform.eulerAngles.y);
+                }
                 if (blend >= 1)
                 {
                     phase = Phase.Off;
@@ -529,7 +721,13 @@ namespace HasuCampus
                 return;
             }
 
-            story.Advance(dt);
+            if (Chat != null)
+            {
+                if (!FollowChat()) return;
+                // (on the chat's clock, which waits while its line's voice and motions load)
+                story.Advance(Mathf.Max(0, Chat.chatTimer - story.Clock));
+            }
+            else story.Advance(dt);
             var rot = Quaternion.Euler(0, Turn, 0) * story.Rotation;
             var pos = ToCampus(story.Position, storyAnchor, campusAnchor, Turn);
             float fov = story.Fov;
@@ -540,6 +738,7 @@ namespace HasuCampus
                 blend += dt / BlendSec;
                 float k = Smooth(Mathf.Clamp01(blend));
                 if (moveYou) Put(you, Vector3.Lerp(youFrom, youTo, k), you.transform.eulerAngles.y);
+                if (moveWatcher) Put(watcher, Vector3.Lerp(watcherFrom, watcherTo, k), watcher.transform.eulerAngles.y);
                 if (stage.TryGetValue(youCid, out var ys)) you.wantYaw = ys.yaw + Turn;
                 else you.wantYaw = YawOf(Flat(her.transform.position - you.transform.position));
                 pivot = Pivot();
