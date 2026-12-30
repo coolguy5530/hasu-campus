@@ -482,6 +482,10 @@ namespace HasuCampus
             blossom = new GameObject("Cherry trees (stage 33's blossom)");
             blossom.transform.SetParent(transform, false);
             int planted = 0, inSets = 0;
+            // the laid story sets' own cherries (their sakura materials), a tree's crown round each
+            var theirs = boot.Ground?.Root ? boot.Ground.Root.GetComponentsInChildren<Renderer>()
+                .Where(r => r.sharedMaterials.Any(m => m && m.name.IndexOf("sakura", StringComparison.OrdinalIgnoreCase) >= 0))
+                .Select(r => { var b = r.bounds; b.Expand(new Vector3(4, 0, 4)); return b; }).ToArray() : Array.Empty<Bounds>();
             var rng = new System.Random(38);
             Physics.SyncTransforms();
             foreach (var at in CherryTrees)
@@ -490,9 +494,9 @@ namespace HasuCampus
                 var hits = Physics.RaycastAll(new Vector3(at.x, 30, at.y), Vector3.down, 60, ~0, QueryTriggerInteraction.Ignore)
                     .Where(h => h.collider is MeshCollider && h.normal.y > 0.7f).ToArray();
                 if (hits.Length == 0) continue;
-                // (none on a story gate set laid there, CampusStoryGround: the spring gate has its own cherries, the user,
-                // 2026-12-29; the courtyard set's collider reaches over the gate road too, but it has none there)
-                if (hits.Any(h => h.collider.GetComponentsInParent<Transform>().Any(t => t.name.StartsWith("Collision ppadv") && t.name.Contains("schoolgate")))) { inSets++; continue; }
+                // (none where a story set laid on the campus has cherries of its own, CampusStoryGround: the spring gate's along
+                // the gate road, the user, 2026-12-29)
+                if (theirs.Any(b => b.Contains(new Vector3(at.x, b.center.y, at.y)))) { inSets++; continue; }
                 var root = new GameObject("Cherry tree").transform;
                 root.SetParent(blossom.transform, false);
                 root.position = hits.OrderBy(h => h.point.y).First().point;
@@ -513,7 +517,8 @@ namespace HasuCampus
                 planted++;
             }
             blossom.SetActive(false);
-            Debug.Log($"[campus] daylight: {planted} cherry trees of {CherryTrees.Length} ({inSets} on the story's sets, left to theirs)");
+            Debug.Log($"[campus] daylight: {planted} cherry trees of {CherryTrees.Length} ({inSets} where a story set's own cherries are, " +
+                $"{theirs.Length} of its renderers)");
         }
 
         /// <summary>
