@@ -57,6 +57,8 @@ namespace HasuCampus
         VisualElement who, concert, progress, concertNote, replay, nextSong, viewButton, walkButton, confirmLeave;
         Label elapsed, concertTitle, concertSubtitle, concertNoteLabel, viewLabel, walkLabel;
         int lastSecond = int.MinValue; // (none yet: the first show's bar is written)
+        /// <summary>Since when the show's clock has had no length (its performers or its audio loading), or -1.</summary>
+        float waitingSince = -1;
         /// <summary>The concert bar's title, subtitle and note chip as last shown (null where the song has none).</summary>
         public string ConcertTitle { get; private set; }
         public string ConcertSubtitle { get; private set; }
@@ -488,10 +490,15 @@ namespace HasuCampus
                 var session = boot.Performances;
                 ShowConcert(session);
                 int second = session.Duration > 0 ? (int)session.Seconds : -1;
-                // (getting ready, in the middle of the screen as the campus's own loading is, not in the bar's corner;
-                // under Leave's question, not over it)
-                string waiting = second < 0 && !session.ConfirmingLeave ? session.PrepareStatus ?? "Getting ready…" : null;
-                loading.style.display = waiting != null ? DisplayStyle.Flex : DisplayStyle.None;
+                // getting ready, in the middle of the screen as the campus's own loading is, not in the bar's corner: while
+                // the show prepares, or its audio has kept it waiting half a second (not the moment a Replay or Next song's
+                // track takes to start); under Leave's question, not over it
+                if (second >= 0) waitingSince = -1;
+                else if (waitingSince < 0) waitingSince = Time.unscaledTime;
+                bool slow = second < 0 && (session.Show.Preparing || Time.unscaledTime - waitingSince > 0.5f);
+                string waiting = slow && !session.ConfirmingLeave ? session.PrepareStatus ?? "Getting ready…" : null;
+                var shown = waiting != null ? DisplayStyle.Flex : DisplayStyle.None;
+                if (loading.style.display != shown) loading.style.display = shown;
                 if (waiting != null && loadingLabel.text != waiting) loadingLabel.text = waiting;
                 if (second != lastSecond)
                 {

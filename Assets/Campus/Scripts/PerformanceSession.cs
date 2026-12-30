@@ -154,16 +154,18 @@ namespace HasuCampus
                 Venue = venue;
                 SongIndex = song;
                 ViewIndex = 0;
-                Walking = walked = false;
-                Host.FollowEnabled = false;
-                Host.StandStill();
-                Host.Held = true;
-                if (show.HidesPlayer && Host.Player) HideRenderers(Host.Player, hidden);
+                // a walkable show starts with her walking in the crowd (the user, 2026-12-29), so the walk isn't locked and
+                // the show's first Draw already leaves the camera to the follow camera
+                Walking = walked = show.Walkable;
+                Host.FollowEnabled = Walking;
+                if (!Walking) Host.StandStill();
+                Host.Held = !Walking;
+                if (!Walking && show.HidesPlayer && Host.Player) HideRenderers(Host.Player, hidden);
                 crowd = show.Crowd;
                 if (crowd) Host.SetCrowd(true);
                 StartSong();
-                // (after the show's Begin, which may set its own lens)
-                if (show.Walkable) SetWalking(true);
+                // (the walk's own lens over any the show's Begin set: the show's goes back on in its Draw)
+                if (Walking) cam.fieldOfView = walkLens;
                 return true;
             }
             catch (Exception e) { Fail(show, e); return false; }
@@ -221,10 +223,20 @@ namespace HasuCampus
             else if (CanWalk && Host.KeyDown(KeyCode.G)) SetWalking(!Walking);
         }
 
-        /// <summary>Ask before leaving (Esc, the bar's Leave): Leave goes, StayOn plays on.</summary>
-        public void AskLeave() => ConfirmingLeave = Active;
+        /// <summary>Ask before leaving (Esc, the bar's Leave): Leave goes, StayOn plays on. Walking, her steps are held meanwhile.</summary>
+        public void AskLeave()
+        {
+            if (!Active || ConfirmingLeave) return;
+            ConfirmingLeave = true;
+            if (Walking) { Host.StandStill(); Host.Held = true; }
+        }
 
-        public void StayOn() => ConfirmingLeave = false;
+        public void StayOn()
+        {
+            if (!ConfirmingLeave) return;
+            ConfirmingLeave = false;
+            if (Walking) Host.Held = false;
+        }
 
         /// <summary>The show's next view; walking in the crowd, back to the view she left.</summary>
         public bool NextView()
