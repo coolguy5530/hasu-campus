@@ -1679,16 +1679,16 @@ namespace HasuCampus
                 if (resident?.member != null && Flat(resident.spot, Player.transform.position) < best)
                     Near = resident;
             }
-            if (enableLivingCampus && Place == Campus && Living != null)
-            {
-                Living.Tick(Time.deltaTime);
-            }
             // the clock's hour wants the story ground's other versions (day, evening, night): laid again where she stands
             if (free && GroundStale && !Busy)
             {
                 reground = true;
                 StartCoroutine(Go(Campus, false, true));
                 return;
+            }
+            if (enableLivingCampus && Place == Campus && Living != null)
+            {
+                Living.Tick(Time.deltaTime);
             }
             else
             {
