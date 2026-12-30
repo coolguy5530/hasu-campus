@@ -152,13 +152,13 @@ public class CampusFieldStageTest : CampusPlayModeTest
         var cam = Camera.main;
         var ui = HudShots(boot);
         boot.Follow.enabled = false;
-        var festival = stage.Festival;
-        Assert.IsNotNull(festival);
-        Assert.AreEqual(61, festival.transform.Cast<Transform>().Count(t => t.name == "prop-stall"), "the mirror's stalls");
+        GameObject festival = null;
         GameObject Lights() => festival.transform.Cast<Transform>().First(t => t.name == "fairy-lights").gameObject;
 
-        boot.Schedule.SetPinned(CampusSchedule.DaySlot.Morning);
-        yield return null;
+        yield return Pin(CampusSchedule.DaySlot.Morning);
+        festival = stage.Festival;
+        Assert.IsNotNull(festival);
+        Assert.AreEqual(61, festival.transform.Cast<Transform>().Count(t => t.name == "prop-stall"), "the mirror's stalls");
         Assert.IsFalse(stage.Night);
         Assert.IsFalse(Lights().activeSelf, "fairy lights by day");
         var clip = ClipRecorder.Begin("bgp-festival", cam, ui, () => boot.Busy);
@@ -176,8 +176,8 @@ public class CampusFieldStageTest : CampusPlayModeTest
             Seen(cam, $"unity_festival_{name}_day", ui);
         }
 
-        boot.Schedule.SetPinned(CampusSchedule.DaySlot.Night);
-        for (int i = 0; i < 2; i++) yield return null;
+        yield return Pin(CampusSchedule.DaySlot.Night);
+        festival = stage.Festival;
         Assert.IsTrue(stage.Night);
         Assert.IsTrue(Lights().activeSelf, "fairy lights at night");
         Look(street.Item1, street.Item2);
@@ -285,6 +285,21 @@ public class CampusFieldStageTest : CampusPlayModeTest
         yield return Switch(true);
         Assert.AreEqual(CampusSeason.BloomGardenPartyStage, boot.Place, "Bloom Garden Party's hall in every month");
         clip.End();
+    }
+
+    /// <summary>
+    /// The clock pinned to an hour, and the campus laid again if the hour wants the story ground's other versions (it
+    /// reloads where she stands, the field stage and festival with it): then the stage as it is now.
+    /// </summary>
+    IEnumerator Pin(CampusSchedule.DaySlot slot)
+    {
+        boot.Schedule.SetPinned(slot);
+        for (int i = 0; i < 600 && boot.GroundStale; i++) yield return null;
+        yield return null;
+        yield return Settled(boot);
+        for (int i = 0; i < 2; i++) yield return null;
+        stage = boot.Stage;
+        Assert.IsNotNull(stage, "the field stage after the clock's " + slot);
     }
 
     /// <summary>Bloom Garden Party turned on or off from its entry in the season / date list (T).</summary>
