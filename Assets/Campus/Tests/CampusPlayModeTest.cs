@@ -71,6 +71,73 @@ public abstract class CampusPlayModeTest
     }
 
     /// <summary>
+    /// M10e: a minigame's host (MinigameHosts) built where she stands, `who` hosting it, and she walked up to (from a few
+    /// steps out in front of her where she isn't in reach already) till E talks to her, with her prompt.
+    /// </summary>
+    protected static IEnumerator UpToHost(CampusBootstrap boot, string place, string who)
+    {
+        var host = boot.Hosts.FirstOrDefault(h => h.host.place == place);
+        NUnit.Framework.Assert.IsNotNull(host, $"a host for {place} here");
+        NUnit.Framework.Assert.AreEqual(who, host.cast.name, $"who hosts {place}");
+        // (from a few steps out in front of her: she's built only near you)
+        if (Vector3.Distance(boot.Player.transform.position, host.slot.spot) > CampusBootstrap.TalkDistance)
+        {
+            var away = host.threshold.outside - host.threshold.at;
+            boot.Player.PlaceAt(host.threshold.outside + new Vector3(away.x, 0, away.z).normalized * 2f, host.threshold.yaw);
+            boot.Follow.yaw = host.threshold.yaw;
+        }
+        yield return Until(() => host.slot.member != null, 27000, $"{who} built");
+        var her = host.slot.member.transform.position;
+        for (int i = 0; i < 300 && boot.Near != host.slot; i++)
+        {
+            var to = her - boot.Player.transform.position;
+            var stick = Quaternion.Euler(0, -boot.Follow.yaw, 0) * new Vector3(to.x, 0, to.z).normalized;
+            CampusBootstrap.VirtualStick = new Vector2(stick.x, stick.z);
+            CampusBootstrap.VirtualRun = false;
+            yield return null;
+        }
+        CampusBootstrap.VirtualStick = Vector2.zero;
+        for (int i = 0; i < 20; i++) yield return null; // (time to read the prompt in the clip)
+        NUnit.Framework.Assert.AreEqual(CampusBootstrap.Act.Talk, boot.Here, $"E by {who}");
+        NUnit.Framework.Assert.AreEqual($"Talk to {who} · {host.host.offer}", boot.Prompt);
+    }
+
+    /// <summary>
+    /// E by her host, and her talk read through (`lines` of them, each up a moment for the clip): her offer only on the
+    /// last, Start doing nothing before it.
+    /// </summary>
+    protected static IEnumerator TalkToHost(CampusBootstrap boot, string place, int lines)
+    {
+        var host = boot.Hosts.First(h => h.host.place == place);
+        yield return Until(() => host.slot.member != null && boot.Near == host.slot, 27000, $"{host.cast.name} built and in reach");
+        NUnit.Framework.Assert.IsTrue(boot.Interact(), "E talks to her");
+        NUnit.Framework.Assert.AreSame(host.slot, boot.Talking);
+        NUnit.Framework.Assert.IsTrue(boot.Hud.Talking);
+        NUnit.Framework.Assert.AreEqual(host.host.offer, boot.Hud.TalkOffer?.label, "her offer");
+        for (int i = 0; i < lines; i++)
+        {
+            NUnit.Framework.Assert.AreEqual(i, boot.Hud.LineIndex);
+            NUnit.Framework.Assert.AreEqual(i == lines - 1, boot.Hud.Offering, $"the offer on line {i + 1} of {lines}");
+            for (int f = 0; f < 45; f++) yield return null;
+            if (i == lines - 1) break;
+            boot.Hud.Accept();
+            NUnit.Framework.Assert.AreSame(host.slot, boot.Talking, "Start isn't there before her last line");
+            boot.Hud.Next();
+        }
+        boot.Hud.Next();
+        NUnit.Framework.Assert.AreEqual(lines - 1, boot.Hud.LineIndex, $"{lines} lines");
+    }
+
+    /// <summary>Out of a minigame (Esc): in front of its host, facing her.</summary>
+    protected static void InFrontOfHost(CampusBootstrap boot, string place)
+    {
+        var host = boot.Hosts.First(h => h.host.place == place);
+        NUnit.Framework.Assert.Less(Vector3.Distance(boot.Player.transform.position, host.threshold.outside), 0.5f, $"back in front of {host.cast.name}");
+        NUnit.Framework.Assert.Less(Mathf.Abs(Mathf.DeltaAngle(host.threshold.yaw, boot.Player.transform.eulerAngles.y)), 5f, $"facing {host.cast.name}");
+        NUnit.Framework.Assert.IsNull(boot.Talking, "no talk forced on her");
+    }
+
+    /// <summary>
     /// The HUD's panel drawn into a texture of its own for the pictures and clips (only with CAMPUS_HUD_SHOTS=1: its
     /// shaders need the Metal cache warm), or null; the teardown lets it go.
     /// </summary>

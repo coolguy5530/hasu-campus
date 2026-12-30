@@ -144,20 +144,25 @@ speech bubble, and its result screen (RESULT, the rank hexagon, the light panel,
 outlines. Prompts put the key first as a key cap ("Hold [Space] Reel in"), across the campus too ([E] Make tea); a
 tip shows once, at the moment it's wanted. Run `tools/make_hud_assets.py` and `make_game_fonts.py --rodin` for it.
 
-**Tea in the club room** (M10a): in the club room (its campus door, or P), the green disc "Make tea" on the right (or P,
+**The minigames' hosts** (M10e): each minigame has a member by its way in who asks you along. Walk up to her and press
+**E**: she says two or three lines the first time in a walk (one after), and her last offers the minigame. Its pill,
+**Enter** or **E** starts it; **Not now** or **Esc** doesn't (**Space** only reads on). Walking as the host, another
+stands in for her. Out of the minigame, you're back in front of her.
+
+**Tea in the club room** (M10a): in the club room (its campus door, or P), Kozue on the right, "Make tea" (or P,
 "Tea in the club room"). Hold **Space** to pour, let go to stop in the order's bright band, **A/D** to pick who to serve,
 **Space** to serve; six cups make a round, **Space** again or **Esc** back to the club room. Its club room, props,
 motions, sounds, cameras and light are the story's (104-ep13-part11, where Kaho brews Kozue a cup); its rules are
 [borrowed from two open-source games](docs/data-not-from-the-dump.md). Run `uv run tools/make_manifest.py` and
 `tools/make_ui_assets.py` again for its bundles, its sky, its card and its sounds.
 
-**Boxes into Kaho's room** (M10b): in the dorm corridor, the pink disc "Help Kaho move in" (or P). **Space** lifts the
+**Boxes into Kaho's room** (M10b): in the dorm corridor, Kaho by door10 (Sayaka while you're Kaho), "Help Kaho move in" (or P). **Space** lifts the
 next box, **A/D** picks the stack (single boxes left, doubles right), **Space** sets it down when the green marker is
 on the stack's centre; fifteen boxes make a round, three misses end it, and a stack that reaches the ceiling is carried
 further in. Kaho's room, its boxes, the motions and the sounds are the story's (104-ep1-part17, where Sayaka and
 Rurino bring her boxes up); its rules are [borrowed from open-stack-game](docs/data-not-from-the-dump.md).
 
-**Fishing at Lake Hasu** (M10c): the disc "Go fishing" past the far end of the outfield's track (or P). Wait for the
+**Fishing at Lake Hasu** (M10c): Rurino past the far end of the outfield's track (Hime while you're Rurino), "Go fishing" (or P). Wait for the
 bite (the rod twitches at a nibble; a press before the bite scares the fish), press **Space** at BITE!, then hold
 **Space** to reel in and let go to give line, keeping the line's marker in its bright band till the fish is in; two
 minutes a session. The lake is from the
@@ -165,7 +170,7 @@ private backup of the 蓮を散歩 mirror (`python3 -I tools/make_lake.py` → `
 the fish, the motions and the sounds are the story's (103-ep17-part5, 104-ep6-part4); its rules are
 [borrowed](docs/data-not-from-the-dump.md).
 
-**Rafting across Lake Hasu** (M10d): the disc "Raft across the lake" beside the fishing's (or P). **A** and **D**
+**Rafting across Lake Hasu** (M10d): Kosuzu beside Rurino (Sayaka while you're Kosuzu), "Raft across the lake" (or P). **A** and **D**
 paddle on the left and right: in turn she goes straight, on one side again and again she tips over (then **Space**
 climbs back on), and paddling when spent wears the branch till it snaps. Cross to the far shore against the clock. The lake is the
 fishing's; the raft, the branch, the motions and the sounds are the story's (104-ep1-part8); its rules are
@@ -178,7 +183,7 @@ picked while playing, it goes there from wherever she is. The Mac app takes `-ca
 
     HasuCampus.app/Contents/MacOS/HasuCampus -campus-start tea
 
-Esc leaves for the minigame's disc, as ever. The lake's two need `Local/lake.bin`; without it their menu items are
+Esc leaves for the minigame's host, as ever. The lake's two need `Local/lake.bin`; without it their menu items are
 greyed out and the app stays on the gate road (`CampusBootstrap.StartAt`, `Jump`; `CampusStartAtTest`).
 
 **Hikari no Naka de Hana Saite** is at the open-air theater in the lower left of the map. Walk down the
@@ -1043,15 +1048,16 @@ gate), April, October and February: each version laid, stage 38's pieces under i
 from the gate to the courtyard, the discs on their floor, her staying where she stood as the season changes, and a show
 stepping it aside; `out/unity_ground_<month>_<view>.png`, and a run from the gate road into the courtyard in April with it
 (the `story-ground` clip) and without it (`story-ground-before`, stage 38 alone).
-`CampusTeaTest` (M10a) goes into the club room, to its "Make tea" disc, plays a round (a perfect cup and its guest
+`CampusTeaTest` (M10a) goes into the club room, to Kozue (her three lines, Not now, then her one-line invitation and Make tea), plays a round (a perfect cup and its guest
 drinking, a spilled one, four more), checks the result and the best score (the user's own kept), and goes back to the
-club room by the disc: the `tea` clip and `out/unity_tea_*.png`. The tea's rules have EditMode tests of their numbers
-(`Tests/EditMode/TeaRulesTest.cs`: `-testPlatform EditMode`). `CampusBoxesTest` (M10b) goes to the dorm corridor's
-disc, plays a round of boxes (a perfect one, one on the wrong stack, one off-centre, then perfect ones, a full stack
-carried in) and goes back to the disc: the `boxes` clip and `out/unity_boxes_*.png`; `BoxRulesTest` checks its rules'
-numbers. `CampusFishingTest` (M10c) goes from the campus's disc to the pier, lands a fish and plays out the session,
-then goes back to the disc: the `fishing` clip and `out/unity_fishing_*.png`; `FishRulesTest` checks its rules. `CampusRaftingTest` (M10d) goes from the campus's disc onto the
-lake, paddles, capsizes and climbs back on, crosses to the far shore and goes back to the disc: the `rafting` clip and
+club room in front of her: the `tea` clip and `out/unity_tea_*.png`. The tea's rules have EditMode tests of their numbers
+(`Tests/EditMode/TeaRulesTest.cs`: `-testPlatform EditMode`); `MinigameHostsTest` checks the hosts (who hosts for
+whom, their lines, their expressions in their EmotionData). `CampusBoxesTest` (M10b) goes to the dorm corridor's
+host (Sayaka, walking as Kaho), plays a round of boxes (a perfect one, one on the wrong stack, one off-centre, then perfect ones, a full stack
+carried in), goes back in front of her, then walks as Ginko for Kaho's own lines: the `boxes` clip and `out/unity_boxes_*.png`; `BoxRulesTest` checks its rules'
+numbers. `CampusFishingTest` (M10c) goes from Rurino by the lake to the pier, lands a fish and plays out the session,
+then goes back in front of her: the `fishing` clip and `out/unity_fishing_*.png`; `FishRulesTest` checks its rules. `CampusRaftingTest` (M10d) goes from Kosuzu onto the
+lake, paddles, capsizes and climbs back on, crosses to the far shore and goes back in front of her: the `rafting` clip and
 `out/unity_rafting_*.png`; `RaftRulesTest` checks its rules. Each checks its HUD's words as it goes (the prompts, the
 judgements, the first tip, the result's rows: `MinigameHud.HintText`, `FlashText`, `TipText`, `ResultText`); the HUD
 itself is in their pictures and clips with `CAMPUS_HUD_SHOTS=1`, as the walk's. Omit

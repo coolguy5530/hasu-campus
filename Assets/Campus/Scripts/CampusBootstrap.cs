@@ -21,7 +21,8 @@ namespace HasuCampus
     /// The two glass entrances behind the stage lead to the school hallway and dorm corridor.
     /// A room opens back into the same corridor. M4's floor discs (CampusDoors) lead from the campus, those halls and the
     /// club room into the music halls and the story's sets (CampusPlaces), in the season / date's version (CampusSeason,
-    /// T), and a white disc back. P still offers direct travel to any place.
+    /// T), and a white disc back. P still offers direct travel to any place. The minigames' ways in are their hosts (M10e,
+    /// MinigameHosts): a member by each who asks you along, the minigame offered on her last line.
     /// In her own room she can open her wardrobe by it
     /// (E): every exported costume of hers (hasu-web-reader's public/data/live_costumes.json, named as the character
     /// viewer's Outfit list names them), and she walks on in the one picked. F opens it anywhere in her room.
@@ -118,8 +119,8 @@ namespace HasuCampus
             public CampusMember member;
             public bool building;
             string talkLabel;
-            /// <summary>The prompt button's words for talking to her.</summary>
-            public string TalkLabel => talkLabel ??= $"Talk to {data.name}";
+            /// <summary>The prompt button's words for talking to her (a minigame's host: who and what, MinigameHosts.Prompt).</summary>
+            public string TalkLabel { get => talkLabel ??= $"Talk to {data.name}"; set => talkLabel = value; }
             /// <summary>
             /// Her costume didn't load or set up: she isn't tried again (in the web player, a load only after WebTries).
             /// </summary>
@@ -155,6 +156,26 @@ namespace HasuCampus
         /// <summary>The one near enough to talk to (the nearest), and the one being talked to.</summary>
         public Slot Near { get; private set; }
         public Slot Talking { get; private set; }
+
+        /// <summary>
+        /// A minigame's host standing in the place she's in (M10e, MinigameHosts): the host, who hosts for you (Host.For),
+        /// her slot (built near you as the members are, KeepHosts; never one of Slots, so the living campus and the minimap
+        /// leave her alone) and where you come back out of the minigame: in front of her, facing her.
+        /// </summary>
+        public sealed class HostSlot
+        {
+            public MinigameHosts.Host host;
+            public MinigameHosts.Cast cast;
+            public Slot slot;
+            public CampusHallway.Door threshold;
+        }
+        readonly List<HostSlot> hosts = new List<HostSlot>();
+        /// <summary>The minigames' hosts in the place she's in.</summary>
+        public IReadOnlyList<HostSlot> Hosts => hosts;
+        /// <summary>The hosts talked to in this walk: the next talk with one is her invitation.</summary>
+        readonly MinigameHosts.Visits hostsMet = new MinigameHosts.Visits();
+        /// <summary>How far in front of her host she comes back out of a minigame (m).</summary>
+        const float HostFront = 1.4f;
         /// <summary>Loading, changing who you walk as, going to another place or changing clothes.</summary>
         public bool Busy => state == State.Loading || switching || moving || Performing;
         public int PlayerCid => CharacterOf(playerCostume);
@@ -224,20 +245,22 @@ namespace HasuCampus
         public IReadOnlyList<Vector3> StairSigns => hall ? hall.stairSigns : null;
 
         /// <summary>Where the nearest door in reach leads (the one the HUD names on that side): a place's id, or null.</summary>
-        public string Destination
+        public string Destination => NearestDoor(out _)?.destination;
+
+        /// <summary>The nearest door in reach and how far (m, flat), or null and infinity.</summary>
+        CampusHallway.Door NearestDoor(out float distance)
         {
-            get
+            distance = float.PositiveInfinity;
+            if (Player == null) return null;
+            CampusHallway.Door nearest = null;
+            float best = CampusHallway.Door.Reach;
+            foreach (var door in doors)
             {
-                if (Player == null) return null;
-                CampusHallway.Door nearest = null;
-                float best = CampusHallway.Door.Reach;
-                foreach (var door in doors)
-                {
-                    float d = door.Distance(Player.transform.position);
-                    if (d < best) { best = d; nearest = door; }
-                }
-                return nearest?.destination;
+                float d = door.Distance(Player.transform.position);
+                if (d < best) { best = d; nearest = door; }
             }
+            if (nearest != null) distance = best;
+            return nearest;
         }
 
         /// <summary>Where the door of the place she's in leads: its own exitTo, or the campus where that hall is missing.</summary>
@@ -401,6 +424,8 @@ namespace HasuCampus
             // (before the members: she's on her way, so none is built on the campus she's leaving)
             if (StartAt != null) GoToStartAt();
             if (spawnMembers) StartCoroutine(KeepMembers());
+            // (the minigames' hosts are their ways in: there with the members or without them)
+            StartCoroutine(KeepHosts());
             Debug.Log($"[campus] ready, walking as {Player.name}; talks from {Talks.source}");
             StartUp.Over("the walk up");
         }
@@ -561,6 +586,55 @@ namespace HasuCampus
             if (assetId == Campus && Ground?.Key != navFor) CampusDoors.ForgetCampus();
             activeDoors.AddRange(CampusDoors.BuildForPlace(logicalId, def, hall ? hall.transform : null, spawnAt, p => OpenSpot(p), Keep));
             RefreshDoors();
+            MakeHosts(logicalId);
+        }
+
+        /// <summary>
+        /// The minigames' hosts of the place just loaded (M10e): each on the open floor nearest her spot (by a door leaf, a
+        /// step out from it), facing where you come in, as the discs did; the lake's only where its data is (CanVisit).
+        /// Built near you by KeepHosts.
+        /// </summary>
+        void MakeHosts(string logicalId)
+        {
+            foreach (var host in MinigameHosts.In(logicalId))
+            {
+                if (!CampusPlaces.CanVisit(host.place)) continue;
+                var at = host.leaf != null ? CampusDoors.LeafStep(hall ? hall.transform : null, host.leaf, host.at) : host.at;
+                var spot = OpenSpot(at);
+                var toward = spawnAt - spot;
+                float yaw = new Vector2(toward.x, toward.z).sqrMagnitude > 0.01f ? Quaternion.LookRotation(new Vector3(toward.x, 0, toward.z)).eulerAngles.y : currentPlaceDef.spawnYaw;
+                if (logicalId == Campus) MinigameHosts.Resolved[host.place] = spot;
+                var front = OpenSpot(spot + Quaternion.Euler(0, yaw, 0) * Vector3.forward * HostFront);
+                var h = new HostSlot { host = host, threshold = new CampusHallway.Door(host.place, spot, front - spot, (yaw + 180) % 360) };
+                SetHost(h, spot, yaw);
+                hosts.Add(h);
+                Debug.Log($"[campus] {h.cast.name} hosts {host.place} at {spot:F2}");
+            }
+        }
+
+        /// <summary>Who hosts for you now, in a slot of her own at the host's spot.</summary>
+        void SetHost(HostSlot h, Vector3 spot, float yaw)
+        {
+            h.cast = h.host.For(PlayerCid);
+            h.slot = new Slot { data = h.cast.Member(), spot = spot, yaw = yaw, TalkLabel = MinigameHosts.Prompt(h.host, h.cast) };
+        }
+
+        /// <summary>Walking as someone else: a host who's now you gives way to her backup (and back).</summary>
+        void RefreshHosts()
+        {
+            foreach (var h in hosts)
+            {
+                if (h.host.For(PlayerCid) == h.cast) continue;
+                if (h.slot.member != null) FreeHost(h);
+                SetHost(h, h.slot.spot, h.slot.yaw);
+            }
+        }
+
+        /// <summary>The hosts go with their place.</summary>
+        void ClearHosts()
+        {
+            foreach (var h in hosts) if (h.slot.member != null) FreeHost(h);
+            hosts.Clear();
         }
 
         /// <summary>
@@ -612,6 +686,9 @@ namespace HasuCampus
         {
             Performances?.Venues.RemovePlace(Place);
             ClearDoors();
+            ClearHosts();
+            // (a host's build under way lets her costume go first: the next place's bundles count without it)
+            while (hostBuilds > 0) yield return null;
             hall = null;
             if (resident != null) Members.Remove(resident.member);
             resident = null;
@@ -738,7 +815,9 @@ namespace HasuCampus
             }
             // A physical exit returns to the matching threshold. Fast travel to the
             // campus keeps its old behaviour, restoring the spot where she left it.
-            var threshold = throughDoor && Place == assetId ? Doors.FirstOrDefault(d => d.destination == from) : null;
+            // (out of a minigame, in front of its host: M10e)
+            var threshold = throughDoor && Place == assetId
+                ? Doors.FirstOrDefault(d => d.destination == from) ?? hosts.FirstOrDefault(h => h.host.place == from)?.threshold : null;
             if (at is WalkPose stand && Place == assetId) ((IPerformanceHost)this).Pose = stand;
             else if (threshold != null)
             {
@@ -772,6 +851,7 @@ namespace HasuCampus
             state = State.Ready;
             moving = false;
             if (Game != null) Game.Begin();
+            TendHosts(); // (her host there as soon as can be: back from her minigame, she's in front of her)
             Debug.Log($"[campus] at {currentPlaceDef.ja} ({Place}) after {Time.realtimeSinceStartup - t0:F1} s: " +
                 $"{BundleStore.LoadedCount} bundles loaded{(WardrobeBounds is Bounds w ? $", wardrobe at {w.center:F2}" : "")}");
         }
@@ -1218,20 +1298,8 @@ namespace HasuCampus
         {
             s.building = true;
             buildsUnderWay++;
-            var idle = s.data.idle;
-            while (idlesLoading.Contains(idle)) yield return null;
-            if (!idles.ContainsKey(idle))
-            {
-                idlesLoading.Add(idle);
-                AssetBundle motion = null;
-                yield return BundleStore.LoadGroup(idle, b => motion = b);
-                // (a web fetch that failed, its bundle missing, is let go and tried again by the next member who stands so;
-                // she stands as usual meanwhile. A bundle without the clip is kept as it is)
-                if (motion == null && HasuPaths.Web) BundleStore.Release(idle);
-                else idles[idle] = CampusMember.Clip(motion, idle.Replace("mot_", "m_") + "@l");
-                idlesLoading.Remove(idle);
-            }
-            var clip = (idles.TryGetValue(idle, out var own) ? own : null) ?? idles[Standing];
+            yield return LoadIdle(s.data.idle);
+            var clip = IdleOf(s.data.idle);
             var costume = CostumeOf(s.data.cid);
             GameObject go = null;
             yield return Spawn(costume, g => go = g);
@@ -1287,6 +1355,116 @@ namespace HasuCampus
             Members.Add(m);
             if (hiddenMembers.Contains(s.data.cid)) HideMember(m);
             Debug.Log($"[campus] built {s.data.name} at {s.spot:F1}");
+        }
+
+        /// <summary>A standing motion's @l, loaded once and kept (another build of the same one waits for it).</summary>
+        IEnumerator LoadIdle(string idle)
+        {
+            while (idlesLoading.Contains(idle)) yield return null;
+            if (idles.ContainsKey(idle)) yield break;
+            idlesLoading.Add(idle);
+            AssetBundle motion = null;
+            yield return BundleStore.LoadGroup(idle, b => motion = b);
+            // (a web fetch that failed, its bundle missing, is let go and tried again by the next member who stands so;
+            // she stands as usual meanwhile. A bundle without the clip is kept as it is)
+            if (motion == null && HasuPaths.Web) BundleStore.Release(idle);
+            else idles[idle] = CampusMember.Clip(motion, idle.Replace("mot_", "m_") + "@l");
+            idlesLoading.Remove(idle);
+        }
+
+        /// <summary>A standing motion loaded, or the usual standing where it isn't.</summary>
+        AnimationClip IdleOf(string idle) => (idles.TryGetValue(idle, out var own) ? own : null) ?? idles[Standing];
+
+        /// <summary>Build the hosts near you and free those far away, twice a second, in whatever place she's in (M10e).</summary>
+        IEnumerator KeepHosts()
+        {
+            var wait = new WaitForSeconds(0.5f);
+            while (true)
+            {
+                TendHosts();
+                yield return wait;
+            }
+        }
+
+        void TendHosts()
+        {
+            if (Player == null || switching || moving) return;
+            var p = Player.transform.position;
+            foreach (var h in hosts)
+                if (h.slot.member != null && h.slot != Talking && Vector3.Distance(h.slot.spot, p) > FarM) FreeHost(h);
+            var room = BuildingAtOnce - buildsUnderWay;
+            if (room > 0)
+                foreach (var next in hosts.Where(h => h.slot.member == null && !h.slot.building && !h.slot.failed && Time.time >= h.slot.retryAt
+                             && Vector3.Distance(h.slot.spot, p) < NearM)
+                             .OrderBy(h => Vector3.Distance(h.slot.spot, p)).Take(room).ToList())
+                    StartCoroutine(BuildHost(next, next.slot));
+        }
+
+        /// <summary>Hosts' builds under way, to the release of what a build for a place that's gone loaded.</summary>
+        int hostBuilds;
+
+        IEnumerator BuildHost(HostSlot h, Slot s)
+        {
+            hostBuilds++;
+            yield return BuildingHost(h, s);
+            hostBuilds--;
+        }
+
+        /// <summary>
+        /// A host, in her uniform and her standing motion, at her spot facing where you come in: she stands there (a body,
+        /// so you don't walk through her) and turns to you as you talk.
+        /// </summary>
+        IEnumerator BuildingHost(HostSlot h, Slot s)
+        {
+            s.building = true;
+            buildsUnderWay++;
+            yield return LoadIdle(s.data.idle);
+            var clip = IdleOf(s.data.idle);
+            var costume = CostumeOf(s.data.cid);
+            GameObject go = null;
+            yield return Spawn(costume, g => go = g);
+            while (switching) yield return null;
+            s.building = false;
+            buildsUnderWay--;
+            if (go != null && (!hosts.Contains(h) || h.slot != s))
+            {
+                // (her place went, or someone else hosts for you now)
+                Destroy(go);
+                yield return ReleaseLater(costume);
+                yield break;
+            }
+            if (go == null)
+            {
+                BundleStore.Release(costume);
+                if (HasuPaths.Web && BundleStore.Has(costume) && ++s.tries < WebTries) { s.retryAt = Time.time + RetryS; yield break; }
+                Debug.LogWarning($"[campus] {s.data.name}: {costume} didn't load; she doesn't host {h.host.place}");
+                s.failed = true;
+                yield break;
+            }
+            var m = go.AddComponent<CampusMember>();
+            try { m.Init(costume, clip, breathing, walkStride, null, moves: true); }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[campus] {s.data.name}: {costume} can't be set up ({e.Message}); she doesn't host {h.host.place}");
+                s.failed = true;
+                Destroy(go);
+                StartCoroutine(ReleaseLater(costume));
+                yield break;
+            }
+            m.PlaceAt(Floor(s.spot), s.yaw);
+            go.name = $"{s.data.name} ({h.host.place})";
+            s.member = m;
+            if (hiddenMembers.Contains(s.data.cid)) HideMember(m);
+            Debug.Log($"[campus] built {s.data.name}, host of {h.host.place}, at {s.spot:F1}");
+        }
+
+        void FreeHost(HostSlot h)
+        {
+            var s = h.slot;
+            Destroy(s.member.gameObject);
+            s.member = null;
+            if (Near == s) Near = null;
+            StartCoroutine(ReleaseLater(CostumeOf(s.data.cid)));
         }
 
         void Free(Slot s)
@@ -1392,6 +1570,8 @@ namespace HasuCampus
         {
             var s = Near;
             if (s == null || Talking != null || Busy || s.member == null) return;
+            var host = hosts.FirstOrDefault(h => h.slot == s);
+            if (host != null) { TalkToHost(host); return; }
             var talk = Talks.NextTalk(s.data);
             if (talk == null) return;
             Talking = s;
@@ -1421,6 +1601,32 @@ namespace HasuCampus
             Debug.Log($"[campus] talking to {s.data.name}: {CampusTalks.ReaderLink(s.data, talk)}");
         }
 
+        /// <summary>
+        /// A minigame's host (M10e): her lines (her first ones, or in a walk where you've talked already her invitation) with
+        /// her expressions, unvoiced, seen over your shoulder (the walk's talk view: no story cameras, there's no story);
+        /// her last line offers the minigame (Start, or Enter or E) or Not now (Esc).
+        /// </summary>
+        void TalkToHost(HostSlot h)
+        {
+            var s = h.slot;
+            var talk = MinigameHosts.Talk(h.cast, hostsMet.Met(h.host, h.cast));
+            hostsMet.Meet(h.host, h.cast);
+            Talking = s;
+            beforeTalk ??= (Follow.pitch, Follow.distance, Follow.yaw);
+            Follow.pitch = TalkView.pitch;
+            Follow.distance = TalkView.distance;
+            var d = s.member.transform.position - Player.transform.position;
+            Follow.yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg + TalkView.turn;
+            if (stageTalks) Staging.Begin(s, talk);
+            var place = h.host.place;
+            Hud.ShowTalk(s.data, talk, new CampusHud.Offer(h.host.offer, () =>
+            {
+                EndTalk();
+                StartCoroutine(GoTo(place, throughDoor: true));
+            }));
+            Debug.Log($"[campus] talking to {s.data.name}, host of {place} ({talk.lines.Count} lines)");
+        }
+
         /// <summary>The talk's over: the follow camera as it was (its yaw stays: behind you, facing where you looked).</summary>
         public void EndTalk()
         {
@@ -1438,7 +1644,7 @@ namespace HasuCampus
             TalkCam.End();
             Staging.End();
             Hud.HideTalk();
-            Living?.OnPlayerEndTalk(was);
+            Living?.OnPlayerEndTalk(was); // (a host's slot has no schedule: left as she is)
         }
 
         // ------------------------------------------------------------------ who you walk as
@@ -1485,6 +1691,7 @@ namespace HasuCampus
                 Talks = CampusTalks.For(PlayerCid);
                 MakePlayer(me, at, yaw);
                 MakeSlots();
+                RefreshHosts();
                 Living?.SyncNewSlots();
                 FindWardrobe();
             }
@@ -1660,6 +1867,14 @@ namespace HasuCampus
                 }
                 if (resident?.member != null && Flat(resident.spot, Player.transform.position) < best)
                     Near = resident;
+                // a minigame's host, unless a door's nearer (she stands by the club room's discs)
+                NearestDoor(out var door);
+                foreach (var h in hosts)
+                {
+                    if (h.slot.member == null) continue;
+                    float d = Vector3.Distance(h.slot.member.transform.position, Player.transform.position);
+                    if (d < best && d < door) (Near, best) = (h.slot, d);
+                }
             }
             if (enableLivingCampus && Place == Campus && Living != null)
             {
@@ -1676,6 +1891,15 @@ namespace HasuCampus
                     // (while the story's cameras hold the talk, its turns are theirs: TalkCamera)
                     if (s != Talking || !TalkCam.Holds) s.member.wantYaw = s == Talking ? Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg : s.data.yaw;
                 }
+            }
+            // the hosts stand; the one you talk to turns to you, then back to where she faces
+            foreach (var h in hosts)
+            {
+                var m = h.slot.member;
+                if (m == null) continue;
+                m.wantSpeed = 0;
+                var d = Player.transform.position - m.transform.position;
+                m.wantYaw = h.slot == Talking ? Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg : h.slot.yaw;
             }
             Steer(Talking == null && !Hud.MenuOpen);
         }
@@ -1720,6 +1944,7 @@ namespace HasuCampus
             NavMesh?.Dispose();
             if (Player != null) Destroy(Player.gameObject);
             foreach (var s in Slots) if (s.member != null) Destroy(s.member.gameObject);
+            foreach (var h in hosts) if (h.slot.member != null) Destroy(h.slot.member.gameObject);
             foreach (var c in new[] { campusCollider, roomCollider })
                 if (c != null)
                 {
@@ -1792,7 +2017,8 @@ namespace HasuCampus
         void IPerformanceHost.HideMembers(IReadOnlyCollection<int> members)
         {
             hiddenMembers.UnionWith(members);
-            foreach (var s in Slots) if (s.member != null && hiddenMembers.Contains(s.data.cid)) HideMember(s.member);
+            foreach (var s in Slots.Concat(hosts.Select(h => h.slot)))
+                if (s.member != null && hiddenMembers.Contains(s.data.cid)) HideMember(s.member);
         }
 
         void IPerformanceHost.ShowMembers()

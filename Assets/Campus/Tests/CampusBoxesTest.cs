@@ -7,7 +7,8 @@ using UnityEngine;
 using UnityEngine.TestTools;
 
 /// <summary>
-/// Boxes into Kaho's room (M10b): the dorm corridor's "Help Kaho move in" disc, Kaho's room built from 104-ep1-part17,
+/// Boxes into Kaho's room (M10b): Sayaka at Kaho's door in the dorm corridor (M10e: Kaho's own while you walk as
+/// her) asking you to help, Kaho's room built from 104-ep1-part17,
 /// a round played through (a perfect box, one on the wrong stack, one off-centre, then perfect ones to the end), the
 /// result, and back to the corridor. Records the PR's clip.
 /// </summary>
@@ -84,28 +85,15 @@ public class CampusBoxesTest : CampusPlayModeTest
         for (int i = 0; i < 27000 && boot.state == CampusBootstrap.State.Loading; i++) yield return null;
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state);
 
-        // into the dorm corridor, then up to its "Help Kaho move in" disc and E
+        // into the dorm corridor
         yield return boot.GoTo(CampusHallway.Dorm);
         yield return Until(() => boot.LogicalPlace == CampusHallway.Dorm && !boot.Busy, 27000, "into the dorm corridor");
         var cam = Camera.main;
         var clip = ClipRecorder.Begin("boxes", cam, HudShots(boot), () => boot.Busy || !recording);
-        var door = boot.Doors.FirstOrDefault(d => d.destination == BoxParty.PlaceId);
-        Assert.IsNotNull(door, "a disc to the boxes in the dorm corridor");
-        boot.Player.PlaceAt(door.outside, door.yaw + 180);
-        boot.Follow.yaw = door.yaw + 180;
-        for (int i = 0; i < 300 && boot.Destination != BoxParty.PlaceId; i++)
-        {
-            var to = door.at - boot.Player.transform.position;
-            var stick = Quaternion.Euler(0, -boot.Follow.yaw, 0) * new Vector3(to.x, 0, to.z).normalized;
-            CampusBootstrap.VirtualStick = new Vector2(stick.x, stick.z);
-            CampusBootstrap.VirtualRun = false;
-            yield return null;
-        }
-        CampusBootstrap.VirtualStick = Vector2.zero;
-        for (int i = 0; i < 20; i++) yield return null; // (time to read the prompt in the clip)
-        Assert.AreEqual(CampusBootstrap.Act.IntoRoom, boot.Here, "E by the boxes' disc");
-        Assert.AreEqual("Help Kaho move in", boot.Prompt);
-        Assert.IsTrue(boot.Interact());
+        // walking as Kaho, Sayaka hosts (M10e)
+        yield return UpToHost(boot, BoxParty.PlaceId, "Sayaka");
+        yield return TalkToHost(boot, BoxParty.PlaceId, 3);
+        boot.Hud.Accept();
         yield return Until(() => boot.Place == BoxParty.PlaceId && !boot.Busy, 27000, "at the boxes");
         game = boot.Boxes;
         Assert.IsNotNull(game);
@@ -165,14 +153,24 @@ public class CampusBoxesTest : CampusPlayModeTest
         Picture("result");
         Debug.Log($"CAMPUS boxes: {game.Round.score} points, rank {BoxRules.Rank(game.Round.score)}, stacks {game.Round.height[0]} and {game.Round.height[1]}, {game.Round.carried} carried in");
 
-        // Esc: back to the corridor, by the disc
+        // Esc: back to the corridor, in front of Sayaka; her invitation next, Not now
         yield return Press(KeyCode.Escape);
         yield return Until(() => boot.LogicalPlace == CampusHallway.Dorm && !boot.Busy, 27000, "back in the corridor");
         Assert.IsNull(boot.Game);
         Assert.IsFalse(boot.Player.held);
-        door = boot.Doors.FirstOrDefault(d => d.destination == BoxParty.PlaceId);
-        Assert.Less(Vector3.Distance(boot.Player.transform.position, door.outside), 0.5f, "back by the boxes' disc");
+        InFrontOfHost(boot, BoxParty.PlaceId);
         for (int i = 0; i < 30; i++) yield return null;
+        yield return TalkToHost(boot, BoxParty.PlaceId, 1);
+        boot.EndTalk();
         clip.End();
+
+        // walking as Ginko, Kaho hosts her own boxes, from her first lines
+        boot.WalkAs(1041);
+        yield return Settled(boot, "walking as Ginko");
+        Assert.AreEqual(1041, boot.PlayerCid);
+        yield return UpToHost(boot, BoxParty.PlaceId, "Kaho");
+        yield return TalkToHost(boot, BoxParty.PlaceId, 3);
+        Picture("host_kaho");
+        boot.EndTalk();
     }
 }

@@ -7,9 +7,9 @@ using UnityEngine;
 using UnityEngine.TestTools;
 
 /// <summary>
-/// Rafting across 蓮ノ湖 (M10d): the campus's "Raft across the lake" disc, the raft off the pier, a few strokes, a
+/// Rafting across 蓮ノ湖 (M10d): Kosuzu by the lake asking you along (M10e), the raft off the pier, a few strokes, a
 /// capsize from paddling on one side and Space to climb back on, the crossing paddled out (left and right in turn,
-/// resting when spent), the lunge at the far shore, the result, and back to the campus by the disc. Records the PR's clip.
+/// resting when spent), the lunge at the far shore, the result, and back to the campus in front of Kosuzu. Records the PR's clip.
 /// </summary>
 public class CampusRaftingTest : CampusPlayModeTest
 {
@@ -62,25 +62,12 @@ public class CampusRaftingTest : CampusPlayModeTest
         for (int i = 0; i < 27000 && boot.state == CampusBootstrap.State.Loading; i++) yield return null;
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state);
 
+        // Kosuzu by the lake (M10e)
         var cam = Camera.main;
-        var door = boot.Doors.FirstOrDefault(d => d.destination == RaftParty.PlaceId);
-        Assert.IsNotNull(door, "a disc to the rafting on the campus");
         var clip = ClipRecorder.Begin("rafting", cam, HudShots(boot), () => boot.Busy || !recording);
-        boot.Player.PlaceAt(door.outside, door.yaw + 180);
-        boot.Follow.yaw = door.yaw + 180;
-        for (int i = 0; i < 300 && boot.Destination != RaftParty.PlaceId; i++)
-        {
-            var to = door.at - boot.Player.transform.position;
-            var stick = Quaternion.Euler(0, -boot.Follow.yaw, 0) * new Vector3(to.x, 0, to.z).normalized;
-            CampusBootstrap.VirtualStick = new Vector2(stick.x, stick.z);
-            CampusBootstrap.VirtualRun = false;
-            yield return null;
-        }
-        CampusBootstrap.VirtualStick = Vector2.zero;
-        for (int i = 0; i < 20; i++) yield return null;
-        Assert.AreEqual(CampusBootstrap.Act.IntoRoom, boot.Here, "E by the rafting's disc");
-        Assert.AreEqual("Raft across the lake", boot.Prompt);
-        Assert.IsTrue(boot.Interact());
+        yield return UpToHost(boot, RaftParty.PlaceId, "Kosuzu");
+        yield return TalkToHost(boot, RaftParty.PlaceId, 3);
+        boot.Hud.Accept();
         yield return Until(() => boot.Place == RaftParty.PlaceId && !boot.Busy, 27000, "on the lake");
         game = boot.Game as RaftParty;
         Assert.IsNotNull(game);
@@ -128,8 +115,7 @@ public class CampusRaftingTest : CampusPlayModeTest
         yield return Press(KeyCode.Escape);
         yield return Until(() => boot.Place == CampusBootstrap.Campus && !boot.Busy, 27000, "back on the campus");
         Assert.IsNull(boot.Game);
-        door = boot.Doors.FirstOrDefault(d => d.destination == RaftParty.PlaceId);
-        Assert.Less(Vector3.Distance(boot.Player.transform.position, door.outside), 0.5f, "back by the rafting's disc");
+        InFrontOfHost(boot, RaftParty.PlaceId);
         for (int i = 0; i < 30; i++) yield return null;
         clip.End();
     }

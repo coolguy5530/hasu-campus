@@ -174,8 +174,9 @@ public class CampusPlacesTest : CampusPlayModeTest
         int snowBefore = CountStageSnow(boot);
         Log($"ready on stage 38: {baselineBundles} bundles, doors {string.Join(", ", boot.Doors.Select(d => $"{d.destination} {d.at:F2}"))}, {snowBefore} snow renderers");
         Assert.AreEqual(CampusBootstrap.Campus, boot.Place);
-        int lake = CampusPlaces.CanVisit(FishParty.PlaceId) ? 2 : 0; // (the lake's discs only with Local/lake.bin)
-        Assert.AreEqual(3 + lake, boot.ActiveDoors.Count, "the campus's M4 discs (and the lake's, M10c and M10d)");
+        Assert.AreEqual(3, boot.ActiveDoors.Count, "the campus's M4 discs (the lake's minigames have hosts, M10e)");
+        int lake = CampusPlaces.CanVisit(FishParty.PlaceId) ? 2 : 0; // (the lake's hosts only with Local/lake.bin)
+        Assert.AreEqual(lake, boot.Hosts.Count, "the lake's hosts on the campus");
 
         // 1. The season / date: stage 38 stays December night (its snow too); the halls' versions follow their concerts.
         Assert.AreEqual(CampusSeason.Season.WinterDec, boot.Season);
