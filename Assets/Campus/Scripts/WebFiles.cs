@@ -25,8 +25,11 @@ namespace HasuCampus
 
         /// <summary>Downloads at once: the CDN speaks HTTP/2, so many share one connection (at 16, 100 ms of latency held 1,623 files to 33 s).</summary>
         static readonly int Parallel = HasuPaths.WebOption("parallel", 32);
-        /// <summary>The files for later's downloads at once: few, so the members' bundles, fetched meanwhile, keep most of the line.</summary>
-        static readonly int LaterParallel = HasuPaths.WebOption("laterParallel", 4);
+        /// <summary>
+        /// The files for later's downloads at once: fewer than the start's, so the members' bundles, fetched meanwhile, keep
+        /// part of the line; enough that the round trips of 3,000-odd small files don't set the pace over the CDN.
+        /// </summary>
+        static readonly int LaterParallel = HasuPaths.WebOption("laterParallel", 8);
         /// <summary>Read from the browser's copy between two frames, in bytes (the files for later come while she walks).</summary>
         const long ReadPerFrame = 8 << 20;
         /// <summary>
@@ -104,24 +107,27 @@ namespace HasuCampus
             from = StartUp.Now();
             // (those this call started, which count against `parallel`, and those another caller had on their way)
             var running = new List<(Entry e, bool mine)>();
+            int mine = 0;
             while (queue.Count > 0 || running.Count > 0)
             {
-                while (running.Count(r => r.mine) < (parallel > 0 ? parallel : Parallel) && queue.Count > 0)
+                while (mine < (parallel > 0 ? parallel : Parallel) && queue.Count > 0)
                 {
                     var e = queue.Dequeue();
                     if (Coming.Contains(e.path)) { running.Add((e, false)); continue; }
                     if (File.Exists(Target(e))) { progress(e.size); continue; } // (come for another caller meanwhile)
                     StartFetch(e);
                     running.Add((e, true));
+                    mine++;
                 }
                 yield return null;
                 for (int i = running.Count - 1; i >= 0; i--)
                 {
-                    var (e, mine) = running[i];
+                    var (e, ours) = running[i];
                     if (Coming.Contains(e.path)) continue;
                     running.RemoveAt(i);
+                    if (ours) mine--;
                     if (!File.Exists(Target(e))) { failed.Add(e); continue; }
-                    if (mine) fetchedBytes += e.size;
+                    if (ours) fetchedBytes += e.size;
                     progress(e.size);
                 }
             }
@@ -136,13 +142,7 @@ namespace HasuCampus
         /// A listed lazy file (a place's collision mesh), or one for later, into the file system if it isn't there yet
         /// (`path` as files.json has it), tried twice; nothing for a file that isn't listed or is there already.
         /// </summary>
-        public static IEnumerator Ensure(string path)
-        {
-            if (!ByPath.TryGetValue(path, out var e) || File.Exists(Target(e))) yield break;
-            var failed = new List<Entry>();
-            yield return Fetch(new[] { e }, failed, _ => { });
-            if (failed.Count > 0) { failed.Clear(); yield return Fetch(new[] { e }, failed, _ => { }); }
-        }
+        public static IEnumerator Ensure(string path) => EnsureAll(new[] { Path.Combine(HasuPaths.WebRoot, path) });
 
         /// <summary>
         /// Listed files (paths in the in-memory file system) into it if they aren't there yet, all at once, each tried
@@ -153,10 +153,17 @@ namespace HasuCampus
         {
             var wanted = paths.Select(Key).Where(k => k != null && ByPath.ContainsKey(k)).Select(k => ByPath[k])
                 .Where(e => !File.Exists(Target(e))).ToList();
-            if (wanted.Count == 0) yield break;
-            var failed = new List<Entry>();
-            yield return Fetch(wanted, failed, _ => { });
-            if (failed.Count > 0) { var again = failed.ToArray(); failed.Clear(); yield return Fetch(again, failed, _ => { }); }
+            if (wanted.Count > 0) yield return FetchTwice(wanted, new List<Entry>());
+        }
+
+        /// <summary>Fetch, then those that failed once more; what failed both times is left in `failed`.</summary>
+        static IEnumerator FetchTwice(List<Entry> files, List<Entry> failed, int parallel = 0)
+        {
+            yield return Fetch(files, failed, _ => { }, parallel: parallel);
+            if (failed.Count == 0) yield break;
+            var again = failed.ToArray();
+            failed.Clear();
+            yield return Fetch(again, failed, _ => { }, parallel: parallel);
         }
 
         static bool laterAsked;
@@ -173,8 +180,7 @@ namespace HasuCampus
             var later = ByPath.Values.Where(e => e.later).ToList();
             double from = StartUp.Now();
             var failed = new List<Entry>();
-            yield return Fetch(later, failed, _ => { }, parallel: LaterParallel);
-            if (failed.Count > 0) { var again = failed.ToArray(); failed.Clear(); yield return Fetch(again, failed, _ => { }, parallel: LaterParallel); }
+            yield return FetchTwice(later, failed, LaterParallel);
             Debug.Log($"[campus] web files: the {later.Count} for later in at {StartUp.Now():F1} s ({later.Sum(e => e.size) / 1e6:F0} MB in " +
                 $"{StartUp.Now() - from:F1} s{(failed.Count > 0 ? $"; {failed.Count} failed, fetched again when asked for" : "")})");
         }

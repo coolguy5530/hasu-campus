@@ -265,7 +265,9 @@ try {
         log = await chrome.evaluate("window.__log || []", 15000).catch(() => log);
         if (i % 10 === 0) console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s ${await chrome.evaluate(progress, 15000).catch((e) => `(${e.message})`)}`);
       }
-      if (!log.some(laterIn)) check.failures.push(`the files for later weren't in after ${wait} s`);
+      const said = log.find(laterIn);
+      if (!said) check.failures.push(`the files for later weren't in after ${wait} s`);
+      else if (/ failed/.test(said)) check.failures.push(`some files for later failed: ${said.slice(said.indexOf("the "), 200)}`);
     }
   } else {
     await shot(join(out, `web-walk${tag}-stalled.png`));

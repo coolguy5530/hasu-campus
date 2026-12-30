@@ -29,7 +29,7 @@ namespace HasuCampus
         const string Part = "103-ep12-part7";
         static string Scenario => Path.Combine(StoryScene.Folder, Part + ".json");
         // (the web player fetches the scenarios once the walk is up: listed is enough, Load fetches it if need be)
-        public static bool Available => Assets.All(BundleStore.Has) && (File.Exists(Scenario) || WebFiles.Listed(Scenario));
+        public static bool Available => Assets.All(BundleStore.Has) && HasuPaths.Here(Scenario);
 
         static CouncilInterior interior;
         static JToken[] layout;

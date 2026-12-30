@@ -463,8 +463,8 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
   lazy: `BundleStore` fetches one when its place is first entered.
 - **The rest comes once the walk is up** (`package_web.py`'s `LATER`): the talks' voices, the costumes' faces, avatars
   and emotion data, the stages' crowds and the story's scenarios, 162 MB (3,125 files) that the start fetched before (it was 208 MB,
-  2026-12-29). `WebFiles.FetchLater` fetches them in the background, four at once so the members' bundles keep most of
-  the line, and logs `[campus] web files: the N for later in at … s`. Whatever needs one before that fetches it first
+  2026-12-29). `WebFiles.FetchLater` fetches them in the background, eight at once so the members' bundles keep part of
+  the line, the emotion data first and the voices last (they're fetched in `files.json`'s order), and logs `[campus] web files: the N for later in at … s`. Whatever needs one before that fetches it first
   (`WebFiles.EnsureAll`, which never fetches a file twice): a costume's or a stage's bundle group brings its files with
   it (`BundleStore`), a voice its line (`CampusVoice`), the council room and the minigames their scenarios. Stage 38's
   crowd stays at the start. A talk in the first seconds can still miss a face its cue names (`StoryEmotion`, logged; the
