@@ -62,13 +62,18 @@ Here:
 - **The web build follows main** (#138, the user, 2026-12-27; README, "Keeping the site's copy in step"). The beta's
   `campus-full.html` plays a folder of the bucket's `campus-web/`; `--upload` puts each build in a new one,
   `campus-web/<build id>/`, never the one the beta plays (the user, 2026-12-28).
-  - Run it in a worktree kept for it (`.claude/worktrees/web-sync`), detached at the commit to check, not in the PR's
-    worktree: the build leaves the Library on WebGL, and switching back to the Mac costs a full reimport.
+  - Run it in a worktree kept for it (`.claude/worktrees/web-sync`), not in the PR's worktree: the build leaves the
+    Library on WebGL, and switching back to the Mac costs a full reimport.
+  - Start it with `--at <commit>` (`origin/main`, the PR's branch): it checks the worktree out itself, under a lock that
+    one run holds from the checkout until its plan is written (#187). Never `git checkout` there yourself. On
+    2026-12-29 a session checked out over another's run there, and neither plan could be trusted. If it says another
+    run has the checkout, wait for that one (`WEB_SYNC_WAIT_MIN=100`, the run in the background): don't work around it.
   - A visible PR also runs `node tools/web_sync.mjs` (build, package, browser check; no upload) and reports the check's
     numbers next to the editor video.
   - Once a change merges, run it again on the merged main. `--upload` takes only a commit on origin/main, with nothing
     uncommitted.
-  - Show the user the plan (what would go up, the check's numbers) and run `--upload` only after their OK, each time.
+  - Show the user the plan (what would go up, the check's numbers) and run `--upload <build id>` only after their OK,
+    each time, with the plan's build id: it refuses a plan another run wrote since.
   - Then give the user `out/web-sync-handoff.md`: a hasu-web-reader session points `campus-full` at the new folder,
     regenerates the version, deploys the beta and later removes the old folders. Don't do that from here.
 - **One whole suite per PR** (the user, 2026-12-28). Unity runs few at a time across the Mac (up to 4), and the whole
