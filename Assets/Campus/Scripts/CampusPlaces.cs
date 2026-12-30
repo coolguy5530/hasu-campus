@@ -109,6 +109,8 @@ namespace HasuCampus
             // The school's are behind doors in its 2F hallway, the dorm's in its corridor (CampusDoors), the club's in 03 (the story's lesson room,
             // ppadv131, isn't one: it's With×MEETS 07, the same room, which brings its own light).
             string school = CampusHallway.School, dorm = CampusHallway.Dorm;
+            // (the hall is the 1st music hall's building, empty and dressed as the story has it: kept as a place of its own,
+            // the user's decision, 2026-12-30)
             Story("ppadv141_hall", "Hall", new Vector3(0.07f, 2.75f, 21.70f), 180, true, school);
             Story("ppadv161_classroom", "Classroom", new Vector3(2.00f, 0f, 0.15f), 270, true, school);
             Story("ppadv169_rooftop_night", "Rooftop, night", new Vector3(0f, 0f, 2.25f), 180, false, school);

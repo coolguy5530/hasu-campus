@@ -96,8 +96,9 @@ public class CampusPlacesTest : CampusPlayModeTest
             }
             yield return Frames(10);
         }
+        // (on until E goes through it: in reach isn't enough where a host stands nearer, as Kozue by the club room's way out)
         bool reached = false;
-        yield return WalkTo(boot, door.at, false, 150, () => boot.Destination == destination, r => reached = r);
+        yield return WalkTo(boot, door.at, false, 150, () => boot.Destination == destination && boot.Here == CampusBootstrap.Act.IntoRoom, r => reached = r);
         if (!reached)
         {
             Log($"walk to the door to {destination} stopped at {boot.Player.transform.position:F2}; put by it at {door.at:F2}");
