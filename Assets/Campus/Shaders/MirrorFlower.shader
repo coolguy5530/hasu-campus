@@ -32,7 +32,10 @@ Shader "HasuCampus/MirrorFlower"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
+            CBUFFER_START(UnityPerMaterial)
+            float4 _BaseMap_ST;
             float _Cutoff;
+            CBUFFER_END
 
             // (the mirror viewer's tone(): a shoulder over 0.78, then gamma 2.2)
             float3 Tone(float3 c)

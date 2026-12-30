@@ -34,7 +34,7 @@ walk draws them unlit (Assets/Campus/Shaders/MirrorUnlit.shader). The flowers ke
 Local/bgp.bin, little-endian: "BGP1", u32 textures; per texture: u16 name length, name, u32 PNG length, PNG. Then u32
 meshes; per mesh: u16 name length, name (utf-8), u8 group (0 the stage, 1 the opening set, 2 the closed curtain, 3 the
 open set, 4 the festival, 5 the festival at night), u8 shading (0 colour, 1 texture, 2 texture's alpha with the colour,
-3 flower, 4 fairy light), i8 texture (−1 none), u8 collides, f32 alpha cut, u32 vertices, f32 xyz × n, f32 normal × n,
+3 flower, 4 fairy light, 5 colour lit in the shader: a placed prop's, at gamma 2.2), i8 texture (−1 none), u8 collides, f32 alpha cut, u32 vertices, f32 xyz × n, f32 normal × n,
 u8 rgba × n, [f32 uv × n with a texture], [f32 × 4 × n for flowers (light rgb, cell) and fairy lights (corner xy,
 phase)], u32 indices, u32 × indices, u32 placements, f32 × 16 × placements (Unity's column-major matrices; none: the
 mesh is where it stands).
@@ -66,7 +66,7 @@ SKY = (0.325, 0.426, 0.57)
 GROUND = (0.25, 0.287, 0.263)
 
 SET, OPENING, CLOSED, OPEN, FESTIVAL, NIGHT = range(6)
-COLOUR, TEXTURE, TEXTURE_ALPHA, FLOWER, FAIRY = range(5)
+COLOUR, TEXTURE, TEXTURE_ALPHA, FLOWER, FAIRY, LIT = range(6)
 # the stage's pieces: group, whether she collides with it
 STAGE = {"live-set": (SET, True), "live-theme": (OPENING, True), "live-sceneB": (CLOSED, True),
          "live-sceneC": (OPEN, True), "live-window": (OPEN, False), "live-medal": (SET, False),
@@ -313,6 +313,8 @@ def material_mesh(sc: Scene, name, group, collides, meshes) -> Mesh:
     """One mesh of every draw named `name` (the same geometry drawn in pieces, or several geometries)."""
     first = meshes[0][1]
     mat = first["mat"][0]
+    if any(m["mat"][0] != mat for _, m in meshes):
+        sys.exit(f"make_bgp: {name} is drawn with more than one material; split it as the festival's meshes are")
     geo = sc.scene["geos"][first["geo"]]
     if mat in PICTURES:
         shading = TEXTURE_ALPHA if PICTURES[mat][3] else TEXTURE
@@ -341,10 +343,24 @@ def placement(m):
     return u
 
 
+def albedo_colour(sc, geo):
+    """A placed prop's own colour without the light (the shader lights each placement by its own normal: Shading LIT), at
+    gamma 2.2 in a byte: the stage's `pigment` × its daytime occlusion, or the festival's `tone`."""
+    if "pigment" in geo["attrs"]:
+        pigment, _ = sc.attr(geo, "pigment")
+        baked, _ = sc.attr(geo, "baked")
+        get = lambda i: [pigment[3 * i + k] * (0.48 + 0.64 * baked[4 * i + 1]) for k in range(3)]
+    else:
+        tone, _ = sc.attr(geo, "tone")
+        get = lambda i: tone[4 * i:4 * i + 3]
+    return lambda i, n: bytes([byte(max(0.0, min(1.0, c)) ** (1 / 2.2)) for c in get(i)] + [255])
+
+
 def prop_meshes(sc: Scene, name, group) -> list[Mesh]:
-    """The prop's geometry once, in its own space, and each placement the mirror has (inst.json's). A crowd prop (the
-    stalls, urns…) comes as two meshes, detailed and simplified, with the placements filled in on one of them: the
-    detailed one's geometry is kept, with those placements."""
+    """The prop's geometry once, in its own space, and each placement the mirror has (inst.json's), lit in the shader by
+    its own normal where it stands; a placed picture (the avenue's banners) is laid out where each one stands instead, its
+    light baked as the other pictures'. A crowd prop (the stalls, urns…) comes as two meshes, detailed and simplified,
+    with the placements filled in on one of them: the detailed one's geometry is kept, with those placements."""
     out: dict = {}
     entries = sc.meshes(name)
     k = 0
@@ -366,16 +382,20 @@ def prop_meshes(sc: Scene, name, group) -> list[Mesh]:
             places, count, key = full["m"] or mesh["im"], full.get("best") or mesh["inst"], mesh["geo"]
         if not places or not count:
             continue
+        geo = sc.scene["geos"][mesh["geo"]]
+        mat = mesh["mat"][0]
+        worlds = [compose(mesh["m"], places[16 * j:16 * j + 16]) for j in range(count)]
+        if mat in PICTURES:
+            if key not in out:
+                out[key] = Mesh(name, group, TEXTURE_ALPHA if PICTURES[mat][3] else TEXTURE, sc.texture(mat), False, PICTURES[mat][2])
+            for w in worlds:
+                add_geometry(sc, out[key], dict(mesh, m=w), picture_colour(mat))
+            continue
         if key not in out:
-            geo = sc.scene["geos"][mesh["geo"]]
-            m = Mesh(name, group, TEXTURE if mesh["mat"][0] in PICTURES else COLOUR)
-            if mesh["mat"][0] in PICTURES:
-                m.texture, m.cut = sc.texture(mesh["mat"][0]), PICTURES[mesh["mat"][0]][2]
-            colour = (picture_colour(mesh["mat"][0]) if mesh["mat"][0] in PICTURES else
-                      stage_colour(sc, geo) if "pigment" in geo["attrs"] else tone_colour(sc, geo))
-            add_geometry(sc, m, mesh, colour, local=True)
+            m = Mesh(name, group, LIT)
+            add_geometry(sc, m, mesh, albedo_colour(sc, geo), local=True)
             out[key] = m
-        out[key].places += [placement(compose(mesh["m"], places[16 * j:16 * j + 16])) for j in range(count)]
+        out[key].places += [placement(w) for w in worlds]
     return list(out.values())
 
 

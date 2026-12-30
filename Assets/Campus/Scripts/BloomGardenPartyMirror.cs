@@ -14,7 +14,8 @@ namespace HasuCampus
     /// the file out (tools/package_mac.py's PRIVATE), and the switch then has no field stage.
     ///
     /// Read into pieces, each a mesh where it stands (or a prop's mesh at each of its placements), drawn unlit with the
-    /// site's day light in its colours (Shaders/MirrorUnlit), the flowers by the site's own atlas (MirrorFlower) and the
+    /// site's day light in its colours (Shaders/MirrorUnlit; a placed prop lit there by its own normal), the flowers by the
+    /// site's own atlas (MirrorFlower) and the
     /// fairy lights as its billboards (MirrorFairyLight). Pieces she collides with get colliders of both sides of their
     /// triangles (the site draws both: CampusColliders.BothSides).
     /// </summary>
@@ -24,7 +25,7 @@ namespace HasuCampus
 
         /// <summary>What a piece belongs to: the stage always, one of its three sets, the festival, the festival at night.</summary>
         public enum Group { Stage, Opening, Closed, Open, Festival, Night }
-        enum Shading { Colour, Texture, TextureAlpha, Flower, Fairy }
+        enum Shading { Colour, Texture, TextureAlpha, Flower, Fairy, Lit }
 
         public sealed class Piece
         {
@@ -90,7 +91,7 @@ namespace HasuCampus
             {
                 var name = Encoding.UTF8.GetString(r.ReadBytes(r.ReadUInt16()));
                 var t = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = name, wrapMode = TextureWrapMode.Clamp, anisoLevel = 8 };
-                if (!t.LoadImage(r.ReadBytes(r.ReadInt32()))) throw new InvalidDataException($"texture {name}");
+                if (!t.LoadImage(r.ReadBytes(r.ReadInt32()), true)) throw new InvalidDataException($"texture {name}");
                 built.Own(t);
                 textures[i] = t;
             }
@@ -102,7 +103,7 @@ namespace HasuCampus
                 if (texture >= 0) m.SetTexture("_BaseMap", textures[texture]);
                 m.SetFloat("_Cutoff", cut);
                 m.SetFloat("_Picture", shading == Shading.Texture ? 1 : 0);
-                m.SetFloat("_AlphaOnly", shading == Shading.TextureAlpha ? 1 : 0);
+                m.SetFloat("_Lit", shading == Shading.Lit ? 1 : 0);
                 built.Own(m);
                 return materials[(shading, texture, cut)] = m;
             }
@@ -119,7 +120,8 @@ namespace HasuCampus
                 int n = r.ReadInt32();
                 var mesh = new Mesh { name = name, indexFormat = n > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 built.Own(mesh);
-                mesh.SetVertices(Vectors<Vector3>(r, n, 12));
+                var vertices = Vectors<Vector3>(r, n, 12);
+                mesh.SetVertices(vertices);
                 mesh.SetNormals(Vectors<Vector3>(r, n, 12));
                 mesh.SetColors(Vectors<Color32>(r, n, 4));
                 if (shading == Shading.Texture || shading == Shading.TextureAlpha || shading == Shading.Flower)
@@ -135,7 +137,7 @@ namespace HasuCampus
                 {
                     solid = new Mesh { name = name + " (both sides)", indexFormat = IndexFormat.UInt32 };
                     built.Own(solid);
-                    solid.SetVertices(mesh.vertices);
+                    solid.SetVertices(vertices);
                     solid.SetTriangles(CampusColliders.BothSides(tris), 0, true);
                 }
                 if (shading == Shading.Fairy)

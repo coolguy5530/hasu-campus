@@ -100,13 +100,14 @@ namespace HasuCampus
         }
 
         /// <summary>
-        /// On the thrust or the field beside it, within reach (m) of its edge, in front of the proscenium. With the set open,
-        /// a little further out: E would put the opening set's picture up across the staircase she stands on.
+        /// On the thrust or the field beside it, within reach (m) of its edge, in front of the proscenium, clear of where the
+        /// next set comes up: the closed curtain reaches 0.15 m out (0.6 m leaves her capsule clear of it), and with the set
+        /// open E would put the opening set's picture up across the staircase she stands on.
         /// </summary>
         public bool InReach(Vector3 at)
         {
             var local = transform.InverseTransformPoint(at);
-            float front = Current == Set.Open ? 1 : 0;
+            float front = Current == Set.Open ? 1 : 0.6f;
             if (local.z < front || local.y < -DeckHeight - 0.6f || local.y > 1) return false;
             float x = local.x / (ThrustHalfWidth + Reach), z = (local.z - Thrust.z) / (ThrustHalfDepth + Reach);
             return x * x + z * z < 1;
@@ -149,7 +150,8 @@ namespace HasuCampus
         public void Show(Set set)
         {
             if (walkSet == null) walkSet = Current;
-            if (ShowSet == set && PanelShown == (set == Set.Opening)) return;
+            // (each frame of a show: only a change moves the sets; Put keeps ShowSet and the pieces up in step)
+            if (ShowSet == set) return;
             ShowSet = set;
             Put(set);
         }

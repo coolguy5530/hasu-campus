@@ -1603,11 +1603,12 @@ namespace HasuCampus
             Physics.Raycast(p + Vector3.up * 1.5f, Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore) ? hit.point : p;
 
         /// <summary>
-        /// The floor under where she stood when the Bloom Garden Party switch reloaded the campus: from above the field
-        /// stage's 2.045 m deck down past it to the field, as the switch brings the deck or takes it away.
+        /// The floor under where she stood when the Bloom Garden Party switch reloaded the campus, as the switch brings the
+        /// field stage or takes it away: from above its open staircase (5.6 m over the field) and under its trusses (9.4 m),
+        /// down past it all to the field.
         /// </summary>
         static Vector3 Reground(Vector3 p) =>
-            Physics.Raycast(p + Vector3.up * 2.5f, Vector3.down, out var hit, 5f, ~0, QueryTriggerInteraction.Ignore) ? hit.point : p;
+            Physics.Raycast(p + Vector3.up * 6, Vector3.down, out var hit, 13, ~0, QueryTriggerInteraction.Ignore) ? hit.point : p;
 
         void Update()
         {
