@@ -442,6 +442,9 @@ namespace HasuCampus
             StartCoroutine(KeepHosts());
             Debug.Log($"[campus] ready, walking as {Player.name}; talks from {Talks.source}");
             StartUp.Over("the walk up");
+            // the files the web player left for after the start (the voices, the costumes' faces, the crowds, the
+            // scenarios), while she walks; what asks for one first fetches it then (WebFiles)
+            if (HasuPaths.Web) StartCoroutine(WebFiles.FetchLater());
         }
 
         void MakePlayer(GameObject me, Vector3 at, float yaw)

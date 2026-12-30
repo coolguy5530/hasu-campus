@@ -149,8 +149,26 @@ namespace HasuCampus
                 // the place's own collision mesh, fetched on its first visit (CampusColliders reads it next)
                 var place = g.name.StartsWith("3d_stage_") ? g.name.Substring("3d_stage_".Length) : g.name;
                 yield return CampusColliders.Fetch(place);
+                yield return WebFiles.EnsureAll(Companions(g.name));
             }
             done(b);
+        }
+
+        /// <summary>
+        /// The small files a group's things read as they're made, which the web player fetches after the start (WebFiles,
+        /// files.json's `later`): a costume's face and avatar, and her emotion data with its blink (FaceRig, LivePerformer);
+        /// a stage's crowd (CampusCrowd).
+        /// </summary>
+        static IEnumerable<string> Companions(string group)
+        {
+            if (group.StartsWith("3d_costume_"))
+            {
+                yield return FaceRig.FacePath(group);
+                yield return LivePerformer.AvatarPath(group);
+                if (FaceRig.EmotionDataOf(CampusBootstrap.CharacterOf(group)) is string emotion) yield return FaceRig.EmotionFile(emotion);
+            }
+            else if (group.StartsWith("3d_stage_"))
+                foreach (var f in WebFiles.Under(CampusCrowd.Folder, group + "_")) yield return f;
         }
 
         /// <summary>A bundle's download started and listed in Fetching, for Fetch (or a later caller) to take.</summary>

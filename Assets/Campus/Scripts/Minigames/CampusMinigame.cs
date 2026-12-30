@@ -44,13 +44,13 @@ namespace HasuCampus
         public abstract void Cleanup();
 
         /// <summary>Build a minigame's place by its place id in the active scene; null if it has none or it failed.</summary>
-        public static IEnumerator Load(string placeId, CampusBootstrap boot, Action<CampusMinigame> ready) =>
-            Games.TryGetValue(placeId, out var build) ? build(boot, ready) : Nothing(ready);
-
-        static IEnumerator Nothing(Action<CampusMinigame> ready)
+        public static IEnumerator Load(string placeId, CampusBootstrap boot, Action<CampusMinigame> ready)
         {
-            ready(null);
-            yield break;
+            if (!Games.TryGetValue(placeId, out var build)) { ready(null); yield break; }
+            // (the story's scenarios the games read their props and moves from: the web player fetches them once the walk
+            // is up, and these now if they aren't in yet, WebFiles)
+            if (HasuPaths.Web) yield return WebFiles.EnsureAll(WebFiles.Under(StoryScene.Folder));
+            yield return build(boot, ready);
         }
 
         static IEnumerator Build<T>(string name, CampusBootstrap boot, Action<CampusMinigame> ready) where T : CampusMinigame

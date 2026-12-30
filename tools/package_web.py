@@ -10,7 +10,9 @@ HasuPaths reads it the same way.
   fetches them from their URLs (BundleStore). Patched copies are kept in out/web-bundles/ and redone only when their source
   changes; the dump itself is never written.
 - The rest (Local/, data/campus, the site's pieces) is listed in files.json, which WebBoot copies into the player's
-  in-memory file system before the walk starts. The private pieces stay out as in the Mac app.
+  in-memory file system before the walk starts, but for those the walk reads only later (LATER: fetched once it's up)
+  and the places' own collision meshes (lazy: fetched when the place is entered). The private pieces stay out as in the
+  Mac app.
 - The Fes×LIVE concerts' recordings and audio are never in the build (#139): the player streams them from the archive's
   bucket (live/<id>/: WebLive, WebAudioTrack), through URLs the page signs. The packaging fails if any gets in.
 
@@ -39,6 +41,14 @@ GLES3 = 9  # ShaderCompilerPlatform
 # checks for those at the start), each with the occluders the story's cameras see beside it (CampusOccluders)
 BOOT_COLLISION = {"collision_38.bin", "collision_38_base.bin", "campus_collision.bin", "collision_school.bin", "collision_dorm.bin",
                   "occluders_38.bin", "occluders_38_base.bin", "occluders_school.bin", "occluders_dorm.bin"}
+# the files the walk doesn't read before its first place, fetched once it's up (WebFiles.FetchLater) and before that only
+# when something asks for one (WebFiles.EnsureAll): the talks' voices (CampusVoice), the costumes' faces, avatars and
+# emotion data (with the costume's bundle group, BundleStore), the stages' crowds (with the stage's) and the story's
+# scenarios (with the council room or a minigame). Stage 38's crowd stays at the start: the campus is the first place.
+LATER = ("project/Local/voice/", "hasu-web-reader/public/assets/live/face/", "hasu-web-reader/public/assets/live/costume/",
+         "hasu-web-reader/public/assets/live/crowd/", "hasu-web-reader/public/assets/3d/emotions/",
+         "hasu-web-reader/public/data/scenarios/")
+FIRST_CROWD = "hasu-web-reader/public/assets/live/crowd/3d_stage_38_"
 
 
 def remark(src: str, dst: str) -> str:
@@ -163,15 +173,18 @@ def main() -> None:
         # (and the gate sets' cut ground, fetched as CampusStoryGround lays them)
         return (rel.startswith(("project/Local/collision_", "project/Local/occluders_")) and name not in BOOT_COLLISION) \
             or rel.startswith("project/Local/ground_")
-    listing = {"files": [{"path": f.relative_to(sa).as_posix(), "size": f.stat().st_size,
-                          "hash": hashlib.sha1(f.read_bytes()).hexdigest()[:16],
-                          "lazy": lazy(f.relative_to(sa).as_posix())} for f in small]}
+    def later(rel: str) -> bool:
+        return rel.startswith(LATER) and not rel.startswith(FIRST_CROWD)
+    listing = {"files": [{"path": rel, "size": f.stat().st_size, "hash": hashlib.sha1(f.read_bytes()).hexdigest()[:16],
+                          "lazy": lazy(rel), "later": later(rel)} for f in small for rel in [f.relative_to(sa).as_posix()]]}
     (sa / "files.json").write_text(json.dumps(listing))
     for k, v in sizes.items():
         print(f"  {k}: {v / 1e6:.0f} MB")
-    boot = [e for e in listing["files"] if not e["lazy"]]
+    boot = [e for e in listing["files"] if not e["lazy"] and not e["later"]]
+    after = [e for e in listing["files"] if e["later"]]
     print(f"package_web: {len(files)} bundles and {len(small)} files ({len(boot)}, {sum(e['size'] for e in boot) / 1e6:.0f} MB "
-          f"before gzip, fetched at start), {sum(sizes.values()) / 1e9:.2f} GB in {sa}")
+          f"before gzip, fetched at start; {len(after)}, {sum(e['size'] for e in after) / 1e6:.0f} MB, once the walk is up), "
+          f"{sum(sizes.values()) / 1e9:.2f} GB in {sa}")
 
 
 if __name__ == "__main__":

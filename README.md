@@ -459,8 +459,17 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
 **The player at run time** (`HasuPaths.Web`):
 - `WebBoot` copies the small files the walk reads before its first place into the player's in-memory file system at
   `/hasu`, so the walk reads them as files (`WebFiles`; `files.json` lists every small file with its size, a content hash
-  and whether it's lazy). That's about 99 MB before gzip, roughly 40 MB on the wire. The places' own collision meshes are
-  lazy: `BundleStore` fetches one when its place is first entered. Every request has a 300 s timeout (UnityWebRequest has
+  and whether it's lazy or for later). That's 46 MB before gzip (617 files). The places' own collision meshes are
+  lazy: `BundleStore` fetches one when its place is first entered.
+- **The rest comes once the walk is up** (`package_web.py`'s `LATER`): the talks' voices, the costumes' faces, avatars
+  and emotion data, the stages' crowds and the story's scenarios, 162 MB (3,125 files) that the start fetched before (it was 208 MB,
+  2026-12-29). `WebFiles.FetchLater` fetches them in the background, eight at once so the members' bundles keep part of
+  the line, the emotion data first and the voices last (they're fetched in `files.json`'s order), and logs `[campus] web files: the N for later in at … s`. Whatever needs one before that fetches it first
+  (`WebFiles.EnsureAll`, which never fetches a file twice): a costume's or a stage's bundle group brings its files with
+  it (`BundleStore`), a voice its line (`CampusVoice`), the council room and the minigames their scenarios. Stage 38's
+  crowd stays at the start. A talk in the first seconds can still miss a face its cue names (`StoryEmotion`, logged; the
+  live face goes on), and a members' chat paces a line without its voice by `ChatLineSeconds`.
+- Every request has a 300 s timeout (UnityWebRequest has
   none, and one stalled request froze the loading), 16 run at once, and a file that fails is tried again; the walk
   doesn't open with one missing. Progress goes to the console as `[campus] loading N% of M MB`, for the page around the
   player (hasu-web-reader's `campus-full.html`).
@@ -477,6 +486,12 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
   browser's resource timing) to the walk being ready. The small files say where they came from (already there, the
   browser's copy or fetched, with MB and seconds), each bundle group that took a while says how long and what it
   downloaded, and the tab going to the background and back is logged. Steps stop once the walk is ready.
+  `web_walk_shots.mjs` keeps them in its numbers (`startUp` in `out/web-walk-check.json`). A local run reads at
+  85–100 MB/s, which hides what the start downloads: `WALK_MBPS=50` caps the page at 50 Mbit/s (DevTools' emulation, all
+  downloads together, the small files gzipped as the bucket holds them), `WALK_BUILD=<folder>` plays another build (one
+  kept from before a change) and `WALK_LATER=1` waits for the files for later. The local server speaks HTTP/1.1, six
+  requests at a time, so `WALK_LATENCY` there costs the small files far more than the CDN's HTTP/2 does: time a start
+  by bandwidth.
 - `BundleStore` fetches the bundles from their URLs, trying each twice (a fetch now and then fails with "Unknown
   Error"). Before a scene opens, it loads the assets of the scene's other bundles: a scene from the game's bundles
   otherwise never finishes opening in the player, its objects waiting on data read in the background (#119).

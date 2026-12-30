@@ -10,6 +10,14 @@
 // brings it to the front once the walk is ready: a hidden tab gets no animation frames, and the start has to go on
 // without them (StartUp; Plugins/WebGL/HasuWeb.jslib). WALK_WAIT gives up after that many seconds (default 600).
 // WALK_LATENCY=<ms> delays every request that long (DevTools' network emulation), to time the start as from the CDN.
+// WALK_MBPS=<megabits/s> caps the page's downloads at that rate, all of them together (the same emulation), to time
+// the start on a slower line than this machine's own (a local run reads at 85-100 MB/s and hides what's downloaded).
+// With WALK_MBPS the small files (StreamingAssets but its bundles) go gzipped, as the bucket holds them (web_sync's -Z).
+// WALK_BUILD=<folder> plays another build than Build/CampusWeb (one kept from before a change, to time both alike).
+// WALK_START_CLIP=1 also films the start: a picture a second from the page's opening to the walk being up, joined into
+// out/web-walk<tag>-start.mp4 at four times speed, stamped with the page's second.
+// WALK_LATER=1 stays after the clip until the walk says the files for later are in (WebFiles.FetchLater), within WALK_WAIT.
+// The page's own start clock (StartUp's "[campus] start: … at N s") goes into the check's numbers as `startUp`.
 // WALK_TURN=<px> first drags the camera round by that many pixels (+ is to the right, turning the view right; FollowCamera),
 // and WALK_KEY holds another letter than W (s walks her back towards the camera); give such a run its own WALK_TAG.
 // WALK_CDN=<version> plays the bucket's copy instead (gs://hasu-archive-assets/campus-web/), as the beta's campus-full.html
@@ -24,14 +32,15 @@ import { spawnSync } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createGzip } from "node:zlib";
 
 const hasu = process.env.HASU_WEB_READER ?? resolve(homedir(), "github/hasu-web-reader");
 const { launchChrome, sleep } = await import(pathToFileURL(resolve(hasu, "scripts/headless_chrome.mjs")).href);
 
 const project = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const root = join(project, "Build", "CampusWeb");
+const root = resolve(project, process.env.WALK_BUILD ?? join("Build", "CampusWeb"));
 const out = join(project, "out");
 const seconds = Number(process.argv[2] ?? 6);
 const tag = process.env.WALK_TAG ? `-${process.env.WALK_TAG}` : "";
@@ -91,23 +100,36 @@ const server = createServer((req, res) => {
   }
   const path = join(root, pathname);
   if (!path.startsWith(root) || !existsSync(path) || !statSync(path).isFile()) { res.writeHead(404).end(); return; }
-  res.writeHead(200, { "Content-Type": types[extname(path)] ?? "application/octet-stream" });
+  const type = types[extname(path)] ?? "application/octet-stream";
+  const rel = relative(root, path).split(/[\\/]/);
+  if (process.env.WALK_MBPS && rel[0] === "StreamingAssets" && rel[1] !== "bundles") {
+    res.writeHead(200, { "Content-Type": type, "Content-Encoding": "gzip" });
+    createReadStream(path).pipe(createGzip()).pipe(res);
+    return;
+  }
+  res.writeHead(200, { "Content-Type": type });
   createReadStream(path).pipe(res);
 }).listen(0, "127.0.0.1");
 await new Promise((r) => server.once("listening", r));
 
 const chrome = await launchChrome({ width: 1280, height: 720 });
 const frames = join(out, `web-walk${tag}-frames`);
-const check = { source: cdn ? `cdn campus-web/${folder ? `${folder}/` : ""} v=${cdn}` : "Build/CampusWeb", hidden, readySeconds: null, errors: [], shots: {}, failures: [] };
+const check = { source: cdn ? `cdn campus-web/${folder ? `${folder}/` : ""} v=${cdn}` : relative(project, root), hidden, readySeconds: null, errors: [], shots: {}, failures: [] };
 const crashed = (l) => l.startsWith("error: [campus]") || l.includes("[web-check]") || /out of memory|RuntimeError|Aborted/.test(l);
 try {
   // the page's console, kept for this script (Unity's default page doesn't keep it)
   // WALK_LATENCY=<ms>: each request that long in coming (DevTools' network emulation), as from the CDN rather than this machine
-  if (process.env.WALK_LATENCY) {
-    if (!(Number(process.env.WALK_LATENCY) >= 0)) throw new Error(`WALK_LATENCY is milliseconds, a number: ${process.env.WALK_LATENCY}`);
+  // WALK_MBPS=<megabits/s>: all of its downloads together no faster than that
+  if (process.env.WALK_LATENCY || process.env.WALK_MBPS) {
+    const latency = Number(process.env.WALK_LATENCY ?? 0), mbps = Number(process.env.WALK_MBPS ?? 0);
+    if (!(latency >= 0)) throw new Error(`WALK_LATENCY is milliseconds, a number: ${process.env.WALK_LATENCY}`);
+    if (!(mbps >= 0)) throw new Error(`WALK_MBPS is megabits a second, a number: ${process.env.WALK_MBPS}`);
     await chrome.send("Network.enable");
-    await chrome.send("Network.emulateNetworkConditions", { offline: false, latency: Number(process.env.WALK_LATENCY), downloadThroughput: -1, uploadThroughput: -1 });
+    await chrome.send("Network.emulateNetworkConditions", { offline: false, latency, downloadThroughput: mbps ? mbps * 1e6 / 8 : -1, uploadThroughput: -1 });
+    check.network = { latencyMs: latency, mbps: mbps || null };
   }
+  // (the resource timings of every download, for WALK_LATER's progress: the browser keeps 250 by default)
+  await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: "performance.setResourceTimingBufferSize(100000);" });
   await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__log = [];
     for (const k of ["log", "warn", "error"]) { const was = console[k]; console[k] = (...a) => { window.__log.push(k + ": " + a.join(" ")); was(...a); }; }` });
   // (another tab in front: this one's document.hidden, and its animation frames stop)
@@ -120,17 +142,42 @@ try {
     await sleep(500);
     console.log(`  the walk's tab is ${await chrome.evaluate("document.visibilityState")}`);
   }
+  // (focused, as a page the user is looking at: the clip's clicks and keys left headless Chrome's page unfocused, and an
+  // unfocused headless page gets no animation frames, so the walk, its loop running on them, stood still after the clip;
+  // a hidden tab's is turned on once it's brought to the front)
+  if (!hidden) await chrome.send("Emulation.setFocusEmulationEnabled", { enabled: true });
   const t0 = Date.now();
   await chrome.send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/index.html${process.env.WALK_QUERY ? "?" + process.env.WALK_QUERY : ""}` });
   let log = [], shown = 0;
+  const startFrames = join(out, `web-walk${tag}-start-frames`);
+  const filmed = []; // (each picture and its second since the page was asked for: a picture takes a while, so not one a second exactly)
+  if (process.env.WALK_START_CLIP === "1") { rmSync(startFrames, { recursive: true, force: true }); mkdirSync(startFrames, { recursive: true }); }
   for (let i = 0; i < wait && !log.some((l) => l.includes("[campus] ready") || crashed(l)); i++) {
     await sleep(1000);
+    if (process.env.WALK_START_CLIP === "1") {
+      const data = (await chrome.send("Page.captureScreenshot", { format: "jpeg", quality: 70 }).catch(() => null))?.data;
+      if (data) {
+        const file = join(startFrames, `${String(i).padStart(4, "0")}.jpg`);
+        writeFileSync(file, Buffer.from(data, "base64"));
+        filmed.push({ file, at: (Date.now() - t0) / 1000 });
+      }
+    }
     log = await chrome.evaluate("window.__log || []", 15000).catch(() => log);
     // (as they come: what the walk says, and errors)
     for (; shown < log.length; shown++)
       if (log[shown].includes("[campus]") || log[shown].startsWith("error")) console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s ${log[shown].slice(0, 240)}`);
   }
   console.log(`after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  if (process.env.WALK_START_CLIP === "1" && filmed.length) {
+    // each picture held until the next, at four times speed, stamped with the page's second (the first's plus 4 × the clip's)
+    const list = join(startFrames, "list.txt");
+    writeFileSync(list, filmed.map((f, k) => `file '${f.file}'\nduration ${(((filmed[k + 1]?.at ?? f.at + 1) - f.at) / 4).toFixed(4)}\n`).join("") +
+      `file '${filmed.at(-1).file}'\n`);
+    const stamp = `drawtext=fontfile=/System/Library/Fonts/Supplemental/Arial.ttf:text='%{eif\\:${filmed[0].at.toFixed(2)}+t*4\\:d} s':x=24:y=24:fontsize=44:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=10`;
+    const r = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", list,
+      "-vf", `fps=8,${stamp},scale=1280:-2`, "-c:v", "libx264", "-pix_fmt", "yuv420p", join(out, `web-walk${tag}-start.mp4`)], { stdio: "inherit" });
+    console.log(r.status === 0 ? `the start filmed → out/web-walk${tag}-start.mp4` : "the start's film: ffmpeg failed");
+  }
   writeFileSync(join(out, `web-walk${tag}-console.txt`), log.join("\n"));
   const shot = async (file) => {
     const data = (await chrome.send("Page.captureScreenshot", { format: "png" })).data;
@@ -172,6 +219,7 @@ try {
       check.hiddenAtReady = await chrome.evaluate("document.hidden");
       if (!check.hiddenAtReady) check.failures.push("the walk's tab wasn't hidden when the walk was ready");
       await chrome.send("Target.activateTarget", { targetId: walkTab });
+      await chrome.send("Emulation.setFocusEmulationEnabled", { enabled: true });
       await sleep(500);
       if (await chrome.evaluate("document.hidden")) check.failures.push("the walk's tab didn't come to the front");
     }
@@ -202,6 +250,25 @@ try {
     const r = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-framerate", fps.toFixed(2), "-i", join(frames, "%04d.png"),
       "-c:v", "libx264", "-pix_fmt", "yuv420p", "-vf", "scale=1280:-2", join(out, `web-walk${tag}.mp4`)], { stdio: "inherit" });
     console.log(`${n} frames (${fps.toFixed(1)} fps captured)${r.status === 0 ? ` → out/web-walk${tag}.mp4` : ", ffmpeg failed"}`);
+    // WALK_LATER=1: until the files for later are in (or WALK_WAIT runs out)
+    const laterIn = (l) => l.includes("[campus] web files: the ") && l.includes(" for later in");
+    // (every 10 s: the small files and bundles downloaded so far, and whether the page still draws: the walk's loop and
+    // its downloads' callbacks run on animation frames)
+    const progress = `(async () => {
+      const r = performance.getEntriesByType("resource").filter((e) => e.name.includes("/StreamingAssets/"));
+      const bundles = r.filter((e) => e.name.includes("/StreamingAssets/bundles/"));
+      const drawing = await new Promise((ok) => { const t = setTimeout(() => ok(false), 2000); requestAnimationFrame(() => { clearTimeout(t); ok(true); }); });
+      return \`\${r.length - bundles.length} small files, \${bundles.length} bundles downloaded; \${drawing ? "drawing" : "NOT drawing"}\`;
+    })()`;
+    if (process.env.WALK_LATER === "1") {
+      for (let i = 0; (Date.now() - t0) / 1000 < wait && !log.some(laterIn); i++, await sleep(1000)) {
+        log = await chrome.evaluate("window.__log || []", 15000).catch(() => log);
+        if (i % 10 === 0) console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s ${await chrome.evaluate(progress, 15000).catch((e) => `(${e.message})`)}`);
+      }
+      const said = log.find(laterIn);
+      if (!said) check.failures.push(`the files for later weren't in after ${wait} s`);
+      else if (/ failed/.test(said)) check.failures.push(`some files for later failed: ${said.slice(said.indexOf("the "), 200)}`);
+    }
   } else {
     await shot(join(out, `web-walk${tag}-stalled.png`));
     check.failures.push(log.some(crashed) ? "the walk crashed" : `the walk wasn't ready after ${wait} s`);
@@ -209,6 +276,10 @@ try {
   log = await chrome.evaluate("window.__log || []", 15000).catch(() => log);
   writeFileSync(join(out, `web-walk${tag}-console.txt`), log.join("\n"));
   check.errors = log.filter((l) => l.startsWith("error")).map((l) => l.slice(0, 300));
+  // the page's start clock: each step's time (s since the page opened), and when the files for later were in
+  check.startUp = Object.fromEntries(log.map((l) => l.match(/\[campus\] start: (.+?) at ([\d.]+) s/)).filter(Boolean).map((m) => [m[1], Number(m[2])]));
+  const later = log.map((l) => l.match(/\[campus\] web files: the (\d+) for later in at ([\d.]+) s \((\d+) MB/)).find(Boolean);
+  if (later) check.startUp["the files for later in"] = Number(later[2]);
   const thrown = log.filter((l) => /Exception|RuntimeError/.test(l));
   if (thrown.length) check.failures.push(`${thrown.length} exception(s), the first: ${thrown[0].slice(0, 200)}`);
 } finally {
@@ -218,6 +289,8 @@ try {
 check.pass = check.failures.length === 0;
 writeFileSync(join(out, `web-walk${tag}-check.json`), JSON.stringify(check, null, 2));
 console.log(`web check (${check.source}): ${check.pass ? "passed" : "FAILED: " + check.failures.join("; ")}`);
+for (const step of ["the start's files in", "the walk up", "the files for later in"])
+  if (check.startUp?.[step] != null) console.log(`  ${step} at ${check.startUp[step]} s (the page's clock)`);
 for (const [name, m] of Object.entries(check.shots))
   console.log(`  ${name}: magenta ${(m.magenta * 100).toFixed(3)}%, ground varies by ${m.groundSd}, sky ${m.skyMean}`);
 if (check.errors.length) console.log(`  ${check.errors.length} console error(s): out/web-walk${tag}-console.txt`);
