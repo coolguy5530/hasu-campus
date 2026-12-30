@@ -459,10 +459,10 @@ The copies are kept in `out/web-bundles/` (2.5 GB for 10,078) and redone only wh
 **The player at run time** (`HasuPaths.Web`):
 - `WebBoot` copies the small files the walk reads before its first place into the player's in-memory file system at
   `/hasu`, so the walk reads them as files (`WebFiles`; `files.json` lists every small file with its size, a content hash
-  and whether it's lazy or for later). That's START_MB before gzip. The places' own collision meshes are
+  and whether it's lazy or for later). That's 46 MB before gzip (617 files). The places' own collision meshes are
   lazy: `BundleStore` fetches one when its place is first entered.
 - **The rest comes once the walk is up** (`package_web.py`'s `LATER`): the talks' voices, the costumes' faces, avatars
-  and emotion data, the stages' crowds and the story's scenarios, LATER_MB that the start fetched before (it was 208 MB,
+  and emotion data, the stages' crowds and the story's scenarios, 162 MB (3,125 files) that the start fetched before (it was 208 MB,
   2026-12-29). `WebFiles.FetchLater` fetches them in the background, four at once so the members' bundles keep most of
   the line, and logs `[campus] web files: the N for later in at … s`. Whatever needs one before that fetches it first
   (`WebFiles.EnsureAll`, which never fetches a file twice): a costume's or a stage's bundle group brings its files with
