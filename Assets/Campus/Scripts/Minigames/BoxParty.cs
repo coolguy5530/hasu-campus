@@ -65,7 +65,7 @@ namespace HasuCampus
         /// reach on along the side).
         /// </summary>
         const float HandGap = 0.01f, GripIn = -0.01f;
-        /// <summary>How long her arms take to go onto her box as she takes it up, and back as she lets it go (s).</summary>
+        /// <summary>How long her arms take to go back to her motion's as she lets her box go (s).</summary>
         const float ArmBlend = 0.2f;
         /// <summary>The bones her box keeps clear of: her body from her knees to her head (she squats to lift and set down).</summary>
         public static readonly IReadOnlyList<HumanBodyBones> HoldClearOf = new[]
@@ -112,7 +112,7 @@ namespace HasuCampus
         float? push;
         /// <summary>Her box as last held (its middle, turn and half size: HoldInHands), for her arms on it (ToTheSide).</summary>
         (Vector3 centre, Quaternion turn, Vector3 half) held;
-        /// <summary>How far her arms are bent onto her box (0 her motion's, 1 on it: blended in and out over ArmBlend s).</summary>
+        /// <summary>How far her arms are bent onto her box (0 her motion's, 1 on it: on at once, back over ArmBlend s).</summary>
         float arms;
         /// <summary>Her finger joints and their rest turns (OpenFingers), found once.</summary>
         List<(Transform, Quaternion)>[] openFingers;
@@ -419,8 +419,10 @@ namespace HasuCampus
         void OnPose(CampusMember m)
         {
             if (inHand != null) HoldInHands();
-            // her arms onto it as she takes it up, and back to her motion's as she lets it go (from where it was)
-            arms = Mathf.MoveTowards(arms, inHand != null ? 1 : 0, Time.deltaTime / ArmBlend);
+            // her arms onto it as it comes into her hands (it comes off the floor at once, and her motion's hands, nearer
+            // together than a double is wide, would come out through its sides), and back to her motion's as she lets it go
+            // (from where it was)
+            arms = inHand != null ? 1 : Mathf.MoveTowards(arms, 0, Time.deltaTime / ArmBlend);
             if (arms <= 0) return;
             var a = m.Animator;
             openFingers ??= OpenFingers(a);
@@ -487,10 +489,20 @@ namespace HasuCampus
             local.x = side * (half.x + inward + HandGap);
             local.z = -half.z + GripIn;
             local.y = Mathf.Clamp(local.y, -half.y + 0.03f, half.y - 0.03f);
-            var target = Vector3.Lerp(hand.position, centre + turnOfBox * local, arms);
-
             Vector3 s = upper.position, e = lower.position;
             float upperLength = (e - s).magnitude, lowerLength = (hand.position - e).magnitude;
+            // out of her reach (bent over it as she sets it down, it's held further out): slid back along that side towards
+            // her shoulder until she reaches it, so her hand stays outside it rather than falling short inside
+            var onSide = centre + turnOfBox * local;
+            float most = (upperLength + lowerLength) * 0.98f;
+            if ((onSide - s).sqrMagnitude > most * most)
+            {
+                var foot = s + across * Vector3.Dot(onSide - s, across); // her shoulder's foot on that side's plane
+                float off = Vector3.Distance(s, foot);
+                if (off < most) onSide = foot + (onSide - foot).normalized * Mathf.Sqrt(most * most - off * off);
+            }
+            var target = Vector3.Lerp(hand.position, onSide, arms);
+
             var toTarget = target - s;
             float reach = Mathf.Clamp(toTarget.magnitude, Mathf.Abs(upperLength - lowerLength) + 0.001f, upperLength + lowerLength - 0.001f);
             var along = toTarget.normalized;

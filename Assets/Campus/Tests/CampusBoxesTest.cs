@@ -93,6 +93,7 @@ public class CampusBoxesTest : CampusPlayModeTest
     /// <summary>Her forearms and fingers, deepest into the box in her hands over the round (m; below 0 inside), and where.</summary>
     float nearestArm = float.MaxValue;
     int armInside;
+    readonly System.Collections.Generic.Dictionary<BoxRound.Phase, int> insideBy = new System.Collections.Generic.Dictionary<BoxRound.Phase, int>();
     string nearestArmAt;
     /// <summary>A hand bone is her wrist: her fingers reach this far on (m), so a wrist just off the box's face still holds it.</summary>
     const float Reach = 0.06f;
@@ -146,11 +147,13 @@ public class CampusBoxesTest : CampusPlayModeTest
     void Arm(GameObject box, Bounds bounds, Vector3 point, HumanBodyBones bone, float along, Vector3 elbow)
     {
         float d = Signed(box, bounds, point);
-        if (d < 0) armInside++;
+        if (d < 0) { armInside++; insideBy[game.Round.phase] = insideBy.TryGetValue(game.Round.phase, out var n) ? n + 1 : 1; }
         if (d >= nearestArm) return;
         nearestArm = d;
         var scale = box.transform.lossyScale;
-        nearestArmAt = $"{bone}{(along >= 0 ? $" {along:F2} to the wrist" : "")}, {game.Round.phase} {game.Round.phaseTime:F2} s, elbow " +
+        var wrist = boot.Player.Animator.GetBoneTransform(bone.ToString().StartsWith("Left") ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand).position;
+        nearestArmAt = $"{bone}{(along >= 0 ? $" {along:F2} to the wrist" : "")} at {Vector3.Scale(box.transform.InverseTransformPoint(point) - bounds.center, scale):F3}, " +
+            $"wrist {Vector3.Scale(box.transform.InverseTransformPoint(wrist) - bounds.center, scale):F3}, {game.Round.phase} {game.Round.phaseTime:F2} s, elbow " +
             $"{Vector3.Scale(box.transform.InverseTransformPoint(elbow) - bounds.center, scale):F3} of ±{Vector3.Scale(bounds.extents, scale):F3}";
     }
 
@@ -296,7 +299,7 @@ public class CampusBoxesTest : CampusPlayModeTest
         Debug.Log($"CAMPUS boxes: her hands off the box's sides in {handOff} of {holdFrames} checks{(handOffAt != null ? $" (last: {handOffAt})" : "")}");
         Assert.Greater(holdFrames, 0, "her hands checked while she held a box");
         Assert.AreEqual(0, handOff, $"her hands at the box's sides ({handOffAt})");
-        Debug.Log($"CAMPUS boxes: her forearms and fingers came within {nearestArm:F3} m of the box ({nearestArmAt}); {armInside} points inside over the round");
+        Debug.Log($"CAMPUS boxes: her forearms and fingers came within {nearestArm:F3} m of the box ({nearestArmAt}); {armInside} points inside over the round ({string.Join(", ", insideBy.Select(kv => $"{kv.Key} {kv.Value}"))})");
         Assert.Greater(nearestArm, 0f, $"her forearms and fingers outside the box ({nearestArmAt})");
         Debug.Log($"CAMPUS boxes: {game.Round.score} points, rank {BoxRules.Rank(game.Round.score)}, stacks {game.Round.height[0]} and {game.Round.height[1]}, {game.Round.carried} carried in");
 
