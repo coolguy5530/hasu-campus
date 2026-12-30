@@ -53,8 +53,8 @@ namespace HasuCampus
     /// heard (HearChat): its voices load then, and play at the speaker, louder as you near it; the others play silent,
     /// mouths still. The same composed rows apply, at the chat's end or when it leaves the near LOD.
     ///
-    /// A motion the game describes as seated, walking, running or lying (着座, 歩, 走, 座る, 寝 in 3d/metadata/motions.json,
-    /// make_campus_npcs.py's NOT_STANDING) isn't played, in talks or chats: on the walk everyone stands, and a seated motion
+    /// A motion the game describes as seated, walking, running or lying (in 3d/metadata/motions.json: make_campus_npcs.py's
+    /// NOT_STANDING, the site's standingWords.ts) isn't played, in talks or chats: on the walk everyone stands, and a seated motion
     /// sits her on air. She stays in the motion she's in (or standing); her expression and voice go on (composed: a row).
     /// </summary>
     public class TalkStaging : MonoBehaviour
@@ -67,7 +67,10 @@ namespace HasuCampus
         class Clips { public AnimationClip i, a, l; }
 
         static HashSet<string> notStanding;
-        static readonly System.Text.RegularExpressions.Regex NotStandingWords = new System.Text.RegularExpressions.Regex("着座|歩|走|座る|寝");
+        // (seated, but not where someone else sits; walking, but not a step or two; running; lying: as the site's
+        // src/campus/standingWords.ts, hasu-web-reader #780, and make_campus_npcs.py's NOT_STANDING)
+        static readonly System.Text.RegularExpressions.Regex NotStandingWords =
+            new System.Text.RegularExpressions.Regex("着座|座る|座り|座ったまま|に座って(?!いる人|る人)|(?:^|[^一二])歩|走|駆け|寝|仰向け|うつ伏せ|うつぶせ");
 
         /// <summary>
         /// Whether a story motion can be played standing: not one the game's motion list describes as seated, walking,
