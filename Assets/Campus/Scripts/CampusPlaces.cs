@@ -146,7 +146,7 @@ namespace HasuCampus
             AddMenu("03", "Club room", "部室");
             AddMenu("24", "Studio", "撮影スタジオ");
             AddMenu("story_clubroom", "Club room (story)", "ppadv101_clubroom");
-            AddMenu("lesson_room", "Lesson room", "ppadv131_lessonroom");
+            AddMenu("lesson_room", "Lesson room", "レッスンルーム"); // (the game's name for the room, livelocations 07)
             AddMenu(TeaParty.PlaceId, "Tea in the club room", "部室・お茶");
             AddMenu(BoxParty.PlaceId, "Boxes into Kaho's room", "花帆の部屋・引っ越し");
             AddMenu(FishParty.PlaceId, "Fishing at Lake Hasu", "蓮ノ湖・釣り");

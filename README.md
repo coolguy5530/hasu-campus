@@ -1149,7 +1149,8 @@ clip.
 `CampusPlacesTest` (M4) goes through every new door: the school's entrance, then from its hall into the hall, the
 classroom and the rooftop and back; the dorm hall's lounge and bath; a run across the courtyard to the 1st music hall's
 disc, the season changed inside both halls (December's 22 becoming October's 18; October's 37 becoming March's 39); the
-club room to the lesson room and the story's club room. It records the `m4-places` clip
+club room (`out/unity_m4_club.png`) to the lesson room, the story's set (`out/unity_m4_lesson_room.png`), and the
+story's club room. It records the `m4-places` clip
 and checks stage 38 keeps its snow and every scene and bundle goes when she leaves. `EveryPlaceLoads` loads every M4
 place in every version the seasons pick and checks she's on its floor with a way out: `out/unity_m4_place_<id>.png`,
 the campus discs from above (`unity_m4_door_<to>.png`), the halls' new doors (`unity_m4_hall_door_<to>.png`) and all of
