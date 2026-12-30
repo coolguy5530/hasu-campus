@@ -34,6 +34,11 @@ The Hasunosora Archive's campus walk: its plans, its data and the Unity version 
   lock; up to 4 Unity at once, one per worktree, the user 2026-12-29).
 
 Here:
+- **Use a room's complete version, not its stream one** (the user, 2026-12-30). Where the game has a room both as a
+  With×MEETS / stream set (`3d_stage_NN`: the club room 03, the lesson room 07, the members' rooms) and as a story set
+  (`ppadv…`: `ppadv101_clubroom`, `ppadv131_lessonroom`, `ppadv201_kahoroom`…), the walk uses the story set. The stream
+  sets leave out the sides their camera films from: 03 had no back wall until #202 borrowed it from `ppadv101`. A gap in
+  a scene isn't "how the game is" until the room's other sets have been compared piece by piece.
 - **The film dances live on the `film-dance` branch, not main** (the user, 2026-12-28: they look wrong). That's the
   dancers reconstructed from the movies (M16 Hikari, M18 Hana Sakeba), their tools (`tools/hikari/`, `tools/movie/`'s
   fitting, `tools/motion_prior/`) and players (`HikariDance`, `MovieDance`). Base dance work and its PRs on
