@@ -143,6 +143,9 @@ public class CampusBudsTest : CampusPlayModeTest
             venueBefore.DropUnsteady(VenueState.Capture(boot.PlaceScene));
             CampusPictures.Shot(cam, "unity_buds_walk_before", 1280, 720, ui);
 
+            // the song's own camera's view (after On air where the recording has a switcher, camera.json), else the first; the
+            // Arena after it
+            int SongView() => System.Math.Max(0, ((IPerformanceShow)buds).Views.ToList().IndexOf(LiveShow.SongCameraView));
             var clock = new Clock { length = otome.Length };
             // (each song's own length, as its Ogg gives it)
             buds.OpenTrack = (c, s) => { clock.length = s.Length; return clock; };
@@ -158,7 +161,13 @@ public class CampusBudsTest : CampusPlayModeTest
             boot.Menu.Pick(1);
             Assert.IsTrue(boot.Performing);
             Assert.AreSame(buds, boot.Performances.Show);
-            Assert.IsTrue(boot.Player.held);
+            // walking in the crowd from the start (the user, 2026-12-29), "Getting ready…" in the middle of the screen
+            Assert.IsTrue(boot.Performances.Walking, "walking in the crowd from the start");
+            Assert.IsTrue(boot.Follow.enabled);
+            Assert.IsFalse(boot.Player.held);
+            yield return null;
+            Assert.AreEqual("Back to the view", boot.Hud.ConcertWalk);
+            if (buds.Preparing) Assert.IsNotNull(boot.Hud.LoadingText, "the performers' loading in the middle of the screen");
             CollectionAssert.AreEquivalent(otome.Performers, boot.HiddenMembers, "the performers' walking copies hidden");
             // (the user, 2026-12-25: she's Kaho, and stays in the crowd as herself while her recorded self sings)
             Assert.AreEqual(1031, boot.PlayerCid, "playing as Kaho");
@@ -166,9 +175,15 @@ public class CampusBudsTest : CampusPlayModeTest
             Assert.IsFalse(boot.HiddenMembers.Contains(boot.PlayerCid) && boot.Slots.Any(x => x.data.cid == boot.PlayerCid), "she isn't one of the walking copies"); 
             if (boot.Crowd != null) Assert.IsTrue(boot.Crowd.PerformanceActive, "the crowd's hook");
 
-            // The performers load (the clock waits), then the song plays from its start.
+            // The performers load (the clock waits), then the song plays from its start; G to the show's view.
             for (float waited = 0; buds.Preparing && waited < 180; waited += Time.unscaledDeltaTime) yield return null;
             Assert.IsFalse(buds.Preparing, "the performers loaded");
+            Assert.IsNull(boot.Hud.LoadingText, "loaded: the middle's clear");
+            boot.KeyDown = k => k == KeyCode.G;
+            yield return null;
+            boot.KeyDown = _ => false;
+            Assert.IsFalse(boot.Performances.Walking);
+            Assert.IsTrue(boot.Player.held);
             yield return Frames(2);
             Assert.AreEqual("Otome Anthology", boot.Hud.ConcertTitle);
             Assert.AreEqual(otome.Note, boot.Hud.ConcertNote);
@@ -176,6 +191,13 @@ public class CampusBudsTest : CampusPlayModeTest
             {
                 // the song's own camera on air (M17b), then V to the game's Arena camera
                 Assert.IsNotNull(buds.SongLighting, "Otome Anthology's own timeline on the venue");
+                // (the recording's On-air switcher first where the local store has its camera.json, then the song's own camera)
+                if (buds.Broadcast != null)
+                {
+                    Assert.AreEqual(LiveShow.OnAirView, boot.Hud.ConcertView);
+                    boot.Performances.NextView();
+                    yield return Frames(2);
+                }
                 Assert.AreEqual("Song camera", boot.Hud.ConcertView);
                 clock.seconds = 30;
                 yield return Frames(2);
@@ -224,7 +246,7 @@ public class CampusBudsTest : CampusPlayModeTest
             {
                 // M17b: the song's camera at the five fixed times (with its lights, the members' key light, the gobos, the
                 // projection and the snow), each played up to from a second before
-                while (boot.Performances.ViewIndex != 0) boot.Performances.NextView();
+                while (boot.Performances.ViewIndex != SongView()) boot.Performances.NextView();
                 foreach (var t in reference["fixed"].Select(x => (float)x - otome.Start))
                 {
                     for (int i = 30; i >= 0; i--) { clock.seconds = t - i / 30f; yield return null; }
@@ -253,7 +275,7 @@ public class CampusBudsTest : CampusPlayModeTest
                 float off = Vector3.Angle(beamDir, aimAt - setter.transform.position);
                 Debug.Log($"CAMPUS buds follow spot Spot_13 {off:F2}° off Kaho and Ginko");
                 Assert.Less(off, 3, "the follow spot on Kaho and Ginko");
-                while (boot.Performances.ViewIndex != 1) boot.Performances.NextView();
+                while (boot.Performances.ViewIndex != SongView() + 1) boot.Performances.NextView();
             }
 
             // Play from 24 s: faces and lips move, microphones in hand, feet on the stage, the crowd's tracks.
@@ -382,8 +404,9 @@ public class CampusBudsTest : CampusPlayModeTest
             {
                 for (float waited = 0; buds.Preparing && waited < 120; waited += Time.unscaledDeltaTime) yield return null;
                 Assert.AreEqual(title, boot.Performances.Title);
-                // each song in its own camera (M17b)
-                while (boot.Performances.ViewIndex != 0) boot.Performances.NextView();
+                // each song in its own camera (M17b), from the show's view (the Overture, begun afresh, starts walking)
+                boot.Performances.SetWalking(false);
+                while (boot.Performances.ViewIndex != SongView()) boot.Performances.NextView();
                 float began = Time.realtimeSinceStartup;
                 for (int i = 0; i < 75; i++) { clock.seconds = at0 + i / 30f; yield return null; }
                 Debug.Log($"CAMPUS buds frame {(Time.realtimeSinceStartup - began) * 1000 / 75:F1} ms with {buds.Performers.Count(p => p.Shown)} " +
@@ -410,7 +433,12 @@ public class CampusBudsTest : CampusPlayModeTest
             // The Overture, then Esc.
             Assert.IsTrue(boot.Performances.Begin(boot.Performances.VenueHere, buds, 0));
             yield return Sing("Overture", new[] { 1031, 1032, 1033, 1041, 1042, 1043, 1051, 1052 }, 60);
+            // (Esc asks first, Enter leaves)
             boot.KeyDown = k => k == KeyCode.Escape;
+            yield return null;
+            Assert.IsTrue(boot.Performances.ConfirmingLeave, "Esc asks");
+            Assert.IsFalse(clock.disposed, "still playing while it asks");
+            boot.KeyDown = k => k == KeyCode.Return;
             yield return null;
             boot.KeyDown = _ => false;
             Assert.IsTrue(clock.disposed);

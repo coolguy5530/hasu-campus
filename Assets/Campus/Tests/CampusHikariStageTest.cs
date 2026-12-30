@@ -108,6 +108,12 @@ public class CampusHikariStageTest : CampusPlayModeTest
         boot.spawnMembers = false;
         for (int i = 0; i < 27000 && boot.state == CampusBootstrap.State.Loading; i++) yield return null;
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state);
+        // (the show's look is driven here as the session drives it, on the game's night: CampusDaylight gives it back for a show)
+        boot.Schedule?.SetPinned(CampusSchedule.DaySlot.Night);
+        // (the story ground laid again in its night versions, where she stands)
+        for (int i = 0; i < 600 && boot.GroundStale; i++) yield return null;
+        for (int i = 0; i < 27000 && boot.Busy; i++) yield return null;
+        yield return null;
         boot.Follow.enabled = false;
         boot.Follow.yaw = Yaw;
         Assert.IsNotNull(boot.Hikari, "Rebuild campus_manifest.json for the Hikari stage");

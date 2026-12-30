@@ -120,6 +120,8 @@ namespace HasuCampus
             }
             if (!show) { Fail(tag, "the concert went with its hall"); yield break; }
             if (!show.Active) { Fail(tag, session.Error ?? "the hall's version didn't load"); yield break; }
+            // (from the show's view, not walking in the crowd as a song starts: its census and pictures are the stage's)
+            session.SetWalking(false);
             while (show.Active && (show.Preparing || session.Duration <= 0) && session.Error == null && Time.realtimeSinceStartup - t0 < 180) yield return null;
             if (!show.Active || session.Duration <= 0) { Fail(tag, session.Error ?? "the song didn't start playing"); yield break; }
             Log($"{tag} playing after {Time.realtimeSinceStartup - t0:F1} s ({(WebLive.Bytes - bytes0) / 1e6:F1} MB of its recording, {BundleStore.LoadedCount} bundles loaded); " +

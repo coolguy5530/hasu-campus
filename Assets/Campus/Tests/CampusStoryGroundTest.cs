@@ -9,8 +9,9 @@ using UnityEngine.AI;
 using UnityEngine.TestTools;
 
 /// <summary>
-/// The story's courtyard and gate laid on the campus (CampusStoryGround; the user, 2026-12-28): December's (the night
-/// courtyard, stage 38's own gate), then April's, October's and February's, each from the gate road, the courtyard, the
+/// The story's courtyard and gate laid on the campus (CampusStoryGround; the user, 2026-12-28), in the versions of the month
+/// and the K clock's hour (2026-12-29): December's night (the night courtyard, stage 38's own gate), then April's noon and
+/// night, October's after school and February's night and morning, each from the gate road, the courtyard, the
 /// school front and above (out/unity_ground_&lt;month&gt;_&lt;view&gt;.png), with the NavMesh across them and the campus's
 /// discs on their floor, stepping aside for a show (its sets and colliders swapped for stage 38's; the show itself isn't
 /// started); and the walk from the gate road into the courtyard in April, with the story ground
@@ -54,6 +55,17 @@ public class CampusStoryGroundTest : CampusPlayModeTest
             waited += Time.unscaledDeltaTime;
         }
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state, "the campus didn't reach Ready");
+    }
+
+    /// <summary>The month and the clock's hour set, and the campus laid again for them where it needs to be.</summary>
+    static IEnumerator Set(CampusBootstrap boot, CampusSeason.Season season, CampusSchedule.DaySlot slot)
+    {
+        boot.Schedule.SetPinned(slot);
+        boot.SetSeason(season);
+        for (int i = 0; i < 600 && boot.GroundStale; i++) yield return null;
+        yield return null;
+        yield return Wait(boot);
+        Assert.IsFalse(boot.GroundStale, "the campus wasn't laid again for the month and the hour");
     }
 
     /// <summary>The views from a camera of the test's own, without her.</summary>
@@ -144,15 +156,15 @@ public class CampusStoryGroundTest : CampusPlayModeTest
         yield return Wait(boot);
         Assert.IsTrue(boot.NavMesh != null && boot.NavMesh.IsReady, "no NavMesh");
 
-        // December: the night courtyard and stage 38's own gate, under stage 38's night
+        // December at Night: the night courtyard and stage 38's own gate, under stage 38's night (the K clock picks the hour's
+        // versions, the user, 2026-12-29)
+        yield return Set(boot, CampusSeason.Season.WinterDec, CampusSchedule.DaySlot.Night);
         CheckGround(boot, "ppadv154_courtyard_night", null, false);
         yield return Shots(boot, "dec");
 
-        // April: the day courtyard and the spring gate under the courtyard's sky; she stays where she stood
+        // April at Lunch: the day courtyard and the spring gate under the courtyard's sky; she stays where she stood
         var stood = boot.Player.transform.position;
-        boot.SetSeason(CampusSeason.Season.Spring);
-        yield return null;
-        yield return Wait(boot);
+        yield return Set(boot, CampusSeason.Season.Spring, CampusSchedule.DaySlot.Lunch);
         Assert.AreEqual(CampusBootstrap.Campus, boot.Place);
         Assert.Less(Vector3.Distance(Flat(stood), Flat(boot.Player.transform.position)), 0.5f, "she didn't stay where she stood");
         CheckGround(boot, "ppadv139_courtyard", "ppadv164_schoolgate_spring", true);
@@ -169,16 +181,19 @@ public class CampusStoryGroundTest : CampusPlayModeTest
         Assert.IsTrue(boot.Ground.Root.activeSelf);
         Assert.IsTrue(boot.Ground.Collision.activeInHierarchy && !boot.Ground.Stage38Collision.activeSelf, "the sets' colliders back");
 
-        boot.SetSeason(CampusSeason.Season.Autumn);
-        yield return null;
-        yield return Wait(boot);
+        // April at Night: the night courtyard and stage 38's own gate (no night spring gate in the story)
+        yield return Set(boot, CampusSeason.Season.Spring, CampusSchedule.DaySlot.Night);
+        CheckGround(boot, "ppadv154_courtyard_night", null, false);
+
+        yield return Set(boot, CampusSeason.Season.Autumn, CampusSchedule.DaySlot.AfterSchool);
         CheckGround(boot, "ppadv153_courtyard_evening", "ppadv165_schoolgate_normal", true);
         yield return Shots(boot, "oct");
 
-        boot.SetSeason(CampusSeason.Season.WinterFeb);
-        yield return null;
-        yield return Wait(boot);
+        yield return Set(boot, CampusSeason.Season.WinterFeb, CampusSchedule.DaySlot.Night);
         CheckGround(boot, "ppadv154_courtyard_night", "ppadv166_schoolgate_snow_night", false);
+        // and February by day: the day courtyard on stage 38's own snowy gate
+        yield return Set(boot, CampusSeason.Season.WinterFeb, CampusSchedule.DaySlot.Morning);
+        CheckGround(boot, "ppadv139_courtyard", null, true);
         yield return Shots(boot, "feb");
     }
 

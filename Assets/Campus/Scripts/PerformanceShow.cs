@@ -80,7 +80,7 @@ namespace HasuCampus
     /// the rest (the walk locked and given back, the clock, failure, the audience's drag, Leave and Esc, Replay and Next
     /// song). Hikari (HikariPerformance) is the first.
     /// A show that must load (performers, chunks) starts it from Begin and says so with Preparing: the session holds
-    /// the clock meanwhile, not reading the track (a file's audio waits too), and the bar says "Getting ready…". A track
+    /// the clock meanwhile, not reading the track (a file's audio waits too), and the HUD says "Getting ready…". A track
     /// still loading its file reads zero length, with the same effect.
     /// </summary>
     public interface IPerformanceShow
@@ -119,10 +119,10 @@ namespace HasuCampus
         string Describe(Exception error);
     }
 
-    /// <summary>A show that says how its preparing goes (the concert bar's words then): LiveShow in the web player, its recording's download.</summary>
+    /// <summary>A show that says how its preparing goes (the HUD's loading words then): LiveShow in the web player, its recording's download.</summary>
     public interface IPerformanceProgress
     {
-        /// <summary>The words for the bar while it prepares, or null for the bar's own ("Getting ready…").</summary>
+        /// <summary>The words in the middle of the screen while it prepares, or null for the HUD's own ("Getting ready…").</summary>
         string Progress { get; }
     }
 

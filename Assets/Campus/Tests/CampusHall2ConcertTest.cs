@@ -180,8 +180,15 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 foreach (var s in shows.Skip(6))
                     Assert.IsTrue(s.Songs.All(x => x.Note == null), $"{s.LiveId}: every song's own lighting set up");
             else Debug.LogWarning("CAMPUS hall2: no Local/dmx_forms.json, so 竜胆祭 and Bloom Garden Party play without their lighting");
-            // (竜胆祭's camera.json came into the live store on 2026-12-28, hasu-web-reader's On air export)
-            Assert.IsNotNull(shows[6].Broadcast, "竜胆祭's switcher (camera.json)");
+            // (a concert that plays its songs' own timelines has the On-air switcher where its recording in the local store has a
+            // camera.json: Bloom Garden Party's always, 竜胆祭's since hasu-web-reader's On-air export of 2026-12-28; the
+            // others play on the fixed cameras, whatever their recordings have)
+            foreach (var s in shows)
+            {
+                bool songCameras = ((IPerformanceShow)s).Views.Contains(LiveShow.SongCameraView);
+                Assert.AreEqual(songCameras && File.Exists(Path.Combine(LiveRecording.StoreDirectory(s.LiveId), "camera.json")), s.Broadcast != null,
+                    $"{s.LiveId}: a switcher just where it plays its timelines and its recording has a camera.json");
+            }
             Assert.IsNotNull(shows[7].Broadcast, "Bloom Garden Party's switcher (camera.json)");
             var dreams = shows[6].Songs.Where(x => x.Segment.timeline == "3d_timeline_0050048371").ToList();
             Assert.AreEqual(2, dreams.Count, "竜胆祭 sings Dream Believers twice");
@@ -265,6 +272,9 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 yield return Pick(boot, showIndex, songIndex, listedShow.Songs.Count);
                 for (int i = 0; i < 9000 && !boot.Performing; i++) yield return null;
                 Assert.IsTrue(boot.Performing, $"{live}: started");
+                // (walking in the crowd from the start, the user, 2026-12-29: the show's cameras checked from its view)
+                Assert.IsTrue(boot.Performances.Walking, $"{live}: walking from the start");
+                Assert.IsTrue(boot.Performances.SetWalking(false));
                 Assert.AreEqual(version, boot.Place, $"{live}: in the hall's version it was held in");
                 Assert.AreEqual(reloads, boot.InConcertVersion, $"{live}: reloaded for it");
                 Assert.AreEqual(CampusSeason.Season.WinterDec, boot.Season, $"{live}: the season unchanged (D7)");
@@ -286,7 +296,7 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 {
                     Assert.IsNull(boot.Hud.ConcertNote, $"{live}: its own lighting: no chip");
                     Assert.IsNotNull(show.SongLighting, $"{live}: the song's timeline on the venue");
-                    Assert.AreEqual(show.Broadcast != null ? LiveShow.OnAirView : LiveShow.SongCameraView, boot.Hud.ConcertView, $"{live}: the game's cameras first");
+                    Assert.AreEqual(show.Broadcast != null ? LiveShow.OnAirView : LiveShow.SongCameraView, boot.Hud.ConcertView, $"{live}: the game's cameras first (On air where it has a switcher)");
                 }
                 else
                 {
@@ -357,7 +367,11 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 // Leave (Esc for the first, the bar's button for the others): the walk back, and the December hall.
                 if (live == Hall.Lives[0])
                 {
+                    // (Esc asks first, Enter leaves)
                     boot.KeyDown = k => k == KeyCode.Escape;
+                    yield return null;
+                    Assert.IsTrue(boot.Performances.ConfirmingLeave, $"{live}: Esc asks");
+                    boot.KeyDown = k => k == KeyCode.Return;
                     yield return null;
                     boot.KeyDown = _ => false;
                 }
@@ -461,6 +475,9 @@ public class CampusHall2ConcertTest : CampusPlayModeTest
                 yield return Pick(boot, showIndex, songIndex, listedShow.Songs.Count);
                 for (int i = 0; i < 9000 && !boot.Performing; i++) yield return null;
                 Assert.IsTrue(boot.Performing, $"{live}: started");
+                // (walking in the crowd from the start, the user, 2026-12-29: the show's cameras checked from its view)
+                Assert.IsTrue(boot.Performances.Walking, $"{live}: walking from the start");
+                Assert.IsTrue(boot.Performances.SetWalking(false));
                 Assert.AreEqual(version, boot.Place, $"{live}: in its version of the hall");
                 Assert.AreEqual(version != "37", boot.InConcertVersion, $"{live}: reloaded only for Bloom Garden Party");
                 var show = boot.Concert(live);

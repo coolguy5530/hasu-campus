@@ -68,6 +68,8 @@ public class CampusHallConcertTest : CampusPlayModeTest
     /// <summary>Into the 1st music hall (its version for the season), the hall's venue there.</summary>
     static IEnumerator IntoTheHall(CampusBootstrap boot, string version)
     {
+        // (a month that lays the campus's story ground again reloads the campus first: CampusStoryGround)
+        for (int i = 0; i < 27000 && boot.Busy; i++) yield return null;
         yield return boot.GoTo(HallConcerts.First.Place);
         Assert.AreEqual(version, boot.Place, "the season's version of the hall");
         Assert.AreEqual(HallConcerts.First.Place, boot.LogicalPlace);
@@ -227,6 +229,9 @@ public class CampusHallConcertTest : CampusPlayModeTest
                 // (a concert of another version: the hall reloads in its version, then the song starts there)
                 for (int i = 0; i < 9000 && !boot.Performing; i++) yield return null;
                 Assert.IsTrue(boot.Performing, $"{live}: started");
+                // (walking in the audience from the start, the user, 2026-12-29: the show's cameras checked from its view)
+                Assert.IsTrue(boot.Performances.Walking, $"{live}: walking from the start");
+                Assert.IsTrue(boot.Performances.SetWalking(false));
                 Assert.AreEqual(version, boot.Place, $"{live}: in the hall's version it was held in");
                 Assert.AreEqual(reloads, boot.InConcertVersion, $"{live}: reloaded for it");
                 Assert.AreEqual(CampusSeason.Season.WinterDec, boot.Season, $"{live}: the season unchanged (D7)");
@@ -396,7 +401,11 @@ public class CampusHallConcertTest : CampusPlayModeTest
                 // Leave (Esc for December's, the bar's button for the others): the walk back, and the December hall.
                 if (live == Order[0])
                 {
+                    // (Esc asks first, Enter leaves)
                     boot.KeyDown = k => k == KeyCode.Escape;
+                    yield return null;
+                    Assert.IsTrue(boot.Performances.ConfirmingLeave, $"{live}: Esc asks");
+                    boot.KeyDown = k => k == KeyCode.Return;
                     yield return null;
                     boot.KeyDown = _ => false;
                 }
@@ -458,6 +467,7 @@ public class CampusHallConcertTest : CampusPlayModeTest
             var at = boot.Player.transform.position;
 
             Assert.IsTrue(boot.Performances.Begin(venue, show, index));
+            Assert.IsTrue(boot.Performances.SetWalking(false), "the show's view");
             Assert.IsFalse(boot.InConcertVersion, "its own version: no reload");
             for (float waited = 0; show.Preparing && waited < 180; waited += Time.unscaledDeltaTime) yield return null;
             Assert.IsFalse(show.Preparing);
@@ -496,7 +506,10 @@ public class CampusHallConcertTest : CampusPlayModeTest
             Assert.Greater(Moved(before, held), 0, "moving before the gap");
             clip.End();
 
+            // (Esc asks first, Enter leaves)
             boot.KeyDown = k => k == KeyCode.Escape;
+            yield return null;
+            boot.KeyDown = k => k == KeyCode.Return;
             yield return null;
             boot.KeyDown = _ => false;
             yield return Frames(5);
