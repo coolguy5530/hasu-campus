@@ -132,6 +132,10 @@ namespace HasuCampus
             return null;
         }
 
+        /// <summary>Whether a ray meets an occluder within `far` (CampusPlacesTest: what's drawn that a place's collider leaves out).</summary>
+        public static bool Hits(Vector3 from, Vector3 dir, float far) =>
+            Any && scene.GetPhysicsScene().Raycast(from, dir, far, ~0, QueryTriggerInteraction.Ignore);
+
         /// <summary>Whether an occluder is within r of a point.</summary>
         public static bool Near(Vector3 at, float r) =>
             Any && scene.GetPhysicsScene().OverlapSphere(at, r, overlap, ~0, QueryTriggerInteraction.Ignore) > 0;

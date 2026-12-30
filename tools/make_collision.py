@@ -57,6 +57,9 @@ SKIP = re.compile(r"fixture|movingspot|beam|effect|skyeffect|flare|laser|outfiel
 # the browser shows only in the エキシビション's AFTER talk (its venueSets.ts), never in a song; static-batched nodes name
 # their renderer's path
 HIDDEN = {"30": ("Sc_bg030_AkibaDome_AfterMC",)}
+# a story set's piece a place adds where the set has it (CampusPlaces' PlaceDef.borrow): the club room's back, which
+# With×MEETS 03 leaves out for its stream's camera and the story's club room has on the same room
+BORROW = {"03": ("ppadv101_clubroom", "Art_pp019_BackFurnitureA")}
 # and at the venues the pale light's glow over the audience floor (VFX_pale_light*/powa_Floor, an effect mesh curving up
 # to 2.8 m over it, which the material checks don't catch); the 1st hall's versions have it too and keep it for now
 VENUE_SKIP = re.compile(r"powa_floor", re.I)
@@ -417,6 +420,21 @@ def write(name: str):
 
     for root in j["scenes"][j.get("scene", 0)]["nodes"]:
         walk(root, np.eye(4), "", is_root=True)
+    # a story set's piece the walk adds to the scene (CampusPlaces' PlaceDef.borrow): where the set has it, its root at
+    # the origin (the helpers above read the set's file once j and acc are rebound to it)
+    if name in BORROW:
+        story, wanted = BORROW[name]
+        j, acc = load_glb(PPADV / story / f"{story}.glb")
+        is_story = True
+        parents = {c: i for i, nd in enumerate(j["nodes"]) for c in nd.get("children", [])}
+        at = next(i for i, nd in enumerate(j["nodes"]) if nd.get("name") == wanted)
+        chain = [at]
+        while chain[-1] in parents:
+            chain.append(parents[chain[-1]])
+        m = np.eye(4)
+        for i in reversed(chain[1:-1]):  # (below the set's root, above the piece)
+            m = m @ local(j["nodes"][i])
+        walk(at, m, f"/{story}/{story}")
     for prims in ground.values():
         for _, pos, _, _, _, ind in prims:
             verts.append(pos.astype(np.float32))

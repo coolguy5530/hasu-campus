@@ -150,6 +150,77 @@ public class CampusPlacesTest : CampusPlayModeTest
         return n;
     }
 
+    static readonly Vector3[] Round = Enumerable.Range(0, 72).SelectMany(i => new[] { 0f, -20f, 20f }
+        .Select(t => Quaternion.Euler(t, i * 5, 0) * Vector3.forward)).ToArray();
+
+    /// <summary>
+    /// Where in a place she can see the void (a wall the game leaves out because its own camera never looks that way:
+    /// the club room's back until 2026-12-29): her floor flooded from where she stands in 0.5 m steps (up 0.45 m at most,
+    /// nothing at knee or chest height in the way, so the hallways' landings stop it as they stop her), and from her eyes
+    /// at each point rays round (level and 20° up and down, every 5°) through the place's collider and its occluders:
+    /// between them, all that's drawn but the lights, effects, sky and crowd. Null where none gets out within 80 m, or
+    /// where nothing is over her where she stands (outdoors).
+    /// </summary>
+    static string Void(CampusBootstrap boot, out int points)
+    {
+        const float Step = 0.5f, Far = 80f;
+        const int Most = 6000;
+        int mask = Physics.DefaultRaycastLayers;
+        var q = QueryTriggerInteraction.Ignore;
+        bool Hit(Vector3 from, Vector3 dir, float far) => Physics.Raycast(from, dir, far, mask, q) || CampusOccluders.Hits(from, dir, far);
+        var start = boot.Player.transform.position;
+        points = 0;
+        if (!Hit(start + Vector3.up * 1.5f, Vector3.up, 40f)) return null;
+        var body = boot.Player.GetComponent<CharacterController>();
+        bool had = body != null && body.enabled;
+        if (body != null) body.enabled = false;
+        try
+        {
+            (int, int, int) Key(Vector3 p) => (Mathf.RoundToInt(p.x / Step), Mathf.RoundToInt(p.z / Step), Mathf.RoundToInt(p.y / 0.5f));
+            var seen = new HashSet<(int, int, int)> { Key(start) };
+            var todo = new Queue<Vector3>();
+            todo.Enqueue(start);
+            var floor = new List<Vector3>();
+            var sides = new[] { Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
+            while (todo.Count > 0 && floor.Count < Most)
+            {
+                var p = todo.Dequeue();
+                floor.Add(p);
+                foreach (var d in sides)
+                {
+                    if (Physics.Raycast(p + Vector3.up * 0.5f, d, Step, mask, q) || Physics.Raycast(p + Vector3.up * 1.3f, d, Step, mask, q)) continue;
+                    var n = p + d * Step;
+                    if (!Physics.Raycast(n + Vector3.up * 0.9f, Vector3.down, out var ground, 1.5f, mask, q) || ground.point.y > p.y + 0.45f) continue;
+                    if (seen.Add(Key(ground.point))) todo.Enqueue(ground.point);
+                }
+            }
+            points = floor.Count;
+            int open = 0, worst = 0;
+            Vector3 at = start;
+            var yaws = new List<int>();
+            foreach (var p in floor)
+            {
+                var eye = p + Vector3.up * 1.5f;
+                var here = Round.Where(d => !Hit(eye, d, Far)).ToList();
+                open += here.Count;
+                if (here.Count <= worst) continue;
+                worst = here.Count;
+                at = p;
+                yaws = here.Select(d => Mathf.RoundToInt(Quaternion.LookRotation(d).eulerAngles.y)).Distinct().OrderBy(y => y).ToList();
+            }
+            return open == 0 ? null
+                : $"{open} of {floor.Count * Round.Length} rays from {floor.Count} points on her floor get out; most ({worst}) from {at:F1}, towards yaw {string.Join(" ", yaws)}";
+        }
+        finally { if (body != null) body.enabled = had; }
+    }
+
+    static void NotOpen(CampusBootstrap boot, string place, List<string> problems)
+    {
+        var open = Void(boot, out int points);
+        Log($"{place}: {(points == 0 ? "outdoors (nothing over her)" : $"{points} points on her floor, {open ?? "closed"}")}");
+        if (open != null) problems.Add($"{place} is open to the void: {open}");
+    }
+
     RenderTexture ui;
 
     protected override IEnumerator TearDownMore()
@@ -347,6 +418,86 @@ public class CampusPlacesTest : CampusPlayModeTest
     }
 
     /// <summary>
+    /// The club room's back (CampusPlaces' PlaceDef.borrow): With×MEETS 03 leaves it out for its stream's camera, and the
+    /// walk stands the story's club room's back piece there. From the middle of the room facing it, the camera goes round
+    /// once and she runs at it (walking, WalkTo would take her pace for being stuck and step her aside): clip
+    /// out/clips/club-back/ and picture unity_club_back. With CAMPUS_CLUB_BEFORE=1 (and the collision_03.bin of before),
+    /// the room without it: club-back-before, unity_club_back_before, nothing asserted.
+    ///   [CAMPUS_CLUB_BEFORE=1] node tools/run_unity.mjs -runTests -testPlatform PlayMode \
+    ///     -testFilter "CampusPlacesTest.ClubRoomBack" -testResults "$PWD/out/club.xml" -logFile "$PWD/out/club.log"
+    /// </summary>
+    [UnityTest, Timeout(1800000)]
+    public IEnumerator ClubRoomBack()
+    {
+        LogAssert.ignoreFailingMessages = true;
+        Time.captureFramerate = 30;
+        bool before = System.Environment.GetEnvironmentVariable("CAMPUS_CLUB_BEFORE") == "1";
+        var club = CampusPlaces.Of("03");
+        var borrow = club.borrow;
+        if (before) club.borrow = null;
+        try
+        {
+            var cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
+            var boot = Boot();
+            yield return Wait(boot);
+            yield return boot.GoTo("03");
+            yield return Wait(boot);
+            Assert.AreEqual("03", boot.Place);
+            var piece = boot.PlaceScene.GetRootGameObjects().FirstOrDefault(g => g.name == "Art_pp019_BackFurnitureA");
+            int drawn = piece == null ? 0 : piece.GetComponentsInChildren<Renderer>().Count(r => r.enabled);
+            Log($"club room: the back piece {(piece == null ? "not there" : $"there, {drawn} renderers, at {piece.transform.position:F2}")}");
+
+            // from the middle of the room, facing the back (+z)
+            var mid = new Vector3(0, 0, 1.5f);
+            if (Physics.Raycast(mid + Vector3.up * 1.5f, Vector3.down, out var floor, 3f, ~0, QueryTriggerInteraction.Ignore)) mid = floor.point;
+            boot.Player.PlaceAt(mid, 0);
+            boot.Follow.yaw = 0;
+            yield return Frames(15);
+            string suffix = before ? "-before" : "";
+            var clip = ClipRecorder.Begin("club-back" + suffix, cam, null, pause: () => boot.Busy);
+            yield return Frames(30);
+            CampusPictures.Shot(cam, "unity_club_back" + suffix.Replace('-', '_'), 1280, 720);
+            for (int i = 0; i < 120; i++)
+            {
+                boot.Follow.yaw += 3;
+                yield return null;
+            }
+            // (yaw 360 now: left there, as the camera eases to its yaw and would swing back round from 0)
+            yield return Frames(20);
+            float far = boot.Player.transform.position.z;
+            int walked = 0;
+            yield return WalkTo(boot, new Vector3(0, mid.y, 8f), true, 240, () =>
+            {
+                far = Mathf.Max(far, boot.Player.transform.position.z);
+                if (walked++ % 40 == 0) Log($"club room: walking at the back, at {boot.Player.transform.position:F2}");
+                return false;
+            }, _ => { });
+            var feet = boot.Player.transform.position;
+            if (Physics.Raycast(feet + Vector3.up * 0.5f, Vector3.forward, out var ahead, 2f, ~0, QueryTriggerInteraction.Ignore))
+                Log($"club room: in front of her at knee height, {ahead.collider.name} (layer {ahead.collider.gameObject.layer}) at z {ahead.point.z:F2}");
+            yield return Frames(15);
+            clip.End();
+            bool wall = Physics.Raycast(new Vector3(0, mid.y + 1, 3), Vector3.forward, out var hit, 5f, ~0, QueryTriggerInteraction.Ignore);
+            Log($"club room: walking at the back she got to z {far:F2}; from z 3 the back is {(wall ? $"at z {hit.point.z:F2}" : "not there")}");
+            boot.Player.PlaceAt(mid, 0);
+            yield return Frames(2);
+            var open = Void(boot, out int points);
+            Log($"club room: {points} points on her floor, {open ?? "closed"}");
+            if (before) yield break;
+            Assert.IsNull(open, "the club room is open to the void");
+            Assert.IsNotNull(piece, "the club room's back piece (ppadv101's Art_pp019_BackFurnitureA) isn't in 03");
+            Assert.Greater(drawn, 10, "the back piece draws");
+            Assert.Less(piece.transform.position.magnitude, 0.01f, "the back piece where the story set has it (its root at the origin)");
+            Assert.IsTrue(wall && hit.point.z > 5.5f && hit.point.z < 6.5f, "the back's collider");
+            Assert.Less(far, 6.2f, "she walked through the back");
+            yield return boot.GoTo(CampusBootstrap.Campus);
+            yield return Wait(boot);
+            Assert.AreEqual(0, CountStoryScenes(), "a story set's scene left loaded");
+        }
+        finally { club.borrow = borrow; }
+    }
+
+    /// <summary>
     /// Every M4 place in Places, in every version the seasons pick, loads (not falling back to the campus), with her on
     /// its floor and its doors: a picture of each (out/unity_m4_place_&lt;asset&gt;.png), each campus disc from above
     /// (unity_m4_door_&lt;to&gt;.png), all of them on a map (unity_m4_doors_map.png), and the two halls' new doors.
@@ -385,11 +536,14 @@ public class CampusPlacesTest : CampusPlayModeTest
         foreach (var ball in balls) Object.Destroy(ball);
 
         var problems = new List<string>();
+        // (and none open to the void anywhere she can walk: Void, in the hallways, every place's version below, the members'
+        // rooms and the off-campus venues)
         foreach (var hallway in new[] { CampusHallway.School, CampusHallway.Dorm })
         {
             yield return boot.GoTo(hallway);
             yield return Wait(boot);
             Log($"{hallway}: doors " + string.Join(", ", boot.Doors.Select(d => $"{d.destination} {d.at:F2}")));
+            NotOpen(boot, hallway, problems);
             foreach (var d in boot.ActiveDoors)
             {
                 cam.transform.position = d.door.at + new Vector3(0, 2.2f, 0) - Quaternion.Euler(0, d.door.yaw, 0) * Vector3.forward * 2.5f;
@@ -426,9 +580,18 @@ public class CampusPlacesTest : CampusPlayModeTest
                 {
                     if (!floor) problems.Add($"no floor under her in {asset}");
                     if (!boot.Doors.Any()) problems.Add($"no way out of {asset}");
+                    NotOpen(boot, asset, problems);
                 }
                 Shot(cam, $"unity_m4_place_{asset}", 1280, 720);
             }
+        foreach (var id in CampusRooms.All.Select(r => r.id).Concat(CampusPlaces.Venues.Select(v => v.id).Where(CampusPlaces.CanVisit)))
+        {
+            yield return boot.GoTo(id);
+            yield return Wait(boot);
+            if (boot.Place != id) { problems.Add($"{id} didn't load"); continue; }
+            yield return Frames(5);
+            NotOpen(boot, id, problems);
+        }
         boot.SetSeason(CampusSeason.Default);
         yield return Wait(boot);
         boot.SetBloomGardenParty(CampusSeason.BloomGardenPartyDefault);
