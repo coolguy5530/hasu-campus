@@ -28,12 +28,12 @@ using UnityEngine.TestTools;
 /// the members' own spots (the living campus off). Clip talk-camera-commands.
 ///
 /// WatchRurinoAndHimesChatThroughTheStoryCameras (#164): Rurino and Hime meet at the school front in the morning, Kaho 4.5 m
-/// to their side. The chip offers Q ("Watch"); Q blends the camera into the chat's story shots from the line it's on: the
-/// one nearer Kaho holds her place, the other steps to her story place, Kaho stays (or steps aside) out of every shot, and
-/// each new line of the chat's own clock cuts to its shot. Q again blends back, Kaho back where she stood; watching again,
-/// a step blends back at once, Kaho walking on; watched to the chat's end, it blends back by itself. Clip
-/// chat-camera-rurino-hime (with CAMPUS_CAMERA_BEFORE=1, the same chat with no Q to watch it: -before; CAMPUS_HUD_SHOTS=1
-/// for the chip).
+/// to their side; before the first line they close to the 0.6 m their story stands them at. The chip offers Q ("Watch");
+/// Q blends the camera into the chat's story shots from the line it's on: the one nearer Kaho holds her place, the other
+/// steps (barely, having closed) to her story place, Kaho stays (or steps aside) out of every shot, and each new line of
+/// the chat's own clock cuts to its shot. Q again blends back, Kaho back where she stood; watching again, a step blends
+/// back at once, Kaho walking on; watched to the chat's end, it blends back by itself. Clip chat-camera-rurino-hime (with
+/// CAMPUS_CAMERA_BEFORE=1, the same chat with no Q to watch it: -before; CAMPUS_HUD_SHOTS=1 for the chip).
 ///   [CAMPUS_CAMERA_BEFORE=1] node tools/run_unity.mjs -runTests -testPlatform PlayMode \
 ///     -testFilter CampusStoryCameraTest -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
 /// </summary>
@@ -392,6 +392,8 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         rurino.chatCooldownUntil = hime.chatCooldownUntil = 0;
         yield return Until(() => rurino.agentState == CampusLiving.AgentState.Chatting, 900, "Rurino and Hime didn't meet");
         Assert.AreSame(hime, rurino.chatPartner);
+        // (first they close to the gap their story stands them at)
+        yield return Until(() => rurino.chatWalker == null || rurino.agentState != CampusLiving.AgentState.Chatting, 150, "Rurino and Hime didn't close to their story's gap");
         Log($"their chat: {rurino.chatTalk.lines.Count} lines, \"{rurino.chatTalk.lines[0].ja.Replace('\n', ' ')}\"");
     }
 
@@ -474,8 +476,11 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         {
             var want = TalkCamera.ToCampus(poses.First(p => p.ContainsKey(oc))[oc].at, storyAnchor, holderAt, tc.Turn);
             float off = Flat(want - other.member.transform.position).magnitude;
-            Log($"{other.data.name} {off:F3} m from her story place ({Flat(otherFrom - want).magnitude:F2} m from where she stood)");
+            float step = Flat(otherFrom - want).magnitude;
+            Log($"{other.data.name} {off:F3} m from her story place ({step:F2} m from where she stood)");
             Assert.Less(off, 0.05f, $"{other.data.name} isn't at her story place");
+            // (#164: they closed to their story's gap as the chat began, so at the first turn she barely steps)
+            if (!tc.Turned) Assert.Less(step, 0.3f, $"{other.data.name} slides {step:F2} m to her story place");
         }
         if (tc.WatcherAt is Vector3 aside) Assert.Less(Flat(aside - kaho.transform.position).magnitude, 0.05f, "Kaho didn't step aside");
         else Assert.Less(Flat(kahoAt - kaho.transform.position).magnitude, 0.02f, "Kaho moved");

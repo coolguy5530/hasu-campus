@@ -205,12 +205,12 @@ namespace HasuCampus
             return Place(slot.member, slot.data.cid, boot.Player, boot.PlayerCid, t, null);
         }
 
-        /// <summary>Whether a chat (its lower id's slot) can be watched from the line it's on: every line left has its shot, showing one of the two.</summary>
+        /// <summary>Whether a chat (its lower id's slot) can be watched from the line it's on: begun (the two closed to their story's gap), every line left with its shot, showing one of the two.</summary>
         public static bool CanWatch(CampusBootstrap.Slot a)
         {
             var b = a?.chatPartner;
             var t = a?.chatTalk;
-            if (a?.member == null || b?.member == null || t == null || a.chatLineIndex < 0 || a.chatLineIndex >= t.lines.Count) return false;
+            if (a?.member == null || b?.member == null || t == null || a.chatWalker != null || a.chatLineIndex < 0 || a.chatLineIndex >= t.lines.Count) return false;
             // (asked each frame the chip shows: no allocations)
             bool shown = false;
             for (int i = a.chatLineIndex; i < t.lines.Count; i++)

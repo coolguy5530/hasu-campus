@@ -243,6 +243,9 @@ public class CampusLivingTest : CampusPlayModeTest
         Assert.AreEqual(CampusLiving.AgentState.Chatting, partner.agentState, "the partner didn't enter Chatting");
         Assert.IsNotNull(ginko.chatTalk, "pair meeting has no talk loaded");
         Assert.Greater(ginko.chatTalk.lines.Count, 0, "pair meeting talk has 0 lines");
+        // (#164: first the two close to the gap their story stands them at, at most ApproachLimit)
+        yield return Until(() => ginko.chatWalker == null, CampusLiving.ApproachLimit + 0.5f);
+        Assert.IsNull(ginko.chatWalker, "they didn't close to their story's gap");
 
         fastForward = false;
         var mid = (ginko.member.transform.position + partner.member.transform.position) * 0.5f;
