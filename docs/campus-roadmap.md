@@ -30,16 +30,18 @@ hasu-web-reader's `docs/data-not-from-the-dump.md`, or a bucket write).
 | M7 | Performances on the campus; The Buds' crowd | in progress: The Buds' crowd (#7, Unity `CampusCrowd`: off while roaming, `B`/HUD opt-in, walk-through, off by default on phones; user's decisions 2026-12-25); performances (#6 / #34): The Buds after Snowmelt's show calls its performance hook and plays its penlights and triggers (M17a, in review) | #6, #7 |
 | M8 | Story quests: the chapters as quests with waypoints, chapter 1 first | scoped | #11 |
 | M10 | Minigames from the story: brewing tea, fishing, carrying boxes, rafting, where the story has them | done in Unity (2026-12-25): tea (#61), boxes (#74), fishing (#80), rafting (#40), on one minigame interface (#36); rules borrowed, rows approved; their HUDs redone in UI Toolkit in the game's rhythm-game look, with the text guide's words and key caps first across the campus (#70) | #12 (#36–#40) |
+| M10e | The minigames' hosts: a member by each minigame's way in who asks you along, in place of its disc | done in Unity (2026-12-29, PR #184): Rurino and Kosuzu by the lake, Kozue in the club room, Kaho at her door (Hime, Sayaka and Sayaka while you walk as them), composed lines in Japanese and English with their expressions, unvoiced, the minigame offered on the last; plan, hosts and lines approved (the user, 2026-12-29) | #176 |
 | M11 | The rhythm game on a stage, the live behind the notes (flagship) | idea **(ask)**; charts to decode first | #13 |
-| M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | done in Unity (2026-12-28, PR #155): talks with you blend into each line's story camera (its cuts, pans and depth of field), placed on the campus by one transform per talk, and back (`TalkCamera`); the browser's needs the new `data/campus/` copied over from a hasu-web-reader session | #15 |
+| M13 | Scenes in place with the story's own cameras: roaming blends into the scene's shot, no jump to the reader | done in Unity (2026-12-28, PR #155): talks with you blend into each line's story camera (its cuts, pans and depth of field), placed on the campus by one transform per talk, and back (`TalkCamera`); the members' own chats too when you ask (**Q** on their chip, #164); the browser's needs the new `data/campus/` copied over from a hasu-web-reader session | #15 |
 | M12 | A Unity version, after browser v1 (the browser stays the shared-link version) | in progress (this repo): faces (#1), talking, minimap, members near you, character menu (2026-12-23); walk and run on the story's own loops (no seam, run 2.87 m/s; 2026-12-23); a local Mac app: **done**, #115 (2026-12-27: `tools/build_mac.mjs`, the bundles re-marked for macOS, the private pieces left out; hosting it later, #114) | #14 |
-| M12w | The Unity walk in a browser, as a WebGL build (instead of rebuilding its features in the site's three.js campus) | **on the beta** (2026-12-28): hasu-web-reader's `campus-full.html` plays the walk from `gs://hasu-archive-assets/campus-web/` through the signer's prefix signatures (hasu-web-reader #693, #695), and replaces the three.js campus walk on desktop (the user, 2026-12-28); built from the game's Android bundles (`WebGLBuild.Walk`, `tools/package_web.py`; README, "The web build"), stage 38 and the members drawn as the editor's (#119, #123), the eyes without their highlight; about 40 MB on the wire before the walk, kept in the browser after; **the Fes×LIVE concerts on the web** (2026-12-28, #139): all twenty, their recordings and audio streamed from the archive's bucket (`live/`) through URLs the page signs (`window.hasuAssetUrl`, a hasu-web-reader change to `campus-full`), checked in headless Chrome against the real bucket at stage 38, both halls and the dome; Hikari and Hana Sakeba not on the web (private music); phones not yet. Kept in step with main by `tools/web_sync.mjs`: it builds what changed, checks it in headless Chrome with numbers, and uploads only the changed files after the user's OK; the version goes to hasu-web-reader as a handoff (#138); each upload goes in a new folder, `campus-web/<build id>/`, the unchanged files copied inside the bucket, never into the folder the beta plays (an in-place upload had the CDN mix two builds until the redeploy), and the handoff has hasu-web-reader point `campus-full` at it, redeploy, then remove the old folders (2026-12-28); then `campus-web/current.json` points the beta at a build, written by `--upload` after the folder's CDN check, so a release needs nothing from hasu-web-reader once its page reads it (one switch, asked by the handoff); `--point <build id>` rolls back (#165, the user, 2026-12-29); a place's bundles download together, up to 32 at once (#145: the walk ready in 46–65 s against 88–132 s with 100 ms of latency), and the page's bar follows the start step by step; the members near her built three at a time, and one whose costume didn't load tried again (#149: with #145, the first in 8.5 s and five in 17.5 s after the walk is ready, against 26 s and more than 90 s, at 120 ms of latency). It loads in a background tab too, and logs each step of its start with its time (`[campus] start: …`, #146) | #119, #123, #137, #138, #139, #145, #146 |
-| M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23); a switch under the season / date's months turns it and the 2nd hall's 39 on or off together (2026-12-29) | #19 |
+| M12w | The Unity walk in a browser, as a WebGL build (instead of rebuilding its features in the site's three.js campus) | **on the beta** (2026-12-28): hasu-web-reader's `campus-full.html` plays the walk from `gs://hasu-archive-assets/campus-web/` through the signer's prefix signatures (hasu-web-reader #693, #695), and replaces the three.js campus walk on desktop (the user, 2026-12-28); built from the game's Android bundles (`WebGLBuild.Walk`, `tools/package_web.py`; README, "The web build"), stage 38 and the members drawn as the editor's (#119, #123), the eyes without their highlight; about 40 MB on the wire before the walk, kept in the browser after; **the Fes×LIVE concerts on the web** (2026-12-28, #139): all twenty, their recordings and audio streamed from the archive's bucket (`live/`) through URLs the page signs (`window.hasuAssetUrl`, a hasu-web-reader change to `campus-full`), checked in headless Chrome against the real bucket at stage 38, both halls and the dome; Hikari and Hana Sakeba not on the web (private music); phones not yet. Kept in step with main by `tools/web_sync.mjs`: it builds what changed, checks it in headless Chrome with numbers, and uploads only the changed files after the user's OK; the version goes to hasu-web-reader as a handoff (#138); each upload goes in a new folder, `campus-web/<build id>/`, the unchanged files copied inside the bucket, never into the folder the beta plays (an in-place upload had the CDN mix two builds until the redeploy), and the handoff has hasu-web-reader point `campus-full` at it, redeploy, then remove the old folders (2026-12-28); then `campus-web/current.json` points the beta at a build, written by `--upload` after the folder's CDN check, so a release needs nothing from hasu-web-reader once its page reads it (one switch, asked by the handoff); `--point <build id>` rolls back (#165, the user, 2026-12-29); one `web_sync` run at a time in its worktree, which it checks out itself (#187); since 2026-12-29 a launchd agent on the Mac builds, checks and uploads the newest main at most every 3 hours, removes the old folders but the last few, and leaves pointing the beta to the user's OK (#188); a place's bundles download together, up to 32 at once (#145: the walk ready in 46–65 s against 88–132 s with 100 ms of latency), and the page's bar follows the start step by step; the members near her built three at a time, and one whose costume didn't load tried again (#149: with #145, the first in 8.5 s and five in 17.5 s after the walk is ready, against 26 s and more than 90 s, at 120 ms of latency). It loads in a background tab too, and logs each step of its start with its time (`[campus] start: …`, #146) | #119, #123, #137, #138, #139, #145, #146, #187, #188 |
+| M14 | Bloom Garden Party on the sports field, with three sets to cycle through | Unity walk (2026-12-23); a switch under the season / date's months turns it and the 2nd hall's 39 on or off together (2026-12-29); the 蓮を散歩 mirror's stage in place of ours, with its festival and fairy lights (#177, Mac only for now) | #19 |
 | M15 | Hikari no Naka de Hana Saite at the outdoor amphitheater | Unity walk (2026-12-24) | #28 |
 | M16 | Start Hikari at the amphitheater and watch the stage change with the song | Unity music and lights (2026-12-24), movie camera, 3D gallery and eight-member dance with planted feet and fitted framing (2026-12-25), named shot by shot in all 40 dancer shots (2026-12-25), audited frame by frame, close-ups sized from the eyes and overlaid on the film to under 0.5% of member-frames off, the set rearranged to the film's, with the lower canopy of shots 7-9 on the show's clock and arranged shot by shot (2026-12-26), the film's clear sky, dark hills, wall, step and blossom colour during the show (2026-12-27). **The dancers are on the `film-dance` branch, not main (the user, 2026-12-28): main's show plays with the stage empty.** | #35, #53 |
 | M17 | Start recorded Fes×LIVE performances at their own walkable stages | M17.0 done (2026-12-25, #72): the shared performance framework, Hikari its first show; M17a done (2026-12-25, #76): The Buds after Snowmelt's six songs on stage 38 from the recording; M17d done (2026-12-27, #85): the 1st music hall's four concerts; M17b done (2026-12-27, #98): The Buds' songs' own timelines from the game's bundles (lighting, moving lights, follow spots, song cameras, projection); M17c done (2026-12-27, #122): the 2nd music hall's eight concerts, 竜胆祭 and Bloom Garden Party with their own lighting; M17e done (2026-12-27, #134): the seven concerts at the six off-campus venues, through Places' "Fes×LIVE venues" card; on the web build too (#139, M12w); scoped (2026-12-25): seven steps, Otome Anthology first, off-campus venues reachable | #34, #63–#69 |
-| M18 | Hana Sakeba Yume Kakeru on the field stage: the movie's opening MV in 3D, like M16 | PR 1 merged (2026-12-26, #91): the show on the field stage, the film's 110 takes, the curtain's cues, the school yard's day. PR 2 merged (2026-12-26, #101): the eleven's dance fitted from the film (`tools/movie/`, `MovieDance`). PR 3 merged (2026-12-26, #104): the stage re-keyed to where the film shows the members, feet that don't slide, film limb lengths. PR 4 merged (2026-12-26, #106): names that stay on their girl, steadier feet and faces; overlay 1.27% of the width as drawn, toward 0.5%. PR 5 merged (2026-12-27, #125): every take checked against the film, its camera corrected, Rurino and Hime the right way round, the members at their own proportions. Hikari onto the shared pieces is #103. **The dancers are on the `film-dance` branch, not main (the user, 2026-12-28): main's show plays with the stage empty.** | #86 |
+| M18 | Hana Sakeba Yume Kakeru on the field stage: the movie's opening MV in 3D, like M16 | PR 1 merged (2026-12-26, #91): the show on the field stage, the film's 110 takes, the curtain's cues, the school yard's day. PR 2 merged (2026-12-26, #101): the eleven's dance fitted from the film (`tools/movie/`, `MovieDance`). PR 3 merged (2026-12-26, #104): the stage re-keyed to where the film shows the members, feet that don't slide, film limb lengths. PR 4 merged (2026-12-26, #106): names that stay on their girl, steadier feet and faces; overlay 1.27% of the width as drawn, toward 0.5%. PR 5 merged (2026-12-27, #125): every take checked against the film, its camera corrected, Rurino and Hime the right way round, the members at their own proportions. Hikari onto the shared pieces is #103. **The dancers are on the `film-dance` branch, not main (the user, 2026-12-28): main's show plays with the stage empty.** Since #177 the show plays on the mirror's stage, its shots not fitted to it again. | #86 |
 | M19 | A human-motion prior learned from the members' own concert motion, for the film dances | PR 1 merged (2026-12-27, #121): `tools/motion_prior/`, the concerts' songs on the film's clock (33 member-hours), their ranges, speeds and couplings, and a score of how human a film track moves. Hana Sakeba's arms sit at the resting pose in 69% of shown frames and its torso is out of the concerts' range in 11%; Hikari's legs reach a quarter of the concerts' fast speeds. PR 2 merged (2026-12-28, #131): the learned prior and the unison cue in M18's fit (`fit.py --prior`). Unity's overlay goes from 1.61% to 1.53% held back, arms at rest from 69% to 39%, and the spine out of range from 11% to 0.3% **Moved to the `film-dance` branch with the dancers (the user, 2026-12-28): it isn't on main.** | #120 |
+| M20 | The walk in three.js on the site: the Unity walk's campus-only systems ported into hasu-web-reader, beside the site's toon material, cloth, faces, concerts and story staging (Hikari's set left out) | **planned** (the user, 2026-12-30): [docs/three-js-port.md](three-js-port.md), 33 items in three phases, about 80–90 PRs, eight decisions (D1–D8) before phases 2 and 3; ported from hasu-web-reader sessions; the Unity web build stays on the beta until it's replaced | #198 |
 
 ## M19 — A motion prior from the concerts (#120)
 
@@ -628,22 +630,28 @@ you walk. M16 adds the optional performance at this spot.
 ## M14 — Bloom Garden Party on the sports field (#19)
 
 Approved on 2026-12-23 for the Unity walk ([exception](data-not-from-the-dump.md)). Stage 38 has the track and
-the gym facing it. The field stage is our model. The Buds' smaller stage by the school steps stays where it is.
+the gym facing it. The Buds' smaller stage by the school steps stays where it is.
 
-- The [song clip](https://www.youtube.com/watch?v=w1gp3F1zKS8) shows the floral panel at the start, the runway
-  at 1:05, the three round ends facing the gym at 1:51 and 3:23, and the centre seam parting at 1:56–1:58.
-  At 1:57 the gap shows 18 stair edges. The [trailer](https://www.youtube.com/watch?v=n31kKxZ0-mQ) at 0:11
-  shows the small access steps either side of the round end.
-- Estimated from the people, fitted to the 27.9 m between the inside edges of the straights in
-  `Ground_outfield_track_inside`. The set spans 34 m along the track and 24 m towards `04_taikukan`.
-  The deck stands 1.26 m above the field, seven short steps up. The main stairs rise 18 cm per 35 cm tread
-  to a landing 3.24 m above the deck. Stage 30's 11-tread flight has different proportions.
-- `StageScenery` builds the decks, proscenium, trim, floral screen and arched windows. The flower medallions
-  are original motifs. The gerbera accents load from `ppadv089_flower`. The walk keeps the campus at night.
-- Stage 22's `Curtain_anm` has an Animator without a controller. None of the 48 surviving show timelines
-  (venues 37–39) binds that rig. The `__curtain_anm.fbx` bundle itself has both skinned panels and two
-  ten-second clips bound to their twelve transforms. `FieldStage` samples `Close` and `Open` at five times
-  speed. The floral panel comes away behind the closed curtain. The player can only restore it from the front.
+**Since #177 (the user, 2026-12-29) the stage is the 蓮を散歩 mirror's**, from its private backup
+(`tools/make_bgp.py` → `Local/bgp.bin`, git-ignored; `FieldStage`, `BloomGardenPartyMirror`), with its festival on the
+campus and its fairy lights at night, all under the Bloom Garden Party switch. Mac only for now: the packaged app and the
+web build leave them out.
+
+- The mirror's site built them in code (its `app.js`: `Lb` the stage, `Kb` the festival) and its capture keeps them by
+  its own names (`live-set`, `live-sceneB`, `live-sceneC`, `live-theme`, `live-window`, `festival`, `market-goods`,
+  `prop-*`, `fairy-lights`). Its space is stage 38's exported as glTF, x mirrored and 1.28 m higher than the walk's.
+- The stage stands on its frame `Bn` (the site's centre of the field, turned 0.968 / −0.252), its proscenium 25.65 m
+  back (`Cr`). The deck is 2.045 m over the field; the middle runway runs to its round end 23.9 m out, two pairs of
+  side runways beside it, access steps (22 cm) beside the middle runway 16.65 m out; the open set's staircase climbs 16
+  steps of 22 cm to 3.52 m over the deck (the site's `k1`).
+- Its three sets are the site's `sceneStates` (Opening Set, Closed Curtain, Open Set), changed at once.
+- Its colours are the site's by day without shadows, drawn unlit; its flowers by the site's own atlas.
+
+Before #177 (2026-12-23 to 2026-12-29) the stage was ours, composed from two film clips: the
+[song clip](https://www.youtube.com/watch?v=w1gp3F1zKS8) and the [trailer](https://www.youtube.com/watch?v=n31kKxZ0-mQ),
+fitted to the 27.9 m between the inside edges of the straights in `Ground_outfield_track_inside`, with a 1.26 m deck,
+`StageScenery`'s decks, proscenium, floral screen and windows, the game's gerberas (`ppadv089_flower`) and Stage 22's
+`__curtain_anm.fbx` panels and clips sampled at five times speed. It's in the git history.
 
 ## Who's on what (2026-12-22)
 
@@ -987,6 +995,19 @@ Animal Crossing (at most 4 nibbles, then the bite):
 - **The finish**: the lunge `04322`.
 - **Open question**: its 265 m slalom is longer than the lake. Either a shorter crossing with gates, which are
   composed unless the game has a buoy prop, or a race to the far shore.
+
+**M10e, the minigames' hosts (#176, PR #184).** The four discs that led into the minigames give way to a member by each who asks
+you along (`MinigameHosts`; the user's plan, 2026-12-29, its hosts and lines approved):
+- **Who**: Rurino by the lake for the fishing, Kosuzu 5.7 m beside her for the rafting (where M10c's and M10d's discs
+  stood), Kozue in the club room for the tea, Kaho a step out from door10 in the dorm corridor for the boxes. Walking as
+  the host, Hime, Sayaka and Sayaka take their places; Kozue isn't one you walk as.
+- **How**: each stands in her standing motion facing where you come in, built near you as the members are but none of
+  them (the living campus and the minimap leave her alone). Her name's minigame floats over her; the prompt names both
+  ("Talk to Rurino · Go fishing"). Talking to her, the walk's talk view (no story cameras: there's no story) and her
+  composed lines, Japanese and English, with her own expressions, unvoiced: two or three the first time in a walk, then
+  a one-line invitation. Her last line offers the minigame (its Start pill, Enter or E) or Not now (Esc); Space only
+  reads on.
+- **After**: Esc out of the minigame puts you in front of her, facing her, with no talk. Places (P) still goes straight in.
 
 **After M10** (noted only): the batting center (`03030`–`03032`), cleaning (`05480`–`05484` loops), skating (the rink
 is 2D only), the pillow fight (`03210`/`03211`, villa `ppadv222`).
@@ -1355,8 +1376,16 @@ The plan, in one PR:
 - A straight blend from the follow camera behind you to a story shot in front went through Kaho's head; the blends swing
   round the point between your heads instead (`TalkCamera.Arc`).
 - `CampusParityTest` keeps the walk's talk view (`storyCameras` off): the browser has no M13 yet.
-- Follow-ups: the browser's M13 (a hasu-web-reader session, #163); the members' own chats and quest scenes through the
-  story's cameras, #164.
+- Follow-ups: the browser's M13 (a hasu-web-reader session, #163); quest scenes through the story's cameras (#164, they
+  wait on M8, #11).
+- The members' own chats through the story's cameras, when you ask (#164, the user's pick 2026-12-29; the automatic
+  version, blending in whenever you walk near, was rejected). While a chat's chip shows, **Q** (or a click on the chip)
+  hands the view to `TalkCamera.Watch` from the line the chat is on, placed as a talk with you is: the one of the two
+  nearer you holds her place, the other steps to her story place, and the turn is also the nearest that keeps you out of
+  every shot (else you step aside, up to 4 m, and back at the end). Its lines follow the chat's own clock
+  (`CampusLiving.LineSeconds`), so the story camera is driven by `chatLineIndex` and `chatTimer`, not the HUD's Next.
+  `make_campus_npcs.py` keeps the meetings' shots now: the per-player files grew from 166–187 kB to 177–199 kB (37.8–42.1
+  to 39.2–43.0 kB gzipped). Of the 1407 exchanges in them, 2 show neither of the pair and aren't offered.
 - What the collision mesh leaves out but the walk draws (#164, 2026-12-29): `make_collision.py` writes it beside each
   collider, `Local/occluders_<id>.bin` (the additive and see-through meshes, the laid sets' leaves and the snow on them),
   and `CampusOccluders` puts it in a physics scene of its own that only `TalkCamera` asks, so nothing that walks or

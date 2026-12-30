@@ -1,25 +1,34 @@
 #!/usr/bin/env node
 // Keeps the site's copy of the web build (gs://hasu-archive-assets/campus-web/, which hasu-web-reader's beta plays as
-// campus-full.html) in step with this checkout (#138; README, "Keeping the site's copy in step"). Two steps, as the
-// upload waits for the user's OK:
+// campus-full.html) in step with this checkout (#138; README, "Keeping the site's copy in step"). Two steps: a session's
+// upload waits for the user's OK; tools/web_sync_auto.mjs uploads each new main on its own and leaves pointing the beta
+// at it to the user (#188):
+//   node tools/web_sync.mjs --at <commit> [--rebuild]   check the worktree out at that commit (origin/main, a branch, a
+//       hash) and do the plain run below there, all under the checkout's lock (web_sync_lock.mjs, #187): never git
+//       checkout in the web-sync worktree yourself, as another session's run may be using it
 //   node tools/web_sync.mjs [--rebuild]   rebuild the player only if its sources changed since the last build or the
 //       one in Build/CampusWeb isn't one to go up (Brotli, as WebGLBuild's Build/CampusWeb.json says; a build made here
 //       directly isn't compressed), or always (--rebuild); package the game data, check it in headless Chrome (web_walk_shots.mjs), and compare it with
-//       the folder the beta plays: what would go up is printed and kept in out/web-sync-plan.json
-//   node tools/web_sync.mjs --upload   put that plan's build, if it's still the one checked, into a folder of its own,
+//       the folder the beta plays: what would go up is printed and kept in out/web-sync-plan.json (none if the checkout
+//       moved during the run)
+//   node tools/web_sync.mjs --upload <build id>   put that plan's build (the one shown the user: the plan must be for
+//       that build id), if it's still the one checked, into a folder of its own,
 //       campus-web/<build id>/, never the one the beta plays: the files it shares with the beta's folder are copied
 //       inside the bucket, the rest uploaded. Then check that folder through the CDN and, if that passes, point the
 //       beta at it (the pointer, below); the handoff for hasu-web-reader (out/web-sync-handoff.md) asks for the page's
-//       switch to the pointer until it reads it, then only names the folders that can go
+//       switch to the pointer until it reads it, then only names the folders that can go. With --no-point it stops after
+//       the CDN check, the beta left as it was. Its outcome goes to out/web-sync-upload.json
 //   node tools/web_sync.mjs --status   which folder the beta plays, and its version of campus-web/ against the bucket's
 //   node tools/web_sync.mjs --point <build id>   check a folder that's up through the CDN, then point the beta at it
 //       (rolling back is pointing at an older one)
+//   node tools/web_sync.mjs --remove-old   remove the build folders but the newest WEB_SYNC_KEEP (3), the beta's and the
+//       one the pointer named before it (its rollback); a folder not holding its whole build (an upload going on) stays
 //   --dry-run (alone or with --upload)   build, package and check nothing, write nothing: compare the build already in
 //       Build/CampusWeb with the bucket and print what --upload would do and the handoff it would write
 // Uploading into the folder the beta plays broke the beta (2026-12-28): until hasu-web-reader regenerated the folder's
 // version and deployed, the CDN served one build's files with the other's. A folder per build can't mix: the beta keeps
-// its folder until its page names the new one (the user, 2026-12-28). The old folders stay until a hasu-web-reader
-// session removes them, once the beta plays the new one (the handoff says how); nothing here deletes from the bucket.
+// its folder until its page names the new one (the user, 2026-12-28). Old folders go with --remove-old, which
+// web_sync_auto.mjs runs after each upload (the user, 2026-12-29); nothing else here deletes from the bucket.
 // The pointer: campus-web/current.json names the folder the beta plays ({"folder": "campus-web/<build id>/", "build": …}),
 // written after a folder's check through the CDN passes, so a release needs nothing from hasu-web-reader once its page
 // reads it (the user, 2026-12-28; before that, FOLDER in its src/campus/full/main.ts names the folder, and the handoff
@@ -27,6 +36,8 @@
 // (FORCE_CACHE_ALL), so it never serves the pointer.
 // Only changed files go up: the small files go gzipped (gcloud's -Z), and gzip's header holds a time, so an unchanged one
 // uploaded again gets a new MD5. That repo is changed from its own sessions, so this writes what to ask them.
+// One run at a time in a checkout: every form but --status takes the checkout's lock, and a second run exits 3 naming who
+// holds it, or waits up to WEB_SYNC_WAIT_MIN minutes.
 // Run it with the sandbox off, as any Unity run.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -35,6 +46,7 @@ import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
+import { takeLock } from "./web_sync_lock.mjs";
 
 const project = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(project, "out");
@@ -50,16 +62,37 @@ const statePath = join(out, "web-sync.json"), planPath = join(out, "web-sync-pla
 // names the usual editor
 const webEditor = process.env.WEBGL_EDITOR ?? resolve(homedir(), ".cache/hasu-campus/unity-2022.3.62f2-webgl/Unity.app/Contents/MacOS/Unity");
 const argv = process.argv.slice(2);
-const pointAt = argv.includes("--point") ? argv[argv.indexOf("--point") + 1] ?? "" : null;
-const flags = new Set(argv.filter((a) => a !== pointAt));
+const valueOf = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] ?? "" : null);
+const pointAt = valueOf("--point"), atRef = valueOf("--at");
+// --upload's build id, if given: the plan's must be that one
+const uploadId = BUILD_DIR.test(valueOf("--upload") ?? "") ? valueOf("--upload") : null;
+const flags = new Set(argv.filter((a) => a !== pointAt && a !== atRef && a !== uploadId));
 for (const f of flags) {
-  if (["--rebuild", "--upload", "--status", "--dry-run", "--point"].includes(f)) continue;
+  if (["--rebuild", "--upload", "--no-point", "--status", "--dry-run", "--point", "--at", "--remove-old"].includes(f)) continue;
   console.error(f === "--prune" ? "web_sync: --prune is gone: --upload fills a new folder, which gets only the build's files"
-    : `web_sync: unknown option ${f} (--rebuild, --upload, --status, --dry-run, --point <build id>)`);
+    : `web_sync: unknown option ${f} (--at <commit>, --rebuild, --upload <build id> [--no-point], --status, --dry-run, ` +
+      "--point <build id>, --remove-old)");
   process.exit(2);
 }
 if (pointAt !== null && !BUILD_DIR.test(pointAt)) {
   console.error(`web_sync: --point takes a build id, a folder's name under campus-web/ (12 hex digits): ${pointAt}`);
+  process.exit(2);
+}
+if (flags.has("--no-point") && !flags.has("--upload")) {
+  console.error("web_sync: --no-point goes with --upload");
+  process.exit(2);
+}
+if (flags.has("--remove-old") && [...flags].some((f) => f !== "--remove-old" && f !== "--dry-run")) {
+  console.error("web_sync: --remove-old goes alone (or with --dry-run)");
+  process.exit(2);
+}
+if (flags.has("--upload") && !uploadId && !flags.has("--dry-run")) {
+  console.error("web_sync: --upload takes the build id of the plan the user saw (\"to upload, once the user says so: …\"): " +
+    "another run may have written a newer plan since");
+  process.exit(2);
+}
+if (atRef !== null && (!atRef || atRef.startsWith("-") || ["--upload", "--point", "--status", "--dry-run"].some((f) => flags.has(f)))) {
+  console.error("web_sync: --at <commit> (origin/main, a branch, a hash) checks the worktree out for the plain run; it goes with --rebuild only");
   process.exit(2);
 }
 const dryRun = flags.has("--dry-run");
@@ -229,9 +262,12 @@ function betaState() {
  * the generation read before (gcloud's --if-generation-match; "0": there was none). -> false when it moved meanwhile (a
  * newer upload or a rollback from elsewhere), which this doesn't undo.
  */
-function writePointer(folder, generation, fields = {}) {
+function writePointer(folder, generation, fields = {}, was = null) {
   const file = join(out, "web-sync-pointer.json");
-  writeFileSync(file, `${JSON.stringify({ folder: `${folder}/`, build: folder.slice(ROOT.length + 1), ...fields, at: new Date().toISOString() }, null, 2)}\n`);
+  // (previous: the folder it named before, the rollback, which --remove-old keeps)
+  const previous = pointerFolder(was) && pointerFolder(was) !== folder ? `${pointerFolder(was)}/` : was?.previous;
+  writeFileSync(file, `${JSON.stringify({ folder: `${folder}/`, build: folder.slice(ROOT.length + 1), ...fields,
+    ...(previous ? { previous } : {}), at: new Date().toISOString() }, null, 2)}\n`);
   const r = spawnSync("gcloud", ["storage", "cp", file, `${BUCKET}/${ROOT}/${POINTER}`, "--cache-control=no-store",
     "--content-type=application/json", `--if-generation-match=${generation}`], { stdio: ["ignore", "inherit", "pipe"] });
   if (r.status === 0) return true;
@@ -410,8 +446,8 @@ The beta's page reads \`${ROOT}/${POINTER}\`. ${pointedNow ? `It now names \`${t
       ? ` \`${live}/\`, which it named before, stays as the rollback (\`node tools/web_sync.mjs --point ${live.slice(ROOT.length + 1)}\`).` : ""}`
       : `It still names \`${live ?? "(couldn't read it)"}/\`: the beta plays that.`}
 ${pointedNow && others.length ? `
-Older folders in the bucket: ${others.map((f) => `\`${f}/\``).join(", ")}. One can go (\`gcloud storage rm -r ${BUCKET}/<folder>/\`) once it's
-older than \`${named}/\`, the pointer doesn't name it and it isn't the rollback you want to keep.
+Older folders in the bucket: ${others.map((f) => `\`${f}/\``).join(", ")}. hasu-campus removes the old ones itself
+(\`node tools/web_sync.mjs --remove-old\`, after each automatic upload: it keeps the newest 3, the beta's and its rollback).
 ` : ""}`;
   } else if (!named) {
     text = `${head}
@@ -447,13 +483,55 @@ For a hasu-web-reader session (docs/asset-server.md, "The campus walk's web buil
 4. Update main.ts's header comment and docs/asset-server.md's "The campus walk's web build" (the pointer, the signer
    path, no deploy per release), commit to \`beta\` and deploy the beta. From then on \`web_sync.mjs --upload\` repoints the
    beta after its CDN check, and \`--point <build id>\` points it at an older folder to roll back.
-${live && live !== named ? `5. Once the deployed beta plays \`${named}/\`, the folder it played can go (hasu-campus doesn't delete from the bucket):
+${live && live !== named ? `5. Once the deployed beta plays \`${named}/\`, the folder it played can go (or hasu-campus's \`--remove-old\` takes it later):
 
        ${removal(all, live)}
 ` : ""}`;
   }
   if (!dryRun) writeFileSync(handoffPath, text);
   return text;
+}
+
+const head = () => String(capture("git", ["rev-parse", "HEAD"])).trim();
+
+/** The commit a name stands for (origin/main, a branch, a hash), fetching it by name if a fetch of origin didn't bring it. */
+function resolveCommit(ref) {
+  const sha = () => String(spawnSync("git", ["rev-parse", "--verify", "-q", `${ref}^{commit}`], { cwd: project }).stdout).trim();
+  run("git", ["fetch", "-q", "origin"]);
+  if (!sha()) spawnSync("git", ["fetch", "-q", "origin", ref], { cwd: project, stdio: "inherit" });
+  if (!sha()) {
+    console.error(`web_sync: --at ${ref}: no such commit here or on origin`);
+    process.exit(2);
+  }
+  return sha();
+}
+
+// One run at a time in this checkout (#187, tools/web_sync_lock.mjs), from its checkout until its plan is written, and for
+// --upload and --point; --status only reads. --at names its commit once it has the lock, so a run that waited builds
+// the ref as it is then.
+const waitMin = Number(process.env.WEB_SYNC_WAIT_MIN || 0);
+if (!(waitMin >= 0)) {
+  console.error(`web_sync: WEB_SYNC_WAIT_MIN is minutes, a number: ${process.env.WEB_SYNC_WAIT_MIN}`);
+  process.exit(2);
+}
+const lockToken = flags.has("--status") ? null
+  : await takeLock(project, { commit: atRef !== null ? `(--at ${atRef})` : commit(), args: argv.join(" "), waitMin });
+const atCommit = atRef !== null ? resolveCommit(atRef) : null;
+
+// --at: check the worktree out at that commit under the lock, then run that commit's own web_sync.mjs, which holds it on
+// (its token in WEB_SYNC_LOCK_TOKEN) and writes the plan; a copy from before the lock doesn't check where the checkout
+// went meanwhile, so this checks it again after.
+if (atCommit) {
+  run("git", ["checkout", "-q", "--detach", atCommit]);
+  const rest = argv.filter((a, i) => a !== "--at" && argv[i - 1] !== "--at");
+  const r = spawnSync(process.execPath, [join(project, "tools", "web_sync.mjs"), ...rest],
+    { stdio: "inherit", cwd: project, env: { ...process.env, WEB_SYNC_LOCK_TOKEN: lockToken } });
+  if (head() !== atCommit) {
+    rmSync(planPath, { force: true });
+    console.error(`web_sync: the checkout moved from ${atCommit.slice(0, 7)} to ${head().slice(0, 7)} during the run: its plan is removed. Run it again`);
+    process.exit(1);
+  }
+  process.exit(r.status ?? 1);
 }
 
 if (flags.has("--status")) {
@@ -491,13 +569,59 @@ if (pointAt !== null) {
     process.exit(1);
   }
   const prior = readJson(statePath, {}).uploaded;
-  if (!writePointer(target, generation, prior?.folder === target ? { commit: prior.commit } : {})) process.exit(1);
+  if (!writePointer(target, generation, prior?.folder === target ? { commit: prior.commit } : {}, pointer)) process.exit(1);
   console.log(`web_sync: ${ROOT}/${POINTER} names ${target}/ (it named ${was}); ` +
     (pointed ? "the beta plays it from its next load" : "the beta's page doesn't read it yet (its FOLDER)"));
   process.exit(0);
 }
 
+// --remove-old: the build folders but the newest WEB_SYNC_KEEP, the beta's and the pointer's rollback (the user,
+// 2026-12-29: the automatic run keeps the last few). Only folders that hold their whole build count (folderBuildId, as
+// --point checks), newest by when their files.json went up, which an upload puts last. One that doesn't is an upload
+// going on or one that stopped: its files.json may be the seed's, copied in first, so its time says nothing, and it stays.
+// campus-web's top isn't a build folder.
+if (flags.has("--remove-old")) {
+  const keepN = Number(process.env.WEB_SYNC_KEEP || 3);
+  if (!(keepN >= 1)) {
+    console.error(`web_sync: WEB_SYNC_KEEP is how many of the newest folders stay, at least 1: ${process.env.WEB_SYNC_KEEP}`);
+    process.exit(2);
+  }
+  const all = listBucket(), { live, pointer } = betaState();
+  if (!live) {
+    console.error("web_sync: can't tell which folder the beta plays (gh api, gcloud): nothing removed");
+    process.exit(1);
+  }
+  const r = spawnSync("gcloud", ["storage", "objects", "list", `${BUCKET}/${ROOT}/*/StreamingAssets/files.json`,
+    "--format=value(name,creation_time)"], { maxBuffer: 1 << 26 });
+  if (r.status !== 0 && !String(r.stderr).includes("matched no objects")) {
+    console.error(`web_sync: listing the folders' files.json failed: ${String(r.stderr).trim().slice(-300)}`);
+    process.exit(1);
+  }
+  const upAt = new Map(String(r.stdout).split("\n").map((l) => l.split("\t"))
+    .map(([name, at]) => [name?.split("/").slice(0, 2).join("/"), Date.parse(String(at).replace(/([+-]\d\d)(\d\d)$/, "$1:$2"))])
+    .filter(([folder, t]) => folder && Number.isFinite(t)));
+  const whole = (f) => upAt.has(f) && folderBuildId(all, f) === f.slice(ROOT.length + 1);
+  const done = buildFolders(all).filter(whole).sort((a, b) => upAt.get(b) - upAt.get(a));
+  const rollback = playable(pointer?.previous?.replace(/\/+$/, ""));
+  const keep = new Set([live, pointerFolder(pointer), rollback, ...done.slice(0, keepN)].filter(Boolean));
+  const gone = done.filter((f) => !keep.has(f));
+  const partial = buildFolders(all).filter((f) => !done.includes(f));
+  console.log(`web_sync: keeping ${[...keep].map((f) => `${f}/${f === live ? " (the beta's)" : f === rollback ? " (its rollback)" : ""}`).join(", ")}` +
+    (partial.length ? `; left, not holding a whole build (an upload going on or stopped): ${partial.map((f) => `${f}/`).join(", ")}` : ""));
+  if (!gone.length) {
+    console.log("  nothing to remove");
+    process.exit(0);
+  }
+  for (const f of gone) {
+    console.log(`  ${dryRun ? "would remove" : "removing"} ${f}/ (up ${new Date(upAt.get(f)).toISOString().slice(0, 16)}Z)`);
+    if (!dryRun) run("gcloud", ["storage", "rm", "-r", "-q", `${BUCKET}/${f}/`]);
+  }
+  process.exit(0);
+}
+
 if (!flags.has("--upload")) {
+  if (!dryRun) rmSync(planPath, { force: true }); // (a plan stays only for the run that wrote it)
+  const startHead = head();
   const check = dryRun ? null : buildAndCheck();
   if (!existsSync(join(build, "StreamingAssets", "files.json"))) {
     console.error("web_sync: no Build/CampusWeb/StreamingAssets/files.json (--dry-run takes the build as it is: build and package first)");
@@ -505,9 +629,14 @@ if (!flags.has("--upload")) {
   }
   const files = localFiles(), all = listBucket(), { live, pointed } = betaState(), beta = pointed ? null : betaVersion(), v = version(all);
   const p = placement(files, all, live);
+  if (!dryRun && head() !== startHead) {
+    console.error(`web_sync: the checkout moved from ${startHead.slice(0, 7)} to ${head().slice(0, 7)} during the run (a git ` +
+      "checkout outside web_sync's lock?): its build and check can't be trusted, so no plan. Run it again (--at <commit>)");
+    process.exit(1);
+  }
   if (!dryRun) {
     writeFileSync(planPath, JSON.stringify({
-      buildId: p.id, commit: commit(), at: new Date().toISOString(), check, folder: p.target, betaFolder: live, against: p.seed,
+      buildId: p.id, commit: commit(), head: startHead, at: new Date().toISOString(), check, folder: p.target, betaFolder: live, against: p.seed,
       bucketVersion: v, betaVersion: beta, changed: p.fromSeed.changed.map(({ rel, size, gz, fp }) => ({ rel, size, gz, fp })), stale: p.fromSeed.stale,
     }, null, 2));
   }
@@ -524,10 +653,10 @@ if (!flags.has("--upload")) {
     process.exit(1);
   }
   console.log("  the browser check passed: out/web-walk.mp4, out/web-walk-check.json");
-  if (!p.complete && !p.inBeta) console.log("  to upload, once the user says so: node tools/web_sync.mjs --upload");
+  if (!p.complete && !p.inBeta) console.log(`  to upload, once the user says so: node tools/web_sync.mjs --upload ${p.id}`);
   else if (p.complete && !p.inBeta && p.target !== live) {
     // (up already: --upload checks it through the CDN and points the beta at it, uploading nothing)
-    console.log("  it's up already: node tools/web_sync.mjs --upload checks it through the CDN and points the beta at it, once the user says so");
+    console.log(`  it's up already: node tools/web_sync.mjs --upload ${p.id} checks it through the CDN and points the beta at it, once the user says so`);
   }
   process.exit(0);
 }
@@ -538,13 +667,21 @@ const refuse = (why, code = 1) => {
   console.error(`web_sync: ${why}`);
   process.exit(code);
 };
+// what this --upload did, for web_sync_auto.mjs: {buildId, commit, folder, outcome, …}
+const resultPath = join(out, "web-sync-upload.json");
+const result = (fields) => writeFileSync(resultPath, `${JSON.stringify({ buildId: plan.buildId, commit: plan.commit, ...fields,
+  at: new Date().toISOString() }, null, 2)}\n`);
+if (!dryRun) rmSync(resultPath, { force: true });
 const plan = readJson(planPath, null);
 if (!plan) refuse("no out/web-sync-plan.json: run node tools/web_sync.mjs first", 2);
 else if (!plan.check?.pass) refuse("the plan's browser check failed: nothing goes up");
+else if (uploadId && plan.buildId !== uploadId) {
+  refuse(`the plan is for build ${plan.buildId} (${plan.commit}), not ${uploadId}: a later run replaced the one shown; show the user this one`);
+}
 // only main goes on the site: a merged commit, nothing uncommitted (a PR's plan is for its check)
 spawnSync("git", ["fetch", "-q", "origin", "main"], { cwd: project, stdio: "inherit" });
 const onMain = spawnSync("git", ["merge-base", "--is-ancestor", "HEAD", "origin/main"], { cwd: project }).status === 0;
-if (plan && (plan.commit.endsWith("+changes") || !onMain || commit() !== plan.commit)) {
+if (plan && (plan.commit.endsWith("+changes") || !onMain || commit() !== plan.commit || (plan.head && plan.head !== head()))) {
   refuse(`the plan is from ${plan.commit}, the checkout at ${commit()}: only a commit on origin/main, ` +
     "with nothing uncommitted, goes up (run node tools/web_sync.mjs again from a worktree on main)");
 }
@@ -557,9 +694,11 @@ const before = listBucket(), { live, pointed, pointer, generation } = betaState(
 if (!live) refuse(`can't tell which folder the beta plays (${pointed ? `${ROOT}/${POINTER}` : "FOLDER in hasu-web-reader's src/campus/full/main.ts on beta"}: gh api, gcloud)`);
 const p = placement(files, before, live);
 console.log(describe(files, p, live));
-if (p.inBeta) process.exit(0);
+if (p.inBeta || (p.target === live && p.complete)) {
+  if (!dryRun) result({ folder: live, outcome: "the beta's" });
+  process.exit(0);
+}
 if (p.target === live) {
-  if (p.complete) process.exit(0);
   refuse(`the beta plays ${p.target}/ and it differs from the build: nothing is written into the beta's folder`);
   process.exit(0);
 }
@@ -652,9 +791,14 @@ console.log(`web_sync: ${uploaded}`);
 
 // the new folder through the CDN, under its build id (the version the page gives a folder's files once it reads the
 // pointer; a new folder has nothing cached under any), then the pointer, if that passed and nothing moved it meanwhile
+// (--no-point: not at all, the user points it later)
 const cdnCheck = walkCheck(p.id, p.target);
 const said = cdnCheck.pass ? `passed, ready in ${cdnCheck.readySeconds} s (out/web-walk-cdn.mp4)` : `FAILED: ${cdnCheck.failures.join("; ")}`;
-const pointedNow = cdnCheck.pass && writePointer(p.target, generation, { commit: plan.commit });
-if (!pointedNow) console.error(`web_sync: the pointer stays on ${readPointer().pointer?.folder ?? "nothing"}`);
+const noPoint = flags.has("--no-point");
+const pointedNow = cdnCheck.pass && !noPoint && writePointer(p.target, generation, { commit: plan.commit }, pointer);
+if (noPoint && cdnCheck.pass) console.log(`web_sync: not pointed (--no-point): once the user says so, node tools/web_sync.mjs --point ${p.id}`);
+else if (!pointedNow) console.error(`web_sync: the pointer stays on ${readPointer().pointer?.folder ?? "nothing"}`);
+result({ folder: p.target, outcome: pointedNow ? "pointed" : cdnCheck.pass ? "up" : "cdn check failed", uploaded: changed.length,
+  uploadedBytes: changed.reduce((s, f) => s + f.size, 0), cdnCheck: { pass: cdnCheck.pass, readySeconds: cdnCheck.readySeconds, failures: cdnCheck.failures } });
 console.log(`\n${handoff({ all: after, target: p.target, live, pointed, pointer, uploaded, cdnCheck: said, pointedNow })}`);
-process.exit(pointedNow ? 0 : 1);
+process.exit(cdnCheck.pass && (pointedNow || noPoint) ? 0 : 1);

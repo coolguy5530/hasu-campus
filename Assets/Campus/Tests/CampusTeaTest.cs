@@ -6,7 +6,8 @@ using UnityEngine;
 using UnityEngine.TestTools;
 
 /// <summary>
-/// Tea in the club room (M10a): the club room's "Make tea" disc, the tea's place built from 104-ep13-part11, a round
+/// Tea in the club room (M10a): Kozue in the club room asking you to help (M10e: her three lines, Not now, then her
+/// one-line invitation and Make tea), the tea's place built from 104-ep13-part11, a round
 /// played through (a perfect cup, a spilled one, four more), the result, and back to the club room. Records the PR's clip.
 /// </summary>
 public class CampusTeaTest : CampusPlayModeTest
@@ -78,28 +79,35 @@ public class CampusTeaTest : CampusPlayModeTest
         for (int i = 0; i < 27000 && boot.state == CampusBootstrap.State.Loading; i++) yield return null;
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state);
 
-        // into the club room (03), as M4's campus door leads, then up to its "Make tea" disc and E
+        // into the club room (03), as M4's campus door leads
         yield return boot.GoTo("03");
         yield return Until(() => boot.Place == "03" && !boot.Busy, 27000, "into the club room");
         var cam = Camera.main;
         var clip = ClipRecorder.Begin("tea", cam, HudShots(boot), () => boot.Busy || !recording);
-        var door = System.Linq.Enumerable.FirstOrDefault(boot.Doors, d => d.destination == TeaParty.PlaceId);
-        Assert.IsNotNull(door, "a disc to the tea in the club room");
-        var to = door.at - boot.Player.transform.position;
-        boot.Follow.yaw = boot.Player.transform.eulerAngles.y;
-        for (int i = 0; i < 300 && boot.Destination != TeaParty.PlaceId; i++)
-        {
-            to = door.at - boot.Player.transform.position;
-            var stick = Quaternion.Euler(0, -boot.Follow.yaw, 0) * new Vector3(to.x, 0, to.z).normalized;
-            CampusBootstrap.VirtualStick = new Vector2(stick.x, stick.z);
-            CampusBootstrap.VirtualRun = false;
-            yield return null;
-        }
-        CampusBootstrap.VirtualStick = Vector2.zero;
-        for (int i = 0; i < 20; i++) yield return null; // (time to read the prompt in the clip)
-        Assert.AreEqual(CampusBootstrap.Act.IntoRoom, boot.Here, "E by the tea's disc");
-        Assert.AreEqual("Make tea", boot.Prompt);
-        Assert.IsTrue(boot.Interact());
+        // Kozue at the tea things (M10e): her three lines, Not now; then her invitation, and Make tea
+        yield return UpToHost(boot, TeaParty.PlaceId, "Kozue");
+        yield return TalkToHost(boot, TeaParty.PlaceId, 3);
+        Picture("host_offer");
+        boot.EndTalk(); // (Not now)
+        Assert.IsNull(boot.Talking);
+        Assert.AreEqual("03", boot.Place, "still in the club room");
+        for (int i = 0; i < 15; i++) yield return null;
+        // by the keys this time: E opens her invitation (and doesn't take it on the same frame), Space doesn't, Enter does
+        boot.KeyDown = boot.Hud.KeyDown = k => k == KeyCode.E;
+        yield return null;
+        boot.KeyDown = boot.Hud.KeyDown = Input.GetKeyDown;
+        Assert.IsNotNull(boot.Talking, "E talks to her");
+        Assert.IsTrue(boot.Hud.Offering, "her one-line invitation, offering the tea");
+        for (int i = 0; i < 45; i++) yield return null;
+        Assert.AreEqual("03", boot.Place, "the E that opened it didn't start the tea");
+        boot.Hud.KeyDown = k => k == KeyCode.Space;
+        yield return null;
+        boot.Hud.KeyDown = Input.GetKeyDown;
+        Assert.IsNotNull(boot.Talking, "Space doesn't start it");
+        Assert.IsFalse(boot.Busy);
+        boot.Hud.KeyDown = k => k == KeyCode.Return;
+        yield return null;
+        boot.Hud.KeyDown = Input.GetKeyDown;
         yield return Until(() => boot.Place == TeaParty.PlaceId && !boot.Busy, 27000, "at the tea");
         tea = boot.Tea;
         Assert.IsNotNull(tea);
@@ -146,14 +154,13 @@ public class CampusTeaTest : CampusPlayModeTest
         Picture("result");
         Debug.Log($"CAMPUS tea: {tea.Round.score} points, rank {TeaRules.Rank(tea.Round.score)}");
 
-        // Esc: back to the club room, by the tea's disc
+        // Esc: back to the club room, in front of Kozue
         yield return Press(KeyCode.Escape);
         yield return Until(() => boot.Place == "03" && !boot.Busy, 27000, "back in the club room");
         Assert.IsNull(boot.Tea);
         Assert.IsTrue(boot.Follow.enabled);
         Assert.AreEqual(45, cam.fieldOfView, 0.01f);
-        door = System.Linq.Enumerable.FirstOrDefault(boot.Doors, d => d.destination == TeaParty.PlaceId);
-        Assert.Less(Vector3.Distance(boot.Player.transform.position, door.outside), 0.5f, "back by the tea's disc");
+        InFrontOfHost(boot, TeaParty.PlaceId);
         Assert.IsFalse(boot.Player.held);
         for (int i = 0; i < 30; i++) yield return null;
         clip.End();

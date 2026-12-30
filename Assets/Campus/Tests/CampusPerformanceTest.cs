@@ -323,7 +323,12 @@ public class CampusPerformanceTest : CampusPlayModeTest
         clock = new Clock { seconds = 26.4f };
         Assert.IsTrue(boot.Interact(), "HUD start after natural end");
         yield return null;
+        // (Esc asks first, Enter leaves)
         boot.KeyDown = k => k == KeyCode.Escape;
+        yield return null;
+        Assert.IsTrue(boot.Performances.ConfirmingLeave, "Esc asks");
+        Assert.IsFalse(clock.disposed, "still playing while it asks");
+        boot.KeyDown = k => k == KeyCode.Return;
         yield return null;
         boot.KeyDown = _ => false;
         Assert.IsTrue(clock.disposed);

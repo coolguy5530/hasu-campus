@@ -16,7 +16,8 @@ namespace HasuCampus
     /// - Talk (TextMeshPro on a uGUI ScreenSpaceCamera Canvas, #16): near a member, "Talk to her" (E, or the button);
     ///   then the story's message window (StoryUIWindow: no box, [name] over the line, white Klee One with line spacing
     ///   −26 and an outside black SDF outline, the reader's English under it), Space, Enter or a click for her next line,
-    ///   after the last "Read this scene" and "Bye"; Esc closes it (Dialogue.tsx).
+    ///   after the last "Read this scene" and "Bye"; Esc closes it (Dialogue.tsx). A minigame's host (M10e) offers it on her
+    ///   last line instead: its Start pill (or Enter or E) and "Not now" (or Esc); Space only reads on, so it never starts one.
     /// - The minimap (UI Toolkit, Minimap.tsx): the campus round her from above, her arrow, the members as the story's
     ///   face icons in their colours; a click (or M) opens Places on the campus's map (CampusAtlas).
     /// - The character menu (UI Toolkit, C): who you walk as, The Buds' eight.
@@ -52,11 +53,13 @@ namespace HasuCampus
         /// <summary>(read once, at the first talk: Unity doesn't allow Application's API in a MonoBehaviour's static initializer)</summary>
         static bool? canDrawTalkCanvas;
 
-        VisualElement root, prompt, topRight, menu, menuGrid, mapLayer, mapBox, mapImage, arrow, loading, crowdButton, clockChip, ambientLayer;
-        Label promptLabel, loadingLabel, crowdLabel, clockLabel, ambientJaLabel, ambientEnLabel;
-        VisualElement who, concert, progress, concertNote, replay, nextSong, viewButton, walkButton;
+        VisualElement root, prompt, topRight, menu, menuGrid, mapLayer, mapBox, mapImage, arrow, loading, crowdButton, clockChip, ambientLayer, ambientBox, watchRow;
+        Label promptLabel, loadingLabel, crowdLabel, clockLabel, ambientJaLabel, ambientEnLabel, watchLabel;
+        VisualElement who, concert, progress, concertNote, replay, nextSong, viewButton, walkButton, confirmLeave;
         Label elapsed, concertTitle, concertSubtitle, concertNoteLabel, viewLabel, walkLabel;
-        int lastSecond = -1;
+        int lastSecond = int.MinValue; // (none yet: the first show's bar is written)
+        /// <summary>Since when the show's clock has had no length (its performers or its audio loading), or -1.</summary>
+        float waitingSince = -1;
         /// <summary>The concert bar's title, subtitle and note chip as last shown (null where the song has none).</summary>
         public string ConcertTitle { get; private set; }
         public string ConcertSubtitle { get; private set; }
@@ -66,11 +69,13 @@ namespace HasuCampus
         /// <summary>The bar's view and walk buttons' words as shown (null where the show has none).</summary>
         public string ConcertView => viewButton.style.display == DisplayStyle.Flex ? viewLabel.text : null;
         public string ConcertWalk => walkButton.style.display == DisplayStyle.Flex ? walkLabel.text : null;
+        /// <summary>Whether Leave's confirmation is up (Esc or the bar's Leave during a show).</summary>
+        public bool ConfirmLeaveShown => confirmLeave.style.display == DisplayStyle.Flex;
         /// <summary>Whether the bar offers Replay and Next song (a show with several songs).</summary>
         public bool ConcertOffersSongs => replay.style.display == DisplayStyle.Flex;
         /// <summary>The prompt button's words now (CampusBootstrap.Prompt), or null while it's hidden.</summary>
         public string PromptText { get; private set; }
-        /// <summary>The loading chip's words while it shows (loading, a failure, a show's error), else null.</summary>
+        /// <summary>The loading chip's words while it shows (loading, a show getting ready, a failure, a show's error), else null.</summary>
         public string LoadingText => loading.style.display == DisplayStyle.Flex ? loadingLabel.text : null;
         /// <summary>The crowd toggle button's words now, or null while it's hidden.</summary>
         public string CrowdButtonText => crowdButton != null && crowdButton.style.display == DisplayStyle.Flex ? crowdLabel?.text : null;
@@ -79,6 +84,8 @@ namespace HasuCampus
         public string ClockText { get; private set; }
         /// <summary>The ambient overheard line text now, or null while hidden.</summary>
         public string AmbientText { get; private set; }
+        /// <summary>What Q (or a click on the chip) does to the overheard chat now ("Watch", "Stop watching"), or null where nothing (#164).</summary>
+        public string WatchText { get; private set; }
         readonly Dictionary<int, VisualElement> pins = new Dictionary<int, VisualElement>();
         readonly Label[] doorNames = new Label[2];
         readonly int[] nearestDoor = new int[2];
@@ -106,15 +113,36 @@ namespace HasuCampus
         RectTransform talkCanvasRect, talkWindow;
         TextMeshProUGUI nameText, jaText, enText, footText;
         TMP_FontAsset storyTmp, uiTmp;
-        Sprite readPillSprite, byePillSprite;
-        Texture2D readPillTex, byePillTex;
+        Sprite readPillSprite, byePillSprite, startPillSprite, notNowPillSprite;
+        Texture2D readPillTex, byePillTex, startPillTex, notNowPillTex;
+        /// <summary>The story talk's pills (Read this scene, Bye) and a host's (her minigame's Start, Not now).</summary>
+        GameObject storyButtons, offerButtons;
+        TextMeshProUGUI startLabel;
 
         // the talk on screen
         CampusTalks.Member her;
         CampusTalks.Talk talk;
         int lineIndex;
 
+        /// <summary>What a minigame's host offers on her last line (M10e): the Start pill's words and what it does.</summary>
+        public sealed class Offer
+        {
+            public readonly string label;
+            public readonly System.Action accept;
+            public Offer(string label, System.Action accept) { this.label = label; this.accept = accept; }
+        }
+        Offer offer;
+        /// <summary>The frame the talk opened: the E that opened a one-line invitation isn't also its Start.</summary>
+        int shownFrame;
+        /// <summary>The host's offer of the talk on screen (null: a story talk), and whether it's up now (her last line).</summary>
+        public Offer TalkOffer => Talking ? offer : null;
+        public bool Offering => Talking && offer != null && lineIndex == talk.lines.Count - 1;
+        /// <summary>The keys this HUD reads (a test's instead of the keyboard, as CampusBootstrap.KeyDown).</summary>
+        public System.Func<KeyCode, bool> KeyDown = Input.GetKeyDown;
+
         public bool Talking => talk != null;
+        /// <summary>Whether you watch a chat through the story's cameras (#164).</summary>
+        public bool Watching => boot.TalkCam != null && boot.TalkCam.Watching;
         /// <summary>A line of the talk on screen is shown (its index): the first as the talk opens, then each Next.</summary>
         public event System.Action<int> LineShown;
         public bool MenuOpen => menu != null && menu.style.display == DisplayStyle.Flex;
@@ -292,7 +320,7 @@ namespace HasuCampus
             ambientLayer.style.left = ambientLayer.style.right = 0;
             ambientLayer.style.bottom = 40;
             ambientLayer.style.alignItems = Align.Center;
-            var ambientBox = new VisualElement { pickingMode = PickingMode.Ignore };
+            ambientBox = new VisualElement { pickingMode = PickingMode.Ignore };
             ambientBox.style.backgroundColor = new Color(0.05f, 0.08f, 0.14f, 0.72f);
             ambientBox.style.paddingLeft = ambientBox.style.paddingRight = 28;
             ambientBox.style.paddingTop = ambientBox.style.paddingBottom = 12;
@@ -304,6 +332,16 @@ namespace HasuCampus
             ambientEnLabel = Text("", 20, ambientBox);
             ambientEnLabel.style.marginTop = 4;
             ambientEnLabel.style.color = new Color(1, 1, 1, 0.8f);
+            // (where the chat can be watched through the story's cameras: Q, or a click on the chip, #164)
+            watchRow = new VisualElement { pickingMode = PickingMode.Ignore };
+            watchRow.style.flexDirection = FlexDirection.Row;
+            watchRow.style.alignItems = Align.Center;
+            watchRow.style.marginTop = 8;
+            KeyFirst(watchRow, "Q", 30);
+            watchLabel = Text("", 20, watchRow);
+            watchRow.style.display = DisplayStyle.None;
+            ambientBox.Add(watchRow);
+            ambientBox.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); boot.ToggleWatch(); });
             ambientLayer.Add(ambientBox);
             ambientLayer.style.display = DisplayStyle.None;
             root.Add(ambientLayer);
@@ -412,10 +450,46 @@ namespace HasuCampus
             replay.style.marginRight = nextSong.style.marginRight = viewButton.style.marginRight = walkButton.style.marginRight = 14;
             replay.style.display = nextSong.style.display = viewButton.style.display = walkButton.style.display = DisplayStyle.None;
             foreach (var pill in actions.Children()) pill.style.marginBottom = 12;
-            AddAction("Esc", "Leave", () => boot.Performances?.Leave()).style.marginBottom = 12;
+            AddAction("Esc", "Leave", () => boot.Performances?.AskLeave()).style.marginBottom = 12;
             concert.Add(actions);
             concert.style.display = DisplayStyle.None;
             root.Add(concert);
+
+            // Leave asks first (PerformanceSession.AskLeave): Enter or Leave goes, Esc, Stay or a click round it plays on
+            confirmLeave = new VisualElement();
+            confirmLeave.style.position = Position.Absolute;
+            confirmLeave.style.left = confirmLeave.style.right = confirmLeave.style.top = confirmLeave.style.bottom = 0;
+            confirmLeave.style.backgroundColor = new Color(0, 0, 0, 0.5f);
+            confirmLeave.style.alignItems = Align.Center;
+            confirmLeave.style.justifyContent = Justify.Center;
+            confirmLeave.RegisterCallback<ClickEvent>(e => boot.Performances?.StayOn());
+            var box = new VisualElement();
+            box.style.backgroundColor = song.style.backgroundColor;
+            box.style.paddingLeft = box.style.paddingRight = 48;
+            box.style.paddingTop = 36;
+            box.style.paddingBottom = 40;
+            box.style.alignItems = Align.Center;
+            Radius(box, 28);
+            box.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+            Text("Leave the performance?", 36, box).style.marginBottom = 28;
+            var choices = new VisualElement { pickingMode = PickingMode.Ignore };
+            choices.style.flexDirection = FlexDirection.Row;
+            var stay = Pill(null, Ink);
+            stay.style.backgroundColor = Color.white;
+            stay.style.marginRight = 20;
+            KeyFirst(stay, "Esc", 44);
+            Text("Stay", 28, stay);
+            stay.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); boot.Performances?.StayOn(); });
+            choices.Add(stay);
+            var leave = Pill(gradient, Color.white);
+            KeyFirst(leave, "Enter", 44);
+            Text("Leave", 28, leave);
+            leave.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); boot.Performances?.Leave(); });
+            choices.Add(leave);
+            box.Add(choices);
+            confirmLeave.Add(box);
+            confirmLeave.style.display = DisplayStyle.None;
+            root.Add(confirmLeave);
 
             loading = new VisualElement { pickingMode = PickingMode.Ignore };
             loading.style.position = Position.Absolute;
@@ -438,21 +512,33 @@ namespace HasuCampus
             bool playing = boot.Performing;
             concert.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None;
             who.style.display = playing ? DisplayStyle.None : DisplayStyle.Flex;
+            var asking = playing && boot.Performances.ConfirmingLeave ? DisplayStyle.Flex : DisplayStyle.None;
+            if (confirmLeave.style.display != asking) confirmLeave.style.display = asking;
             if (playing)
             {
                 UpdateCrowdButton(false);
-                loading.style.display = mapLayer.style.display = DisplayStyle.None;
+                mapLayer.style.display = DisplayStyle.None;
                 ShowPrompt(null);
                 ShowClockChip(null);
                 ShowAmbient(null);
                 var session = boot.Performances;
                 ShowConcert(session);
                 int second = session.Duration > 0 ? (int)session.Seconds : -1;
-                if (second != lastSecond || second < 0)
+                // getting ready, in the middle of the screen as the campus's own loading is, not in the bar's corner: while
+                // the show prepares, or its audio has kept it waiting half a second (not the moment a Replay or Next song's
+                // track takes to start); under Leave's question, not over it
+                if (second >= 0) waitingSince = -1;
+                else if (waitingSince < 0) waitingSince = Time.unscaledTime;
+                bool slow = second < 0 && (session.Show.Preparing || Time.unscaledTime - waitingSince > 0.5f);
+                string waiting = slow && !session.ConfirmingLeave ? session.PrepareStatus ?? "Getting ready…" : null;
+                var shown = waiting != null ? DisplayStyle.Flex : DisplayStyle.None;
+                if (loading.style.display != shown) loading.style.display = shown;
+                if (waiting != null && loadingLabel.text != waiting) loadingLabel.text = waiting;
+                if (second != lastSecond)
                 {
                     lastSecond = second;
-                    elapsed.text = second < 0 ? session.PrepareStatus ?? "Getting ready…" :
-                        $"{second / 60}:{second % 60:00}  /  {(int)session.Duration / 60}:{(int)session.Duration % 60:00}";
+                    elapsed.style.display = second < 0 ? DisplayStyle.None : DisplayStyle.Flex;
+                    if (second >= 0) elapsed.text = $"{second / 60}:{second % 60:00}  /  {(int)session.Duration / 60}:{(int)session.Duration % 60:00}";
                     progress.style.width = Length.Percent(second < 0 ? 0 : 100f * second / session.Duration);
                 }
                 return;
@@ -476,23 +562,28 @@ namespace HasuCampus
                 ShowPrompt(null); UpdateCrowdButton(false); ShowClockChip(null); ShowAmbient(null); UpdateMap();
                 return;
             }
-            if (Input.GetKeyDown(KeyCode.C)) ToggleMenu();
-            else if (Input.GetKeyDown(KeyCode.Escape))
+            if (KeyDown(KeyCode.C)) ToggleMenu();
+            else if (KeyDown(KeyCode.Escape))
             {
                 if (MenuOpen) ToggleMenu();
                 else if (Talking) boot.EndTalk();
+                else if (Watching) boot.ToggleWatch();
             }
-            else if (Talking && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) Next();
+            else if (Offering && Time.frameCount > shownFrame && (KeyDown(KeyCode.Return) || KeyDown(KeyCode.KeypadEnter) || KeyDown(KeyCode.E))) Accept();
+            else if (Talking && (KeyDown(KeyCode.Space) || KeyDown(KeyCode.Return) || KeyDown(KeyCode.KeypadEnter))) Next();
 
             // (a minigame has its clock and its way out in that corner: MinigameHud)
             var corner = boot.Game != null ? DisplayStyle.None : DisplayStyle.Flex;
             if (topRight.style.display != corner) topRight.style.display = corner;
-            bool overlay = Talking || MenuOpen;
+            // (watching a chat through the story's cameras, only its chip: #164)
+            bool watching = Watching;
+            bool overlay = Talking || MenuOpen || watching;
             ShowPrompt(overlay ? null : boot.Prompt);
             // (hidden while talking or with a menu open, when B doesn't toggle it either)
             UpdateCrowdButton(!overlay && OnCampus && boot.Crowd != null && boot.Crowd.Available);
             ShowClockChip(!overlay && OnCampus && boot.enableLivingCampus && boot.Schedule != null ? boot.Schedule.ChipText : null);
-            ShowAmbient(!overlay && OnCampus && boot.enableLivingCampus ? boot.Living?.ActiveAmbient : null);
+            var ambient = (!overlay || watching) && OnCampus && boot.enableLivingCampus ? boot.Living?.ActiveAmbient : null;
+            ShowAmbient(ambient, watching ? "Stop watching" : ambient != null && boot.WatchableChat != null ? "Watch" : null);
             UpdateMap();
         }
 
@@ -569,13 +660,19 @@ namespace HasuCampus
                 boot.Menu != null && !boot.Menu.Open ? boot.Doors : null;
             if (!walkCamera && doors != null) walkCamera = Camera.main;
             var exits = boot.StairSigns;
-            int count = doors == null || !walkCamera ? 0 : doors.Count + (exits?.Count ?? 0);
-            // One pass over the doors and stair signs: the nearest in view on each half of the screen.
+            int signs = exits?.Count ?? 0, hosts = boot.Hosts.Count;
+            int count = doors == null || !walkCamera ? 0 : doors.Count + signs + hosts;
+            // One pass over the doors, stair signs and minigames' hosts (M10e, her minigame's name over her once she's
+            // there): the nearest in view on each half of the screen.
             float range = OnCampus ? 100 : 64;
             for (int side = 0; side < 2; side++) { nearestDoor[side] = -1; nearestDoorDistance[side] = range; }
             for (int i = 0; i < count; i++)
             {
-                var at = i < doors.Count ? doors[i].at : exits[i - doors.Count];
+                Vector3 at;
+                if (i < doors.Count) at = doors[i].at;
+                else if (i < doors.Count + signs) at = exits[i - doors.Count];
+                else if (boot.Hosts[i - doors.Count - signs].slot.member is CampusMember host) at = host.transform.position;
+                else continue;
                 float distance = (at - boot.Player.transform.position).sqrMagnitude;
                 if (distance >= Mathf.Max(nearestDoorDistance[0], nearestDoorDistance[1])) continue;
                 var p = walkCamera.WorldToViewportPoint(at + Vector3.up * 2.03f);
@@ -594,7 +691,8 @@ namespace HasuCampus
                 var display = nearest >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 if (label.style.display != display) label.style.display = display;
                 if (nearest < 0) continue;
-                var text = nearest < doors.Count ? boot.DoorName(doors[nearest].destination) : "Exit to campus";
+                var text = nearest < doors.Count ? boot.DoorName(doors[nearest].destination)
+                    : nearest < doors.Count + signs ? "Exit to campus" : CampusPlaces.NameOf(boot.Hosts[nearest - doors.Count - signs].host.place);
                 if (label.text != text) label.text = text;
                 var at = new Vector2(nearestDoorAt[side].x, 1 - nearestDoorAt[side].y) * 100;
                 if ((at - doorNameAt[side]).sqrMagnitude < 0.0025f) continue; // (under 0.05% of the screen)
@@ -621,8 +719,17 @@ namespace HasuCampus
             if (label != null) clockLabel.text = label;
         }
 
-        void ShowAmbient(CampusLiving.AmbientBubble? bubble)
+        void ShowAmbient(CampusLiving.AmbientBubble? bubble, string watch = null)
         {
+            if (bubble == null) watch = null;
+            if (watch != WatchText)
+            {
+                WatchText = watch;
+                // (a click on the chip does what Q does)
+                ambientBox.pickingMode = watch != null ? PickingMode.Position : PickingMode.Ignore;
+                watchRow.style.display = watch != null ? DisplayStyle.Flex : DisplayStyle.None;
+                if (watch != null) watchLabel.text = watch;
+            }
             string next = bubble is CampusLiving.AmbientBubble b ? $"[{b.speakerJa}] {b.lineJa}" : null;
             if (next == AmbientText) return;
             AmbientText = next;
@@ -752,10 +859,33 @@ namespace HasuCampus
 
             readPillSprite = PillSprite(300, 66, GradFrom, GradTo, out readPillTex);
             byePillSprite = PillSprite(126, 66, Color.white, Color.white, out byePillTex);
-            TmpPill("Read", buttonsRect, 300, 66, readPillSprite, tmpReady ? "Read this scene" : null, Color.white, ReadScene);
-            TmpPill("Bye", buttonsRect, 126, 66, byePillSprite, tmpReady ? "Bye" : null, Ink, () => boot.EndTalk());
+            storyButtons = Row("Story", buttonsRect);
+            TmpPill("Read", (RectTransform)storyButtons.transform, 300, 66, readPillSprite, tmpReady ? "Read this scene" : null, Color.white, ReadScene);
+            TmpPill("Bye", (RectTransform)storyButtons.transform, 126, 66, byePillSprite, tmpReady ? "Bye" : null, Ink, () => boot.EndTalk());
+            // (a host's: as wide as "Raft across the lake" needs)
+            startPillSprite = PillSprite(340, 66, GradFrom, GradTo, out startPillTex);
+            notNowPillSprite = PillSprite(160, 66, Color.white, Color.white, out notNowPillTex);
+            offerButtons = Row("Offer", buttonsRect);
+            var start = TmpPill("Start", (RectTransform)offerButtons.transform, 340, 66, startPillSprite, tmpReady ? "" : null, Color.white, Accept);
+            startLabel = start.GetComponentInChildren<TextMeshProUGUI>();
+            TmpPill("NotNow", (RectTransform)offerButtons.transform, 160, 66, notNowPillSprite, tmpReady ? "Not now" : null, Ink, () => boot.EndTalk());
 
             talkWindowGo.SetActive(false);
+        }
+
+        /// <summary>A row of pills under the last line.</summary>
+        static GameObject Row(string objName, RectTransform parent)
+        {
+            var row = new GameObject(objName, typeof(RectTransform));
+            ((RectTransform)row.transform).SetParent(parent, false);
+            var layout = row.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 18;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = layout.childControlHeight = false;
+            layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+            var fit = row.AddComponent<ContentSizeFitter>();
+            fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            return row;
         }
 
         /// <summary>
@@ -803,12 +933,17 @@ namespace HasuCampus
             talkCanvas.enabled = Talking;
         }
 
-        /// <summary>Show a talk from its first line.</summary>
-        public void ShowTalk(CampusTalks.Member member, CampusTalks.Talk t)
+        /// <summary>Show a talk from its first line; a minigame's host's with what she offers on her last.</summary>
+        public void ShowTalk(CampusTalks.Member member, CampusTalks.Talk t, Offer offered = null)
         {
             her = member;
             talk = t;
+            offer = offered;
+            shownFrame = Time.frameCount;
             lineIndex = 0;
+            if (storyButtons != null) storyButtons.SetActive(offer == null);
+            if (offerButtons != null) offerButtons.SetActive(offer != null);
+            if (startLabel != null && offer != null) startLabel.text = offer.label;
             if (talkWindowGo != null) talkWindowGo.SetActive(true);
             BindTalkCamera();
             ShowLine();
@@ -818,6 +953,7 @@ namespace HasuCampus
         {
             talk = null;
             her = null;
+            offer = null;
             if (talkWindowGo != null) talkWindowGo.SetActive(false);
             if (talkCanvas != null) talkCanvas.enabled = false;
         }
@@ -850,6 +986,12 @@ namespace HasuCampus
             LineShown?.Invoke(lineIndex);
         }
 
+        /// <summary>Take the host's offer (her Start pill, Enter or E on her last line): into her minigame.</summary>
+        public void Accept()
+        {
+            if (Offering) offer.accept();
+        }
+
         /// <summary>The reader at the talk's first line, in the browser.</summary>
         public string ReaderLink => talk == null ? null : CampusTalks.ReaderLink(her, talk);
 
@@ -865,6 +1007,7 @@ namespace HasuCampus
             if (readPillTex != null) Destroy(readPillTex);
             if (byePillSprite != null) Destroy(byePillSprite);
             if (byePillTex != null) Destroy(byePillTex);
+            foreach (var o in new Object[] { startPillSprite, startPillTex, notNowPillSprite, notNowPillTex }) if (o != null) Destroy(o);
             if (gradient != null) Destroy(gradient);
             if (shade != null) Destroy(shade);
             foreach (var tex in icons.Values) if (tex != null) Destroy(tex);

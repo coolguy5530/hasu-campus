@@ -183,8 +183,9 @@ public class CampusPlacesTest : CampusPlayModeTest
         int snowBefore = CountStageSnow(boot);
         Log($"ready on stage 38: {baselineBundles} bundles, doors {string.Join(", ", boot.Doors.Select(d => $"{d.destination} {d.at:F2}"))}, {snowBefore} snow renderers");
         Assert.AreEqual(CampusBootstrap.Campus, boot.Place);
-        int lake = CampusPlaces.CanVisit(FishParty.PlaceId) ? 2 : 0; // (the lake's discs only with Local/lake.bin)
-        Assert.AreEqual(3 + lake, boot.ActiveDoors.Count, "the campus's M4 discs (and the lake's, M10c and M10d)");
+        Assert.AreEqual(3, boot.ActiveDoors.Count, "the campus's M4 discs (the lake's minigames have hosts, M10e)");
+        int lake = CampusPlaces.CanVisit(FishParty.PlaceId) ? 2 : 0; // (the lake's hosts only with Local/lake.bin)
+        Assert.AreEqual(lake, boot.Hosts.Count, "the lake's hosts on the campus");
 
         // 1. The season / date: the story ground takes the month's versions, CampusDaylight takes stage 38's snow away
         // outside December and February; the halls' versions follow their concerts.
@@ -338,6 +339,9 @@ public class CampusPlacesTest : CampusPlayModeTest
         yield return Wait(boot);
         Assert.AreEqual(0, CountStoryScenes(), "a story set's scene left loaded");
         Assert.IsTrue(boot.PlaceScene.IsValid() && boot.PlaceScene.isLoaded);
+        // (a host's build under way when she left her place lets its costume go when it's in)
+        yield return Until(() => boot.HostBuilds == 0, 27000, "the hosts' builds over");
+        for (int i = 0; i < 3; i++) yield return null;
         Log($"back on stage 38: {BundleStore.LoadedCount} bundles loaded (baseline {baselineBundles})");
         Assert.LessOrEqual(BundleStore.LoadedCount, baselineBundles + 2, "bundles left loaded across the places");
     }

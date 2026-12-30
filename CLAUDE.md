@@ -2,17 +2,24 @@
 
 The Hasunosora Archive's campus walk: its plans, its data and the Unity version (the browser version is in the site). The project it belongs to is
 [hasu-web-reader](https://github.com/coolguy5530/hasu-web-reader): read its `CLAUDE.md` (in the checkout at
-`~/github/hasu-web-reader`) first. Its ground rules apply here in full, above all:
+`~/github/hasu-web-reader`) first. Its ground rules apply here, but for where the campus comes from:
 
-- **Faithful to the game, built only from the game's own data and code.** Read the game's code before guessing (its
-  `dump.cs` and `docs/game-data.md`); what isn't in the data is left out and said so. Anything made up (a spot, a
-  schedule, a stand-in) needs the user's OK and a row in this repo's `docs/data-not-from-the-dump.md` (the campus walk's own list; the user, 2026-12-23).
-- **Where the game has nothing** (the user, 2026-12-24), take it in this order:
-  1. the private backup of the 蓮を散歩 mirror (`~/.cache/hasu-campus/site-mirror-backup/`, e.g. its 蓮ノ湖);
-  2. pieces we compose ourselves.
-
-  Each piece gets a row (kind "outside the game", source "蓮を散歩 mirror"). The mirror's files are never committed:
-  they stay git-ignored and load locally, like the game's bundles.
+- **The campus walk is a rehost of hoo-knows' campus archive** (the user, 2026-12-29; its owner gave them permission):
+  [the archive of 蓮を散歩 with its seamless doors](https://hoo-knows.github.io/hasunosora-campus-archive/preview/transitions/?seamless).
+  Its outdoor scene, its buildings, its rooms and how they join (doors, stairs, what's behind each) are the walk's, and
+  ours goes on top: the 3rd-person walk, the members and their days, the minigames, the shows.
+  - Where a building, a door or a room is, and what a door leads to, is answered by the reference, not by stage 38 or by
+    us. Read its viewer first (`viewer/suite-layout.js`: `SUITES`, the outdoor portals `O1`–`O9`) and the private
+    backup of its files (`~/.cache/hasu-campus/site-mirror-backup/`).
+  - Its outdoor scene is stage 38 exported as glTF with x mirrored, with the site's own meshes laid on it: its x is our
+    −x (`tools/make_lake.py`).
+  - Its pieces are brought in from the backup by our tools (as `make_lake.py` does), each with a row in
+    `docs/data-not-from-the-dump.md` (kind "outside the game", source "蓮を散歩 mirror"). A file the backup lacks is
+    fetched from the reference into the backup.
+  - Its files are never committed: they stay git-ignored and load locally, like the game's bundles.
+- **What the reference doesn't have comes from the game**, its code read before guessing (its `dump.cs` and
+  `docs/game-data.md`), and only then from pieces we compose. Anything made up (a spot, a schedule, a stand-in) needs the
+  user's OK and a row in this repo's `docs/data-not-from-the-dump.md` (the campus walk's own list; the user, 2026-12-23).
 - **Minigame rules are borrowed from open-source games** (the game has none), with each game's source named in its row.
   Code ported from an MIT, BSD, Apache, zlib, Unlicense or CC0 project:
   - keeps its copyright notice in the file header and in `THIRD_PARTY_NOTICES.md`;
@@ -62,15 +69,26 @@ Here:
 - **The web build follows main** (#138, the user, 2026-12-27; README, "Keeping the site's copy in step"). The beta's
   `campus-full.html` plays a folder of the bucket's `campus-web/`; `--upload` puts each build in a new one,
   `campus-web/<build id>/`, never the one the beta plays (the user, 2026-12-28).
-  - Run it in a worktree kept for it (`.claude/worktrees/web-sync`), detached at the commit to check, not in the PR's
-    worktree: the build leaves the Library on WebGL, and switching back to the Mac costs a full reimport.
+  - Run it in a worktree kept for it (`.claude/worktrees/web-sync`), not in the PR's worktree: the build leaves the
+    Library on WebGL, and switching back to the Mac costs a full reimport.
+  - Start it with `--at <commit>` (`origin/main`, the PR's branch): it checks the worktree out itself, under a lock that
+    one run holds from the checkout until its plan is written (#187). Never `git checkout` there yourself. On
+    2026-12-29 a session checked out over another's run there, and neither plan could be trusted. If it says another
+    run has the checkout, wait for that one (`WEB_SYNC_WAIT_MIN=100`, the run in the background): don't work around it.
   - A visible PR also runs `node tools/web_sync.mjs` (build, package, browser check; no upload) and reports the check's
     numbers next to the editor video.
-  - Once a change merges, run it again on the merged main. `--upload` takes only a commit on origin/main, with nothing
-    uncommitted.
-  - Show the user the plan (what would go up, the check's numbers) and run `--upload` only after their OK, each time.
-  - Then give the user `out/web-sync-handoff.md`: a hasu-web-reader session points `campus-full` at the new folder,
-    regenerates the version, deploys the beta and later removes the old folders. Don't do that from here.
+  - **Merged main goes up on its own** (#188, the user, 2026-12-29). `tools/web_sync_auto.mjs`, a launchd agent on the
+    Mac, builds, checks and uploads the newest main at most every 3 hours, in batches (not per PR). It leaves the beta
+    as it is. Don't run `web_sync` on a merged main yourself: `node tools/web_sync_auto.mjs --status` says where it
+    stands.
+  - **Pointing the beta at a new build waits for the user's OK** (the user, 2026-12-29). When the status says a build is
+    up, ask, and after their OK run `node tools/web_sync.mjs --point <build id>` in the web-sync worktree. `--point`
+    with an older id rolls back.
+  - A run by hand (`--at origin/main`, then `--upload <build id>`) is for when the user asks for one. Show them the plan
+    (what would go up, the check's numbers) and upload only after their OK, with the plan's build id: it refuses a plan
+    another run wrote since. `--upload` takes only a commit on origin/main, with nothing uncommitted.
+  - The automatic run removes old build folders after each upload (`--remove-old`). It keeps the newest 3, the beta's
+    and its rollback (the user, 2026-12-29). Nothing else here deletes from the bucket.
 - **One whole suite per PR** (the user, 2026-12-28). Unity runs few at a time across the Mac (up to 4), and the whole
   PlayMode suite takes 5–13 minutes: in Dec 23–28, when it was one at a time, 89 whole-suite runs held that place for 19
   hours, and one PR ran it four times. While working, run only the fixtures the change touches (`-testFilter "CampusRoomsTest;CampusWalkTest"`,

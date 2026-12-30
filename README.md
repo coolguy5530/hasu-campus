@@ -62,6 +62,8 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
      `Local/voice/` (ffmpeg, about 25 s, 107 MB; the store's are WebM). Run it again after `make_campus_npcs.py`.
    - `python3 -I tools/make_lake.py`: the lake for the fishing, from the private backup of the 蓮を散歩 mirror
      (`~/.cache/hasu-campus/site-mirror-backup/`) → `Local/lake.bin` (never committed: not the game's, and not ours)
+   - `python3 -I tools/make_bgp.py`: the Bloom Garden Party's field stage and festival, from the same backup →
+     `Local/bgp.bin` (never committed; without it the switch has no field stage)
    - `uv run --with UnityPy==1.25.4 python -I tools/make_game_fonts.py`: the game's own fonts, whole, from the client
      APK (hasu-web-reader's `.inspect-tmp/llll-alfa/dl/*.apk`, or `--apk`) → `Local/fonts/`: Klee One SemiBold (the
      message window), Poppins Medium, Regular and Light and Noto Sans JP Medium (the HUD's UI faces); with `--rodin`
@@ -109,7 +111,7 @@ the music halls and the story's sets load, and the story's courtyard and gate on
 stage 38's snow, the other months green it, March and April with cherry blossom). At the
 foot of its list, **Bloom Garden Party** turns that event's dressing on or off: on (as it starts), the 2nd music hall is
 八重咲ステージ2603 (39) in every month and the field stage stands on the sports field; off, the 2nd hall follows the
-month (March's is the undecorated hall) and there's no field stage, nor Hana Sakeba on it. **K** (or a click on the clock chip below the minimap): the time of day (the 64-minute
+month (March's is the undecorated hall) and there's no field stage, festival, nor Hana Sakeba on it. **K** (or a click on the clock chip below the minimap): the time of day (the 64-minute
 auto cycle, Morning / Lunch / After school / Night pinned, or pause/resume): the campus is lit as morning, day, dusk or
 the game's own night, and the story's courtyard and gate take that hour's versions (the campus reloads where she stands). In her own room, E by her wardrobe (or F
 anywhere in it, for now): her outfits. In a list, the arrow keys and Enter, or a click; Esc closes it.
@@ -134,10 +136,12 @@ ppadv139/153/154) and gate (ppadv164/165/166) laid on it in the season's version
 or evening courtyard brings its sky; the campus's shows play on stage 38 as it was.
 
 **Bloom Garden Party** is on the running track opposite the gym, on the left of Places' map (while its switch, under the
-season / date's months, is on). Walk up to a runway
-or onto the red deck. Press **E** to close the curtain, again to reveal the gold staircase, and
-once more to restore the floral opening. The short steps beside each round end lead onto the deck. Come back in
-front of the curtain to change sets. This stage is [an approved addition from the film](docs/data-not-from-the-dump.md).
+season / date's months, is on), with its festival across the campus: stalls along the courtyard, flower arches,
+bunting and banners down the avenue from the gate, and fairy lights at night (**K**, Night). Both are the 蓮を散歩
+mirror's, from its private backup (`python3 -I tools/make_bgp.py`; [outside the game](docs/data-not-from-the-dump.md));
+the Mac app and the web build leave them out for now. The short steps beside the middle runway lead up onto it; walk it
+to the deck in front of the stage and press **E** to close the curtain, again to open the gold staircase, and once more
+to put the opening set back, each at once as the mirror changes them. Come back in front of the stage to change sets.
 
 **The minigames' HUD** is in the game's rhythm-game look (`HudKit`, `MinigameHud`; the user's pick): the plum score pill
 with the game's digits and COMBO, the clock pill with [Esc] Leave, its judgement words, its ring gauges and bars, its
@@ -145,20 +149,25 @@ speech bubble, and its result screen (RESULT, the rank hexagon, the light panel,
 outlines. Prompts put the key first as a key cap ("Hold [Space] Reel in"), across the campus too ([E] Make tea); a
 tip shows once, at the moment it's wanted. Run `tools/make_hud_assets.py` and `make_game_fonts.py --rodin` for it.
 
-**Tea in the club room** (M10a): in the club room (its campus door, or P), the green disc "Make tea" on the right (or P,
+**The minigames' hosts** (M10e): each minigame has a member by its way in who asks you along. Walk up to her and press
+**E**: she says two or three lines the first time in a walk (one after), and her last offers the minigame. Its pill,
+**Enter** or **E** starts it; **Not now** or **Esc** doesn't (**Space** only reads on). Walking as the host, another
+stands in for her. Out of the minigame, you're back in front of her.
+
+**Tea in the club room** (M10a): in the club room (its campus door, or P), Kozue on the right, "Make tea" (or P,
 "Tea in the club room"). Hold **Space** to pour, let go to stop in the order's bright band, **A/D** to pick who to serve,
 **Space** to serve; six cups make a round, **Space** again or **Esc** back to the club room. Its club room, props,
 motions, sounds, cameras and light are the story's (104-ep13-part11, where Kaho brews Kozue a cup); its rules are
 [borrowed from two open-source games](docs/data-not-from-the-dump.md). Run `uv run tools/make_manifest.py` and
 `tools/make_ui_assets.py` again for its bundles, its sky, its card and its sounds.
 
-**Boxes into Kaho's room** (M10b): in the dorm corridor, the pink disc "Help Kaho move in" (or P). **Space** lifts the
+**Boxes into Kaho's room** (M10b): in the dorm corridor, Kaho by door10 (Sayaka while you're Kaho), "Help Kaho move in" (or P). **Space** lifts the
 next box, **A/D** picks the stack (single boxes left, doubles right), **Space** sets it down when the green marker is
 on the stack's centre; fifteen boxes make a round, three misses end it, and a stack that reaches the ceiling is carried
 further in. Kaho's room, its boxes, the motions and the sounds are the story's (104-ep1-part17, where Sayaka and
 Rurino bring her boxes up); its rules are [borrowed from open-stack-game](docs/data-not-from-the-dump.md).
 
-**Fishing at Lake Hasu** (M10c): the disc "Go fishing" past the far end of the outfield's track (or P). Wait for the
+**Fishing at Lake Hasu** (M10c): Rurino past the far end of the outfield's track (Hime while you're Rurino), "Go fishing" (or P). Wait for the
 bite (the rod twitches at a nibble; a press before the bite scares the fish), press **Space** at BITE!, then hold
 **Space** to reel in and let go to give line, keeping the line's marker in its bright band till the fish is in; two
 minutes a session. The lake is from the
@@ -166,7 +175,7 @@ private backup of the 蓮を散歩 mirror (`python3 -I tools/make_lake.py` → `
 the fish, the motions and the sounds are the story's (103-ep17-part5, 104-ep6-part4); its rules are
 [borrowed](docs/data-not-from-the-dump.md).
 
-**Rafting across Lake Hasu** (M10d): the disc "Raft across the lake" beside the fishing's (or P). **A** and **D**
+**Rafting across Lake Hasu** (M10d): Kosuzu beside Rurino (Sayaka while you're Kosuzu), "Raft across the lake" (or P). **A** and **D**
 paddle on the left and right: in turn she goes straight, on one side again and again she tips over (then **Space**
 climbs back on), and paddling when spent wears the branch till it snaps. Cross to the far shore against the clock. The lake is the
 fishing's; the raft, the branch, the motions and the sounds are the story's (104-ep1-part8); its rules are
@@ -179,14 +188,15 @@ picked while playing, it goes there from wherever she is. The Mac app takes `-ca
 
     HasuCampus.app/Contents/MacOS/HasuCampus -campus-start tea
 
-Esc leaves for the minigame's disc, as ever. The lake's two need `Local/lake.bin`; without it their menu items are
+Esc leaves for the minigame's host, as ever. The lake's two need `Local/lake.bin`; without it their menu items are
 greyed out and the app stays on the gate road (`CampusBootstrap.StartAt`, `Jump`; `CampusStartAtTest`).
 
 **Hikari no Naka de Hana Saite** is at the open-air theater in the lower left of the map. Walk down the
 terraces towards the round deck. On the first terrace, front steps or deck, press **E** or click
 **Start performance**. The camera follows the song from the terraces to overhead shots, pulls back through
 the blue flowers and moves up among the floating pictures. Drag to turn or scroll to zoom. After you let go,
-your adjustment eases away and the camera continues on cue. **Esc** or **Leave** restores the walk and its lens.
+your adjustment eases away and the camera continues on cue. **Esc** or **Leave** asks first: **Enter** or **Leave** restores
+the walk and its lens, **Esc** or **Stay** plays on.
 The stage is empty: the game has no Hikari dance recording, and the dance reconstructed from the film lives on the
 `film-dance` branch, not main (the user, 2026-12-28).
 The camera follows [cuts and background motion](docs/campus-roadmap.md#m16--hikari-no-naka-de-hana-saite-music-and-lights-35-53)
@@ -206,13 +216,13 @@ each framed view if those files are absent. The old `hikari-screens` movie clips
 
 Keep the movie and the soundtrack out of Git and public clips.
 
-**Hana Sakeba Yume Kakeru** (M18, #86) is the movie's song on the field stage (M14). Stand on the field in front of the
-runways' round ends and press **E** or **Start performance** (on the decks E still works the curtain). The camera
+**Hana Sakeba Yume Kakeru** (M18, #86) is the movie's song on the field stage (the mirror's, #177). Stand on the field
+past the middle runway's round end and press **E** or **Start performance** (on the deck E still changes the sets). The camera
 follows the song's 110 takes in the supplied movie (10:50.8 to 14:15.5): over the crowd, onto each unit at a runway's round
-end, up over the middle runway, behind the stage out to the grandstand. The curtain closes over the floral panel and
-parts on the staircase at the film's cue, 12:45, and the walk's set comes back afterwards. The sky is the day dome of the
+end, up over the middle runway, behind the stage out to the grandstand. The curtain closes over the opening set and
+opens on the staircase at the film's cue, 12:45, and the walk's set comes back afterwards. The sky is the day dome of the
 story's school yard set (`ppadv159_schoolyard`) while it plays. Drag and scroll as at Hikari; **Esc** or **Leave**
-returns to the walk. The game has no music, motion or MV for the song. The film's backup dancers and crowd are left out
+asks, then returns to the walk. The game has no music, motion or MV for the song. The film's backup dancers and crowd are left out
 ([approved](docs/data-not-from-the-dump.md)), and the stage is empty: the eleven's dance reconstructed from the film
 lives on the `film-dance` branch, not main (the user, 2026-12-28).
 Put the song in `Local/hanasakeba.ogg` or `~/.cache/hasu-campus/hanasakeba.ogg`, and rerun
@@ -230,9 +240,12 @@ song her recorded self sings (playing as Kaho, there are two Kahos: one on stage
 on the gate road shows and plays the show's own penlight colours and moves. Each song plays its own timeline from the
 game's bundles on the stage (M17b, #65): the lighting of the venue and of the members, the moving lights with their
 beams, floor pools and gobos, the follow spots on the singers, the snow, and the projection on the school building.
-The view is the song's own cameras, as the game cut them, then (**V**) the game's Arena and Stand cameras, which a
-drag turns and the wheel zooms, within the game's limits, and which stay where you leave them. **G** (or the bar's button) leaves the camera to walk among the crowd, and **G** again goes back;
-the end of the song or **Esc** puts her back where she stood. **N** and **R** play the next song or this one again.
+While the members load, "Getting ready…" shows in the middle of the screen. The song starts with you walking among
+the crowd (the user, 2026-12-29). **G** (or the bar's button) goes to the show's view: the song's own cameras, as the
+game cut them, then (**V**) the game's Arena and Stand cameras, which a drag turns and the wheel zooms, within the
+game's limits, and which stay where you leave them. **G** again goes back to walking. **Esc** (or **Leave**) asks first:
+**Enter** or **Leave** leaves, **Esc** or **Stay** plays on. The end of the song or leaving puts her back where she
+stood. **N** and **R** play the next song or this one again.
 Run `tools/make_manifest.py` again for the concert's costumes, props and timelines, `tools/make_live_audio.py` for its
 songs and `tools/make_dmx_forms.py` for its lights' waveforms.
 
@@ -305,23 +318,24 @@ too: both take her back to where she left the campus. Run `tools/make_manifest.p
 concerts plug into. A place registers its venues as it loads (`PerformanceVenues`: a place, a volume to stand in and
 its shows; the campus registers Hikari's at the amphitheater) and drops them when it's unloaded. In reach of one, E
 hands the walk to `PerformanceSession`: it locks the walk (the follow camera off, her held and hidden, the living
-campus frozen), hides the show's performers among the members walking about and turns the crowd on where the show asks
+campus frozen; a show she may walk in starts with her walking among its crowd instead, the user, 2026-12-29), hides the show's performers among the members walking about and turns the crowd on where the show asks
 (`CampusCrowd.SetPerformanceActive`), runs the song's track as the clock, lets the audience drag and scroll with the
-ease back, and on the song's end, Leave, Esc or a failure gives back the camera's pose and lens, her, her outfit and
+ease back, and on the song's end, a failure, or Leave or Esc once its question is answered ("Leave the performance?":
+Enter or Leave; Esc or Stay plays on) gives back the camera's pose and lens, her, her outfit and
 the members, after the show has taken down its song and unloaded what it loaded (`IPerformanceShow.End` and `Unload`).
 A show (`IPerformanceShow`) brings its songs, its camera and what it draws, any views to switch (V) and whether the
 audience may walk in its crowd (G; the session gives her the walk back and puts her where she stood on leaving). Where a venue has several shows or a show
 several songs, the walk's menu picks first; such a show's bar gets **Replay** (R) and **Next song** (N). The bar's
 title, subtitle and note chip ("No song lighting in the data") are the song's. `PerformanceAudio` plays a segment of a
 file (from a start, for a length) and streams files over 8 MB (a concert's recording) instead of decoding them
-whole. A show that loads as it starts says so (`Preparing`): the clock waits for it (up to two minutes, then it
-fails). Hikari has one song and no crowd, so there's no picker and no Replay, and nothing to prepare: its `End` takes
+whole. A show that loads as it starts says so (`Preparing`): the clock waits for it, "Getting ready…" in the middle of the
+screen (up to two minutes, then it fails). Hikari has one song and no crowd, so there's no picker and no Replay, and nothing to prepare: its `End` takes
 down the set's show look and then the field. It hides no members, and hiding them (M17's D8) waits for the user.
 
 ## Building the Mac app
 
 A macOS app to run and test locally, without Unity open (the user, 2026-12-26; hosting and sharing it come later).
-After the setup above (all of it but `make_lake.py`, `--rodin` and the Hikari / Hana Sakeba files, which the app leaves
+After the setup above (all of it but `make_lake.py`, `make_bgp.py`, `--rodin` and the Hikari / Hana Sakeba files, which the app leaves
 out), with the sandbox off as for any Unity run:
 
     node tools/build_mac.mjs
@@ -527,15 +541,61 @@ build (2026-12-27): `python3`, `wasm-ld`, `llvm-ar`, `llvm-nm`, `wasm-opt`, `was
 `brotli` and the editor's `il2cpp`. A development build also needs `llvm-objcopy`, so the stack diagnostics use a release
 build with embedded symbols (`WEBGL_DEV=1`).
 
-**Keeping the site's copy in step** (#138). After a change merges to main, run `tools/web_sync.mjs` with the sandbox
-off, in a worktree kept for the web build and detached at that main. A build leaves the Library on WebGL, and a play-mode
-run on the Mac then reimports everything. The editor is the WebGL one above (`WEBGL_EDITOR` names another).
+**Keeping the site's copy in step** (#138). `tools/web_sync.mjs` runs with the sandbox off, in a worktree kept for
+the web build (`.claude/worktrees/web-sync`), with `--at origin/main`. A build leaves the Library on WebGL, and a
+play-mode run on the Mac then reimports everything. The editor is the WebGL one above (`WEBGL_EDITOR` names another).
+After a change merges, the Mac's automatic run (below) does this. By hand it's for a PR's check, or when the user asks.
 
+    node tools/web_sync.mjs --at origin/main   # check the worktree out there, then the plain run below
     node tools/web_sync.mjs              # build if needed, package, check in Chrome, compare with the beta's folder
-    node tools/web_sync.mjs --upload     # only once the user has seen the plan and said yes: into a new folder
+    node tools/web_sync.mjs --upload <build id> [--no-point]   # once the user has seen the plan and said yes: into a new folder
     node tools/web_sync.mjs --status     # the folder the beta plays, the bucket's folders, the pointer, the versions
     node tools/web_sync.mjs --point <build id>   # check a folder that's up through the CDN, point the beta at it (roll back)
-    node tools/web_sync.mjs [--upload] --dry-run   # the build as it is: what the plan or the upload would do, nothing written
+    node tools/web_sync.mjs --remove-old # remove the build folders but the newest 3, the beta's and its rollback
+    node tools/web_sync.mjs [--upload | --remove-old] --dry-run   # what the plan, the upload or the removal would do, nothing written
+
+**The automatic run** (#188, the user, 2026-12-29). `tools/web_sync_auto.mjs` is a launchd agent that makes a pass
+every 15 minutes:
+
+    node tools/web_sync_auto.mjs --install     # once, from Terminal.app, in the main checkout (whose copy it runs)
+    node tools/web_sync_auto.mjs --status      # the last run: its main, build, checks, upload, what it removed, its log
+    node tools/web_sync_auto.mjs --now         # a pass now, without waiting out the 3 hours
+    node tools/web_sync_auto.mjs --uninstall
+
+A pass starts a run when all of these hold:
+- `origin/main` has moved past the last main a run took;
+- the last run started 3 hours ago or more (`WEB_SYNC_EVERY_H`);
+- no Unity run waits in the heavy lock's line (it gives way for up to an hour, then joins the line: three were waiting
+  at 21:00 PT on 2026-12-29);
+- no other `web_sync` run has the worktree.
+
+The run does `--at <that main>`, then, if the check passed, `--upload <build id> --no-point` and `--remove-old`.
+
+Why batched and on the Mac, not on every PR:
+- the build needs the game's bundles (git-ignored, only on the Mac) and Unity with its license;
+- a self-hosted runner on this public repo would let fork PRs run code on the Mac;
+- each run holds a Unity place for its build and the Mac for its Chrome check (454 s to load).
+
+Merges come in bursts (7 between 14:21 and 20:15 PT on 2026-12-29), so only the newest main is built.
+
+The upload leaves the beta as it is: **pointing it at the new build waits for the user's OK** (`--point <build id>`;
+the user, 2026-12-29). A main whose run failed goes again after the 3 hours, and one stopped partway (the Mac restarting) at the next pass,
+up to 3 tries in all. The run holds the worktree's lock from its checkout to its last step, so no session's run can
+slip in between its steps. `~/.cache/hasu-campus/web-sync-auto/` holds `status.json`, a log per run
+(`runs/`, the last 30) and the agent's log. A notification says when a run fails, and when a build is up waiting for
+the OK.
+
+**One run at a time in the worktree** (#187). Every form but `--status` takes the worktree's lock, `out/web-sync.lock`
+(`tools/web_sync_lock.mjs`): the run's pid, its start time as `ps` gives it, the commit and the session. A second run
+exits 3 and says whose run has the worktree; with `WEB_SYNC_WAIT_MIN=<minutes>` it waits for it instead. A lock whose
+process is gone (or whose pid another process has now) is cleared. The heavy lock covers only the Unity build. Checking
+out, packaging and the Chrome check all ran outside it, and on 2026-12-29 a session checked out `origin/main` in the
+worktree while another's run there was packaging `1434714`. So `--at <commit>` does the checkout under the lock and
+then runs that commit's own `web_sync.mjs`, which holds the lock on (adding itself to it as its child). A run that waited for the
+lock checks out the ref as it is once it has it. Don't check out there by hand. The plan records the commit the run
+started at (`head`). A run whose checkout moved meanwhile writes no plan, the plain run removes the last run's plan when
+it starts, and `--upload` refuses a plan whose `head` isn't the checkout's. `--upload` takes the plan's build id and
+refuses a plan for another build: one written by a later run, not the one the user saw.
 
 The first form:
 - rebuilds the player only when its sources changed since its last build (`out/web-sync.json`; `--rebuild` forces it):
@@ -584,6 +644,7 @@ It fills the new folder in two steps:
 
 An interrupted run goes on where it stopped (if it stopped before `files.json`, every small file goes again).
 `--upload` refuses:
+- a plan for another build than the id it's given;
 - a plan from anything but a commit on origin/main with nothing uncommitted (a PR's plan is for its check);
 - a build that changed since its check;
 - when it can't read which folder the beta plays.
@@ -594,7 +655,7 @@ whatever the URL ("The browser keeps a copy" above).
 
 It then plays the new folder through the CDN, versioned by its build id (`WALK_CDN=<build id> WALK_FOLDER=<build id>`):
 a new folder has nothing cached under any version. If that passes, it **points the beta at it**:
-`campus-web/current.json`, `{"folder": "campus-web/<build id>/", "build": …, "commit": …, "at": …}`, uploaded
+`campus-web/current.json`, `{"folder": "campus-web/<build id>/", "build": …, "commit": …, "previous": …, "at": …}` (`previous`: the folder it named before), uploaded
 `Cache-Control: no-store`.
 
 The pointer is written only if it hasn't changed since the run read it (`--if-generation-match`), so a newer upload or a
@@ -625,8 +686,15 @@ folder, `out/web-sync-handoff.md` asks a hasu-web-reader session for the switch,
 After the switch, the handoff names no deploy. The folder the pointer named before stays as the rollback, and tabs that
 loaded before still read from it. Older folders are only listed, as maybe removable.
 
-Nothing here deletes from the bucket: the old folders stay until that session removes them. Until then each costs its
-size in storage (about 3 GB for a copy of everything).
+**Old folders** go with `--remove-old`, which the automatic run does after each upload (the user, 2026-12-29: "the run
+keeps the last few"). Each costs its size in storage, about 3 GB for a copy of everything.
+- It keeps the newest 3 folders (`WEB_SYNC_KEEP`), by when their `files.json` went up (an upload puts it last).
+- It also keeps the folder the beta plays and the pointer's rollback. That's the folder it named before, `previous` in
+  `current.json`, which `--upload` and `--point` write from 2026-12-29.
+- Only folders that hold their whole build count (the test `--point` makes). One that doesn't is an upload going on or one
+  that stopped, whose `files.json` may be the seed's, copied in first: it stays, and so does `campus-web/`'s top.
+
+Nothing else here deletes from the bucket.
 
 ## What's in it (2026-12-22)
 
@@ -667,7 +735,12 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   chip is heard, from the speaker, quieter the further you are (silent at 10 m), and her mouth flaps. Its lines move on
   as the reader's auto mode does: once the voice is over, 0.8 s more (none where the next line goes on in the same
   recording), and not before the line's last command (`CampusLiving.LineSeconds`; 3.2 s where a voice's file is
-  missing). Composed, rows in `docs/data-not-from-the-dump.md`. The day waits while a show plays (members stop where they are; a show's performers
+  missing). While the chip shows, **Q** (named on the chip) or a click on it watches the chat through the story's
+  cameras (#164, `TalkCamera.Watch`), from the line it's on: the one of the two nearer you holds her place, the other
+  steps to her story place, and you stay out of every shot (the turn keeps you out, or you step aside up to 4 m). Its
+  lines go on with its own clock, its voice at full loudness. **Q** again, Esc or the chat's end blends back to the
+  follow camera, you back where you stood; moving blends back at once. Composed, rows in
+  `docs/data-not-from-the-dump.md`. The day waits while a show plays (members stop where they are; a show's performers
   can be hidden until it's over; Hikari hides none).
 - Far members cost less: past 18 m (12 m on phones) their MagicaCloth is off and their helper bones and face shapes
   update every 2nd frame, every 4th past 35 m (each threshold with 1.5 m either way before it switches back; the face
@@ -1058,15 +1131,16 @@ gate), April, October and February: each version laid, stage 38's pieces under i
 from the gate to the courtyard, the discs on their floor, her staying where she stood as the season changes, and a show
 stepping it aside; `out/unity_ground_<month>_<view>.png`, and a run from the gate road into the courtyard in April with it
 (the `story-ground` clip) and without it (`story-ground-before`, stage 38 alone).
-`CampusTeaTest` (M10a) goes into the club room, to its "Make tea" disc, plays a round (a perfect cup and its guest
+`CampusTeaTest` (M10a) goes into the club room, to Kozue (her three lines, Not now, then her one-line invitation and Make tea), plays a round (a perfect cup and its guest
 drinking, a spilled one, four more), checks the result and the best score (the user's own kept), and goes back to the
-club room by the disc: the `tea` clip and `out/unity_tea_*.png`. The tea's rules have EditMode tests of their numbers
-(`Tests/EditMode/TeaRulesTest.cs`: `-testPlatform EditMode`). `CampusBoxesTest` (M10b) goes to the dorm corridor's
-disc, plays a round of boxes (a perfect one, one on the wrong stack, one off-centre, then perfect ones, a full stack
-carried in) and goes back to the disc: the `boxes` clip and `out/unity_boxes_*.png`; `BoxRulesTest` checks its rules'
-numbers. `CampusFishingTest` (M10c) goes from the campus's disc to the pier, lands a fish and plays out the session,
-then goes back to the disc: the `fishing` clip and `out/unity_fishing_*.png`; `FishRulesTest` checks its rules. `CampusRaftingTest` (M10d) goes from the campus's disc onto the
-lake, paddles, capsizes and climbs back on, crosses to the far shore and goes back to the disc: the `rafting` clip and
+club room in front of her: the `tea` clip and `out/unity_tea_*.png`. The tea's rules have EditMode tests of their numbers
+(`Tests/EditMode/TeaRulesTest.cs`: `-testPlatform EditMode`); `MinigameHostsTest` checks the hosts (who hosts for
+whom, their lines, their expressions in their EmotionData). `CampusBoxesTest` (M10b) goes to the dorm corridor's
+host (Sayaka, walking as Kaho), plays a round of boxes (a perfect one, one on the wrong stack, one off-centre, then perfect ones, a full stack
+carried in), goes back in front of her, then walks as Ginko for Kaho's own lines: the `boxes` clip and `out/unity_boxes_*.png`; `BoxRulesTest` checks its rules'
+numbers. `CampusFishingTest` (M10c) goes from Rurino by the lake to the pier, lands a fish and plays out the session,
+then goes back in front of her: the `fishing` clip and `out/unity_fishing_*.png`; `FishRulesTest` checks its rules. `CampusRaftingTest` (M10d) goes from Kosuzu onto the
+lake, paddles, capsizes and climbs back on, crosses to the far shore and goes back in front of her: the `rafting` clip and
 `out/unity_rafting_*.png`; `RaftRulesTest` checks its rules. Each checks its HUD's words as it goes (the prompts, the
 judgements, the first tip, the result's rows: `MinigameHud.HintText`, `FlashText`, `TipText`, `ResultText`); the HUD
 itself is in their pictures and clips with `CAMPUS_HUD_SHOTS=1`, as the walk's. Omit
@@ -1109,7 +1183,7 @@ record `walk-run` (CampusWalkTest), `talk-ginko` and `minimap-places` (CampusPar
 their `-before` (CampusChatStagingTest), `wardrobe` and `dorm-door` (CampusRoomsTest),
 `council` and `dorm` (CampusCouncilTest), `hikari` (CampusHikariStageTest), `hikari-performance` (CampusPerformanceTest),
 `hanasakeba` (CampusHanaSakebaTest),
-`performance-framework` (CampusPerformanceSessionTest),
+`performance-framework` and `performance-flow` (CampusPerformanceSessionTest),
 `crowd-off` and `crowd` (CampusCrowdTest), `buds-otome` and `buds-songs` (CampusBudsTest), `hall1-<live>` and `hall1-gap` (CampusHallConcertTest), `hall2-montage`,
 `hall2-rindou` and `hall2-bloom` (CampusHall2ConcertTest), `venues-montage` and `venues-walk` (CampusVenuesTest), `m6-living` (CampusLivingTest), `m4-places` (CampusPlacesTest), `story-ground` and `story-ground-before` (CampusStoryGroundTest),
 `tea` (CampusTeaTest), `boxes` (CampusBoxesTest), `fishing` (CampusFishingTest) and `rafting` (CampusRaftingTest).
