@@ -26,12 +26,20 @@ using UnityEngine.TestTools;
 /// 0.29, −4.1), turned to 355°) as Kaho turns to 210°; then Ceras's talk 0 (the same part, line 123), whose first line opens
 /// 8 s into a 10 s camera rise (OutQuad) that the game's skip seeks into: each where the line's clock puts it. Both at
 /// the members' own spots (the living campus off). Clip talk-camera-commands.
+///
+/// WatchRurinoAndHimesChatThroughTheStoryCameras (#164): Rurino and Hime meet at the school front in the morning, Kaho 4.5 m
+/// to their side. The chip offers Q ("Watch"); Q blends the camera into the chat's story shots from the line it's on: the
+/// one nearer Kaho holds her place, the other steps to her story place, Kaho stays (or steps aside) out of every shot, and
+/// each new line of the chat's own clock cuts to its shot. Q again blends back, Kaho back where she stood; watching again,
+/// a step blends back at once, Kaho walking on; watched to the chat's end, it blends back by itself. Clip
+/// chat-camera-rurino-hime (with CAMPUS_CAMERA_BEFORE=1, the same chat with no Q to watch it: -before; CAMPUS_HUD_SHOTS=1
+/// for the chip).
 ///   [CAMPUS_CAMERA_BEFORE=1] node tools/run_unity.mjs -runTests -testPlatform PlayMode \
 ///     -testFilter CampusStoryCameraTest -testResults "$PWD/out/results.xml" -logFile "$PWD/out/unity.log"
 /// </summary>
 public class CampusStoryCameraTest : CampusPlayModeTest
 {
-    const int Kaho = 1031, Ginko = 1041, Kosuzu = 1042, Ceras = 1052;
+    const int Kaho = 1031, Ginko = 1041, Kosuzu = 1042, Ceras = 1052, Rurino = 1033, Hime = 1043;
 
     static void Log(string s) => Debug.Log("CAMPUS " + s);
 
@@ -67,7 +75,7 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         finally { CampusOccluders.Seen = seen; }
     }
 
-    /// <summary>The campus up, walking as Kaho, in front of `her` (1.8 m off her facing); the bootstrap.</summary>
+    /// <summary>The campus up, walking as Kaho, in front of `her` (1.8 m off her facing; 0: where she starts); the bootstrap.</summary>
     IEnumerator Up(int her, bool living, System.Action<CampusBootstrap> done)
     {
         LogAssert.ignoreFailingMessages = true;
@@ -84,7 +92,7 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         Assert.AreEqual(CampusBootstrap.State.Ready, boot.state, "the campus didn't load");
         Assert.AreEqual(Kaho, boot.PlayerCid);
         Assert.AreEqual($"npcs-{Kaho}.json", boot.Talks.source);
-        yield return Approach(boot, her);
+        if (her != 0) yield return Approach(boot, her);
         done(boot);
     }
 
@@ -345,6 +353,207 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         clip.End();
         PlayerPrefs.DeleteKey($"campus.talk.{Kaho}.{Kosuzu}");
         PlayerPrefs.DeleteKey($"campus.talk.{Kaho}.{Ceras}");
+        CampusBootstrap.VirtualStick = null;
+    }
+
+    /// <summary>Rurino and Hime at their morning spots at the school front, nobody meeting anybody, Kaho 4.5 m to their side facing them.</summary>
+    IEnumerator ByRurinoAndHime(CampusBootstrap boot, System.Action<CampusBootstrap.Slot, CampusBootstrap.Slot> done)
+    {
+        boot.Schedule.SetPinned(CampusSchedule.DaySlot.Morning);
+        boot.Living.ReplanAll();
+        var rurino = boot.Slots.First(s => s.data.cid == Rurino);
+        var hime = boot.Slots.First(s => s.data.cid == Hime);
+        var near = boot.NavMesh.SampleFloor(CampusSchedule.FrontEast + new Vector3(0f, 0f, -5.5f), 4f);
+        boot.Player.PlaceAt(near, Quaternion.LookRotation(Flat(CampusSchedule.FrontEast - near)).eulerAngles.y);
+        foreach (var s in boot.Slots) s.chatCooldownUntil = float.MaxValue;
+        foreach (var s in new[] { rurino, hime })
+            if (s.member == null) { s.spot = s.goal; s.yaw = s.goalYaw; s.path.Clear(); s.agentState = CampusLiving.AgentState.Idle; }
+        yield return Until(() => rurino.member != null && hime.member != null, 3600, "Rurino and Hime weren't built");
+        foreach (var s in new[] { rurino, hime })
+        {
+            s.member.PlaceAt(s.goal, s.goalYaw);
+            s.path.Clear();
+            s.agentState = CampusLiving.AgentState.Idle;
+        }
+        yield return Frames(5);
+        var mid = (rurino.member.transform.position + hime.member.transform.position) * 0.5f;
+        var side = Vector3.Cross(Vector3.up, Flat(hime.member.transform.position - rurino.member.transform.position).normalized);
+        var standAt = boot.NavMesh.SampleFloor(mid + side * 4.5f, 3f);
+        float yaw = Quaternion.LookRotation(Flat(mid - standAt)).eulerAngles.y;
+        boot.Player.PlaceAt(standAt, yaw);
+        boot.Follow.yaw = yaw;
+        yield return Frames(15);
+        done(rurino, hime);
+    }
+
+    /// <summary>Rurino and Hime's next chat (their cooldowns let go); asserts they met.</summary>
+    static IEnumerator Meet(CampusBootstrap.Slot rurino, CampusBootstrap.Slot hime)
+    {
+        rurino.chatCooldownUntil = hime.chatCooldownUntil = 0;
+        yield return Until(() => rurino.agentState == CampusLiving.AgentState.Chatting, 900, "Rurino and Hime didn't meet");
+        Assert.AreSame(hime, rurino.chatPartner);
+        Log($"their chat: {rurino.chatTalk.lines.Count} lines, \"{rurino.chatTalk.lines[0].ja.Replace('\n', ' ')}\"");
+    }
+
+    /// <summary>Whether the camera shows her (her head or chest in its picture, nothing in between that isn't one of the walkers).</summary>
+    static bool Shows(Camera cam, CampusMember m, int mask)
+    {
+        var points = new[] { m.Animator.GetBoneTransform(HumanBodyBones.Head).position, m.transform.position + Vector3.up * TalkCamera.Chest };
+        foreach (var p in points)
+        {
+            if (!TalkCamera.InFrame(cam.transform.position, cam.transform.rotation, cam.fieldOfView, cam.aspect, p)) continue;
+            var d = p - cam.transform.position;
+            if (!Physics.RaycastAll(cam.transform.position, d.normalized, d.magnitude, mask, QueryTriggerInteraction.Ignore)
+                    .Any(h => !(h.collider is CharacterController) && h.collider.GetComponentInParent<CampusMember>() == null)) return true;
+        }
+        return false;
+    }
+
+    [UnityTest, Timeout(1800000)]
+    public IEnumerator WatchRurinoAndHimesChatThroughTheStoryCameras()
+    {
+        CampusBootstrap boot = null;
+        yield return Up(0, true, b => boot = b);
+        CampusBootstrap.Slot rurino = null, hime = null;
+        yield return ByRurinoAndHime(boot, (r, h) => (rurino, hime) = (r, h));
+        var ui = HudShots(boot);
+        var hud = boot.Hud;
+        var cam = Camera.main;
+        var tc = boot.TalkCam;
+        var kaho = boot.Player;
+        float followFov = cam.fieldOfView;
+        int mask = boot.Follow.castMask;
+        boot.KeyDown = k => down.Contains(k);
+        var clip = ClipRecorder.Begin(Before ? "chat-camera-rurino-hime-before" : "chat-camera-rurino-hime", cam, ui);
+        yield return Meet(rurino, hime);
+        yield return Until(() => hud.AmbientText != null, 30, "the chat's chip didn't show");
+        if (Before)
+        {
+            Assert.IsNull(hud.WatchText, "the chip offers watching without the story's cameras");
+            yield return Press(KeyCode.Q);
+            Assert.IsFalse(tc.Active, "Q watched the chat without the story's cameras");
+            yield return Until(() => rurino.agentState != CampusLiving.AgentState.Chatting, 3000, "the chat didn't end");
+            yield return Frames(30);
+            clip.End();
+            boot.KeyDown = Input.GetKeyDown;
+            CampusBootstrap.VirtualStick = null;
+            yield break;
+        }
+        Assert.AreEqual("Watch", hud.WatchText, "the chip doesn't offer Q");
+        Assert.AreSame(rurino, boot.WatchableChat);
+        if (ui != null) CampusPictures.Shot(cam, "unity_chat_camera_chip", 1280, 720, ui, null);
+        yield return Frames(20);
+
+        // Q: into the chat's story shots from the line it's on, the one nearer Kaho holding her place
+        var kahoAt = kaho.transform.position;
+        int from = rurino.chatLineIndex;
+        var talk = rurino.chatTalk;
+        var (holder, other) = Flat(rurino.member.transform.position - kahoAt).magnitude <= Flat(hime.member.transform.position - kahoAt).magnitude ? (rurino, hime) : (hime, rurino);
+        var holderAt = holder.member.transform.position;
+        var otherFrom = other.member.transform.position;
+        yield return Press(KeyCode.Q);
+        Assert.IsTrue(tc.Watching, "Q didn't watch the chat");
+        Assert.AreSame(rurino, tc.Chat);
+        Assert.AreSame(holder.member, tc.Holder, "not the one nearer Kaho holding her place");
+        Assert.IsFalse(boot.Follow.enabled, "the follow camera still drives the view");
+        Log($"watching from line {from + 1} of {talk.lines.Count}: turn {tc.Turn:F1}° (turned {tc.Turned}), {tc.ClearLines} of {tc.Lines} lines clear, " +
+            $"{holder.data.name} holds her place, Kaho {(tc.WatcherAt is Vector3 w ? $"{Flat(w - kahoAt).magnitude:F2} m aside" : "stays")}");
+        Assert.AreEqual(tc.Lines, tc.ClearLines, "a line's shot doesn't see them at the chosen turn");
+        int seen = 0, frames = 0;
+        for (int f = 0; f < 45; f++) yield return null;
+        Assert.AreEqual("Stop watching", hud.WatchText, "the chip doesn't offer Q to stop");
+
+        // the story's shot, the holder where she was, the other at her story place, Kaho out of it
+        var poses = talk.lines.Skip(from).Select(l => l.shot.poses).ToList();
+        int hc = holder.data.cid, oc = other.data.cid;
+        bool holderShown = poses.Any(p => p.ContainsKey(hc));
+        var storyAnchor = holderShown ? poses.First(p => p.ContainsKey(hc))[hc].at : poses.First(p => p.ContainsKey(oc))[oc].at;
+        OnTheShot(boot, storyAnchor, holderShown ? holderAt : otherFrom, "watching");
+        Assert.Less(Flat(holderAt - holder.member.transform.position).magnitude, 0.02f, $"{holder.data.name} moved");
+        if (holderShown && poses.Any(p => p.ContainsKey(oc)))
+        {
+            var want = TalkCamera.ToCampus(poses.First(p => p.ContainsKey(oc))[oc].at, storyAnchor, holderAt, tc.Turn);
+            float off = Flat(want - other.member.transform.position).magnitude;
+            Log($"{other.data.name} {off:F3} m from her story place ({Flat(otherFrom - want).magnitude:F2} m from where she stood)");
+            Assert.Less(off, 0.05f, $"{other.data.name} isn't at her story place");
+        }
+        if (tc.WatcherAt is Vector3 aside) Assert.Less(Flat(aside - kaho.transform.position).magnitude, 0.05f, "Kaho didn't step aside");
+        else Assert.Less(Flat(kahoAt - kaho.transform.position).magnitude, 0.02f, "Kaho moved");
+        Shot(cam, "unity_chat_camera_watching");
+
+        // the chat's own clock moves its lines on, each cutting to its shot; Kaho in none of them
+        int line = rurino.chatLineIndex;
+        while (rurino.agentState == CampusLiving.AgentState.Chatting && rurino.chatLineIndex == line && frames < 900)
+        {
+            yield return null;
+            frames++;
+            if (!tc.PulledIn && Shows(cam, kaho, mask)) seen++;
+        }
+        Assert.AreEqual(CampusLiving.AgentState.Chatting, rurino.agentState, "the chat ended before its next line: not the chat this was written for");
+        Assert.AreNotEqual(line, rurino.chatLineIndex, "the chat's line didn't move on");
+        yield return null;
+        var shot = talk.lines[rurino.chatLineIndex].shot;
+        Log($"line {rurino.chatLineIndex + 1}: story camera {tc.StoryCamera.Position:F3} (its shot {shot.position:F3}), its clock {tc.StoryCamera.Clock:F2} s, the chat's {rurino.chatTimer:F2} s");
+        // (a frame behind here at most: the chat's clock moved on in this frame's Update, the camera's follows in LateUpdate)
+        Assert.AreEqual(rurino.chatTimer, tc.StoryCamera.Clock, Time.deltaTime + 1e-3f, "the story camera isn't on the chat's clock");
+        if (!shot.events.Any(e => (e.kind == 'm' || e.kind == 'r') && e.at <= tc.StoryCamera.Clock))
+            Assert.Less(Vector3.Distance(shot.position, tc.StoryCamera.Position), 1e-4f, "the chat's new line didn't cut to its shot");
+        OnTheShot(boot, storyAnchor, holderShown ? holderAt : otherFrom, $"line {rurino.chatLineIndex + 1}");
+        Shot(cam, "unity_chat_camera_next_line");
+        for (int f = 0; f < 30; f++)
+        {
+            yield return null;
+            if (!tc.PulledIn && Shows(cam, kaho, mask)) seen++;
+        }
+        Log($"Kaho in the picture {seen} of {frames + 30} frames watched");
+        Assert.AreEqual(0, seen, "Kaho showed in the chat's shots");
+
+        // Q again: back to the follow camera, Kaho back where she stood
+        yield return Press(KeyCode.Q);
+        Assert.IsFalse(tc.Watching, "Q didn't stop watching");
+        Assert.IsTrue(tc.Active, "no blend back");
+        Assert.IsTrue(boot.Follow.enabled);
+        yield return Frames(45);
+        Assert.IsFalse(tc.Active, "the blend back didn't end");
+        Assert.AreEqual(followFov, cam.fieldOfView, 1e-3f);
+        Assert.Less(Flat(kahoAt - kaho.transform.position).magnitude, 0.05f, "Kaho isn't back where she stood");
+        var toThem = Flat((rurino.member.transform.position + hime.member.transform.position) / 2 - kaho.transform.position);
+        Assert.Less(Mathf.Abs(Mathf.DeltaAngle(boot.Follow.yaw, Mathf.Atan2(toThem.x, toThem.z) * Mathf.Rad2Deg)), 2f, "the follow camera isn't behind Kaho facing them");
+
+        // watching again, a step: back to the follow camera at once, Kaho walking on from where she is
+        if (rurino.agentState != CampusLiving.AgentState.Chatting) yield return Meet(rurino, hime);
+        yield return Until(() => boot.WatchableChat == rurino, 90, "the chat can't be watched again");
+        yield return Press(KeyCode.Q);
+        Assert.IsTrue(tc.Watching, "Q didn't watch the chat again");
+        yield return Frames(40);
+        var stood = kaho.transform.position;
+        CampusBootstrap.VirtualStick = new Vector2(0, -1);
+        yield return null;
+        Assert.IsFalse(tc.Watching, "a step didn't stop watching");
+        Assert.IsTrue(boot.Follow.enabled);
+        yield return Frames(20);
+        CampusBootstrap.VirtualStick = Vector2.zero;
+        Log($"Kaho walked {Flat(kaho.transform.position - stood).magnitude:F2} m on");
+        Assert.Greater(Flat(kaho.transform.position - stood).magnitude, 0.1f, "Kaho didn't walk on");
+        yield return Frames(30);
+        Assert.IsFalse(tc.Active, "the blend back didn't end");
+
+        // watched to the chat's end: back to the follow camera by itself
+        if (rurino.agentState != CampusLiving.AgentState.Chatting) yield return Meet(rurino, hime);
+        yield return Until(() => boot.WatchableChat == rurino, 90, "the chat can't be watched a third time");
+        kahoAt = kaho.transform.position;
+        yield return Press(KeyCode.Q);
+        Assert.IsTrue(tc.Watching, "Q didn't watch the chat a third time");
+        yield return Until(() => rurino.agentState != CampusLiving.AgentState.Chatting, 3000, "the chat didn't end");
+        yield return null;
+        Assert.IsFalse(tc.Watching, "still watching after the chat's end");
+        yield return Frames(45);
+        Assert.IsFalse(tc.Active, "the blend back didn't end");
+        Assert.Less(Flat(kahoAt - kaho.transform.position).magnitude, 0.05f, "Kaho isn't back where she stood after the chat's end");
+        Assert.IsNull(hud.WatchText, "the chip still offers Q after the chat");
+        yield return Frames(15);
+        clip.End();
+        boot.KeyDown = Input.GetKeyDown;
         CampusBootstrap.VirtualStick = null;
     }
 

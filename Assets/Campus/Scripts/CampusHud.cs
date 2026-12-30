@@ -53,8 +53,8 @@ namespace HasuCampus
         /// <summary>(read once, at the first talk: Unity doesn't allow Application's API in a MonoBehaviour's static initializer)</summary>
         static bool? canDrawTalkCanvas;
 
-        VisualElement root, prompt, topRight, menu, menuGrid, mapLayer, mapBox, mapImage, arrow, loading, crowdButton, clockChip, ambientLayer;
-        Label promptLabel, loadingLabel, crowdLabel, clockLabel, ambientJaLabel, ambientEnLabel;
+        VisualElement root, prompt, topRight, menu, menuGrid, mapLayer, mapBox, mapImage, arrow, loading, crowdButton, clockChip, ambientLayer, ambientBox, watchRow;
+        Label promptLabel, loadingLabel, crowdLabel, clockLabel, ambientJaLabel, ambientEnLabel, watchLabel;
         VisualElement who, concert, progress, concertNote, replay, nextSong, viewButton, walkButton, confirmLeave;
         Label elapsed, concertTitle, concertSubtitle, concertNoteLabel, viewLabel, walkLabel;
         int lastSecond = int.MinValue; // (none yet: the first show's bar is written)
@@ -84,6 +84,8 @@ namespace HasuCampus
         public string ClockText { get; private set; }
         /// <summary>The ambient overheard line text now, or null while hidden.</summary>
         public string AmbientText { get; private set; }
+        /// <summary>What Q (or a click on the chip) does to the overheard chat now ("Watch", "Stop watching"), or null where nothing (#164).</summary>
+        public string WatchText { get; private set; }
         readonly Dictionary<int, VisualElement> pins = new Dictionary<int, VisualElement>();
         readonly Label[] doorNames = new Label[2];
         readonly int[] nearestDoor = new int[2];
@@ -139,6 +141,8 @@ namespace HasuCampus
         public System.Func<KeyCode, bool> KeyDown = Input.GetKeyDown;
 
         public bool Talking => talk != null;
+        /// <summary>Whether you watch a chat through the story's cameras (#164).</summary>
+        public bool Watching => boot.TalkCam != null && boot.TalkCam.Watching;
         /// <summary>A line of the talk on screen is shown (its index): the first as the talk opens, then each Next.</summary>
         public event System.Action<int> LineShown;
         public bool MenuOpen => menu != null && menu.style.display == DisplayStyle.Flex;
@@ -316,7 +320,7 @@ namespace HasuCampus
             ambientLayer.style.left = ambientLayer.style.right = 0;
             ambientLayer.style.bottom = 40;
             ambientLayer.style.alignItems = Align.Center;
-            var ambientBox = new VisualElement { pickingMode = PickingMode.Ignore };
+            ambientBox = new VisualElement { pickingMode = PickingMode.Ignore };
             ambientBox.style.backgroundColor = new Color(0.05f, 0.08f, 0.14f, 0.72f);
             ambientBox.style.paddingLeft = ambientBox.style.paddingRight = 28;
             ambientBox.style.paddingTop = ambientBox.style.paddingBottom = 12;
@@ -328,6 +332,16 @@ namespace HasuCampus
             ambientEnLabel = Text("", 20, ambientBox);
             ambientEnLabel.style.marginTop = 4;
             ambientEnLabel.style.color = new Color(1, 1, 1, 0.8f);
+            // (where the chat can be watched through the story's cameras: Q, or a click on the chip, #164)
+            watchRow = new VisualElement { pickingMode = PickingMode.Ignore };
+            watchRow.style.flexDirection = FlexDirection.Row;
+            watchRow.style.alignItems = Align.Center;
+            watchRow.style.marginTop = 8;
+            KeyFirst(watchRow, "Q", 30);
+            watchLabel = Text("", 20, watchRow);
+            watchRow.style.display = DisplayStyle.None;
+            ambientBox.Add(watchRow);
+            ambientBox.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); boot.ToggleWatch(); });
             ambientLayer.Add(ambientBox);
             ambientLayer.style.display = DisplayStyle.None;
             root.Add(ambientLayer);
@@ -553,6 +567,7 @@ namespace HasuCampus
             {
                 if (MenuOpen) ToggleMenu();
                 else if (Talking) boot.EndTalk();
+                else if (Watching) boot.ToggleWatch();
             }
             else if (Offering && Time.frameCount > shownFrame && (KeyDown(KeyCode.Return) || KeyDown(KeyCode.KeypadEnter) || KeyDown(KeyCode.E))) Accept();
             else if (Talking && (KeyDown(KeyCode.Space) || KeyDown(KeyCode.Return) || KeyDown(KeyCode.KeypadEnter))) Next();
@@ -560,12 +575,15 @@ namespace HasuCampus
             // (a minigame has its clock and its way out in that corner: MinigameHud)
             var corner = boot.Game != null ? DisplayStyle.None : DisplayStyle.Flex;
             if (topRight.style.display != corner) topRight.style.display = corner;
-            bool overlay = Talking || MenuOpen;
+            // (watching a chat through the story's cameras, only its chip: #164)
+            bool watching = Watching;
+            bool overlay = Talking || MenuOpen || watching;
             ShowPrompt(overlay ? null : boot.Prompt);
             // (hidden while talking or with a menu open, when B doesn't toggle it either)
             UpdateCrowdButton(!overlay && OnCampus && boot.Crowd != null && boot.Crowd.Available);
             ShowClockChip(!overlay && OnCampus && boot.enableLivingCampus && boot.Schedule != null ? boot.Schedule.ChipText : null);
-            ShowAmbient(!overlay && OnCampus && boot.enableLivingCampus ? boot.Living?.ActiveAmbient : null);
+            var ambient = (!overlay || watching) && OnCampus && boot.enableLivingCampus ? boot.Living?.ActiveAmbient : null;
+            ShowAmbient(ambient, watching ? "Stop watching" : ambient != null && boot.WatchableChat != null ? "Watch" : null);
             UpdateMap();
         }
 
@@ -701,8 +719,17 @@ namespace HasuCampus
             if (label != null) clockLabel.text = label;
         }
 
-        void ShowAmbient(CampusLiving.AmbientBubble? bubble)
+        void ShowAmbient(CampusLiving.AmbientBubble? bubble, string watch = null)
         {
+            if (bubble == null) watch = null;
+            if (watch != WatchText)
+            {
+                WatchText = watch;
+                // (a click on the chip does what Q does)
+                ambientBox.pickingMode = watch != null ? PickingMode.Position : PickingMode.Ignore;
+                watchRow.style.display = watch != null ? DisplayStyle.Flex : DisplayStyle.None;
+                if (watch != null) watchLabel.text = watch;
+            }
             string next = bubble is CampusLiving.AmbientBubble b ? $"[{b.speakerJa}] {b.lineJa}" : null;
             if (next == AmbientText) return;
             AmbientText = next;
