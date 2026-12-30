@@ -165,8 +165,8 @@ public class CampusFieldStageTest : CampusPlayModeTest
         void Look(Vector3 from, Vector3 to) { cam.transform.position = from; cam.transform.LookAt(to); }
         // The stall street in the courtyard, the avenue from the gate, the stage from the field's far side.
         var street = (new Vector3(60.5f, -7.5f, 41), new Vector3(60.5f, -8, 70));
-        // (the courtyard's strings of fairy lights, 7 m up round (60, 20))
-        var lights = (new Vector3(58, -7.6f, 4), new Vector3(61, -3.5f, 26));
+        // (the courtyard's strings of fairy lights, 7 m up round (60, 20), from the stall street)
+        var lights = (new Vector3(60.5f, -7.5f, 46), new Vector3(60, -4, 18));
         var avenue = (new Vector3(0, 0.6f, 1), new Vector3(0, 1.2f, 40));
         var field = (stage.transform.TransformPoint(new Vector3(-8, 4, 60)), stage.transform.TransformPoint(new Vector3(0, 4, 0)));
         foreach (var (name, view) in new[] { ("street", street), ("avenue", avenue), ("field", field) })
