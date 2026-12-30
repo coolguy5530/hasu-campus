@@ -608,7 +608,7 @@ namespace HasuCampus
         /// Called each frame once her pose is final, before her helper bones, face bones and SpringBones follow it: for a
         /// change to her pose that they should follow (the boxes' hands on her box: BoxParty).
         /// </summary>
-        public System.Action<CampusMember> AfterPose;
+        public event System.Action<CampusMember> AfterPose;
 
         /// <summary>
         /// After the pose: the costume set back by the strides' travel at their times, so she stays over her feet; then

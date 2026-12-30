@@ -104,70 +104,82 @@ public class CampusBoxesTest : CampusPlayModeTest
     /// </summary>
     void SampleTheBox()
     {
-        if (game == null || boot == null) return;
-        if (game.InHand != null)
-        {
-            boxFrames++;
-            foreach (var rend in game.InHand.GetComponentsInChildren<Renderer>())
-            {
-                var lb = rend.localBounds;
-                var s = rend.transform.lossyScale;
-                foreach (var hb in BoxParty.HoldClearOf)
-                {
-                    var bone = boot.Player.Animator.GetBoneTransform(hb);
-                    if (bone == null) continue;
-                    // the bone's signed distance to the box's own bounds (below 0 inside), in metres
-                    var p = rend.transform.InverseTransformPoint(bone.position) - lb.center;
-                    var q = new Vector3((Mathf.Abs(p.x) - lb.extents.x) * Mathf.Abs(s.x), (Mathf.Abs(p.y) - lb.extents.y) * Mathf.Abs(s.y),
-                        (Mathf.Abs(p.z) - lb.extents.z) * Mathf.Abs(s.z));
-                    float d = q.x <= 0 && q.y <= 0 && q.z <= 0 ? Mathf.Max(q.x, Mathf.Max(q.y, q.z)) : Vector3.Max(q, Vector3.zero).magnitude;
-                    if (d < nearestBox) { nearestBox = d; nearestBone = hb.ToString(); }
-                }
-            }
-        }
+        if (game == null || boot == null || game.InHand == null) return;
+        var box = game.InHand;
+        var bounds = InBoxSpace(box);
+        var a = boot.Player.Animator;
+        boxFrames++;
+        foreach (var hb in BoxParty.HoldClearOf)
+            if (a.GetBoneTransform(hb) is Transform bone && Signed(box, bounds, bone.position) is float d && d < nearestBox)
+                (nearestBox, nearestBone) = (d, hb.ToString());
         // her forearms and fingers outside it (they went into a double's sides before)
-        if (game.InHand != null)
+        foreach (var arm in Arms)
         {
-            var a = boot.Player.Animator;
-            var rend = game.InHand.GetComponentInChildren<Renderer>();
-            foreach (var (elbow, wrist, knuckle) in new[] {
-                (HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal),
-                (HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal) })
-            {
-                Vector3 e = a.GetBoneTransform(elbow).position, w = a.GetBoneTransform(wrist).position;
-                var points = new[] { 0.25f, 0.5f, 0.75f, 1f }.Select(t => (Vector3.Lerp(e, w, t), $"{elbow}→{wrist} at {t}")).ToList();
-                if (a.GetBoneTransform(knuckle) is Transform k) points.Add((k.position, knuckle.ToString()));
-                foreach (var (pt, what) in points)
-                {
-                    float d = Signed(rend, pt);
-                    if (d < 0) armInside++;
-                    if (d < nearestArm) { nearestArm = d; nearestArmAt = $"{what}, {game.Round.phase} {game.Round.phaseTime:F2} s, elbow {Vector3.Scale(rend.transform.InverseTransformPoint(e) - rend.localBounds.center, rend.transform.lossyScale):F3} of ±{Vector3.Scale(rend.localBounds.extents, rend.transform.lossyScale):F3}"; }
-                }
-            }
+            Vector3 e = a.GetBoneTransform(arm[0]).position, w = a.GetBoneTransform(arm[1]).position;
+            for (int i = 1; i <= 4; i++) Arm(box, bounds, Vector3.Lerp(e, w, i / 4f), arm[0], i / 4f, e);
+            for (int i = 2; i < arm.Length; i++)
+                if (a.GetBoneTransform(arm[i]) is Transform finger) Arm(box, bounds, finger.position, arm[i], -1, e);
         }
         // while she holds it: her hands at its sides, within its depth and its height (not inside it, not off its faces)
-        if (game.InHand != null && game.Round.phase == BoxRound.Phase.Aiming && game.Round.phaseTime > 0.6f)
+        if (game.Round.phase == BoxRound.Phase.Aiming && game.Round.phaseTime > 0.6f)
             foreach (var hb in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand })
             {
-                var rend = game.InHand.GetComponentInChildren<Renderer>();
-                var lb = rend.localBounds;
-                var s = rend.transform.lossyScale;
-                var p = rend.transform.InverseTransformPoint(boot.Player.Animator.GetBoneTransform(hb).position) - lb.center;
+                var p = Vector3.Scale(box.transform.InverseTransformPoint(a.GetBoneTransform(hb).position) - bounds.center, box.transform.lossyScale);
+                var half = Vector3.Scale(bounds.extents, box.transform.lossyScale);
                 holdFrames++;
-                float side = Mathf.Abs(p.x) * Mathf.Abs(s.x) - lb.extents.x * Mathf.Abs(s.x);
-                bool atSide = side > -0.05f && side < 0.06f
-                    && Mathf.Abs(p.z) * Mathf.Abs(s.z) < lb.extents.z * Mathf.Abs(s.z) + Reach && Mathf.Abs(p.y) < lb.extents.y;
-                if (!atSide) { handOff++; handOffAt = $"{hb} at {Vector3.Scale(p, s):F3} of a box ±{Vector3.Scale(lb.extents, s):F3}"; }
+                float side = Mathf.Abs(p.x) - half.x;
+                bool atSide = side > -0.05f && side < 0.06f && Mathf.Abs(p.z) < half.z + Reach && Mathf.Abs(p.y) < half.y;
+                if (!atSide) { handOff++; handOffAt = $"{hb} at {p:F3} of a box ±{half:F3}"; }
             }
     }
 
-    /// <summary>A point's signed distance to a renderer's own bounds, in metres (below 0 inside).</summary>
-    static float Signed(Renderer rend, Vector3 point)
+    /// <summary>Each arm: its forearm (elbow, wrist), then the fingers checked: middle knuckle, middle and index tips, thumb tip.</summary>
+    static readonly HumanBodyBones[][] Arms =
     {
-        var lb = rend.localBounds;
-        var s = rend.transform.lossyScale;
-        var p = rend.transform.InverseTransformPoint(point) - lb.center;
-        var q = new Vector3((Mathf.Abs(p.x) - lb.extents.x) * Mathf.Abs(s.x), (Mathf.Abs(p.y) - lb.extents.y) * Mathf.Abs(s.y), (Mathf.Abs(p.z) - lb.extents.z) * Mathf.Abs(s.z));
+        new[] { HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal, HumanBodyBones.LeftMiddleDistal,
+            HumanBodyBones.LeftIndexDistal, HumanBodyBones.LeftThumbDistal },
+        new[] { HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal, HumanBodyBones.RightMiddleDistal,
+            HumanBodyBones.RightIndexDistal, HumanBodyBones.RightThumbDistal },
+    };
+
+    /// <summary>One point of her arm or hand against the box (`along` how far from elbow to wrist, or −1 for a finger).</summary>
+    void Arm(GameObject box, Bounds bounds, Vector3 point, HumanBodyBones bone, float along, Vector3 elbow)
+    {
+        float d = Signed(box, bounds, point);
+        if (d < 0) armInside++;
+        if (d >= nearestArm) return;
+        nearestArm = d;
+        var scale = box.transform.lossyScale;
+        nearestArmAt = $"{bone}{(along >= 0 ? $" {along:F2} to the wrist" : "")}, {game.Round.phase} {game.Round.phaseTime:F2} s, elbow " +
+            $"{Vector3.Scale(box.transform.InverseTransformPoint(elbow) - bounds.center, scale):F3} of ±{Vector3.Scale(bounds.extents, scale):F3}";
+    }
+
+    /// <summary>The box's renderers together, in its own frame (before its scale).</summary>
+    static Bounds InBoxSpace(GameObject box)
+    {
+        var root = box.transform;
+        Bounds? all = null;
+        foreach (var r in box.GetComponentsInChildren<Renderer>())
+        {
+            var lb = r.localBounds;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = lb.center + Vector3.Scale(lb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                var p = root.InverseTransformPoint(r.transform.TransformPoint(corner));
+                if (all is Bounds b) { b.Encapsulate(p); all = b; }
+                else all = new Bounds(p, Vector3.zero);
+            }
+        }
+        return all ?? new Bounds();
+    }
+
+    /// <summary>A point's signed distance to the box (its renderers together: InBoxSpace), in metres (below 0 inside).</summary>
+    static float Signed(GameObject box, Bounds bounds, Vector3 point)
+    {
+        var s = box.transform.lossyScale;
+        var p = box.transform.InverseTransformPoint(point) - bounds.center;
+        var q = new Vector3((Mathf.Abs(p.x) - bounds.extents.x) * Mathf.Abs(s.x), (Mathf.Abs(p.y) - bounds.extents.y) * Mathf.Abs(s.y),
+            (Mathf.Abs(p.z) - bounds.extents.z) * Mathf.Abs(s.z));
         return q.x <= 0 && q.y <= 0 && q.z <= 0 ? Mathf.Max(q.x, Mathf.Max(q.y, q.z)) : Vector3.Max(q, Vector3.zero).magnitude;
     }
 
