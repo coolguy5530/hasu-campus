@@ -25,6 +25,23 @@ talks; the shows; the minigames; start-up), so several hasu-web-reader sessions 
 
 These block the items that name them. Phase 1 doesn't wait on any of them.
 
+**The user's answers (2026-12-30):**
+- **D1: the reference wins**, but Kozue's and Megumi's rooms come back: the reference's dorm corridor gets two more
+  room doors for them (which doors is a composed pick, with its row). The game-only places the reference has no door
+  for are D1's open end; item 19 lists them for the user.
+- **D2: yes**, the user has its owner's OK for the site to serve the reference's files.
+- **D3: teleport doors first**; seamless later (item 26).
+- **D4: yes**, the day comes to the site's campus (item 29), reversing the site's "night of The Buds".
+- **D5: the mirror's lake on the beta only**, so it can be shared privately; not on the public site.
+- **D6: open.** The rhythm game's HUD sprites are game art and can be served like the rest (an export script in
+  hasu-web-reader). FOT-RODIN is Fontworks' commercial typeface, not the game's: serving the font file redistributes
+  it, which needs a web-font licence; the site stands Noto Sans JP in for it. The user to choose: the stand-in, the beta
+  only, or a licence.
+- **D7: open.** Proposed: the port's rows go in hasu-web-reader's list, in the PR that adds each piece; this repo's
+  list stays the Unity walk's record.
+- **D8: yes**, both stay: the field stage (its mirror pieces on the beta only, as D5) and the council room (its door
+  placed in the reference's school: a composed pick, with its row).
+
 | # | Question | Why it matters |
 | --- | --- | --- |
 | D1 | Where the reference and the Unity walk disagree, which wins? CLAUDE.md says the reference, which leaves the game-only places without doors. | School entrance (Unity: two doors on the steps to the 2F hallway and the dorm corridor; reference: O1a/O1b to `school_foyer`, the dorm through O6 far west). Members' rooms (Unity: 11 With×MEETS rooms with Kozue and Megumi; reference: 9 `dorm_room_*`, neither of them). The music halls (the reference's own GLBs against the game's concert stages, which the hall concerts need). The game-only places: the school hall ppadv141, the bath, the rooftop, club rooms 07/24, ppadv101/131, the council room, the off-campus venues. |
@@ -93,7 +110,7 @@ These block the items that name them. Phase 1 doesn't wait on any of them.
 18. **The walk's states and E.** `CampusStage.start` does M1; add loading/ready/failed/busy, the E dispatcher (talk >
     perform > door > exit > wardrobe), input layers (show > menu > map > minigame > walk), a start-at-place link. M.
 
-## Phase 2: places (after D1–D3, about 30 PRs)
+## Phase 2: places (D1–D3 answered, about 30 PRs)
 
 19. **The reference's layout in TypeScript.** `suite-layout.js` (`SUITES`, the portals O1–O9, `DORM_DOORS`,
     `STAIR_HANDOFFS`, `DOOR_SPECS`, `solveSuite`) has no dependencies; port it with one place table that merges it with
@@ -117,15 +134,17 @@ These block the items that name them. Phase 1 doesn't wait on any of them.
     `outdoor-portals.js`, `room-scheduler.js`. L.
 27. **The story ground** (`CampusStoryGround`): in three.js, hide stage 38's nodes by name and build `Ground` from what
     shows; redo the gate set's triangle cut at run time. Check it against the reference's outdoor meshes. M.
-28. **The council room** (if D8 keeps it): about 600 lines of composed mesh. M.
+28. **The council room** (D8: kept): about 600 lines of composed mesh, its door placed in the reference's school. M.
+28b. **The field stage** (D8: kept): `FieldStage` and `BloomGardenPartyMirror` under the Bloom Garden Party switch, its
+    mirror pieces on the beta only (D5). M.
 
-## Phase 3: after D4–D6 and D8 (about 23 PRs)
+## Phase 3: D4, D5 and D8 answered; D6 for the HUD's look (about 23 PRs)
 
 29. **The day** (D4): `CampusDaylight` on `stageLighting.ts` (per-material overrides, the recolouring in a shader, the
     venue's night track paused by day, the yard's dome, stage 33's cherry trees, petals); the months' dressing. L + S.
 30. **Boxes** (M10b), after the dorm corridor is walkable. M.
 31. **The hosts** (M10e): their lines as a table, the offer, coming back out in front of her. S.
-32. **Fishing and rafting** (D5). M each, plus the lake.
+32. **Fishing and rafting**: on the mirror's lake, served on the beta only (D5). M each, plus the lake.
 33. **Talk cameras** (`TalkCamera`, 891 lines: each line's story shot blended in, the turn chosen to keep shots clear,
     #164's Watch for members' chats). Build on `storyDof.ts`; port the Unity `Story` class rather than lifting
     `StageCanvas.tsx`'s tweens. L + S.
@@ -133,7 +152,6 @@ These block the items that name them. Phase 1 doesn't wait on any of them.
 ## Not ported
 
 - Hikari's set (`Hikari*`), Hana Sakeba (`HanaSakeba*`): skipped (the user, 2026-12-30).
-- The field stage (`FieldStage`, `BloomGardenPartyMirror`): D8.
 - What a browser doesn't need: `WebBoot`, `WebFiles`, `WebProgress`, `WebLive`, `WebAudioTrack`, `PerformanceAudio`,
   `StartUp`, `StoryFont`, `make_game_fonts.py`, `make_ui_assets.py`, the collision `.bin` files.
 - Already on the site: the shows' lighting and timelines (`stageLighting.ts`, `dmx.ts`, `dmxRender.ts`,
