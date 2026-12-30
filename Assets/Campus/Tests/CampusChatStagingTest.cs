@@ -12,7 +12,8 @@ using UnityEngine.TestTools;
 /// #127 in play mode: the members' own chats on the living campus play their lines as the story does. In the morning
 /// Rurino and Hime meet at the school front for their first exchange there (npcs-1033.json, 104-ep3-part5 line 25:
 /// "あれ？ そういえば姫芽ちゃんって……", Hime's 12.5 s "えっ…………みらくらぱーく！ですけど……", four lines with their
-/// commands), you 4.5 m from them. Each line puts the cued motions and expressions on both, their commands run at their
+/// commands), you 4.5 m from them. Met 2.3 m apart at their spots, they first close to the 0.6 m their story stands them
+/// at (#164), nothing staged or said meanwhile. Each line puts the cued motions and expressions on both, their commands run at their
 /// times, its voice is heard (at the speaker, at the loudness your distance gives) and only the speaker's mouth flaps; a
 /// line stays up until its voice is over and the reader's auto delay after it. The walking motion both are in as it
 /// starts (前に歩き入る) isn't played, as no seated, walking or lying one is. At the end both go back to standing and
@@ -29,6 +30,8 @@ public class CampusChatStagingTest : CampusPlayModeTest
     const int Rurino = 1033, Hime = 1043;
 
     static void Log(string s) => Debug.Log("CAMPUS " + s);
+
+    static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
 
     static IEnumerator Frames(int n)
     {
@@ -176,6 +179,20 @@ public class CampusChatStagingTest : CampusPlayModeTest
         yield return Until(() => rurino.agentState == CampusLiving.AgentState.Chatting, 60, "Rurino and Hime didn't meet");
         Assert.AreSame(hime, rurino.chatPartner);
         Assert.IsTrue(rurino.chatAtPlace, "their exchange isn't the school front's");
+        // (#164: 2.3 m apart at their spots, they first close to the 0.6 m their story stands them at; nothing's said meanwhile)
+        float metAt = Vector3.Distance(Flat(rurino.member.transform.position), Flat(hime.member.transform.position));
+        Assert.IsNotNull(rurino.chatWalker, "they didn't close to their story's gap");
+        Assert.IsFalse(staging.Staged(rurino), "the chat was staged while they closed");
+        Assert.IsNull(living.ActiveAmbient, "the chip showed a line while they closed");
+        yield return Until(() => rurino.chatWalker == null || rurino.agentState != CampusLiving.AgentState.Chatting, 180, "they didn't close within ApproachLimit");
+        Assert.AreEqual(CampusLiving.AgentState.Chatting, rurino.agentState, "their chat ended while they closed to their story's gap");
+        Assert.IsTrue(rurino.member.Standing && hime.member.Standing, "the first line began before they stood");
+        float gap = CampusLiving.StoryGap(rurino.chatTalk, Rurino, Hime).Value;
+        float closed = Vector3.Distance(Flat(rurino.member.transform.position), Flat(hime.member.transform.position));
+        Log($"met {metAt:F2} m apart, closed to {closed:F2} m (their story's gap {gap:F2} m)");
+        Assert.AreEqual(Mathf.Max(CampusLiving.MinGap, gap), closed, 0.25f, "not at their story's gap");
+        Assert.AreEqual(0, rurino.chatLineIndex);
+        mid = (rurino.member.transform.position + hime.member.transform.position) * 0.5f;
         var chat = rurino.chatTalk;
         Log($"the chat: {string.Join(" / ", chat.lines.Select(l => $"{l.speaker} {l.ja.Replace('\n', ' ')} ({l.voice}, {CampusVoice.Seconds(l.voice):F2} s) [{string.Join(", ", l.cues.Select(c => $"{c.Key}: {c.Value.motion}{(c.Value.starts ? " starts" : "")} {c.Value.emotion} ev {c.Value.events.Count}"))}]"))}");
         Assert.AreEqual(4, chat.lines.Count);

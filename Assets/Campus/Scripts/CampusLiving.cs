@@ -12,7 +12,9 @@ namespace HasuCampus
     ///
     /// The members' chats play as the story plays their lines (#127): within the near LOD of you each is staged
     /// (TalkStaging.BeginChat: its lines' motions, expressions and commands on both, the one you overhear voiced), and
-    /// its lines move on as the reader's auto mode moves on (LineSeconds).
+    /// its lines move on as the reader's auto mode moves on (LineSeconds). Before its first line the two close to the gap
+    /// the story first stands them at (Approach, #164: composed, a row in docs/data-not-from-the-dump.md), so watching it
+    /// through the story's cameras (TalkCamera.Watch) needn't slide one of them metres to her story place.
     /// </summary>
     public sealed class CampusLiving
     {
@@ -41,6 +43,14 @@ namespace HasuCampus
         public const float ChatLineSeconds = 3.2f;
         /// <summary>The reader's auto mode's wait after a line's voice (App.tsx autoPlayDelaySec), s.</summary>
         public const float AutoDelay = 0.8f;
+        /// <summary>A chat's two close to its story's gap first where they stand farther apart than it by more than this (m).</summary>
+        public const float GapSlack = 0.15f;
+        /// <summary>The nearest the closing walk brings them (m: two bodies; the story has pairs 0.1 m apart, one behind the other).</summary>
+        public const float MinGap = 0.5f;
+        /// <summary>The longest the closing walk takes before the chat starts anyway, wherever she is (s: something in her way).</summary>
+        public const float ApproachLimit = 4f;
+        /// <summary>How long the closing walk goes on getting no nearer (5 cm) before the chat starts where she is (s).</summary>
+        public const float StallLimit = 1f;
         /// <summary>Minimum cooldown between NPC-to-NPC chats for a member (s).</summary>
         public const float ChatCooldownSeconds = 45f;
         /// <summary>Maximum distance from the player to show an ambient overheard subtitle chip (m).</summary>
@@ -394,6 +404,11 @@ namespace HasuCampus
                     continue;
                 }
                 if (a.data.cid > b.data.cid) continue;
+                if (a.chatWalker != null)
+                {
+                    Approach(a, b, dt);
+                    continue;
+                }
 
                 var posA = CurrentPosition(a);
                 var posB = CurrentPosition(b);
@@ -471,6 +486,7 @@ namespace HasuCampus
             a.chatTimer = 0f;
             b.chatTimer = 0f;
             a.chatLineSeconds = b.chatLineSeconds = LineLength(exchange, 0);
+            string closing = BeginApproach(a, b, exchange);
 
             var posA = CurrentPosition(a);
             var posB = CurrentPosition(b);
@@ -484,6 +500,78 @@ namespace HasuCampus
                 ? $"[campus] {a.data.name} and {b.data.name} met at the {place} for a {exchange.lines.Count}-line exchange the story has there"
                 : $"[campus] {a.data.name} and {b.data.name} met {(place != null ? $"at the {place}, where the story has no exchange of theirs" : "away from the story's campus places")}: " +
                   $"a {exchange.lines.Count}-line exchange from elsewhere at school");
+            if (closing != null) Debug.Log("[campus] " + closing);
+        }
+
+        /// <summary>
+        /// Where the story first stands the two of a chat (each one's first showing in its shots), how far apart on the
+        /// flat; null where it doesn't show both.
+        /// </summary>
+        public static float? StoryGap(CampusTalks.Talk t, int cidA, int cidB)
+        {
+            var first = TalkCamera.FirstPoses(t, cidA, cidB);
+            return first.TryGetValue(cidA, out var pa) && first.TryGetValue(cidB, out var pb) ? FlatDistance(pa.at, pb.at) : (float?)null;
+        }
+
+        /// <summary>
+        /// A chat's two farther apart than its story's gap (StoryGap, at least MinGap) by more than GapSlack and her walk's
+        /// stopping distance: the one who was walking as they met (both or neither: the second; her walk loaded) walks
+        /// toward the other; its first line waits (Approach). What it logs, or null where they're near enough.
+        /// </summary>
+        string BeginApproach(CampusBootstrap.Slot a, CampusBootstrap.Slot b, CampusTalks.Talk t)
+        {
+            if (a.member == null || b.member == null || !(StoryGap(t, a.data.cid, b.data.cid) is float story)) return null;
+            bool aWalks = a.member.wantSpeed > 0.01f && b.member.wantSpeed <= 0.01f;
+            var (walker, stayer) = aWalks ? (a, b) : (b, a);
+            var wm = walker.member;
+            if (wm.WalkSpeed <= 0.01f) return null;
+            float gap = Mathf.Max(MinGap, story);
+            float d = FlatDistance(wm.transform.position, stayer.member.transform.position);
+            if (d <= gap + Mathf.Max(GapSlack, wm.StopDistance)) return null;
+            a.chatWalker = b.chatWalker = walker;
+            (a.chatWalkGap, a.chatWalkTime, a.chatWalkLeft, a.chatWalkStall) = (gap, 0, d - gap, 0);
+            return $"{walker.data.name} closes {d - gap:F2} m to {stayer.data.name}, to the {gap:F2} m their story stands them at";
+        }
+
+        /// <summary>
+        /// The two closing (BeginApproach; `a` the key): the walker on toward the other, where she stands now (she may
+        /// still be coming to a stand herself), and the other turned to her. The walker's asked to stand her walk's
+        /// stopping distance short of the gap; the first line once she stands, or after ApproachLimit, or once she's got
+        /// no nearer for StallLimit (something in her way).
+        /// </summary>
+        void Approach(CampusBootstrap.Slot a, CampusBootstrap.Slot b, float dt)
+        {
+            var walker = a.chatWalker;
+            var stayer = walker == a ? b : a;
+            var wm = walker.member;
+            var sm = stayer.member;
+            if (wm == null || sm == null)
+            {
+                a.chatWalker = b.chatWalker = null;
+                return;
+            }
+            a.chatWalkTime += dt;
+            var toStayer = sm.transform.position - wm.transform.position;
+            toStayer.y = 0;
+            float left = toStayer.magnitude - a.chatWalkGap;
+            if (left < a.chatWalkLeft - 0.05f) (a.chatWalkLeft, a.chatWalkStall) = (left, 0);
+            else a.chatWalkStall += dt;
+            sm.wantSpeed = 0f;
+            sm.wantYaw = Mathf.Atan2(-toStayer.x, -toStayer.z) * Mathf.Rad2Deg;
+            bool walking = left > wm.StopDistance && a.chatWalkTime < ApproachLimit && a.chatWalkStall < StallLimit;
+            if (walking)
+            {
+                wm.wantYaw = Mathf.Atan2(toStayer.x, toStayer.z) * Mathf.Rad2Deg;
+                wm.wantSpeed = wm.WalkSpeed;
+            }
+            else wm.wantSpeed = 0f;
+            // (the minimap and streaming follow them)
+            (walker.spot, walker.yaw) = (wm.transform.position, wm.transform.eulerAngles.y);
+            (stayer.spot, stayer.yaw) = (sm.transform.position, sm.transform.eulerAngles.y);
+            if (walking || (!wm.Standing && a.chatWalkTime < ApproachLimit + 1)) return;
+            a.chatWalker = b.chatWalker = null;
+            Debug.Log($"[campus] {walker.data.name} closed to {stayer.data.name} in {a.chatWalkTime:F1} s, {FlatDistance(wm.transform.position, sm.transform.position):F2} m apart" +
+                      (left > wm.StopDistance + GapSlack ? $" ({left:F2} m short: something in her way)" : ""));
         }
 
         /// <summary>
@@ -512,6 +600,7 @@ namespace HasuCampus
             s.chatLineIndex = 0;
             s.chatTimer = 0f;
             s.chatLineSeconds = 0f;
+            s.chatWalker = null;
             s.chatCooldownUntil = cooldownUntil;
             if (s.agentState == AgentState.Chatting) s.agentState = AgentState.Idle;
         }
@@ -564,7 +653,8 @@ namespace HasuCampus
                 var a = boot.Slots[i];
                 if (a.agentState != AgentState.Chatting || a.chatPartner == null || a.chatTalk == null) continue;
                 var b = a.chatPartner;
-                if (a.data.cid > b.data.cid || (watched != null && a != watched)) continue;
+                // (nothing's said yet while they close to their story's gap)
+                if (a.data.cid > b.data.cid || a.chatWalker != null || (watched != null && a != watched)) continue;
                 if (a.chatLineIndex < 0 || a.chatLineIndex >= a.chatTalk.lines.Count) continue;
 
                 var mid = (CurrentPosition(a) + CurrentPosition(b)) * 0.5f;
@@ -614,7 +704,8 @@ namespace HasuCampus
                 var a = boot.Slots[i];
                 if (a.agentState != AgentState.Chatting || a.chatPartner == null || a.chatTalk == null) continue;
                 var b = a.chatPartner;
-                if (a.data.cid > b.data.cid) continue;
+                // (staged once they've closed to their story's gap: a story motion and a stride never show together)
+                if (a.data.cid > b.data.cid || a.chatWalker != null) continue;
                 bool staged = staging.Staged(a);
                 if (a.member == null || b.member == null)
                 {

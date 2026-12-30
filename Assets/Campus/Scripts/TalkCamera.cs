@@ -205,12 +205,25 @@ namespace HasuCampus
             return Place(slot.member, slot.data.cid, boot.Player, boot.PlayerCid, t, null);
         }
 
-        /// <summary>Whether a chat (its lower id's slot) can be watched from the line it's on: every line left has its shot, showing one of the two.</summary>
+        /// <summary>Where the story first shows each of two in a talk (each one's first pose in its lines' shots), by character id: one never shown is left out.</summary>
+        public static Dictionary<int, (Vector3 at, float yaw)> FirstPoses(CampusTalks.Talk t, int cidA, int cidB)
+        {
+            var first = new Dictionary<int, (Vector3 at, float yaw)>();
+            foreach (var l in t.lines)
+            {
+                if (l.shot == null) continue;
+                foreach (var p in l.shot.poses)
+                    if ((p.Key == cidA || p.Key == cidB) && !first.ContainsKey(p.Key)) first[p.Key] = p.Value;
+            }
+            return first;
+        }
+
+        /// <summary>Whether a chat (its lower id's slot) can be watched from the line it's on: begun (the two closed to their story's gap), every line left with its shot, showing one of the two.</summary>
         public static bool CanWatch(CampusBootstrap.Slot a)
         {
             var b = a?.chatPartner;
             var t = a?.chatTalk;
-            if (a?.member == null || b?.member == null || t == null || a.chatLineIndex < 0 || a.chatLineIndex >= t.lines.Count) return false;
+            if (a?.member == null || b?.member == null || t == null || a.chatWalker != null || a.chatLineIndex < 0 || a.chatLineIndex >= t.lines.Count) return false;
             // (asked each frame the chip shows: no allocations)
             bool shown = false;
             for (int i = a.chatLineIndex; i < t.lines.Count; i++)
@@ -255,10 +268,7 @@ namespace HasuCampus
             if (t.lines.Count == 0 || t.lines.Any(l => l.shot == null)) return false;
             herCid = holdsCid;
             youCid = stepsCid;
-            var first = new Dictionary<int, (Vector3 at, float yaw)>();
-            foreach (var l in t.lines)
-                foreach (var p in l.shot.poses)
-                    if ((p.Key == herCid || p.Key == youCid) && !first.ContainsKey(p.Key)) first[p.Key] = p.Value;
+            var first = FirstPoses(t, herCid, youCid);
             bool onHer = first.ContainsKey(herCid);
             if (!onHer && !first.ContainsKey(youCid)) return false;
 

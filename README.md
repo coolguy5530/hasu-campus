@@ -742,7 +742,8 @@ the motions (`MOTIONS` in `tools/make_manifest.py`), run `make_manifest.py` agai
   Two built members within 2.6 m stop, face each other and go through one of their exchanges from where they are (the
   background or 3D set its lines are at in the story: `data/campus/npcs-<cid>.json`'s `at` and `meet`, from
   `tools/make_campus_npcs.py`), else one of theirs from elsewhere at school (the log says which), then 45 s before
-  either chats again, overheard in a chip at the bottom when you're within 10 m. Talking to either ends it, and the other
+  either chats again, overheard in a chip at the bottom when you're within 10 m. Before its first line the two close to
+  the gap their story first stands them at (usually 0.6–1.2 m), one walking the rest of the way (#164). Talking to either ends it, and the other
   walks on. A chat within 18 m of you (12 m on phones, the near LOD) plays as a talk does (#127, `TalkStaging.BeginChat`):
   each line's story motion, expression and commands on both, from where the line is if it comes into range partway, and
   back to standing and their live faces at its end or as it leaves the range; further off they stand. A motion the game
