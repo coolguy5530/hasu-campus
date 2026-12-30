@@ -2,17 +2,24 @@
 
 The Hasunosora Archive's campus walk: its plans, its data and the Unity version (the browser version is in the site). The project it belongs to is
 [hasu-web-reader](https://github.com/coolguy5530/hasu-web-reader): read its `CLAUDE.md` (in the checkout at
-`~/github/hasu-web-reader`) first. Its ground rules apply here in full, above all:
+`~/github/hasu-web-reader`) first. Its ground rules apply here, but for where the campus comes from:
 
-- **Faithful to the game, built only from the game's own data and code.** Read the game's code before guessing (its
-  `dump.cs` and `docs/game-data.md`); what isn't in the data is left out and said so. Anything made up (a spot, a
-  schedule, a stand-in) needs the user's OK and a row in this repo's `docs/data-not-from-the-dump.md` (the campus walk's own list; the user, 2026-12-23).
-- **Where the game has nothing** (the user, 2026-12-24), take it in this order:
-  1. the private backup of the 蓮を散歩 mirror (`~/.cache/hasu-campus/site-mirror-backup/`, e.g. its 蓮ノ湖);
-  2. pieces we compose ourselves.
-
-  Each piece gets a row (kind "outside the game", source "蓮を散歩 mirror"). The mirror's files are never committed:
-  they stay git-ignored and load locally, like the game's bundles.
+- **The campus walk is a rehost of hoo-knows' campus archive** (the user, 2026-12-29; its owner gave them permission):
+  [the archive of 蓮を散歩 with its seamless doors](https://hoo-knows.github.io/hasunosora-campus-archive/preview/transitions/?seamless).
+  Its outdoor scene, its buildings, its rooms and how they join (doors, stairs, what's behind each) are the walk's, and
+  ours goes on top: the 3rd-person walk, the members and their days, the minigames, the shows.
+  - Where a building, a door or a room is, and what a door leads to, is answered by the reference, not by stage 38 or by
+    us. Read its viewer first (`viewer/suite-layout.js`: `SUITES`, the outdoor portals `O1`–`O9`) and the private
+    backup of its files (`~/.cache/hasu-campus/site-mirror-backup/`).
+  - Its outdoor scene is stage 38 exported as glTF with x mirrored, with the site's own meshes laid on it: its x is our
+    −x (`tools/make_lake.py`).
+  - Its pieces are brought in from the backup by our tools (as `make_lake.py` does), each with a row in
+    `docs/data-not-from-the-dump.md` (kind "outside the game", source "蓮を散歩 mirror"). A file the backup lacks is
+    fetched from the reference into the backup.
+  - Its files are never committed: they stay git-ignored and load locally, like the game's bundles.
+- **What the reference doesn't have comes from the game**, its code read before guessing (its `dump.cs` and
+  `docs/game-data.md`), and only then from pieces we compose. Anything made up (a spot, a schedule, a stand-in) needs the
+  user's OK and a row in this repo's `docs/data-not-from-the-dump.md` (the campus walk's own list; the user, 2026-12-23).
 - **Minigame rules are borrowed from open-source games** (the game has none), with each game's source named in its row.
   Code ported from an MIT, BSD, Apache, zlib, Unlicense or CC0 project:
   - keeps its copyright notice in the file header and in `THIRD_PARTY_NOTICES.md`;
