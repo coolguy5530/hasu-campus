@@ -14,7 +14,7 @@
 //   node tools/web_sync.mjs --upload <build id>   put that plan's build (the one shown the user: the plan must be for
 //       that build id), if it's still the one checked, into a folder of its own,
 //       campus-web/<build id>/, never the one the beta plays: the files it shares with the beta's folder are copied
-//       inside the bucket, the rest uploaded. Then check that folder through the CDN and, if that passes, point the
+//       inside the bucket, the rest uploaded. Then put that folder on R2 (syncR2), check it through the CDN and, if that passes, point the
 //       beta at it (the pointer, below); the handoff for hasu-web-reader (out/web-sync-handoff.md) asks for the page's
 //       switch to the pointer until it reads it, then only names the folders that can go. With --no-point it stops after
 //       the CDN check, the beta left as it was. Its outcome goes to out/web-sync-upload.json
@@ -33,7 +33,9 @@
 // written after a folder's check through the CDN passes, so a release needs nothing from hasu-web-reader once its page
 // reads it (the user, 2026-12-28; before that, FOLDER in its src/campus/full/main.ts names the folder, and the handoff
 // asks for the switch). The page reads it through the signer, uncached: the CDN caches everything for a week
-// (FORCE_CACHE_ALL), so it never serves the pointer.
+// (FORCE_CACHE_ALL), so it never serves the pointer. Since hasu-web-reader #753 (2026-12-30) the signer links to Cloudflare
+// R2, filled from the bucket by its mirror job: --upload and --point run it over the folder before the check and over
+// the pointer after writing it (syncR2).
 // Only changed files go up: the small files go gzipped (gcloud's -Z), and gzip's header holds a time, so an unchanged one
 // uploaded again gets a new MD5. That repo is changed from its own sessions, so this writes what to ask them.
 // One run at a time in a checkout: every form but --status takes the checkout's lock, and a second run exits 3 naming who
@@ -272,6 +274,30 @@ function writePointer(folder, generation, fields = {}, was = null) {
     "--content-type=application/json", `--if-generation-match=${generation}`], { stdio: ["ignore", "inherit", "pipe"] });
   if (r.status === 0) return true;
   console.error(`web_sync: the pointer wasn't written (it changed since this run read it, or gcloud failed): ${String(r.stderr).trim().slice(-300)}`);
+  return false;
+}
+
+/**
+ * Bring Cloudflare R2 up to date with the bucket for a scope and wait (hasu-web-reader #753). Since 2026-12-30 the signer
+ * links every file to R2's public domain, which gets the bucket's files from hasu-web-reader's mirror job (hasu-r2-sync,
+ * its services/r2-sync/sync.py), hourly. A build checked before that gets R2's 404s, which Cloudflare then keeps under
+ * the build's v= (8e77578cbdb1's framework and data, 2026-12-30), and a pointer written before it stays the old one on R2
+ * for up to an hour. So, as hasu-web-reader's update_asset_versions.py does, the job runs over the new folder before its
+ * check, and over campus-web/'s own files (the pointer) after the pointer's written. scope: "--prefixes=campus-web/<id>/"
+ * (the folder, all of it) or "--dirs=campus-web" (only the files directly in it). HASU_R2_SYNC=off skips it, as there.
+ * -> whether it ran and succeeded (or was skipped)
+ */
+function syncR2(scope) {
+  if (String(process.env.HASU_R2_SYNC).toLowerCase() === "off") {
+    console.warn(`web_sync: HASU_R2_SYNC=off: R2 not synced (${scope}); it gets the files with the mirror's next hourly run`);
+    return true;
+  }
+  console.log(`web_sync: syncing R2 (hasu-r2-sync ${scope}) and waiting`);
+  const r = spawnSync("gcloud", ["run", "jobs", "execute", "hasu-r2-sync", "--project=hasu-archive", "--region=us-central1",
+    "--wait", `--args=${scope}`], { stdio: "inherit" });
+  if (r.status === 0) return true;
+  console.error(`web_sync: the R2 sync failed (${r.status ?? r.signal}; its log: gcloud logging read ` +
+    "'resource.labels.job_name=hasu-r2-sync' --project=hasu-archive --limit=50)");
   return false;
 }
 
@@ -563,6 +589,11 @@ if (pointAt !== null) {
     console.log(`web_sync: would check ${target}/ through the CDN and point ${ROOT}/${POINTER} at it (it names ${was})`);
     process.exit(0);
   }
+  // (R2 has the folder first: copies nothing if the mirror got there already)
+  if (!syncR2(`--prefixes=${target}/`)) {
+    console.error(`web_sync: ${target}/ isn't on R2, so it isn't checked: the pointer stays on ${was}`);
+    process.exit(1);
+  }
   const check = walkCheck(pointAt, target);
   if (!check.pass) {
     console.error(`web_sync: ${target}/ failed its check through the CDN (${check.failures.join("; ")}): the pointer stays on ${was}`);
@@ -570,9 +601,11 @@ if (pointAt !== null) {
   }
   const prior = readJson(statePath, {}).uploaded;
   if (!writePointer(target, generation, prior?.folder === target ? { commit: prior.commit } : {}, pointer)) process.exit(1);
+  const onR2 = syncR2(`--dirs=${ROOT}`);
   console.log(`web_sync: ${ROOT}/${POINTER} names ${target}/ (it named ${was}); ` +
-    (pointed ? "the beta plays it from its next load" : "the beta's page doesn't read it yet (its FOLDER)"));
-  process.exit(0);
+    (!pointed ? "the beta's page doesn't read it yet (its FOLDER)"
+      : onR2 ? "the beta plays it from its next load" : "the beta plays it once R2 has the pointer (the mirror's next hourly run)"));
+  process.exit(onR2 ? 0 : 1);
 }
 
 // --remove-old: the build folders but the newest WEB_SYNC_KEEP, the beta's and the pointer's rollback (the user,
@@ -744,7 +777,7 @@ if (!p.complete && p.seed) {
 const seeded = dryRun ? null : folderObjects(listBucket(), p.target);
 const changed = seeded ? compare(files, seeded, p.target).changed : p.left?.changed ?? p.fromSeed.changed;
 if (dryRun) {
-  console.log(`web_sync: would upload ${kinds(changed)} into ${p.target}/, files.json last, then play it through the CDN`);
+  console.log(`web_sync: would upload ${kinds(changed)} into ${p.target}/, files.json last, then sync it onto R2 and play it through the CDN`);
   console.log(`\n(--dry-run: the handoff it would write)\n\n${handoff({ all: before, target: p.target, live, pointed, pointer })}`);
   process.exit(0);
 }
@@ -789,13 +822,16 @@ const uploaded = p.complete ? `\`${into}\` was up already, all of it.`
     `${p.seed ? `copied inside the bucket from \`${p.seed}/\`` : "there"}${p.left ? " or there from an earlier run" : ""}; campus-web/ went from ${version(before)} to ${v}.`;
 console.log(`web_sync: ${uploaded}`);
 
-// the new folder through the CDN, under its build id (the version the page gives a folder's files once it reads the
-// pointer; a new folder has nothing cached under any), then the pointer, if that passed and nothing moved it meanwhile
-// (--no-point: not at all, the user points it later)
-const cdnCheck = walkCheck(p.id, p.target);
+// the new folder onto R2 (syncR2: nothing may fetch it there before, or Cloudflare keeps the 404s under its version),
+// then through the CDN, under its build id (the version the page gives a folder's files once it reads the pointer; a new
+// folder has nothing cached under any), then the pointer, if that passed and nothing moved it meanwhile (--no-point: not
+// at all, the user points it later), and the pointer onto R2
+const onR2 = syncR2(`--prefixes=${p.target}/`);
+const cdnCheck = onR2 ? walkCheck(p.id, p.target) : { pass: false, failures: ["the R2 sync failed, so it wasn't checked"] };
 const said = cdnCheck.pass ? `passed, ready in ${cdnCheck.readySeconds} s (out/web-walk-cdn.mp4)` : `FAILED: ${cdnCheck.failures.join("; ")}`;
 const noPoint = flags.has("--no-point");
 const pointedNow = cdnCheck.pass && !noPoint && writePointer(p.target, generation, { commit: plan.commit }, pointer);
+if (pointedNow && !syncR2(`--dirs=${ROOT}`)) console.error("web_sync: the beta plays it once R2 has the pointer (the mirror's next hourly run)");
 if (noPoint && cdnCheck.pass) console.log(`web_sync: not pointed (--no-point): once the user says so, node tools/web_sync.mjs --point ${p.id}`);
 else if (!pointedNow) console.error(`web_sync: the pointer stays on ${readPointer().pointer?.folder ?? "nothing"}`);
 result({ folder: p.target, outcome: pointedNow ? "pointed" : cdnCheck.pass ? "up" : "cdn check failed", uploaded: changed.length,
