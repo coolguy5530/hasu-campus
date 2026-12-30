@@ -126,6 +126,8 @@ try {
     await chrome.send("Network.emulateNetworkConditions", { offline: false, latency, downloadThroughput: mbps ? mbps * 1e6 / 8 : -1, uploadThroughput: -1 });
     check.network = { latencyMs: latency, mbps: mbps || null };
   }
+  // (the resource timings of every download, for WALK_LATER's progress: the browser keeps 250 by default)
+  await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: "performance.setResourceTimingBufferSize(100000);" });
   await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.__log = [];
     for (const k of ["log", "warn", "error"]) { const was = console[k]; console[k] = (...a) => { window.__log.push(k + ": " + a.join(" ")); was(...a); }; }` });
   // (another tab in front: this one's document.hidden, and its animation frames stop)
@@ -138,6 +140,10 @@ try {
     await sleep(500);
     console.log(`  the walk's tab is ${await chrome.evaluate("document.visibilityState")}`);
   }
+  // (focused, as a page the user is looking at: the clip's clicks and keys left headless Chrome's page unfocused, and an
+  // unfocused headless page gets no animation frames, so the walk, its loop running on them, stood still after the clip;
+  // a hidden tab's is turned on once it's brought to the front)
+  if (!hidden) await chrome.send("Emulation.setFocusEmulationEnabled", { enabled: true });
   const t0 = Date.now();
   await chrome.send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/index.html${process.env.WALK_QUERY ? "?" + process.env.WALK_QUERY : ""}` });
   let log = [], shown = 0;
@@ -190,6 +196,7 @@ try {
       check.hiddenAtReady = await chrome.evaluate("document.hidden");
       if (!check.hiddenAtReady) check.failures.push("the walk's tab wasn't hidden when the walk was ready");
       await chrome.send("Target.activateTarget", { targetId: walkTab });
+      await chrome.send("Emulation.setFocusEmulationEnabled", { enabled: true });
       await sleep(500);
       if (await chrome.evaluate("document.hidden")) check.failures.push("the walk's tab didn't come to the front");
     }
@@ -222,8 +229,19 @@ try {
     console.log(`${n} frames (${fps.toFixed(1)} fps captured)${r.status === 0 ? ` → out/web-walk${tag}.mp4` : ", ffmpeg failed"}`);
     // WALK_LATER=1: until the files for later are in (or WALK_WAIT runs out)
     const laterIn = (l) => l.includes("[campus] web files: the ") && l.includes(" for later in");
+    // (every 10 s: the small files and bundles downloaded so far, and whether the page still draws: the walk's loop and
+    // its downloads' callbacks run on animation frames)
+    const progress = `(async () => {
+      const r = performance.getEntriesByType("resource").filter((e) => e.name.includes("/StreamingAssets/"));
+      const bundles = r.filter((e) => e.name.includes("/StreamingAssets/bundles/"));
+      const drawing = await new Promise((ok) => { const t = setTimeout(() => ok(false), 2000); requestAnimationFrame(() => { clearTimeout(t); ok(true); }); });
+      return \`\${r.length - bundles.length} small files, \${bundles.length} bundles downloaded; \${drawing ? "drawing" : "NOT drawing"}\`;
+    })()`;
     if (process.env.WALK_LATER === "1") {
-      for (; (Date.now() - t0) / 1000 < wait && !log.some(laterIn); await sleep(1000)) log = await chrome.evaluate("window.__log || []", 15000).catch(() => log);
+      for (let i = 0; (Date.now() - t0) / 1000 < wait && !log.some(laterIn); i++, await sleep(1000)) {
+        log = await chrome.evaluate("window.__log || []", 15000).catch(() => log);
+        if (i % 10 === 0) console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s ${await chrome.evaluate(progress, 15000).catch((e) => `(${e.message})`)}`);
+      }
       if (!log.some(laterIn)) check.failures.push(`the files for later weren't in after ${wait} s`);
     }
   } else {
