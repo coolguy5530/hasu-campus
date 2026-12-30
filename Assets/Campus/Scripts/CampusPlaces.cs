@@ -112,13 +112,15 @@ namespace HasuCampus
                 Add(new PlaceDef { id = r.id, ja = r.ja, en = r.card ?? r.en, kind = PlaceKind.StoryRoom, spawn = r.entry, spawnYaw = r.yaw, parent = r.exitTo });
 
             // storySets.ts: name, then spawn = R(−turn)·(stand − at) and yaw = −turn, worked out from its at, turn, stand.
-            // The school's are behind doors in its 2F hallway, the dorm's in its corridor (CampusDoors), the club's in 03.
+            // The school's are behind doors in its 2F hallway, the dorm's in its corridor (CampusDoors), the club's in 03 (the story's lesson room,
+            // ppadv131, isn't one: it's With×MEETS 07, the same room, which brings its own light).
             string school = CampusHallway.School, dorm = CampusHallway.Dorm;
+            // (the hall is the 1st music hall's building, empty and dressed as the story has it: kept as a place of its own,
+            // the user's decision, 2026-12-30)
             Story("ppadv141_hall", "Hall", new Vector3(0.07f, 2.75f, 21.70f), 180, true, school);
             Story("ppadv161_classroom", "Classroom", new Vector3(2.00f, 0f, 0.15f), 270, true, school);
             Story("ppadv169_rooftop_night", "Rooftop, night", new Vector3(0f, 0f, 2.25f), 180, false, school);
             Story("ppadv101_clubroom", "Club room (story)", new Vector3(0f, -0.15f, 1.75f), 180, true, "03");
-            Story("ppadv131_lessonroom", "Lesson room (story)", new Vector3(0f, 0f, 1.00f), 180, true, "03");
             Story("ppadv171_lounge", "Lounge", new Vector3(-3.90f, 0.20f, 4.50f), 180, true, dorm);
             Story("ppadv180_lounge_night", "Lounge, night", new Vector3(-2.20f, 0f, 1.15f), 180, true, dorm);
             Story("ppadv111_bath", "Bath", new Vector3(1.98f, -0.90f, -5.00f), 180, true, dorm);
@@ -144,7 +146,6 @@ namespace HasuCampus
             AddMenu("07", "Lesson room", "レッスンルーム");
             AddMenu("24", "Studio", "撮影スタジオ");
             AddMenu("story_clubroom", "Club room (story)", "ppadv101_clubroom");
-            AddMenu("story_lessonroom", "Lesson room (story)", "ppadv131_lessonroom");
             AddMenu(TeaParty.PlaceId, "Tea in the club room", "部室・お茶");
             AddMenu(BoxParty.PlaceId, "Boxes into Kaho's room", "花帆の部屋・引っ越し");
             AddMenu(FishParty.PlaceId, "Fishing at Lake Hasu", "蓮ノ湖・釣り");

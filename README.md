@@ -126,7 +126,7 @@ Climb the steps behind it and face the school. Use **E** or click the prompt at 
 - **M4's doors** — Coloured discs on the floor: on the campus, the two music halls and the club room (on the lit
   campus's edge towards each building); in the school hall, the hall, the classroom and
   the rooftop; in the dorm hall, the lounge and the bath; in the club room, the lesson room, the studio and the story's
-  club and lesson rooms. A white disc goes back.
+  club room. A white disc goes back.
 
 Stage 38 has no dorm building. The [connections between the game's sets](docs/data-not-from-the-dump.md) are ours.
 
