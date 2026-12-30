@@ -49,6 +49,8 @@ namespace HasuCampus
         public const float MinGap = 0.5f;
         /// <summary>The longest the closing walk takes before the chat starts anyway, wherever she is (s: something in her way).</summary>
         public const float ApproachLimit = 4f;
+        /// <summary>How long the closing walk goes on getting no nearer (5 cm) before the chat starts where she is (s).</summary>
+        public const float StallLimit = 1f;
         /// <summary>Minimum cooldown between NPC-to-NPC chats for a member (s).</summary>
         public const float ChatCooldownSeconds = 45f;
         /// <summary>Maximum distance from the player to show an ambient overheard subtitle chip (m).</summary>
@@ -507,53 +509,40 @@ namespace HasuCampus
         /// </summary>
         public static float? StoryGap(CampusTalks.Talk t, int cidA, int cidB)
         {
-            Vector3? pa = null, pb = null;
-            foreach (var l in t.lines)
-            {
-                if (l.shot == null) continue;
-                if (pa == null && l.shot.poses.TryGetValue(cidA, out var x)) pa = x.at;
-                if (pb == null && l.shot.poses.TryGetValue(cidB, out var y)) pb = y.at;
-            }
-            return pa is Vector3 p && pb is Vector3 q ? FlatDistance(p, q) : (float?)null;
+            var first = TalkCamera.FirstPoses(t, cidA, cidB);
+            return first.TryGetValue(cidA, out var pa) && first.TryGetValue(cidB, out var pb) ? FlatDistance(pa.at, pb.at) : (float?)null;
         }
 
         /// <summary>
-        /// A chat's two farther apart than its story's gap (StoryGap, at least MinGap): the one who was walking as they met
-        /// (both or neither: the second) walks the rest, along the line between them; its first line waits (Approach).
-        /// What it logs, or null where they're near enough.
+        /// A chat's two farther apart than its story's gap (StoryGap, at least MinGap) by more than GapSlack and her walk's
+        /// stopping distance: the one who was walking as they met (both or neither: the second; her walk loaded) walks
+        /// toward the other; its first line waits (Approach). What it logs, or null where they're near enough.
         /// </summary>
         string BeginApproach(CampusBootstrap.Slot a, CampusBootstrap.Slot b, CampusTalks.Talk t)
         {
             if (a.member == null || b.member == null || !(StoryGap(t, a.data.cid, b.data.cid) is float story)) return null;
-            float gap = Mathf.Max(MinGap, story);
-            var pa = a.member.transform.position;
-            var pb = b.member.transform.position;
-            float d = FlatDistance(pa, pb);
-            if (d <= gap + GapSlack) return null;
             bool aWalks = a.member.wantSpeed > 0.01f && b.member.wantSpeed <= 0.01f;
             var (walker, stayer) = aWalks ? (a, b) : (b, a);
-            var from = stayer.member.transform.position;
-            var away = walker.member.transform.position - from;
-            away.y = 0;
-            var to = from + away.normalized * gap;
-            if (navMesh != null && navMesh.SampleFloor(to, out var floor, 1f)) to = floor;
+            var wm = walker.member;
+            if (wm.WalkSpeed <= 0.01f) return null;
+            float gap = Mathf.Max(MinGap, story);
+            float d = FlatDistance(wm.transform.position, stayer.member.transform.position);
+            if (d <= gap + Mathf.Max(GapSlack, wm.StopDistance)) return null;
             a.chatWalker = b.chatWalker = walker;
-            a.chatWalkTo = b.chatWalkTo = to;
-            a.chatWalkTime = b.chatWalkTime = 0;
+            (a.chatWalkGap, a.chatWalkTime, a.chatWalkLeft, a.chatWalkStall) = (gap, 0, d - gap, 0);
             return $"{walker.data.name} closes {d - gap:F2} m to {stayer.data.name}, to the {gap:F2} m their story stands them at";
         }
 
         /// <summary>
-        /// The two closing (BeginApproach): the walker on to her spot and the other turned to her; the first line once
-        /// she's there, or after ApproachLimit wherever she is. She stops a stride's slowing short of it (the gaits blend
-        /// down over 0.4 s at her walk's speed, about 0.25 m).
+        /// The two closing (BeginApproach; `a` the key): the walker on toward the other, where she stands now (she may
+        /// still be coming to a stand herself), and the other turned to her. The walker's asked to stand her walk's
+        /// stopping distance short of the gap; the first line once she stands, or after ApproachLimit, or once she's got
+        /// no nearer for StallLimit (something in her way).
         /// </summary>
         void Approach(CampusBootstrap.Slot a, CampusBootstrap.Slot b, float dt)
         {
             var walker = a.chatWalker;
             var stayer = walker == a ? b : a;
-            a.chatWalkTime += dt;
-            b.chatWalkTime = a.chatWalkTime;
             var wm = walker.member;
             var sm = stayer.member;
             if (wm == null || sm == null)
@@ -561,24 +550,28 @@ namespace HasuCampus
                 a.chatWalker = b.chatWalker = null;
                 return;
             }
-            var left = a.chatWalkTo - wm.transform.position;
-            left.y = 0;
-            float speed = wm.WalkSpeed > 0.01f ? wm.WalkSpeed : VirtualWalkSpeed;
-            var toWalker = wm.transform.position - sm.transform.position;
+            a.chatWalkTime += dt;
+            var toStayer = sm.transform.position - wm.transform.position;
+            toStayer.y = 0;
+            float left = toStayer.magnitude - a.chatWalkGap;
+            if (left < a.chatWalkLeft - 0.05f) (a.chatWalkLeft, a.chatWalkStall) = (left, 0);
+            else a.chatWalkStall += dt;
             sm.wantSpeed = 0f;
-            sm.wantYaw = Mathf.Atan2(toWalker.x, toWalker.z) * Mathf.Rad2Deg;
-            walker.spot = wm.transform.position;
-            stayer.spot = sm.transform.position;
-            if (left.magnitude > speed * 0.2f && a.chatWalkTime < ApproachLimit)
+            sm.wantYaw = Mathf.Atan2(-toStayer.x, -toStayer.z) * Mathf.Rad2Deg;
+            bool walking = left > wm.StopDistance && a.chatWalkTime < ApproachLimit && a.chatWalkStall < StallLimit;
+            if (walking)
             {
-                wm.wantYaw = Mathf.Atan2(left.x, left.z) * Mathf.Rad2Deg;
-                wm.wantSpeed = speed;
-                return;
+                wm.wantYaw = Mathf.Atan2(toStayer.x, toStayer.z) * Mathf.Rad2Deg;
+                wm.wantSpeed = wm.WalkSpeed;
             }
-            wm.wantSpeed = 0f;
+            else wm.wantSpeed = 0f;
+            // (the minimap and streaming follow them)
+            (walker.spot, walker.yaw) = (wm.transform.position, wm.transform.eulerAngles.y);
+            (stayer.spot, stayer.yaw) = (sm.transform.position, sm.transform.eulerAngles.y);
+            if (walking || (!wm.Standing && a.chatWalkTime < ApproachLimit + 1)) return;
             a.chatWalker = b.chatWalker = null;
             Debug.Log($"[campus] {walker.data.name} closed to {stayer.data.name} in {a.chatWalkTime:F1} s, {FlatDistance(wm.transform.position, sm.transform.position):F2} m apart" +
-                      (left.magnitude > speed * 0.2f ? $" ({left.magnitude:F2} m short: something in her way)" : ""));
+                      (left > wm.StopDistance + GapSlack ? $" ({left:F2} m short: something in her way)" : ""));
         }
 
         /// <summary>

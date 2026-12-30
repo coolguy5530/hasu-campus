@@ -393,7 +393,8 @@ public class CampusStoryCameraTest : CampusPlayModeTest
         yield return Until(() => rurino.agentState == CampusLiving.AgentState.Chatting, 900, "Rurino and Hime didn't meet");
         Assert.AreSame(hime, rurino.chatPartner);
         // (first they close to the gap their story stands them at)
-        yield return Until(() => rurino.chatWalker == null || rurino.agentState != CampusLiving.AgentState.Chatting, 150, "Rurino and Hime didn't close to their story's gap");
+        yield return Until(() => rurino.chatWalker == null || rurino.agentState != CampusLiving.AgentState.Chatting, 180, "Rurino and Hime didn't close to their story's gap");
+        Assert.AreEqual(CampusLiving.AgentState.Chatting, rurino.agentState, "their chat ended while they closed to their story's gap");
         Log($"their chat: {rurino.chatTalk.lines.Count} lines, \"{rurino.chatTalk.lines[0].ja.Replace('\n', ' ')}\"");
     }
 

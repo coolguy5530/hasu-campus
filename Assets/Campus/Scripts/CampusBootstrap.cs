@@ -154,11 +154,11 @@ namespace HasuCampus
             public float chatLineSeconds;
             /// <summary>
             /// While the chat's two close to the gap its story stands them at before its first line (CampusLiving.Approach):
-            /// the one who walks (on both slots; null once they're there), where to, and for how long so far (s).
+            /// the one who walks (on both slots; null once they're there); on the chat's key slot (the lower id's) alone,
+            /// the gap (m), for how long she's walked (s), the least distance left yet (m) and since when she's got no nearer (s).
             /// </summary>
             public Slot chatWalker;
-            public Vector3 chatWalkTo;
-            public float chatWalkTime;
+            public float chatWalkGap, chatWalkTime, chatWalkLeft, chatWalkStall;
             public float chatCooldownUntil;
             public float stuckTimer;
             public Vector3 stuckCheckPos;

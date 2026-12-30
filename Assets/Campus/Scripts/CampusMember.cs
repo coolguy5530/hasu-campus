@@ -60,6 +60,10 @@ namespace HasuCampus
         /// <summary>The speeds her walk and run carry her at: each stride's hips travel forward and planted foot's slide, on her body (m/s).</summary>
         public float WalkSpeed => walkGait.speed;
         public float RunSpeed => runGait.speed;
+        /// <summary>How far her walk carries her on once she's asked to stand (its gait blending down over BlendTime, m).</summary>
+        public float StopDistance => WalkSpeed * BlendTime / 2;
+        /// <summary>Whether she stands: no stride left in her pose.</summary>
+        public bool Standing => weights.x >= 0.999f;
         public bool HasRun => runP.IsValid();
         /// <summary>Her humanoid Animator (the costume's own, on a child).</summary>
         public Animator Animator => animator;

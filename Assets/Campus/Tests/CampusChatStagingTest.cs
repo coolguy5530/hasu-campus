@@ -184,7 +184,9 @@ public class CampusChatStagingTest : CampusPlayModeTest
         Assert.IsNotNull(rurino.chatWalker, "they didn't close to their story's gap");
         Assert.IsFalse(staging.Staged(rurino), "the chat was staged while they closed");
         Assert.IsNull(living.ActiveAmbient, "the chip showed a line while they closed");
-        yield return Until(() => rurino.chatWalker == null, 150, "they didn't close within ApproachLimit");
+        yield return Until(() => rurino.chatWalker == null || rurino.agentState != CampusLiving.AgentState.Chatting, 180, "they didn't close within ApproachLimit");
+        Assert.AreEqual(CampusLiving.AgentState.Chatting, rurino.agentState, "their chat ended while they closed to their story's gap");
+        Assert.IsTrue(rurino.member.Standing && hime.member.Standing, "the first line began before they stood");
         float gap = CampusLiving.StoryGap(rurino.chatTalk, Rurino, Hime).Value;
         float closed = Vector3.Distance(Flat(rurino.member.transform.position), Flat(hime.member.transform.position));
         Log($"met {metAt:F2} m apart, closed to {closed:F2} m (their story's gap {gap:F2} m)");
