@@ -39,7 +39,7 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 3. From this repo's root, with hasu-web-reader's dump (`data-inspect/ios-full`) and bundle index (`.inspect-tmp/ios_index.jsonl`):
    - `uv run tools/make_manifest.py` lists the bundles in `campus_manifest.json` for stage 38, eleven rooms,
      the members' exported costumes, motions, both outdoor sets, the council room, both halls, and M4's places: the
-     music halls' dated versions, the With×MEETS club room, lesson room and studio, eight story sets behind doors and the
+     music halls' dated versions, the With×MEETS club room and studio, eight story sets behind doors (the lesson room among them) and the
      story's courtyard and gate sets laid on the campus (six versions); the six
      off-campus Fes×LIVE venues (M17e); and the recorded concerts' costumes, props and timelines (about 650 groups, 7 MB).
      Rerun all three setup commands after pulling a change that adds places.

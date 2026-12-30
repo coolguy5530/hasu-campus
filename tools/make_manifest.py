@@ -105,8 +105,9 @@ SCENE = "Assets/school-resources/AssetBundles/Live/3d/Scenes/3d_stage_{}.unity"
 # the members' own rooms (livelocations NN 名前自室) and whose they are: CampusRooms.cs
 ROOMS = {"06": 1031, "09": 1032, "10": 1022, "11": 1021, "12": 1023, "15": 1033, "27": 1041, "28": 1043, "29": 1042,
          "32": 1051, "34": 1052}
-# M4: dated 1st & 2nd music halls (01/18/19/22/25, 26/31/33/35/37/39) and With×MEETS club/lesson/studio rooms (03/07/24)
-EXTRA_STAGES = ["01", "18", "19", "22", "25", "26", "31", "33", "35", "37", "39", "03", "07", "24"]
+# M4: dated 1st & 2nd music halls (01/18/19/22/25, 26/31/33/35/37/39) and With×MEETS club room and studio (03/24; the
+# lesson room is the story's, ppadv131, below, not With×MEETS 07: a room's complete version, CLAUDE.md)
+EXTRA_STAGES = ["01", "18", "19", "22", "25", "26", "31", "33", "35", "37", "39", "03", "24"]
 # M17e: the off-campus Fes×LIVE venues, reached from Places' "Fes×LIVE venues" card (CampusPlaces.cs, HallConcerts.cs): the dome (30),
 # Kanazawa Castle Park (21), the prefectural library (23), Mt. Utatsu (04), Kanazawa Station east plaza (02), Tokumitsu
 # beach (36)
@@ -114,7 +115,7 @@ VENUE_STAGES = ["30", "21", "23", "04", "02", "36"]
 # M4: story 3D sets (prefab bundles) behind the hubs' doors (CampusPlaces.cs, CampusDoors.cs)
 STORY_SETS = [
     "ppadv141_hall", "ppadv161_classroom", "ppadv169_rooftop_night",
-    "ppadv101_clubroom",
+    "ppadv101_clubroom", "ppadv131_lessonroom",
     "ppadv171_lounge", "ppadv180_lounge_night", "ppadv111_bath",
 ]
 # and the story's courtyard and gate sets laid on the campus by season (CampusStoryGround.cs; their colliders are
