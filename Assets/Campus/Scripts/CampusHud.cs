@@ -879,10 +879,36 @@ namespace HasuCampus
         public void ToggleMap()
         {
             if (boot.Menu == null) return;
-            if (MapOpen) { boot.Menu.Atlas.Hide(); return; }
-            // (as P: not over a talk, the characters or another list, nor while a place loads)
-            if (Talking || MenuOpen || boot.Menu.Open || boot.Busy) return;
-            boot.ShowPlaces();
+            if (MapOpen) boot.Menu.Atlas.Hide();
+            else boot.TryShowPlaces();
+        }
+
+        readonly HashSet<int> seenPins = new HashSet<int>();
+
+        /// <summary>
+        /// The members' faces (the story's icons, 36 px) on a map, the minimap's or Places': each at its spot (px in a box
+        /// of `size`), hidden off it or when it isn't listed; a new one goes in with `add`.
+        /// </summary>
+        internal void PlacePins(Dictionary<int, VisualElement> pins, IEnumerable<(int cid, Vector2 px)> spots, Vector2 size, System.Action<VisualElement> add)
+        {
+            seenPins.Clear();
+            foreach (var (cid, p) in spots)
+            {
+                seenPins.Add(cid);
+                if (!pins.TryGetValue(cid, out var pin))
+                {
+                    pin = Face(cid, 36, 3);
+                    pin.pickingMode = PickingMode.Ignore;
+                    pin.style.position = Position.Absolute;
+                    pins[cid] = pin;
+                    add(pin);
+                }
+                bool shown = p.x > -18 && p.y > -18 && p.x < size.x + 18 && p.y < size.y + 18;
+                pin.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+                pin.style.left = p.x - 18;
+                pin.style.top = p.y - 18;
+            }
+            foreach (var kv in pins) if (!seenPins.Contains(kv.Key)) kv.Value.style.display = DisplayStyle.None;
         }
 
         /// <summary>Whether she's on the campus (the map is the campus's: in a room there's none).</summary>
@@ -905,26 +931,11 @@ namespace HasuCampus
             mapImage.style.left = ox;
             mapImage.style.top = oy;
             mapImage.style.width = mapImage.style.height = scale;
-            var seen = new HashSet<int>();
-            foreach (var s in boot.Slots)
+            PlacePins(pins, boot.Slots.Select(s =>
             {
-                seen.Add(s.data.cid);
-                if (!pins.TryGetValue(s.data.cid, out var pin))
-                {
-                    pin = Face(s.data.cid, 36, 3);
-                    pin.pickingMode = PickingMode.Ignore;
-                    pin.style.position = Position.Absolute;
-                    pins[s.data.cid] = pin;
-                    mapBox.Add(pin);
-                }
                 var u = map.ToMap(s.spot);
-                float x = ox + u.x * scale, y = oy + (1 - u.y) * scale;
-                bool shown = x > -18 && y > -18 && x < size + 18 && y < size + 18;
-                pin.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
-                pin.style.left = x - 18;
-                pin.style.top = y - 18;
-            }
-            foreach (var kv in pins) if (!seen.Contains(kv.Key)) kv.Value.style.display = DisplayStyle.None;
+                return (s.data.cid, new Vector2(ox + u.x * scale, oy + (1 - u.y) * scale));
+            }), new Vector2(size, size), mapBox.Add);
             // her arrow over the pins: drawn pointing down (the gate, +z), turned by her facing (+x is to the map's left)
             arrow.BringToFront();
             arrow.style.left = ox + mx * scale - 17;

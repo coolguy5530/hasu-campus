@@ -275,6 +275,7 @@ namespace HasuCampus
             // the nodes and their names on the map, the rows in the list
             foreach (var child in canvas.Children().Where(c => c != picture && c != lines && c != arrow).ToList()) child.RemoveFromHierarchy();
             pins.Clear();
+            size = Vector2.zero; // (this map's, once Arrange has it laid out: no faces placed by another's before then)
             listContent.Clear();
             ScrollTo(0);
             for (int i = 0; i < s.nodes.Count; i++)
@@ -327,25 +328,8 @@ namespace HasuCampus
         void Follow()
         {
             if (sheet?.members == null || sheet.picture == null || !(size.x > 0)) return;
-            var seen = new HashSet<int>();
-            foreach (var (cid, at) in sheet.members())
-            {
-                seen.Add(cid);
-                if (!pins.TryGetValue(cid, out var pin))
-                {
-                    pin = hud.Face(cid, 36, 3);
-                    pin.pickingMode = PickingMode.Ignore;
-                    pin.style.position = Position.Absolute;
-                    pins[cid] = pin;
-                    canvas.Insert(canvas.IndexOf(lines) + 1, pin);
-                }
-                var p = Vector2.Scale(sheet.toUv(at), size);
-                bool shown = p.x > -18 && p.y > -18 && p.x < size.x + 18 && p.y < size.y + 18;
-                pin.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
-                pin.style.left = p.x - 18;
-                pin.style.top = p.y - 18;
-            }
-            foreach (var kv in pins) if (!seen.Contains(kv.Key)) kv.Value.style.display = DisplayStyle.None;
+            hud.PlacePins(pins, sheet.members().Select(m => (m.cid, Vector2.Scale(sheet.toUv(m.at), size))), size,
+                pin => canvas.Insert(canvas.IndexOf(lines) + 1, pin));
         }
 
         static string NameOnMap(Node n) => n.mapLabel ?? n.label + (n.area ? "  ›" : "");

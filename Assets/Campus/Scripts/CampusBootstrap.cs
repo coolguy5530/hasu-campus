@@ -971,6 +971,17 @@ namespace HasuCampus
             Menu.Atlas.Show(CampusAtlas.Build(this), $"Season / Date: {CampusSeason.ShortLabel(Season)}", ShowSeasons);
         }
 
+        /// <summary>
+        /// Places from P, M or the minimap's click: not over a talk, the characters or another list, nor while a place
+        /// loads. True if it opened (or is fetching its plans first).
+        /// </summary>
+        public bool TryShowPlaces()
+        {
+            if (Busy || Talking != null || Hud.MenuOpen || Menu == null || Menu.Open) return false;
+            ShowPlaces();
+            return true;
+        }
+
         bool fetchingPlans, plansFetched;
 
         /// <summary>
@@ -1630,11 +1641,14 @@ namespace HasuCampus
             {
                 Menu.Keys();
                 Player.wantSpeed = 0;
-                foreach (var s in Slots) if (s.member != null) s.member.wantSpeed = 0;
+                // (under Places' map the living campus goes on, its faces walking on the map as on the minimap; under a
+                // list the members wait)
+                if (Menu.Atlas.Open && !Busy && enableLivingCampus && Place == Campus && Living != null) Living.Tick(Time.deltaTime);
+                else foreach (var s in Slots) if (s.member != null) s.member.wantSpeed = 0;
                 return;
             }
             // (M, the minimap's key, opens the same map)
-            if (free && (KeyDown(KeyCode.P) || KeyDown(KeyCode.M))) { ShowPlaces(); return; }
+            if ((KeyDown(KeyCode.P) || KeyDown(KeyCode.M)) && TryShowPlaces()) return;
             // (in a minigame, it takes the keys)
             if (Game != null) { Player.wantSpeed = 0; return; }
             if (free && KeyDown(KeyCode.T)) { ShowSeasons(); return; }
