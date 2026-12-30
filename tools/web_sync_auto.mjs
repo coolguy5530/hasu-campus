@@ -154,7 +154,8 @@ async function pass(now) {
   const res = readJson(join(project, "out", "web-sync-upload.json"));
   const fields = { buildId: plan.buildId, folder: res?.folder ?? plan.folder, check, uploaded: res?.uploaded, uploadedBytes: res?.uploadedBytes, cdnCheck: res?.cdnCheck };
   if (up.status !== 0 || res?.buildId !== plan.buildId) {
-    const why = res?.cdnCheck?.failures?.length ? `its check through the CDN: ${res.cdnCheck.failures.join("; ")}` : `web_sync.mjs --upload exited ${up.status ?? up.signal}`;
+    const why = res?.outcome === "r2 sync failed" ? "the R2 sync (hasu-r2-sync) failed, so it wasn't checked"
+      : res?.cdnCheck?.failures?.length ? `its check through the CDN: ${res.cdnCheck.failures.join("; ")}` : `web_sync.mjs --upload exited ${up.status ?? up.signal}`;
     return finish({ ...fields, state: "failed", step: "upload", failures: [why] }, `${main.slice(0, 7)}: the upload failed (${why})${tries}. Log: ${log}`);
   }
   if (res.outcome === "the beta's") {

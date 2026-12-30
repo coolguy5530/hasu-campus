@@ -671,22 +671,25 @@ whatever the URL ("The browser keeps a copy" above).
 Since hasu-web-reader #753 (2026-12-30) the signer links every file to Cloudflare R2 (`assets.hasu-archive.com`), which
 gets the bucket's files from hasu-web-reader's mirror job, `hasu-r2-sync`, every hour. So it first runs that job over the
 new folder and waits (`gcloud run jobs execute hasu-r2-sync --args=--prefixes=campus-web/<build id>/ --wait`, as
-hasu-web-reader's `update_asset_versions.py` does; `HASU_R2_SYNC=off` skips it). A check before that gets R2's 404s, and
+hasu-web-reader's `update_asset_versions.py` does; there's no skipping it). A check before that gets R2's 404s, and
 Cloudflare keeps them under the build's version: `8e77578cbdb1`'s framework and data stayed broken under
 `v=8e77578cbdb1` after R2 had them (2026-12-30).
 
 It then plays the new folder through the CDN, versioned by its build id (`WALK_CDN=<build id> WALK_FOLDER=<build id>`):
 a new folder has nothing cached under any version. If that passes, it **points the beta at it**:
 `campus-web/current.json`, `{"folder": "campus-web/<build id>/", "build": …, "commit": …, "previous": …, "at": …}` (`previous`: the folder it named before), uploaded
-`Cache-Control: no-store`, then put on R2 (`--args=--dirs=campus-web`, the files directly in it), where the beta reads it.
+`Cache-Control: no-store`, then put on R2 (`--args=--dirs=campus-web`, the files directly in it), where the beta reads it
+through the signer's redirect. Cloudflare keeps `campus-web/current.json` at its edge for up to an hour whatever its
+`no-store` (its Cache Rules, hasu-web-reader's), so the beta plays a new pointer within the hour, not on its next load.
 
 The pointer is written only if it hasn't changed since the run read it (`--if-generation-match`), so a newer upload or a
 rollback from elsewhere isn't undone. A failed check leaves the pointer where it was.
 
 `--point <build id>` does the same for a folder that's up already. First it checks the folder holds that whole build: its
 files, read from the bucket, must make that build id, which a folder an upload stopped in doesn't. Then it syncs the
-folder onto R2 (nothing to copy if the mirror has it), checks it through the CDN, points at it and puts the pointer on
-R2. Rolling back is pointing at an older folder.
+folder onto R2 (not when this checkout's upload synced it; if the job fails, a folder up for two hours goes on, as the
+mirror's hourly runs have it), checks it through the CDN, points at it and puts the pointer on R2. Rolling back is
+pointing at an older folder.
 
 **The pointer** (the user, 2026-12-28): with it a release needs nothing from hasu-web-reader. Before it, each upload
 needed a hasu-web-reader session to name the new folder in `src/campus/full/main.ts`, regenerate the versions and
