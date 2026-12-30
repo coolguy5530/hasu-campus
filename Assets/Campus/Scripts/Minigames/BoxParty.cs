@@ -58,6 +58,12 @@ namespace HasuCampus
         /// the bones it keeps clear of (her spine to her head: her clothes and chest, with a little air).
         /// </summary>
         const float HandsAboveBottom = 0.06f, BodyDepth = 0.15f;
+        /// <summary>
+        /// Her wrists on her box's sides (ToTheSide): this far out from each side (m: her palm), and this far in from its
+        /// back edge (just behind it: with her arms near straight to a box held out from her chest, a wrist further along the
+        /// side brought her forearm in through its back corner; her fingers reach on along the side).
+        /// </summary>
+        const float PalmOff = 0.03f, GripIn = -0.01f;
         /// <summary>The bones her box keeps clear of: her body from her knees to her head (she squats to lift and set down).</summary>
         public static readonly IReadOnlyList<HumanBodyBones> HoldClearOf = new[]
         {
@@ -245,6 +251,7 @@ namespace HasuCampus
             boot.Player.wantSpeed = 0;
             boot.Player.Stand();
             boot.Player.PlaceAt(StandAt, StandYaw);
+            boot.Player.AfterPose += OnPose;
             yaw = StandYaw;
             NewRound();
         }
@@ -267,7 +274,6 @@ namespace HasuCampus
 
         void LateUpdate()
         {
-            if (inHand != null) HoldInHands();
             if (boot != null && boot.Follow != null) TurnLight(boot.Follow.transform.eulerAngles.y);
         }
 
@@ -397,6 +403,60 @@ namespace HasuCampus
             inHand.transform.SetPositionAndRotation(centre - rotation * middle, rotation);
         }
 
+        /// <summary>Her pose done (CampusMember.AfterPose): her box where her hands hold it, then her hands on its sides.</summary>
+        void OnPose(CampusMember m)
+        {
+            if (inHand == null) return;
+            HoldInHands();
+            var a = m.Animator;
+            ToTheSide(a, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, -1);
+            ToTheSide(a, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, 1);
+        }
+
+        /// <summary>
+        /// One arm bent (two-bone, its elbow out to the box's side) so her wrist is at the box's side
+        /// (`side` −1 left, 1 right; ours, composed: her carry motion is for a single, and a double is wider than her hands
+        /// are apart, so her hands and forearms went into its sides): just outside the side, at its back edge, at the
+        /// height her motion has it within the box; her hand keeps the turn her motion gives it, its fingers laid along the side.
+        /// </summary>
+        void ToTheSide(Animator a, HumanBodyBones upperBone, HumanBodyBones lowerBone, HumanBodyBones handBone, int side)
+        {
+            Transform upper = a.GetBoneTransform(upperBone), lower = a.GetBoneTransform(lowerBone), hand = a.GetBoneTransform(handBone);
+            if (upper == null || lower == null || hand == null) return;
+            var (size, _, middle) = sizes[carriedKind];
+            var box = inHand.transform;
+            var centre = box.TransformPoint(Vector3.zero) + box.rotation * middle;
+            // the wrist in the box's frame (metres, its middle at 0): to its side, at its back edge, within its height
+            var local = Quaternion.Inverse(box.rotation) * (hand.position - centre);
+            var half = size / 2;
+            local.x = side * (half.x + PalmOff);
+            local.z = -half.z + GripIn;
+            local.y = Mathf.Clamp(local.y, -half.y + 0.03f, half.y - 0.03f);
+            var target = centre + box.rotation * local;
+            var turn = hand.rotation;
+            Vector3 s = upper.position, e = lower.position;
+            float upperLength = (e - s).magnitude, lowerLength = (hand.position - e).magnitude;
+            var toTarget = target - s;
+            float reach = Mathf.Clamp(toTarget.magnitude, Mathf.Abs(upperLength - lowerLength) + 0.001f, upperLength + lowerLength - 0.001f);
+            var along = toTarget.normalized;
+            // the elbow out to the box's side and a little down (her motion's elbows, in front of her, were inside a double's
+            // width, so her forearms came through its back corners)
+            var pole = Vector3.ProjectOnPlane(side * box.right - 0.5f * Vector3.up, along);
+            if (pole.sqrMagnitude < 1e-6f) pole = Vector3.ProjectOnPlane(e - s, along);
+            float a0 = (upperLength * upperLength - lowerLength * lowerLength + reach * reach) / (2 * reach);
+            var elbow = s + along * a0 + pole.normalized * Mathf.Sqrt(Mathf.Max(0, upperLength * upperLength - a0 * a0));
+            upper.rotation = Quaternion.FromToRotation(e - s, elbow - s) * upper.rotation;
+            lower.rotation = Quaternion.FromToRotation(hand.position - lower.position, target - lower.position) * lower.rotation;
+            hand.rotation = turn;
+            // her fingers laid along the side (gripping a narrower box, they pointed into it)
+            if (a.GetBoneTransform(side < 0 ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal) is Transform knuckle)
+            {
+                var fingers = knuckle.position - hand.position;
+                var flat = Vector3.ProjectOnPlane(fingers, box.right);
+                if (flat.sqrMagnitude > 1e-6f) hand.rotation = Quaternion.FromToRotation(fingers, flat) * hand.rotation;
+            }
+        }
+
         /// <summary>The scene's light for a camera turned to `yaw` (degrees): the story's rotation, from that camera's side.</summary>
         public void TurnLight(float yaw)
         {
@@ -508,7 +568,11 @@ namespace HasuCampus
         {
             if (inHand != null) Destroy(inHand);
             inHand = null;
-            if (boot.Player != null) boot.Player.ClearAct();
+            if (boot.Player != null)
+            {
+                boot.Player.AfterPose -= OnPose;
+                boot.Player.ClearAct();
+            }
             RestoreCamera();
             hud?.Destroy();
             hud = null;
