@@ -550,10 +550,11 @@ exits 3 and says whose run has the worktree; with `WEB_SYNC_WAIT_MIN=<minutes>` 
 process is gone (or whose pid another process has now) is cleared. The heavy lock covers only the Unity build. Checking
 out, packaging and the Chrome check all ran outside it, and on 2026-12-29 a session checked out `origin/main` in the
 worktree while another's run there was packaging `1434714`. So `--at <commit>` does the checkout under the lock and
-then runs that commit's own `web_sync.mjs`, which holds the lock on. Don't check out there by hand. The plan records the
-commit the run started at (`head`). A run whose checkout moved meanwhile writes no plan, and the plain run removes the
-last run's plan when it starts. `--upload <build id>` refuses a plan for another build: one written by a later run,
-not the one the user saw.
+then runs that commit's own `web_sync.mjs`, which holds the lock on (with its own pid in it). A run that waited for the
+lock checks out the ref as it is once it has it. Don't check out there by hand. The plan records the commit the run
+started at (`head`). A run whose checkout moved meanwhile writes no plan, the plain run removes the last run's plan when
+it starts, and `--upload` refuses a plan whose `head` isn't the checkout's. `--upload` takes the plan's build id and
+refuses a plan for another build: one written by a later run, not the one the user saw.
 
 The first form:
 - rebuilds the player only when its sources changed since its last build (`out/web-sync.json`; `--rebuild` forces it):

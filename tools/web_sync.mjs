@@ -10,7 +10,7 @@
 //       directly isn't compressed), or always (--rebuild); package the game data, check it in headless Chrome (web_walk_shots.mjs), and compare it with
 //       the folder the beta plays: what would go up is printed and kept in out/web-sync-plan.json (none if the checkout
 //       moved during the run)
-//   node tools/web_sync.mjs --upload [<build id>]   put that plan's build (the one shown the user: the plan must be for
+//   node tools/web_sync.mjs --upload <build id>   put that plan's build (the one shown the user: the plan must be for
 //       that build id), if it's still the one checked, into a folder of its own,
 //       campus-web/<build id>/, never the one the beta plays: the files it shares with the beta's folder are copied
 //       inside the bucket, the rest uploaded. Then check that folder through the CDN and, if that passes, point the
@@ -66,11 +66,16 @@ const flags = new Set(argv.filter((a) => a !== pointAt && a !== atRef && a !== u
 for (const f of flags) {
   if (["--rebuild", "--upload", "--status", "--dry-run", "--point", "--at"].includes(f)) continue;
   console.error(f === "--prune" ? "web_sync: --prune is gone: --upload fills a new folder, which gets only the build's files"
-    : `web_sync: unknown option ${f} (--at <commit>, --rebuild, --upload [<build id>], --status, --dry-run, --point <build id>)`);
+    : `web_sync: unknown option ${f} (--at <commit>, --rebuild, --upload <build id>, --status, --dry-run, --point <build id>)`);
   process.exit(2);
 }
 if (pointAt !== null && !BUILD_DIR.test(pointAt)) {
   console.error(`web_sync: --point takes a build id, a folder's name under campus-web/ (12 hex digits): ${pointAt}`);
+  process.exit(2);
+}
+if (flags.has("--upload") && !uploadId && !flags.has("--dry-run")) {
+  console.error("web_sync: --upload takes the build id of the plan the user saw (\"to upload, once the user says so: …\"): " +
+    "another run may have written a newer plan since");
   process.exit(2);
 }
 if (atRef !== null && (!atRef || atRef.startsWith("-") || ["--upload", "--point", "--status", "--dry-run"].some((f) => flags.has(f)))) {
@@ -486,12 +491,16 @@ function resolveCommit(ref) {
 }
 
 // One run at a time in this checkout (#187, tools/web_sync_lock.mjs), from its checkout until its plan is written, and for
-// --upload and --point; --status only reads. (--at fetches first: that writes only refs, never the checkout.)
+// --upload and --point; --status only reads. --at names its commit once it has the lock, so a run that waited builds
+// the ref as it is then.
+const waitMin = Number(process.env.WEB_SYNC_WAIT_MIN || 0);
+if (!(waitMin >= 0)) {
+  console.error(`web_sync: WEB_SYNC_WAIT_MIN is minutes, a number: ${process.env.WEB_SYNC_WAIT_MIN}`);
+  process.exit(2);
+}
+const lockToken = flags.has("--status") ? null
+  : await takeLock(project, { commit: atRef !== null ? `(--at ${atRef})` : commit(), args: argv.join(" "), waitMin });
 const atCommit = atRef !== null ? resolveCommit(atRef) : null;
-const lockToken = flags.has("--status") ? null : await takeLock(project, {
-  commit: atCommit ? `${atCommit.slice(0, 7)} (${atRef})` : commit(), args: argv.join(" "),
-  waitMin: Number(process.env.WEB_SYNC_WAIT_MIN || 0),
-});
 
 // --at: check the worktree out at that commit under the lock, then run that commit's own web_sync.mjs, which holds it on
 // (its token in WEB_SYNC_LOCK_TOKEN) and writes the plan; a copy from before the lock doesn't check where the checkout
@@ -607,7 +616,7 @@ else if (uploadId && plan.buildId !== uploadId) {
 // only main goes on the site: a merged commit, nothing uncommitted (a PR's plan is for its check)
 spawnSync("git", ["fetch", "-q", "origin", "main"], { cwd: project, stdio: "inherit" });
 const onMain = spawnSync("git", ["merge-base", "--is-ancestor", "HEAD", "origin/main"], { cwd: project }).status === 0;
-if (plan && (plan.commit.endsWith("+changes") || !onMain || commit() !== plan.commit)) {
+if (plan && (plan.commit.endsWith("+changes") || !onMain || commit() !== plan.commit || (plan.head && plan.head !== head()))) {
   refuse(`the plan is from ${plan.commit}, the checkout at ${commit()}: only a commit on origin/main, ` +
     "with nothing uncommitted, goes up (run node tools/web_sync.mjs again from a worktree on main)");
 }
