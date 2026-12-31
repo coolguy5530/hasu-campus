@@ -3,14 +3,9 @@ using UnityEngine;
 namespace HasuCampus
 {
     /// <summary>
-    /// The walk's start, timed step by step, to find what makes a start slow (the web player's above all): each step logs
-    /// "[campus] start: &lt;step&gt; at 12.3 s (+1.2 s)", the time since the page opened (the web player: the page's
-    /// performance.now(), so the page's own lines line up with these; elsewhere since the player started) and since the
-    /// step before. The web player also logs its own downloads at its first step (Plugins/WebGL/HasuWeb.jslib, as the
-    /// browser timed them), the tab going to the background and back, and how long it was hidden. Nothing is logged after
-    /// the walk is up (Over).
-    ///
-    /// In the web player a hidden tab keeps the start going (HasuWeb.jslib) until Over, then rests as before.
+    /// The walk's start, timed step by step, to find what makes a start slow: each step logs
+    /// "[campus] start: &lt;step&gt; at 12.3 s (+1.2 s)", the time since the player started and since the step before.
+    /// Nothing is logged after the walk is up (Over).
     /// </summary>
     public static class StartUp
     {
@@ -22,8 +17,7 @@ namespace HasuCampus
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void PlayerStarted()
         {
-            HasuLogDownloads();
-            Step("the player started (downloaded, compiled, the engine up)");
+            Step("the player started");
         }
 
         /// <summary>A step of the start done.</summary>
@@ -35,30 +29,15 @@ namespace HasuCampus
             last = now;
         }
 
-        /// <summary>The walk is up (`what`), or its start failed: the last step, and the time in the background.</summary>
+        /// <summary>The walk is up (`what`), or its start failed: the last step.</summary>
         public static void Over(string what)
         {
             if (IsOver) return;
             Step(what);
             IsOver = true;
-            double hidden = HasuHiddenSeconds();
-            if (hidden > 0) Debug.Log($"[campus] start: the tab was in the background for {hidden:F1} s of it");
-            HasuStartOver();
         }
 
-        /// <summary>The start's clock, in seconds: the page's in the web player, else since the player started.</summary>
-        public static double Now() => HasuNow();
-
-#if UNITY_WEBGL && !UNITY_EDITOR
-        [System.Runtime.InteropServices.DllImport("__Internal")] static extern double HasuNow();
-        [System.Runtime.InteropServices.DllImport("__Internal")] static extern double HasuHiddenSeconds();
-        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void HasuStartOver();
-        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void HasuLogDownloads();
-#else
-        static double HasuNow() => Time.realtimeSinceStartupAsDouble;
-        static double HasuHiddenSeconds() => 0;
-        static void HasuStartOver() { }
-        static void HasuLogDownloads() { }
-#endif
+        /// <summary>The start's clock, in seconds since the player started.</summary>
+        public static double Now() => Time.realtimeSinceStartupAsDouble;
     }
 }

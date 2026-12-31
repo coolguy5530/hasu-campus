@@ -174,22 +174,16 @@ namespace HasuCampus
                 foreach (var a in reactions) rec.AudienceReactions.Add(((float)a[0], (int)a[1]));
             if (index["chunks"] is JArray chunks)
                 foreach (var c in chunks) rec.MotionChunks.Add((int)Math.Round((float)c["start"] / rec.ChunkSeconds));
-            // (the web player has only the index yet: the rest comes with a song's files, WebLive.FetchSong)
-            if (!HasuPaths.Web) rec.ReadDetails();
+            rec.ReadDetails();
             return rec;
         }
 
         /// <summary>The motion chunks the recording has (index.json chunks: a gap's have none), by number.</summary>
         public readonly HashSet<int> MotionChunks = new HashSet<int>();
 
-        /// <summary>Whether the expressions and hand props are read (with the index; on the web, with a song's files).</summary>
-        public bool DetailsRead { get; private set; }
-
-        /// <summary>The members' expression packets and hand props (expressions.json, items.json), once.</summary>
-        public void ReadDetails()
+        /// <summary>The members' expression packets and hand props (expressions.json, items.json).</summary>
+        void ReadDetails()
         {
-            if (DetailsRead) return;
-            DetailsRead = true;
             ReadExpressions(Path.Combine(Directory, "expressions.json"));
             ReadItems(Path.Combine(Directory, "items.json"), Path.Combine(AssetStore.Root, "live", "item", "items.json"));
         }

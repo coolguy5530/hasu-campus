@@ -28,8 +28,6 @@ namespace HasuCampus
         /// <summary>A voice clip, decompressed (its samples are read for the gate), or null (logged) without it.</summary>
         public static IEnumerator Load(string id, Action<AudioClip> done)
         {
-            // (the web player fetches the voices once the walk is up: this one now if it isn't in yet, WebFiles)
-            if (HasuPaths.Web) yield return WebFiles.EnsureAll(new[] { PathOf(id) });
             yield return CampusSound.LoadOgg(PathOf(id), id, "tools/make_talk_voices.py", done);
         }
 
@@ -38,14 +36,12 @@ namespace HasuCampus
         /// <summary>
         /// A voice clip's length (s), without decoding it (the members' chats pace their lines by it, #127): the granule
         /// position of its last Ogg page (the samples to its end) over the rate in its Vorbis identification header. -1
-        /// without the file (or before it's fetched, in the web player).
+        /// without the file.
         /// </summary>
         public static float Seconds(string id)
         {
             if (id == null) return -1;
             if (lengths.TryGetValue(id, out var seconds)) return seconds;
-            // (not in yet in the web player, which fetches the voices once the walk is up: not kept, asked again next time)
-            if (HasuPaths.Web && WebFiles.Listed(PathOf(id)) && !File.Exists(PathOf(id))) return -1;
             seconds = -1;
             try
             {

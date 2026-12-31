@@ -191,11 +191,10 @@ namespace HasuCampus
 
         /// <summary>
         /// Whether an off-campus venue is set up locally (M17e): its stage in the manifest (tools/make_manifest.py), its
-        /// collision (make_collision.py) and a concert of it in the local live store; else Places doesn't list it. (The web
-        /// player fetches its collision when it's entered, and its concerts' indexes at the start: WebLive.)
+        /// collision (make_collision.py) and a concert of it in the local live store; else Places doesn't list it.
         /// </summary>
         static bool VenueHere(string id) =>
-            BundleStore.Has($"3d_stage_{id}") && HasuPaths.Here(CampusColliders.FilePath(id))
+            BundleStore.Has($"3d_stage_{id}") && System.IO.File.Exists(CampusColliders.FilePath(id))
             && HallConcerts.Of(id)?.Lives.Any(LiveRecording.InStore) == true;
 
         /// <summary>A concrete place (a stage number, a room's id, a ppadv id), or null.</summary>

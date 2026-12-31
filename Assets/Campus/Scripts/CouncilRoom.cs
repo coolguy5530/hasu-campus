@@ -28,8 +28,7 @@ namespace HasuCampus
         static readonly string[] Assets = { Room, Door, Table, Chair, Cookies, Tablet };
         const string Part = "103-ep12-part7";
         static string Scenario => Path.Combine(StoryScene.Folder, Part + ".json");
-        // (the web player fetches the scenarios once the walk is up: listed is enough, Load fetches it if need be)
-        public static bool Available => Assets.All(BundleStore.Has) && HasuPaths.Here(Scenario);
+        public static bool Available => Assets.All(BundleStore.Has) && File.Exists(Scenario);
 
         static CouncilInterior interior;
         static JToken[] layout;
@@ -39,7 +38,6 @@ namespace HasuCampus
 
         public static IEnumerator Load(CampusRooms.StoryRoom.Built ready)
         {
-            if (HasuPaths.Web) yield return WebFiles.EnsureAll(new[] { Scenario });
             var assets = new Dictionary<string, UnityEngine.Object>();
             foreach (string id in Assets)
             {

@@ -9,7 +9,7 @@ namespace HasuCampus
     /// tools/make_collision.py: the game's own geometry, cut down as the browser's floor is): its floor (faces looking up,
     /// at the floor's height) filled, and the walls and furniture standing on it (faces looking sideways, between knee and
     /// head height) drawn as lines. Seen from above, turned so `up` (a direction on the floor) is the picture's top. Drawn
-    /// once each (a missing mesh is looked for again next time: the web player fetches some later), and kept.
+    /// once each (a missing mesh is looked for again next time), and kept.
     /// </summary>
     public sealed class CampusFloorPlan
     {

@@ -15,7 +15,7 @@
 // It runs the worktree's own code unsandboxed (run_unity.mjs, the project's C#, the variables' paths), so it isn't a
 // sandbox for them: it takes only hasu-campus checkouts (this one, its .claude/worktrees/ and the .worktrees/ beside it),
 // so a run goes where it would from Terminal.app, and passes on only the variables Unity runs read (CAMPUS_, HASU_,
-// WEBGL_, HANASAKEBA_, HIKARI_, UNITY_, HEAVY_), the session's and none of its own: a new one needs such a prefix.
+// HANASAKEBA_, HIKARI_, UNITY_, HEAVY_), the session's and none of its own: a new one needs such a prefix.
 import { spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
@@ -27,7 +27,7 @@ export const DIR = resolve(process.env.HASU_UNITY_RUNNER_DIR || join(homedir(), 
 export const JOBS = join(DIR, "jobs");
 export const STATE = join(DIR, "runner.json");
 export const PROTOCOL = 1;
-export const PASSED_ON = /^(CAMPUS|HASU|WEBGL|HANASAKEBA|HIKARI|UNITY|HEAVY)_/;
+export const PASSED_ON = /^(CAMPUS|HASU|HANASAKEBA|HIKARI|UNITY|HEAVY)_/;
 // a heartbeat older than STALE_MS: not up for a new run; one older than GONE_MS, or the runner's pid gone: a run's lost.
 // The heartbeat's age counts from the Mac's last wake when that's later (runnerState).
 const STALE_MS = 20000, GONE_MS = 120000, KEEP_MS = 24 * 3600 * 1000;

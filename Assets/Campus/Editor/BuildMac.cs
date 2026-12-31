@@ -29,7 +29,6 @@ namespace HasuCampus
             "Universal Render Pipeline/Particles/Simple Lit",
             "HasuCampus/AudienceBody",
             "HasuCampus/AudiencePenlight",
-            "HasuCampus/Invisible",
             "TextMeshPro/Mobile/Distance Field",
         };
 

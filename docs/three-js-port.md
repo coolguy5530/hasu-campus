@@ -6,8 +6,10 @@ reasons: iterating without the shared Unity lock and WebGL builds, the first loa
 much of the game (the toon material, cloth, faces, the concerts, the story's staging).
 
 The work happens in **hasu-web-reader**, beside the code it reuses, from sessions started there (CLAUDE.md: this repo
-never changes the site). This plan, the roadmap's M20 row and the decisions below stay here. The Unity web build stays
-on the beta until the port replaces it.
+never changes the site). This plan, the roadmap's M20 row and the decisions below stay here. The beta's computers play
+the three.js walk since 2026-12-31, and this repo's Unity web build was retired that day (M12w): its last build stays in
+the bucket's `campus-web/` until a hasu-web-reader session removes it. The Unity walk itself, on `origin/main`, stays the
+port's reference.
 
 It was mapped on 2026-12-30 from hasu-campus at 0855210 and hasu-web-reader's `beta` at 3bb10bee, reading both and the
 reference viewer (hoo-knows' archive). Sizes are in PRs: **S** about 1, **M** 2–3, **L** 4–6. Paths without a repo
@@ -61,7 +63,8 @@ These block the items that name them. Phase 1 doesn't wait on any of them.
    `mot_00_01280`) with the sway and foot slide measured per stride, and its level of detail (cloth off past about 18 m,
    the rig every 2nd or 4th frame). S.
 3. **Keeping members.** `campusStage.ts`'s `keepNpcs`/`buildNpc` use the same distances; add live slot positions, three
-   builds at once and retries (`CampusBootstrap.KeepMembers`). S.
+   builds at once and retries (`CampusBootstrap.KeepMembers`; the three at once and the retries were the web build's,
+   removed 2026-12-31: read them at `dac1365`). S.
 4. **The clock and schedule.** `CampusSchedule` (four 960 s slots, pairs per slot, `TargetFor`, `PlaceAt`) is pure logic:
    port it almost line for line, with a clock chip. S.
 5. **Paths.** `CampusNavMesh` (radius 0.30, climb 0.30, voxel 0.25) becomes either recast-navigation-js built from
@@ -150,7 +153,8 @@ These block the items that name them. Phase 1 doesn't wait on any of them.
 ## Not ported
 
 - Hikari's set (`Hikari*`), Hana Sakeba (`HanaSakeba*`): skipped (the user, 2026-12-30).
-- What a browser doesn't need: `WebBoot`, `WebFiles`, `WebProgress`, `WebLive`, `WebAudioTrack`, `PerformanceAudio`,
+- What a browser doesn't need: `WebBoot`, `WebFiles`, `WebProgress`, `WebLive`, `WebAudioTrack` (the web build's,
+  removed 2026-12-31; at `dac1365`), `PerformanceAudio`,
   `StartUp`, `StoryFont`, `make_game_fonts.py`, `make_ui_assets.py`, the collision `.bin` files.
 - Already on the site: the shows' lighting and timelines (`stageLighting.ts`, `dmx.ts`, `dmxRender.ts`,
   `timelineEffects.ts`, `venueScreens.ts`), their cameras (`timelineCamera.ts`, `onAirCamera.ts`), the crowd
