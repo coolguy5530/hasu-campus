@@ -1,5 +1,10 @@
 # hasu-campus: notes for agents
 
+> **Frozen (the user, 2026-12-31).** The campus walk moved to three.js on the site (`docs/three-js-port.md`, M20) and the
+> Unity web build is retired (#215). No new features go into the Unity walk: changes here are limited to the data
+> generator (`tools/make_campus_npcs.py`, until it moves to the site), answers to the port's questions and the wind-down
+> (`docs/wind-down.md`). New campus work goes to hasu-web-reader.
+
 The Hasunosora Archive's campus walk: its plans, its data and the Unity version (the browser version is in the site). The project it belongs to is
 [hasu-web-reader](https://github.com/coolguy5530/hasu-web-reader): read its `CLAUDE.md` (in the checkout at
 `~/github/hasu-web-reader`) first. Its ground rules apply here, but for where the campus comes from:
