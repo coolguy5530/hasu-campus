@@ -428,12 +428,16 @@ public class CampusPlacesTest : CampusPlayModeTest
         // 5. The club room and through it to the lesson room and the story's club room.
         yield return ThroughDoor(boot, CampusDoors.ClubDoor, "Into the club room");
         Assert.AreEqual("03", boot.Place);
-        // (the lesson room, the studio, the story's club room and the way back: the story's lesson room is 07, no door of its own)
+        // (the lesson room, the studio, the story's club room and the way back: one lesson room, the story's complete set,
+        // not With×MEETS 07's stream one)
         Assert.AreEqual(4, boot.Doors.Count, "the club room's doors");
-        Assert.IsNull(CampusPlaces.Of("ppadv131_lessonroom"), "the story's lesson room is 07");
+        Assert.IsNull(CampusPlaces.Of("07"), "the lesson room is the story's set, not With×MEETS 07");
         yield return Frames(15);
         CampusPictures.Shot(cam, "unity_m4_club", 1280, 720, ui);
-        yield return ThroughDoor(boot, "07", "To the lesson room");
+        yield return ThroughDoor(boot, "lesson_room", "To the lesson room");
+        Assert.AreEqual("ppadv131_lessonroom", boot.Place);
+        yield return Frames(15);
+        CampusPictures.Shot(cam, "unity_m4_lesson_room", 1280, 720, ui);
         yield return Back(boot, "03", "Back to the club room");
         yield return ThroughDoor(boot, "story_clubroom", "To the club room (story)");
         Assert.AreEqual("ppadv101_clubroom", boot.Place);

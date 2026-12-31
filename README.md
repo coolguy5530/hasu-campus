@@ -39,7 +39,7 @@ game dump, the bundle index, the asset store and the Mac's heavy-job lock; the c
 3. From this repo's root, with hasu-web-reader's dump (`data-inspect/ios-full`) and bundle index (`.inspect-tmp/ios_index.jsonl`):
    - `uv run tools/make_manifest.py` lists the bundles in `campus_manifest.json` for stage 38, eleven rooms,
      the members' exported costumes, motions, both outdoor sets, the council room, both halls, and M4's places: the
-     music halls' dated versions, the With×MEETS club room, lesson room and studio, eight story sets behind doors and the
+     music halls' dated versions, the With×MEETS club room and studio, eight story sets behind doors (the lesson room among them) and the
      story's courtyard and gate sets laid on the campus (six versions); the six
      off-campus Fes×LIVE venues (M17e); and the recorded concerts' costumes, props and timelines (about 650 groups, 7 MB).
      Rerun all three setup commands after pulling a change that adds places.
@@ -1160,7 +1160,8 @@ clip.
 `CampusPlacesTest` (M4) goes through every new door: the school's entrance, then from its hall into the hall, the
 classroom and the rooftop and back; the dorm hall's lounge and bath; a run across the courtyard to the 1st music hall's
 disc, the season changed inside both halls (December's 22 becoming October's 18; October's 37 becoming March's 39); the
-club room to the lesson room and the story's club room. It records the `m4-places` clip
+club room (`out/unity_m4_club.png`) to the lesson room, the story's set (`out/unity_m4_lesson_room.png`), and the
+story's club room. It records the `m4-places` clip
 and checks stage 38 keeps its snow and every scene and bundle goes when she leaves. `EveryPlaceLoads` loads every M4
 place in every version the seasons pick and checks she's on its floor with a way out: `out/unity_m4_place_<id>.png`,
 the campus discs from above (`unity_m4_door_<to>.png`), the halls' new doors (`unity_m4_hall_door_<to>.png`) and all of

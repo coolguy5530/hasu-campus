@@ -12,7 +12,7 @@ namespace HasuCampus
     /// Every place the walk can load (M4, docs/campus-roadmap.md): stage 38 (the campus, with the story's courtyard and
     /// gate sets laid on it: CampusStoryGround), the eleven members' rooms
     /// (CampusRooms.All), the story rooms (CampusRooms.Story: the school's and the dorm's hallways, #54, and the council room), the music halls' dated versions and the
-    /// With×MEETS club room, lesson room and studio (whole scenes, 3d_stage_NN; names as the masterdata's livelocations
+    /// With×MEETS club room and studio (whole scenes, 3d_stage_NN; names as the masterdata's livelocations
     /// has them), and the story's 3D sets behind the campus's and the hubs' doors (ppadv prefabs; names as the character
     /// viewer's story sets, hasu-web-reader's src/characters/storySets.ts), and the off-campus Fes×LIVE venues' stage scenes
     /// (M17e: in Places' list, beside the campus map; HallConcerts.Venues).
@@ -89,7 +89,6 @@ namespace HasuCampus
             // story's club room (ppadv101) stands the game's own back piece on the same room (Sc_bg004_Schoolroom, at the
             // same place): the back wall, its curtains, the shelf, desk, mirror, boxes, bin and locker before it.
             ById["03"].borrow = ("ppadv101_clubroom", "Art_pp019_BackFurnitureA");
-            Stage("07", "レッスンルーム", "Lesson room", true, "03");
             Stage("24", "撮影スタジオ", "Studio", true, "03");
             // M17e: the off-campus Fes×LIVE venues (HallConcerts.Venues; names as livelocations has them), each its own stage
             // scene, reached from Places (the user's decision, 2026-12-27: its list, beside the campus map). She arrives behind the
@@ -112,8 +111,9 @@ namespace HasuCampus
                 Add(new PlaceDef { id = r.id, ja = r.ja, en = r.card ?? r.en, kind = PlaceKind.StoryRoom, spawn = r.entry, spawnYaw = r.yaw, parent = r.exitTo });
 
             // storySets.ts: name, then spawn = R(−turn)·(stand − at) and yaw = −turn, worked out from its at, turn, stand.
-            // The school's are behind doors in its 2F hallway, the dorm's in its corridor (CampusDoors), the club's in 03 (the story's lesson room,
-            // ppadv131, isn't one: it's With×MEETS 07, the same room, which brings its own light).
+            // The school's are behind doors in its 2F hallway, the dorm's in its corridor (CampusDoors), the club's in 03. The lesson room is
+            // the story's (ppadv131; ppadv138 is the same set again), not With×MEETS 07, the same room as the stream films it:
+            // a room's complete version, not its stream one (the user, 2026-12-30; CLAUDE.md).
             string school = CampusHallway.School, dorm = CampusHallway.Dorm;
             // (the hall is the 1st music hall's building, empty and dressed as the story has it: kept as a place of its own,
             // the user's decision, 2026-12-30)
@@ -121,6 +121,7 @@ namespace HasuCampus
             Story("ppadv161_classroom", "Classroom", new Vector3(2.00f, 0f, 0.15f), 270, true, school);
             Story("ppadv169_rooftop_night", "Rooftop, night", new Vector3(0f, 0f, 2.25f), 180, false, school);
             Story("ppadv101_clubroom", "Club room (story)", new Vector3(0f, -0.15f, 1.75f), 180, true, "03");
+            Story("ppadv131_lessonroom", "Lesson room", new Vector3(0f, 0f, 1.00f), 180, true, "03");
             Story("ppadv171_lounge", "Lounge", new Vector3(-3.90f, 0.20f, 4.50f), 180, true, dorm);
             Story("ppadv180_lounge_night", "Lounge, night", new Vector3(-2.20f, 0f, 1.15f), 180, true, dorm);
             Story("ppadv111_bath", "Bath", new Vector3(1.98f, -0.90f, -5.00f), 180, true, dorm);
@@ -143,9 +144,9 @@ namespace HasuCampus
             AddMenu("dainiongakudou", "2nd music hall", "八重咲ステージ");
             AddMenu("31", "2nd music hall (With×MEETS)", "八重咲ステージ_with用");
             AddMenu("03", "Club room", "部室");
-            AddMenu("07", "Lesson room", "レッスンルーム");
             AddMenu("24", "Studio", "撮影スタジオ");
             AddMenu("story_clubroom", "Club room (story)", "ppadv101_clubroom");
+            AddMenu("lesson_room", "Lesson room", "レッスンルーム"); // (the game's name for the room, livelocations 07)
             AddMenu(TeaParty.PlaceId, "Tea in the club room", "部室・お茶");
             AddMenu(BoxParty.PlaceId, "Boxes into Kaho's room", "花帆の部屋・引っ越し");
             AddMenu(FishParty.PlaceId, "Fishing at Lake Hasu", "蓮ノ湖・釣り");
