@@ -43,9 +43,8 @@ namespace HasuCampus
         Coroutine loading;
         int generation;
         internal PerformanceSession Session;
-        /// <summary>The song's clock: its local file (private: never in the web player, which refuses it and says why).</summary>
-        public Func<Camera, IPerformanceTrack> OpenTrack = cam =>
-            HasuPaths.Web ? throw new PerformanceSong.PrivateMusicException() : new PerformanceAudio(cam, MusicPath);
+        /// <summary>The song's clock: its local file.</summary>
+        public Func<Camera, IPerformanceTrack> OpenTrack = cam => new PerformanceAudio(cam, MusicPath);
         public bool Active => Session != null && ReferenceEquals(Session.Show, this);
         public float Seconds => Active ? Session.Seconds : 0;
         public string Error => Session != null && ReferenceEquals(Session.FailedShow, this) ? Session.Error : null;
@@ -184,8 +183,7 @@ namespace HasuCampus
         void IPerformanceShow.Unload() => PutBackCampus();
 
         string IPerformanceShow.Describe(Exception error) =>
-            error is PerformanceSong.PrivateMusicException ? PerformanceSong.PrivateOnWeb("Hana Sakeba")
-            : error is FileNotFoundException ? "Music missing. Add Local/hanasakeba.ogg." : "Couldn’t play Hana Sakeba.";
+            error is FileNotFoundException ? "Music missing. Add Local/hanasakeba.ogg." : "Couldn’t play Hana Sakeba.";
 
         void OnDisable() => Leave();
     }

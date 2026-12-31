@@ -69,8 +69,6 @@ namespace HasuCampus
 
         public enum State { Loading, Ready, Failed }
         public State state = State.Loading;
-        /// <summary>The walk has been up once (a place's load sets state back to Loading; Fail's start is only the first).</summary>
-        bool started;
         public CampusMember Player { get; private set; }
         /// <summary>The members built now (those near you).</summary>
         public readonly List<CampusMember> Members = new List<CampusMember>();
@@ -125,15 +123,10 @@ namespace HasuCampus
             string talkLabel;
             /// <summary>The prompt button's words for talking to her (a minigame's host: who and what, MinigameHosts.Prompt).</summary>
             public string TalkLabel { get => talkLabel ??= $"Talk to {data.name}"; set => talkLabel = value; }
-            /// <summary>
-            /// Her costume didn't load or set up: she isn't tried again (in the web player, a load only after WebTries).
-            /// </summary>
+            /// <summary>Her costume didn't load or set up: she isn't tried again.</summary>
             public bool failed;
-            /// <summary>The web player's failed loads of her costume, and when she may be tried again (Time.time).</summary>
-            public int tries;
-            public float retryAt;
-            /// <summary>Whether she's off the map: her costume didn't load or set up, and she isn't built (no pin till she is).</summary>
-            public bool Unbuildable => member == null && (failed || retryAt > 0);
+            /// <summary>Whether she's off the map: her costume didn't load or set up, and she isn't built.</summary>
+            public bool Unbuildable => member == null && failed;
 
             // M6 living campus state
             public CampusSchedule.DaySlot assignedSlot;
@@ -298,18 +291,8 @@ namespace HasuCampus
         /// </summary>
         static float NearM => Application.isMobilePlatform ? 32 : 48;
         static float FarM => Application.isMobilePlatform ? 48 : 70;
-        /// <summary>
-        /// Members built at once: one where her bundles are files; three in the web player, where each of a costume's
-        /// 74-214 bundles is a round trip to the CDN, so one at a time took 5-30 s each and those nearby stood missing
-        /// for a minute or more, shown on the minimap all the while (M12w, 2026-12-28).
-        /// </summary>
-        static int BuildingAtOnce => HasuPaths.Web ? 3 : 1;
-        /// <summary>
-        /// In the web player a member whose costume didn't load is tried again this many seconds later, this many times in
-        /// all: a bundle's fetch now and then fails with "Unknown Error" on both of BundleStore's tries.
-        /// </summary>
-        const float RetryS = 20;
-        const int WebTries = 3;
+        /// <summary>Members built at once.</summary>
+        const int BuildingAtOnce = 1;
         /// <summary>She can talk to someone this close (m): campusStage.ts TALK_DISTANCE.</summary>
         public const float TalkDistance = 2.4f;
         /// <summary>
@@ -362,8 +345,6 @@ namespace HasuCampus
             Performances.Host = this;
             Performances.Left += HallVersionBack;
             StartUp.Step("the walk's scene open");
-            // (the web player's bar through the start, WebProgress: the campus's 226 bundles take most of it)
-            WebProgress.Step("Downloading the campus", 0, 62);
             // the campus's shows play on stage 38 as it was (CampusStoryGround.StepsAsideFor); the story ground back after
             Performances.Starting += show => { if (Ground != null && Place == Campus && CampusStoryGround.StepsAsideFor(show)) Ground.Shown = false; };
             Performances.Left += () => { if (Ground != null && Place == Campus) Ground.Shown = true; };
@@ -376,7 +357,6 @@ namespace HasuCampus
 
             // the gaits and the standing motion
             AssetBundle standing = null, walkB = null, runB = null;
-            WebProgress.Step("Loading the walk's motions", 72, 76);
             yield return BundleStore.LoadGroup(Standing, b => standing = b);
             yield return BundleStore.LoadGroup(CampusMember.Walk.motion, b => walkB = b);
             yield return BundleStore.LoadGroup(CampusMember.Run.motion, b => runB = b);
@@ -396,12 +376,11 @@ namespace HasuCampus
 
             // her
             GameObject me = null;
-            WebProgress.Step($"Loading {Talks.Of(PlayerCid)?.name ?? "her"}", 76, 88);
             yield return Spawn(playerCostume, g => me = g);
             if (me == null) { Fail($"{playerCostume} didn't load"); yield break; }
             StartUp.Step("her model built");
             var cam = Camera.main != null ? Camera.main : Keep(new GameObject("Main Camera") { tag = "MainCamera" }).AddComponent<Camera>();
-            cam.nearClipPlane = FollowCamera.Near; // (the follow camera moves it out on the web while nothing's close)
+            cam.nearClipPlane = FollowCamera.Near;
             cam.farClipPlane = 1500f;
             cam.fieldOfView = 45f;
             Follow = cam.gameObject.GetComponent<FollowCamera>();
@@ -426,7 +405,6 @@ namespace HasuCampus
             if (enableLivingCampus)
             {
                 NavMesh = new CampusNavMesh();
-                WebProgress.Step("Laying out the members' paths", 88, 98);
                 yield return NavMesh.Build(campusCollider, NavExtras());
                 navFor = Ground?.Key;
                 navWithStage = Stage != null;
@@ -440,8 +418,6 @@ namespace HasuCampus
                 StartUp.Step("the living campus made (NavMesh)");
             }
             state = State.Ready;
-            started = true;
-            WebProgress.Done();
             // (before the members: she's on her way, so none is built on the campus she's leaving)
             if (StartAt != null) GoToStartAt();
             if (spawnMembers) StartCoroutine(KeepMembers());
@@ -449,9 +425,6 @@ namespace HasuCampus
             StartCoroutine(KeepHosts());
             Debug.Log($"[campus] ready, walking as {Player.name}; talks from {Talks.source}");
             StartUp.Over("the walk up");
-            // the files the web player left for after the start (the voices, the costumes' faces, the crowds, the
-            // scenarios), while she walks; what asks for one first fetches it then (WebFiles)
-            if (HasuPaths.Web) StartCoroutine(WebFiles.FetchLater());
         }
 
         void MakePlayer(GameObject me, Vector3 at, float yaw)
@@ -513,18 +486,15 @@ namespace HasuCampus
                 if (stage == null)
                 {
                     BundleStore.Release($"3d_stage_{assetId}"); // (what of the group did load)
-                    // (on the web a download that failed for good is the usual cause: a member's room goes back to the
-                    // campus like any other place, rather than ending the walk)
-                    if (assetId == Campus || (def.isMemberRoom && !HasuPaths.Web)) { Fail($"stage {assetId} didn't load"); yield break; }
+                    if (assetId == Campus || def.isMemberRoom) { Fail($"stage {assetId} didn't load"); yield break; }
                     Debug.LogWarning($"[campus] stage {assetId} didn't load (run tools/make_manifest.py?). Back to the campus.");
                     yield return LoadPlace(Campus, Campus);
                     yield break;
                 }
                 var path = stage.GetAllScenePaths()[0];
                 StartUp.Step($"stage {assetId}'s bundles in");
-                WebProgress.Step("Opening the campus", 62, 67);
                 var op = SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive);
-                while (!op.isDone) { WebProgress.Report(op.progress / 0.9f); yield return null; }
+                while (!op.isDone) yield return null;
                 StartUp.Step($"stage {assetId}'s scene open");
                 var scene = SceneManager.GetSceneByPath(path);
                 SceneManager.SetActiveScene(scene);
@@ -557,7 +527,6 @@ namespace HasuCampus
                     }
                     StartUp.Step("the campus's collision mesh in");
                     WatchSky(scene);
-                    WebProgress.Step("Dressing the stages", 67, 72);
                     if (BloomGardenParty)
                     {
                         yield return FieldStage.Load(savedSet, s => Stage = s);
@@ -595,7 +564,7 @@ namespace HasuCampus
                 }
                 else if ((roomCollider = Keep(CampusColliders.Load(assetId, def.forCamera, out report))) == null)
                 {
-                    if (def.isMemberRoom && !HasuPaths.Web) { Fail(report); yield break; }
+                    if (def.isMemberRoom) { Fail(report); yield break; }
                     failed = report;
                 }
                 // the music halls' concerts, in each of their versions (M17d: the 1st's four; M17c: the 2nd's eight, its crowd
@@ -1089,38 +1058,20 @@ namespace HasuCampus
         /// </summary>
         public void ShowPlaces()
         {
-            if (Performing || fetchingPlans) return;
-            if (HasuPaths.Web && !plansFetched) { StartCoroutine(FetchPlans()); return; }
+            if (Performing) return;
             Menu.Atlas.Travel = id => StartCoroutine(GoTo(id));
             Menu.Atlas.Show(CampusAtlas.Build(this), $"Season / Date: {CampusSeason.ShortLabel(Season)}", ShowSeasons);
         }
 
         /// <summary>
         /// Places from P, M or the minimap's click: not over a talk, the characters or another list, nor while a place
-        /// loads. True if it opened (or is fetching its plans first).
+        /// loads. True if it opened.
         /// </summary>
         public bool TryShowPlaces()
         {
             if (Busy || Talking != null || Hud.MenuOpen || Menu == null || Menu.Open) return false;
             ShowPlaces();
             return true;
-        }
-
-        bool fetchingPlans, plansFetched;
-
-        /// <summary>
-        /// The web player's collision mesh of the club room, which its map is drawn from (fetched when the place is first
-        /// entered otherwise, WebFiles; the halls' come at boot: tools/package_web.py BOOT_COLLISION), then Places if
-        /// nothing else has the walk by then.
-        /// </summary>
-        IEnumerator FetchPlans()
-        {
-            fetchingPlans = true;
-            try { yield return CampusColliders.Fetch(CampusDoors.ClubDoor); }
-            finally { fetchingPlans = false; }
-            // (tried once: without it the club room's places are in the campus's list)
-            plansFetched = true;
-            if (!Taken && !Performing && !Hud.MenuOpen && !Hud.MapOpen) ShowPlaces();
         }
 
         /// <summary>Time-of-day picker (K, or the HUD clock chip): auto cycle, pinned slot, or pause/resume.</summary>
@@ -1334,7 +1285,7 @@ namespace HasuCampus
                         if (s.member != null && s != Talking && Vector3.Distance(s.spot, p) > FarM) Free(s);
                     var room = BuildingAtOnce - buildsUnderWay;
                     if (room > 0)
-                        foreach (var next in Slots.Where(s => s.member == null && !s.building && !s.failed && Time.time >= s.retryAt
+                        foreach (var next in Slots.Where(s => s.member == null && !s.building && !s.failed
                                      && Vector3.Distance(s.spot, p) < NearM)
                                      .OrderBy(s => Vector3.Distance(s.spot, p)).Take(room).ToList())
                             StartCoroutine(Build(next));
@@ -1372,19 +1323,10 @@ namespace HasuCampus
             if (go == null)
             {
                 BundleStore.Release(costume);
-                // (only a costume the manifest has: one it lacks won't come by trying again)
-                if (HasuPaths.Web && BundleStore.Has(costume) && ++s.tries < WebTries)
-                {
-                    s.retryAt = Time.time + RetryS;
-                    Debug.LogWarning($"[campus] {s.data.name}: {costume} didn't load; tried again in {RetryS:F0} s");
-                    yield break;
-                }
                 Debug.LogWarning($"[campus] {s.data.name}: {costume} didn't load; not tried again");
                 s.failed = true;
                 yield break;
             }
-            s.retryAt = 0;
-            s.tries = 0;
             if (!Slots.Contains(s))
             {
                 // (she's who you walk as now)
@@ -1422,10 +1364,7 @@ namespace HasuCampus
             idlesLoading.Add(idle);
             AssetBundle motion = null;
             yield return BundleStore.LoadGroup(idle, b => motion = b);
-            // (a web fetch that failed, its bundle missing, is let go and tried again by the next member who stands so;
-            // she stands as usual meanwhile. A bundle without the clip, or a motion the manifest lacks, is kept as it is)
-            if (motion == null && HasuPaths.Web && BundleStore.Has(idle)) BundleStore.Release(idle);
-            else idles[idle] = CampusMember.Clip(motion, idle.Replace("mot_", "m_") + "@l");
+            idles[idle] = CampusMember.Clip(motion, idle.Replace("mot_", "m_") + "@l");
             idlesLoading.Remove(idle);
         }
 
@@ -1451,7 +1390,7 @@ namespace HasuCampus
                 if (h.slot.member != null && h.slot != Talking && Vector3.Distance(h.slot.spot, p) > FarM) FreeHost(h);
             var room = BuildingAtOnce - buildsUnderWay;
             if (room > 0)
-                foreach (var next in hosts.Where(h => h.slot.member == null && !h.slot.building && !h.slot.failed && Time.time >= h.slot.retryAt
+                foreach (var next in hosts.Where(h => h.slot.member == null && !h.slot.building && !h.slot.failed
                              && Vector3.Distance(h.slot.spot, p) < NearM)
                              .OrderBy(h => Vector3.Distance(h.slot.spot, p)).Take(room).ToList())
                     StartCoroutine(BuildHost(next, next.slot));
@@ -1497,7 +1436,6 @@ namespace HasuCampus
             if (go == null)
             {
                 BundleStore.Release(costume);
-                if (HasuPaths.Web && BundleStore.Has(costume) && ++s.tries < WebTries) { s.retryAt = Time.time + RetryS; yield break; }
                 Debug.LogWarning($"[campus] {s.data.name}: {costume} didn't load; she doesn't host {h.host.place}");
                 s.failed = true;
                 yield break;
@@ -2094,11 +2032,8 @@ namespace HasuCampus
 
         void Fail(string why)
         {
-            // (in the web player a start that fails says so in a line of its own, for the page around the player, whose
-            // overlay stays up till "[campus] ready": hasu-web-reader's campus-full)
-            bool start = HasuPaths.Web && !started;
             state = State.Failed;
-            Debug.LogError(start ? "[campus] start failed: " + why : "[campus] " + why);
+            Debug.LogError("[campus] " + why);
             StartUp.Over("the start failed");
         }
 

@@ -120,9 +120,9 @@ def need(path: Path, hint: str) -> Path:
     return path
 
 
-def copy_data(sa: Path, sizes: dict[str, int], recording: bool = True) -> None:
+def copy_data(sa: Path, sizes: dict[str, int]) -> None:
     """What the walk reads besides its bundles, into a player's StreamingAssets: Local/ and data/campus, the asset
-    store's pieces, the recording and its songs (recording=False leaves those two out: the web build, M12w), the site's data."""
+    store's pieces, the recording and its songs, the site's data."""
     hwr = sa / "hasu-web-reader"
     # this project's Local/ (the setup tools' output) and data/campus
     local = need(ROOT / "Local", "README, Setting up")
@@ -143,7 +143,7 @@ def copy_data(sa: Path, sizes: dict[str, int], recording: bool = True) -> None:
     sizes["asset store"] = n
     live = need(STORE / "live" / LIVE, "hasu-web-reader's local store")
     n = 0
-    for part in LIVE_PARTS if recording else []:
+    for part in LIVE_PARTS:
         src = live / part
         n += copy_tree(src, store_out / "live" / LIVE / part) if src.is_dir() else copy(need(src, "the recording"), store_out / "live" / LIVE / part)
     sizes["recording"] = n
@@ -157,8 +157,8 @@ def copy_data(sa: Path, sizes: dict[str, int], recording: bool = True) -> None:
     sizes[f"site data ({len(slugs)} scenes)"] = n
 
     # The Buds' songs (without them a song refuses to start)
-    oggs = sorted((CACHE / "live" / LIVE).glob("*.ogg")) if recording else []
-    if recording and not oggs:
+    oggs = sorted((CACHE / "live" / LIVE).glob("*.ogg"))
+    if not oggs:
         print(f"package_mac: no songs in {CACHE / 'live' / LIVE}: The Buds' show won't start (tools/make_live_audio.py)")
     sizes[f"songs ({len(oggs)})"] = sum(copy(f, sa / "cache" / "live" / LIVE / f.name) for f in oggs)
 

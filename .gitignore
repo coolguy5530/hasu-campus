@@ -12,6 +12,7 @@
 /Assets/MagicaCloth2.meta
 # the bundle manifest names files on this machine (tools/make_manifest.py)
 /campus_manifest.json
+# left in older checkouts by the retired web build (M12w, removed 2026-12-31)
 /campus_manifest.android.json
 # probe output
 /out/
@@ -23,7 +24,7 @@
 mono_crash*.json
 /Assets/InitTestScene*.unity
 /Assets/InitTestScene*.unity.meta
-# the WebGL spike's generated scene (Editor/WebGLBuild.cs)
+# the retired web build's generated scenes, in older checkouts
 /Assets/Campus/WebGLProbe.unity
 /Assets/Campus/WebGLProbe.unity.meta
 /Assets/Campus/WebBoot.unity

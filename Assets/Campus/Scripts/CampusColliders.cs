@@ -1,4 +1,3 @@
-using System.Collections;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -100,13 +99,6 @@ namespace HasuCampus
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
             CampusOccluders.Add(go, stage);
             return go;
-        }
-
-        /// <summary>A place's collision files into the web player's file system on its first visit (no-ops elsewhere).</summary>
-        public static IEnumerator Fetch(string stage)
-        {
-            yield return WebFiles.Ensure($"project/Local/collision_{stage}.bin");
-            yield return WebFiles.Ensure($"project/Local/occluders_{stage}.bin");
         }
     }
 }

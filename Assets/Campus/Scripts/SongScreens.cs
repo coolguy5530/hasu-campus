@@ -18,11 +18,6 @@ namespace HasuCampus
     /// when it drifts 0.2 s or more from the clip's time; here it's seeked the same way, and between seeks it follows the
     /// clip's time as its external clock (VideoTimeReference.ExternalTime), so it keeps step with the show's clock both
     /// live and under a test's Time.captureFramerate. Dispose gives the player back its own settings.
-    ///
-    /// A WebGL player can't play a VideoClip (its VideoPlayer plays URLs only, through the browser's video element), so
-    /// in the web build the player plays the same clip as the archive exports it from the game, the bucket's
-    /// live/screen/&lt;clip&gt;.mp4 (hasu-web-reader's screens.json names them so), through the page's signed URL (#139);
-    /// without one there's no projection on the web.
     /// </summary>
     public sealed class SongScreens : IDisposable
     {
@@ -31,7 +26,7 @@ namespace HasuCampus
         readonly VideoPlayer player;
         readonly VideoClip clip;
         readonly List<Span> spans = new List<Span>();
-        readonly (VideoClip clip, VideoSource source, string url, VideoTimeReference reference, bool loop, bool skip, VideoAudioOutputMode audio, bool playing) before;
+        readonly (VideoClip clip, VideoSource source, VideoTimeReference reference, bool loop, bool skip, VideoAudioOutputMode audio, bool playing) before;
         bool cleared, seeking, seeked, seekDone;
         long seekFrame;
         float seekAt;
@@ -71,26 +66,10 @@ namespace HasuCampus
             }
             spans.Sort((a, b) => a.start.CompareTo(b.start));
             if (player == null) return;
-            // (the web player: the clip as the archive exports it, by URL, or no projection)
-            string url = HasuPaths.Web ? HasuPaths.AssetUrl($"live/screen/{clip.name}.mp4") : null;
-            if (HasuPaths.Web && url == null)
-            {
-                Debug.LogWarning($"[campus] the projection {clip.name}: no page to sign the archive's copy, so none on the web");
-                player = null;
-                return;
-            }
-            before = (player.clip, player.source, player.url, player.timeReference, player.isLooping, player.skipOnDrop, player.audioOutputMode, player.isPlaying);
+            before = (player.clip, player.source, player.timeReference, player.isLooping, player.skipOnDrop, player.audioOutputMode, player.isPlaying);
             player.Stop();
-            if (url != null)
-            {
-                player.source = VideoSource.Url;
-                player.url = url;
-            }
-            else
-            {
-                player.source = VideoSource.VideoClip;
-                player.clip = clip;
-            }
+            player.source = VideoSource.VideoClip;
+            player.clip = clip;
             player.isLooping = false;
             player.audioOutputMode = VideoAudioOutputMode.None;
             player.timeReference = VideoTimeReference.ExternalTime;
@@ -152,7 +131,6 @@ namespace HasuCampus
             player.Stop();
             player.source = before.source;
             player.clip = before.clip;
-            if (HasuPaths.Web) player.url = before.url;
             player.timeReference = before.reference;
             player.isLooping = before.loop;
             player.skipOnDrop = before.skip;

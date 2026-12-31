@@ -526,7 +526,7 @@ namespace HasuCampus
         public static bool LoadForms(out string error)
         {
             error = null;
-            // (HasuPaths: the project's Local/ in the editor, a player's copy in the Mac app and the web build)
+            // (HasuPaths: the project's Local/ in the editor, a player's copy in the Mac app)
             var file = HasuPaths.Local("dmx_forms.json");
             if (!File.Exists(file)) { error = "no Local/dmx_forms.json: run tools/make_dmx_forms.py"; return false; }
             var time = File.GetLastWriteTimeUtc(file);

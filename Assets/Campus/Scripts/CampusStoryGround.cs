@@ -123,12 +123,11 @@ namespace HasuCampus
         public static bool Available(CampusSeason.Season season, CampusSchedule.DaySlot slot)
         {
             var (courtyard, gate) = VersionsOf(season, slot);
-            // (the web player has the sets' colliders only once fetched, in Lay: WebFiles lists them lazy)
-            bool Here(string id) => HasuPaths.Web || System.IO.File.Exists(CampusColliders.FilePath(id));
+            bool Here(string id) => System.IO.File.Exists(CampusColliders.FilePath(id));
             return System.IO.File.Exists(CampusColliders.FilePath("38_base")) && Here("38_under")
                 && BundleStore.Has(courtyard) && Here(courtyard + "_campus")
                 && (gate == null ? Here("38_gate")
-                    : BundleStore.Has(gate) && Here(gate + "_campus") && (HasuPaths.Web || System.IO.File.Exists(GroundPath(gate))));
+                    : BundleStore.Has(gate) && Here(gate + "_campus") && System.IO.File.Exists(GroundPath(gate)));
         }
 
         /// <summary>The colliders a laying reads besides stage 38's cut one: each set's as laid, or stage 38's own gate.</summary>
@@ -162,7 +161,6 @@ namespace HasuCampus
             if (gate != null)
             {
                 Put(gate, GateFrame, ground.Root.transform);
-                if (HasuPaths.Web) yield return WebFiles.Ensure($"project/Local/ground_{gateId}.bin");
                 if (!ground.CutGround(gate, out var why))
                 {
                     Debug.LogWarning($"[campus] the story ground ({courtyardId}, {gateId}) didn't load: {why}; stage 38 alone");
@@ -175,7 +173,6 @@ namespace HasuCampus
             // the colliders first (a set without one isn't laid): each set's as laid, at its frame; stage 38's own gate
             // pieces where no gate set is laid
             var colliders = Colliders(courtyardId, gateId);
-            if (HasuPaths.Web) foreach (var id in colliders.Append("38_under")) yield return CampusColliders.Fetch(id);
             ground.Collision = new GameObject("Story ground collision");
             ground.Collision.transform.SetParent(collisionParent, false);
             var reports = new List<string>();

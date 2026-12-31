@@ -629,7 +629,7 @@ public class CampusPlacesTest : CampusPlayModeTest
                 Shot(cam, $"unity_m4_place_{asset}", 1280, 720);
             }
         // (the rooms whose data is here: a member's room that doesn't load ends the walk)
-        var rooms = CampusRooms.All.Select(r => r.id).Where(id => BundleStore.Has($"3d_stage_{id}") && HasuPaths.Here(CampusColliders.FilePath(id)));
+        var rooms = CampusRooms.All.Select(r => r.id).Where(id => BundleStore.Has($"3d_stage_{id}") && File.Exists(CampusColliders.FilePath(id)));
         foreach (var id in rooms.Concat(CampusPlaces.Venues.Select(v => v.id).Where(CampusPlaces.CanVisit)))
         {
             yield return boot.GoTo(id);

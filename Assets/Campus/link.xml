@@ -1,4 +1,4 @@
-<!-- A player build (the WebGL spike, Editor/WebGLBuild.cs) keeps every type the game's bundles name: their scripts bind
+<!-- A player build (the Mac app, Editor/BuildMac.cs) keeps every type the game's bundles name: their scripts bind
      to these assemblies by name, and no scene of ours uses them, so managed stripping would drop them. -->
 <linker>
   <assembly fullname="Core" preserve="all"/>

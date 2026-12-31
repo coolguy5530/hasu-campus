@@ -47,9 +47,6 @@ namespace HasuCampus
         public static IEnumerator Load(string placeId, CampusBootstrap boot, Action<CampusMinigame> ready)
         {
             if (!Games.TryGetValue(placeId, out var build)) { ready(null); yield break; }
-            // (the story's scenarios the games read their props and moves from: the web player fetches them once the walk
-            // is up, and these now if they aren't in yet, WebFiles)
-            if (HasuPaths.Web) yield return WebFiles.EnsureAll(WebFiles.Under(StoryScene.Folder));
             yield return build(boot, ready);
         }
 

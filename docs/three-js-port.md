@@ -6,8 +6,10 @@ reasons: iterating without the shared Unity lock and WebGL builds, the first loa
 much of the game (the toon material, cloth, faces, the concerts, the story's staging).
 
 The work happens in **hasu-web-reader**, beside the code it reuses, from sessions started there (CLAUDE.md: this repo
-never changes the site). This plan, the roadmap's M20 row and the decisions below stay here. The Unity web build stays
-on the beta until the port replaces it.
+never changes the site). This plan, the roadmap's M20 row and the decisions below stay here. The beta's computers play
+the three.js walk since 2026-12-31, and this repo's Unity web build was retired that day (M12w): its last build stays in
+the bucket's `campus-web/` until a hasu-web-reader session removes it. The Unity walk itself, on `origin/main`, stays the
+port's reference.
 
 It was mapped on 2026-12-30 from hasu-campus at 0855210 and hasu-web-reader's `beta` at 3bb10bee, reading both and the
 reference viewer (hoo-knows' archive). Sizes are in PRs: **S** about 1, **M** 2–3, **L** 4–6. Paths without a repo

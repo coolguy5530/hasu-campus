@@ -530,7 +530,7 @@ namespace HasuCampus
                 if (second >= 0) waitingSince = -1;
                 else if (waitingSince < 0) waitingSince = Time.unscaledTime;
                 bool slow = second < 0 && (session.Show.Preparing || Time.unscaledTime - waitingSince > 0.5f);
-                string waiting = slow && !session.ConfirmingLeave ? session.PrepareStatus ?? "Getting ready…" : null;
+                string waiting = slow && !session.ConfirmingLeave ? "Getting ready…" : null;
                 var shown = waiting != null ? DisplayStyle.Flex : DisplayStyle.None;
                 if (loading.style.display != shown) loading.style.display = shown;
                 if (waiting != null && loadingLabel.text != waiting) loadingLabel.text = waiting;
@@ -546,8 +546,7 @@ namespace HasuCampus
             bool failed = boot.state == CampusBootstrap.State.Failed;
             var error = boot.Performances != null ? boot.Performances.Error : null;
             loading.style.display = boot.Busy || failed || error != null ? DisplayStyle.Flex : DisplayStyle.None;
-            // (in the web player a download that failed for good is the usual cause, and a reload tries it again)
-            loadingLabel.text = failed ? (HasuPaths.Web ? "Couldn't load the campus. Reload the page to try again." : "Couldn't load the campus.") : error ?? "Loading…";
+            loadingLabel.text = failed ? "Couldn't load the campus." : error ?? "Loading…";
             if (boot.state != CampusBootstrap.State.Ready)
             {
                 // (Characters too: before the walk is up, or after it failed, there's no one to list)
