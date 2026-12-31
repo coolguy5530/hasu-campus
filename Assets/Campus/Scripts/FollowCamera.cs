@@ -6,7 +6,7 @@ namespace HasuCampus
     /// The camera behind her (as the browser's CampusStage.placeCamera): looking at her head from FOLLOW's distance and
     /// pitch, turned by a drag with the left or right mouse button, zoomed by the wheel, and pulled in where something
     /// stands between it and her (a sphere cast against the place's colliders: `castMask`, a room's camera collider). A drag or the wheel that starts over the
-    /// HUD is the HUD's. Its near plane is Near.
+    /// HUD is the HUD's.
     /// </summary>
     public class FollowCamera : MonoBehaviour
     {

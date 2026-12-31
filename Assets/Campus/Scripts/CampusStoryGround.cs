@@ -124,7 +124,7 @@ namespace HasuCampus
         {
             var (courtyard, gate) = VersionsOf(season, slot);
             bool Here(string id) => System.IO.File.Exists(CampusColliders.FilePath(id));
-            return System.IO.File.Exists(CampusColliders.FilePath("38_base")) && Here("38_under")
+            return Here("38_base") && Here("38_under")
                 && BundleStore.Has(courtyard) && Here(courtyard + "_campus")
                 && (gate == null ? Here("38_gate")
                     : BundleStore.Has(gate) && Here(gate + "_campus") && System.IO.File.Exists(GroundPath(gate)));

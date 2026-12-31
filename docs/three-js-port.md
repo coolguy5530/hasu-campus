@@ -63,7 +63,8 @@ These block the items that name them. Phase 1 doesn't wait on any of them.
    `mot_00_01280`) with the sway and foot slide measured per stride, and its level of detail (cloth off past about 18 m,
    the rig every 2nd or 4th frame). S.
 3. **Keeping members.** `campusStage.ts`'s `keepNpcs`/`buildNpc` use the same distances; add live slot positions, three
-   builds at once and retries (`CampusBootstrap.KeepMembers`). S.
+   builds at once and retries (`CampusBootstrap.KeepMembers`; the three at once and the retries were the web build's,
+   removed 2026-12-31: read them at `dac1365`). S.
 4. **The clock and schedule.** `CampusSchedule` (four 960 s slots, pairs per slot, `TargetFor`, `PlaceAt`) is pure logic:
    port it almost line for line, with a clock chip. S.
 5. **Paths.** `CampusNavMesh` (radius 0.30, climb 0.30, voxel 0.25) becomes either recast-navigation-js built from
@@ -152,7 +153,8 @@ These block the items that name them. Phase 1 doesn't wait on any of them.
 ## Not ported
 
 - Hikari's set (`Hikari*`), Hana Sakeba (`HanaSakeba*`): skipped (the user, 2026-12-30).
-- What a browser doesn't need: `WebBoot`, `WebFiles`, `WebProgress`, `WebLive`, `WebAudioTrack`, `PerformanceAudio`,
+- What a browser doesn't need: `WebBoot`, `WebFiles`, `WebProgress`, `WebLive`, `WebAudioTrack` (the web build's,
+  removed 2026-12-31; at `dac1365`), `PerformanceAudio`,
   `StartUp`, `StoryFont`, `make_game_fonts.py`, `make_ui_assets.py`, the collision `.bin` files.
 - Already on the site: the shows' lighting and timelines (`stageLighting.ts`, `dmx.ts`, `dmxRender.ts`,
   `timelineEffects.ts`, `venueScreens.ts`), their cameras (`timelineCamera.ts`, `onAirCamera.ts`), the crowd

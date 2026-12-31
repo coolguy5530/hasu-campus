@@ -10,7 +10,7 @@ namespace HasuCampus
     /// The Bloom Garden Party's field stage and festival from the private backup of the 蓮を散歩 mirror (tools/make_bgp.py →
     /// Local/bgp.bin, git-ignored; never committed). Not the game's: the game has no outdoor Bloom Garden Party stage and no
     /// festival on the campus, so by the user's source order (CLAUDE.md) they come from the mirror (the user, 2026-12-29,
-    /// #177; docs/data-not-from-the-dump.md, "outside the game"). Editor only for now: the packaged app leaves
+    /// #177; docs/data-not-from-the-dump.md, "outside the game"). Mac only for now: the packaged app leaves
     /// the file out (tools/package_mac.py's PRIVATE), and the switch then has no field stage.
     ///
     /// Read into pieces, each a mesh where it stands (or a prop's mesh at each of its placements), drawn unlit with the
