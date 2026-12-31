@@ -14,8 +14,20 @@ readable as the port's reference and the walk's history.
 | `tools/make_lake.py`, `tools/make_bgp.py` | the private 蓮を散歩 mirror's lake (fishing, rafting) and Bloom Garden Party field stage are extracted here, as Unity binaries (`Local/lake.bin`, `Local/bgp.bin`) | redone for the site, beta only (step 1) |
 | `docs/campus-roadmap.md`, `docs/three-js-port.md`, the open "Campus walk" issues | planning and tracking | moved to hasu-web-reader (step 1); the roadmap came from there on 2026-12-22 |
 | `docs/data-not-from-the-dump.md` | the record of everything the Unity walk showed that isn't from the game | stays as history; the port's rows are in the site's list (D7) |
-| The `film-dance` branch (M16, M18, M19: the Hikari and Hana Sakeba dances rebuilt from the films) | skipped in the port (the user, 2026-12-30) | the user decides: keep it as history, or bring the dances to the site later |
+| The film dances: `film-dance` and the `campus-hikari-*`, `campus-hanasakeba*`, `campus/motion-prior*` and `m16-hikari-show` branches (M16, M18, M19), and their issues | skipped in the port (the user, 2026-12-30) | transferred to hasu-web-reader, branches and issues (the user, 2026-12-31; step 1) |
 | The Mac app, `run_unity.mjs`, the Unity runner's launch agent (`com.hasu-campus.unity-runner`) | the Unity walk itself | removed or kept as history at archive time (step 2) |
+
+## The user's decisions (2026-12-31)
+
+1. The issue triage in `out/wind-down/03-tracking.md` is approved as written.
+2. The film dances aren't closed: their branches and issues move to hasu-web-reader (branches under `hasu-campus/`).
+3. At the archive, the Unity runner's launch agent and the Mac app go: nothing runs Unity on the Mac after the port.
+4. The repository is archived on GitHub once step 1 and the port's last items are done.
+5. The overlap ends after about a week of testers on the three.js walk (around 2027-01-07): then `campus-full.html`
+   and the Unity build's `campus-web/` folders go.
+6. The bucket writes the port needs (the stages' audience bodies #818, Bloom Garden Party's lasers #823, the mirror's
+   pieces on the beta) are approved in principle, each still shown before it happens; the site's assets are on
+   Cloudflare R2 (`assets.hasu-archive.com`) now, so they go there.
 
 ## Step 1: move what's alive into hasu-web-reader
 
@@ -26,7 +38,8 @@ From hasu-web-reader sessions (this repo never changes the site), with the hando
 2. **The mirror's lake and field stage:** extracted for the three.js walk, served on the beta only (D5), never
    committed. #182 (the lake 1.28 m above the walk) and #217 (the mirror's positions 6.3 m off along z) come with them.
 3. **Tracking:** the roadmap and the port plan into the site's docs; the open issues triaged: the ones about the
-   three.js walk transferred (`gh issue transfer`), the Unity-only ones closed with a line each.
+   three.js walk and the film dances transferred (`gh issue transfer`), the Unity-only ones closed with a line each;
+   the film-dance branches pushed to hasu-web-reader under `hasu-campus/`.
 
 ## Step 2: archive
 
