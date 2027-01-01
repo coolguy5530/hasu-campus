@@ -19,7 +19,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 LOCAL = REPO / "Local" / "voice"
-DATA = REPO / "data" / "campus"
+# the campus data: HASU_CAMPUS_DATA (hasu-web-reader's public/data/campus since the wind-down), else data/campus
+DATA = Path(os.environ.get("HASU_CAMPUS_DATA", REPO / "data" / "campus"))
 STORE = Path(os.environ.get("HASU_ASSET_STORE", Path(os.environ.get("HASU_WEB_READER", Path.home() / "github" / "hasu-web-reader")) / "public" / "assets"))
 QUALITY = "4"  # libvorbis -q:a 4, about 128 kbit/s: speech, a line's clip a few seconds long
 
@@ -41,6 +42,8 @@ def main():
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise SystemExit("no ffmpeg")
+    if not (DATA / "npcs.json").exists():
+        raise SystemExit(f"no campus data in {DATA}: set HASU_CAMPUS_DATA to hasu-web-reader's public/data/campus (beta)")
     ids: set[str] = set()
     for f in sorted(DATA.glob("npcs*.json")):
         voices(json.loads(f.read_text(encoding="utf-8")), ids)
