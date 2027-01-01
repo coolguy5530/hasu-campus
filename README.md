@@ -1,5 +1,16 @@
 # Hasunosora campus walk
 
+> **Archived (2026-12-31).** The campus walk is hasu-web-reader's three.js walk; this repo is the Unity walk's history
+> and the port's reference, read-only. The campus walk's docs, data and tools are on hasu-web-reader's `beta` now:
+> [the roadmap](https://github.com/coolguy5530/hasu-web-reader/blob/beta/docs/campus-roadmap.md), [the port plan](https://github.com/coolguy5530/hasu-web-reader/blob/beta/docs/campus-port.md),
+> [the walk](https://github.com/coolguy5530/hasu-web-reader/blob/beta/docs/campus.md), [the data](https://github.com/coolguy5530/hasu-web-reader/tree/beta/public/data/campus) and
+> [its generator](https://github.com/coolguy5530/hasu-web-reader/blob/beta/scripts/make_campus_npcs.py). Its issues are there too, and so are the film dances'
+> branches, as `hasu-campus/<name>` (e.g. [`hasu-campus/film-dance`](https://github.com/coolguy5530/hasu-web-reader/tree/hasu-campus/film-dance)). How the repo
+> was wound down: [docs/wind-down.md](docs/wind-down.md). `data/campus/`, `tools/make_campus_npcs.py`,
+> `tools/make_lake.py` and `tools/make_bgp.py` were removed in #218 and are still in the history (`git show
+> e9e63d8^:tools/make_lake.py`). To run the Unity walk, set `HASU_CAMPUS_DATA` to the site's `public/data/campus/`.
+> The Unity runner's launch agent is removed, and nothing runs Unity on the Mac anymore.
+
 The [Hasunosora Archive](https://github.com/coolguy5530/hasu-web-reader)'s campus walk: a small RPG on the game's own
 campus. This repo holds its plans (`docs/campus-roadmap.md`: the milestones, who's on what, the decisions), its data
 (`data/campus/`: the members you meet and their story lines, made by `tools/make_campus_npcs.py` from the story) and

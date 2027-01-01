@@ -1,5 +1,7 @@
 # The campus walk in three.js: the port plan (M20)
 
+> **Moved (2026-12-31)** to hasu-web-reader's [campus-port.md](https://github.com/coolguy5530/hasu-web-reader/blob/beta/docs/campus-port.md) on `beta`; this copy is history.
+
 The user decided on 2026-12-30 to move the campus walk from the Unity WebGL build to three.js on the site, porting the
 Unity walk's systems that have no site equivalent into hasu-web-reader, and to leave Hikari's set out for now. The
 reasons: iterating without the shared Unity lock and WebGL builds, the first load, phones, and the site already porting

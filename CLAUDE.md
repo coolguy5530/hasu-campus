@@ -1,9 +1,18 @@
 # hasu-campus: notes for agents
 
-> **Frozen (the user, 2026-12-31).** The campus walk moved to three.js on the site (`docs/three-js-port.md`, M20) and the
-> Unity web build is retired (#215). No new features go into the Unity walk: changes here are limited to the data
-> generator (`tools/make_campus_npcs.py`, until it moves to the site), answers to the port's questions and the wind-down
-> (`docs/wind-down.md`). New campus work goes to hasu-web-reader.
+> **Archived (2026-12-31).** The campus walk is hasu-web-reader's three.js walk; this repo is the Unity walk's history
+> and the port's reference, read-only. The campus walk's docs, data and tools are on hasu-web-reader's `beta` now:
+> [the roadmap](https://github.com/coolguy5530/hasu-web-reader/blob/beta/docs/campus-roadmap.md), [the port plan](https://github.com/coolguy5530/hasu-web-reader/blob/beta/docs/campus-port.md),
+> [the walk](https://github.com/coolguy5530/hasu-web-reader/blob/beta/docs/campus.md), [the data](https://github.com/coolguy5530/hasu-web-reader/tree/beta/public/data/campus) and
+> [its generator](https://github.com/coolguy5530/hasu-web-reader/blob/beta/scripts/make_campus_npcs.py). Its issues are there too, and so are the film dances'
+> branches, as `hasu-campus/<name>` (e.g. [`hasu-campus/film-dance`](https://github.com/coolguy5530/hasu-web-reader/tree/hasu-campus/film-dance)). How the repo
+> was wound down: [docs/wind-down.md](docs/wind-down.md). `data/campus/`, `tools/make_campus_npcs.py`,
+> `tools/make_lake.py` and `tools/make_bgp.py` were removed in #218 and are still in the history (`git show
+> e9e63d8^:tools/make_lake.py`). To run the Unity walk, set `HASU_CAMPUS_DATA` to the site's `public/data/campus/`.
+> The Unity runner's launch agent is removed, and nothing runs Unity on the Mac anymore.
+>
+> Nothing changes here anymore: campus work goes to hasu-web-reader. What follows is how the repo worked before,
+> kept as history.
 
 The Hasunosora Archive's campus walk: its plans, its data and the Unity version (the browser version is in the site). The project it belongs to is
 [hasu-web-reader](https://github.com/coolguy5530/hasu-web-reader): read its `CLAUDE.md` (in the checkout at

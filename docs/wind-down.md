@@ -55,6 +55,11 @@ When the port's last item lands and step 1 is done: remove the moved tools (done
 "archived" at the top of README and CLAUDE.md, settle `film-dance`, then archive the repository on GitHub (the user's
 OK first). Archived, it stays readable: `git show origin/main:Assets/Campus/Scripts/…` keeps working for anyone porting.
 
+Done 2026-12-31: the Unity runner's launch agent unloaded (`node tools/unity_runner.mjs --uninstall`; no built Mac app
+was left on the Mac), the film dances' 31 branches checked in hasu-web-reader (each `hasu-campus/<name>` with the same
+tree as here; the commits re-authored, so their ids differ; the branches are kept here too), "archived" written at the
+top of README and CLAUDE.md, and the repository archived on GitHub (the user's OK).
+
 ## Until then
 
 Changes here are limited to the data generator (until it moves), answers to port questions, and the wind-down itself.
