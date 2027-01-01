@@ -41,6 +41,14 @@ From hasu-web-reader sessions (this repo never changes the site), with the hando
    three.js walk and the film dances transferred (`gh issue transfer`), the Unity-only ones closed with a line each;
    the film-dance branches pushed to hasu-web-reader under `hasu-campus/`.
 
+Done by 2027-01-01: the generator is hasu-web-reader's `scripts/make_campus_npcs.py` (#968, #984), its
+`public/data/campus/` on beta is the data (byte for byte what `data/campus/` held), the field stage's sets come from
+the mirror there (#996, #999) and the three.js walk's lake from the reference's outdoor scene (#888, #918), the
+roadmap and port plan are its `docs/campus-roadmap.md` and `docs/campus-port.md` on beta (#987), and the 31
+film-dance branches are its `hasu-campus/<name>`. This repo's `tools/make_campus_npcs.py`, `data/campus/`,
+`tools/make_lake.py` and `tools/make_bgp.py` were removed then (they stay in the history). To run the Unity walk from
+the archive, point `HASU_CAMPUS_DATA` at the site's `public/data/campus/`.
+
 ## Step 2: archive
 
 When the port's last item lands and step 1 is done: remove the moved tools and the Unity runner's launch agent, write
