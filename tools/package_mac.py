@@ -128,7 +128,8 @@ def copy_data(sa: Path, sizes: dict[str, int]) -> None:
     local = need(ROOT / "Local", "README, Setting up")
     sizes["Local"] = copy_tree(local, sa / "project" / "Local",
                                lambda f: f.relative_to(local).parts[0] in LOCAL_SKIP or private(f.relative_to(local)))
-    sizes["data/campus"] = copy_tree(need(ROOT / "data" / "campus", "tools/make_campus_npcs.py"),
+    campus = Path(os.environ.get("HASU_CAMPUS_DATA", ROOT / "data" / "campus"))
+    sizes["data/campus"] = copy_tree(need(campus, "HASU_CAMPUS_DATA: hasu-web-reader's public/data/campus (beta)"),
                                      sa / "project" / "data" / "campus")
 
     # the asset store's pieces, the recording, the site's data the walk reads

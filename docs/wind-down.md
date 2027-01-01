@@ -5,7 +5,7 @@ The campus walk moved to three.js on the site (the user, 2026-12-30: `docs/three
 **frozen**: no new features go into the Unity walk. It's wound down in two steps, then archived on GitHub, where it stays
 readable as the port's reference and the walk's history.
 
-## What still lives here (2026-12-31)
+## What lived here when it was frozen (2026-12-31)
 
 | What | Why it's still needed | Where it goes |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ From hasu-web-reader sessions (this repo never changes the site), with the hando
    three.js walk and the film dances transferred (`gh issue transfer`), the Unity-only ones closed with a line each;
    the film-dance branches pushed to hasu-web-reader under `hasu-campus/`.
 
-Done by 2027-01-01: the generator is hasu-web-reader's `scripts/make_campus_npcs.py` (#968, #984), its
+Done by 2026-12-31: the generator is hasu-web-reader's `scripts/make_campus_npcs.py` (#968, #984), its
 `public/data/campus/` on beta is the data (byte for byte what `data/campus/` held), the field stage's sets come from
 the mirror there (#996, #999) and the three.js walk's lake from the reference's outdoor scene (#888, #918), the
 roadmap and port plan are its `docs/campus-roadmap.md` and `docs/campus-port.md` on beta (#987), and the 31
@@ -51,7 +51,7 @@ the archive, point `HASU_CAMPUS_DATA` at the site's `public/data/campus/`.
 
 ## Step 2: archive
 
-When the port's last item lands and step 1 is done: remove the moved tools and the Unity runner's launch agent, write
+When the port's last item lands and step 1 is done: remove the moved tools (done with step 1, above) and the Unity runner's launch agent, write
 "archived" at the top of README and CLAUDE.md, settle `film-dance`, then archive the repository on GitHub (the user's
 OK first). Archived, it stays readable: `git show origin/main:Assets/Campus/Scripts/…` keeps working for anyone porting.
 

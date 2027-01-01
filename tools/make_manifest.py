@@ -24,10 +24,11 @@ MAIN = Path(os.environ.get("HASU_WEB_READER", Path.home() / "github" / "hasu-web
 
 
 def campus_data() -> Path:
-    """The campus walk's data (npcs.json): HASU_CAMPUS_DATA, else this repo's data/campus (tools/make_campus_npcs.py)."""
+    """The campus walk's data (npcs.json): HASU_CAMPUS_DATA (hasu-web-reader's public/data/campus since the wind-down),
+    else this repo's data/campus."""
     d = Path(os.environ.get("HASU_CAMPUS_DATA", PROJECT / "data" / "campus"))
     if not (d / "npcs.json").exists():
-        raise SystemExit(f"no campus data in {d}: run tools/make_campus_npcs.py")
+        raise SystemExit(f"no campus data in {d}: set HASU_CAMPUS_DATA to hasu-web-reader's public/data/campus (beta)")
     return d
 INDEX = MAIN / ".inspect-tmp" / "ios_index.jsonl"
 
